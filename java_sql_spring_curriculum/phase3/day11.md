@@ -317,7 +317,7 @@ Main ── DIコンテナから取り出す ─→ TaskService ── コンス
 
 #### プロジェクトの作り方
 
-1. 作業用のフォルダ（例：`C:\work\day11`）を作り、その中に `spring-basics` フォルダを作ります。
+1. 提出用のリポジトリ（Phase0 で clone したフォルダ。`day11` ブランチにしておく）の一番上に、`spring-basics` フォルダを作ります。リポジトリの外に作ると、プッシュしても提出されません。
 2. `spring-basics` フォルダに、次の `pom.xml` を作ります（このファイルは完成版です。そのまま使ってください）。
 
 ```xml
@@ -529,6 +529,10 @@ class TaskServiceTest {
 1. `@Repository`・`@Service` は `org.springframework.stereotype` パッケージ、`@Configuration`・`@ComponentScan` は `org.springframework.context.annotation` パッケージにあります。Eclipseでは、アノテーション名を書いて `Ctrl + Shift + O` を押すと、import が自動で入ります。
 2. `@ComponentScan` に何も指定しないと、そのクラスがあるパッケージ（`com.example.basics`）とその下のパッケージが探されます。
 3. `NoSuchBeanDefinitionException` というエラーが出たら、「その型のBeanが見つからない」という意味です。アノテーションの付け忘れか、`@ComponentScan` の範囲の外にクラスを置いていないか確認します。
+
+#### 作業の保存
+
+演習2・3が終わったら、リポジトリの一番上で `git status` を実行し、`spring-basics/pom.xml` と `spring-basics/src/...` が表示され、`target` フォルダが表示されないことを確認してから、コミットしてプッシュします（`target/` は Phase0 で作った `.gitignore` で除外されます）。
 
 **考えてみよう**
 

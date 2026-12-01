@@ -290,6 +290,8 @@ public interface TodoRepository {
 
 `src/test/java` の下にパッケージ `com.example.todo.domain.repository.todo` を作り、`TodoRepositoryTest` を作ってください。`// TODO:` の3つのテストを完成させます。
 
+雛形のままだと、`// TODO:` の3つのテストは `fail("未実装…")` で **わざと失敗** します。テストを書いたら、その `fail(...)` の行を消してください。テストを書き忘れたまま「全部成功」にならないようにするためです。
+
 #### 雛形コード
 
 ```java
@@ -298,6 +300,7 @@ package com.example.todo.domain.repository.todo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -357,12 +360,14 @@ class TodoRepositoryTest {
     void findAllは作成日時の新しい順に返す() {
         // TODO: 作成日時が 2026-04-01 9:00 の「古い」と、2026-04-02 9:00 の「新しい」を、この順に create する
         // TODO: findAll の結果を List に入れ（new ArrayList<>(…)）、件数が2件で、1件目が「新しい」であることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
     }
 
     @Test
     void 完了状態ごとに件数を数えられる() {
         // TODO: 未完了を2件、完了を1件 create する
         // TODO: countByFinished(false) が 2、countByFinished(true) が 1 であることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
     }
 
     @Test
@@ -379,6 +384,7 @@ class TodoRepositoryTest {
     @Test
     void 削除できる() {
         // TODO: 1件 create してから delete し、findById で見つからなくなったことを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
     }
 
     /** テスト用の Todo を作る。ID は毎回違う UUID にする */
@@ -395,8 +401,8 @@ class TodoRepositoryTest {
 
 #### 動かし方
 
-- Eclipse：`TodoRepositoryTest.java` を右クリック →「実行」→「JUnit テスト」。6つすべて緑になれば成功です。
-- コマンド：`todo` フォルダで `mvn test` を実行し、`Tests run: 6, Failures: 0, Errors: 0` と表示されれば成功です。
+- Eclipse：`TodoRepositoryTest.java` を右クリック →「実行」→「JUnit テスト」。6つすべて緑になれば成功です（`fail("未実装…")` が残っていると、そのテストは赤になります）。
+- コマンド：`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 6, Failures: 0, Errors: 0` と表示されれば成功です。
 
 **テストの前に、PostgreSQL が動いていて、Day12 の `todo` テーブルがあることを確認してください。**
 
