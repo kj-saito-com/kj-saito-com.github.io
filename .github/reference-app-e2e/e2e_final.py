@@ -130,8 +130,17 @@ for i in range(5):
     lst = post('/todo/finish', {'todoId': todo_ids(lst.text)[0]}, lst.text)
 for i in range(5):
     lst = post('/todo/create', {'todoTitle': f'q{i}'}, lst.text)
+lst = post('/todo/finish', {'todoId': todo_ids(lst.text)[0]}, lst.text)
+lst = post('/todo/create', {'todoTitle': 'r0'}, lst.text)
 lst = get('/todo/list')
-check('10件中 1〜10件' in lst.text and 'pagination' in lst.text, 'ページ切り替えリンクと件数表示')
+check('11件中 1〜10件' in lst.text and 'pagination' in lst.text, '1ページ目の件数表示とページ切り替えリンク')
+check('href="?page=1&size=10' in lst.text, '2ページ目へのリンクがある')
+r = get('/todo/list?page=1&size=10')
+check('11件中 11〜11件' in r.text and len(todo_ids(r.text)) == 1, '2ページ目に進むと残りの1件を表示')
+r = get('/todo/list?page=1&size=10&finished=false')
+check('このページにはToDoがありません（全5件）' in r.text and '11〜' not in r.text, '最後のページより後ろは件数を逆転させずにメッセージを出す')
+r = get('/todo/list?page=5&size=10')
+check('1ページ目に戻る' in r.text, '1ページ目に戻るリンク')
 
 print('\nFAILS:', len(fails))
 for f_ in fails:
