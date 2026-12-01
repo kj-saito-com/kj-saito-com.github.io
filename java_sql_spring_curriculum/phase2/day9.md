@@ -144,10 +144,14 @@ SELECT * FROM books WHERE UPPER(title) = 'DATABASE DESIGN';
 - **結合方法**: ネステッドループ結合（小さいテーブル）、ハッシュ結合（大きいテーブル、等価結合）、マージ結合（ソート済みデータ）の特性を理解します。
 - **結合条件**: 結合条件にインデックスを作成します。
 
+外部キーの列には、インデックスが自動では作られません。結合によく使う `books.publisher_id` には、Day6 の解答例（と `books-sample.sql`）で `idx_books_publisher_id` を作ってあります。`publishers.id` は主キーなので、インデックスが自動で作られています。どちらもあることを確かめてから、結合してみましょう。
+
 ```sql
--- 結合条件にインデックスを作成（外部キーの列には自動ではインデックスができない）
-CREATE INDEX idx_books_publisher_id ON books(publisher_id);
--- publishers.id は主キーなので、インデックスは自動で作られている
+-- 結合条件の列にインデックスがあることを確認する
+SELECT tablename, indexname, indexdef
+FROM pg_indexes
+WHERE (tablename = 'books' AND indexdef LIKE '%(publisher_id)%')
+   OR (tablename = 'publishers' AND indexname = 'publishers_pkey');
 
 -- 効率的な結合
 SELECT b.title, p.name

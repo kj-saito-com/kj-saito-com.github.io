@@ -6,6 +6,8 @@
 
 - ページごとに新しいデータベースを作り、```sql のブロックを上から順に実行する
   （同じページの前のブロックで作ったテーブルを、後のブロックで使えるようにするため）
+- データベース名には実行ごとに違う番号を付け、作成に成功したデータベースだけを検査・削除する。
+  作成・削除に失敗したときも失敗として数える（古いデータベースのまま検査が通ってしまわないように）
 - ブロックの直前に <!-- sql-check: skip --> と書いたブロックは実行しない
   （別の画面と同時に動かす前提の例など、1本の流れで実行できないもの）
 - ブロックの直前に <!-- sql-check: expect-error 文字列 --> と書いたブロックは、エラーになり、
@@ -15,7 +17,7 @@
 - --show を付けると、各ブロックの実行結果も表示する（実行計画の例を取るときに使う）
 - 1つでも失敗するか、指定ディレクトリに実行対象が1つもなければ終了コード 1
 """
-import glob, os, re, subprocess, sys
+import glob, os, re, subprocess, sys, time
 
 MARK = re.compile(r'<!--\s*sql-check:\s*(skip|expect-error)(?:\s+(.*?))?\s*-->')
 SETUP = re.compile(r'<!--\s*sql-check:\s*setup\s+(\S+)\s*-->')
@@ -42,6 +44,17 @@ def psql(db, sql):
     return subprocess.run(['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', db],
                           input=sql, capture_output=True, text=True)
 
+def admin(command):
+    # CREATE DATABASE / DROP DATABASE はトランザクションの中で実行できないので、1文ずつ -c で実行する
+    return subprocess.run(['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', 'postgres', '-c', command],
+                          capture_output=True, text=True)
+
+def last_line(p):
+    lines = (p.stderr or p.stdout or '').strip().splitlines()
+    return lines[-1] if lines else f'終了コード {p.returncode}'
+
+RUN_ID = f'{os.getpid()}_{int(time.time())}'
+
 args = [a for a in sys.argv[1:] if a != '--show']
 show = '--show' in sys.argv
 if not args:
@@ -53,40 +66,52 @@ for d in args:
     pages = sorted(glob.glob(os.path.join(d, '*.md'))) if os.path.isdir(d) else []
     count_in_dir = 0
     for md in pages:
-        db = 'check_' + re.sub(r'\W', '_', os.path.splitext(os.path.basename(md))[0])
-        psql('postgres', f'DROP DATABASE IF EXISTS {db}; CREATE DATABASE {db};')
-        for setup in SETUP.findall(open(md, encoding='utf-8').read()):
-            path = os.path.normpath(os.path.join(os.path.dirname(md), setup))
-            p = psql(db, open(path, encoding='utf-8').read())
+        db = f"check_{RUN_ID}_{re.sub(r'\W', '_', os.path.splitext(os.path.basename(md))[0])}"
+        p = admin(f'CREATE DATABASE {db}')
+        if p.returncode != 0:
+            failed += 1
+            print(f'NG  {md}: 検査用データベース {db} を作れませんでした')
+            print('    ' + last_line(p))
+            continue
+        try:
+            for setup in SETUP.findall(open(md, encoding='utf-8').read()):
+                path = os.path.normpath(os.path.join(os.path.dirname(md), setup))
+                p = psql(db, open(path, encoding='utf-8').read())
+                if p.returncode != 0:
+                    failed += 1
+                    print(f'NG  {md}: 準備の {path} が失敗しました')
+                    print('    ' + last_line(p))
+                else:
+                    print(f'--  {md}: 準備として {path} を実行')
+            for line, mode, expected, sql in blocks(md):
+                if mode == 'skip':
+                    print(f'--  {md}:{line} 実行しない（sql-check: skip）')
+                    continue
+                total += 1
+                count_in_dir += 1
+                p = psql(db, sql)
+                if show:
+                    print(f'\n=== {md}:{line}\n{p.stdout}{p.stderr}')
+                errors = [l for l in p.stderr.splitlines() if 'ERROR' in l or 'エラー' in l]
+                if mode == 'expect-error':
+                    # 「どのエラーになるか」も確かめる（指定した文字列がエラーメッセージに含まれること）
+                    ok = p.returncode != 0 and expected in p.stderr
+                else:
+                    ok = p.returncode == 0
+                if ok:
+                    print(f'OK  {md}:{line}' + ('（期待どおりエラー）' if mode == 'expect-error' else ''))
+                else:
+                    failed += 1
+                    print(f'NG  {md}:{line}')
+                    for l in (errors or p.stderr.splitlines() or ['エラーになりませんでした'])[:5]:
+                        print('    ' + l)
+        finally:
+            # 自分で作ったデータベースだけを消す
+            p = admin(f'DROP DATABASE {db}')
             if p.returncode != 0:
                 failed += 1
-                print(f'NG  {md}: 準備の {path} が失敗しました')
-                print('    ' + p.stderr.strip().splitlines()[-1])
-            else:
-                print(f'--  {md}: 準備として {path} を実行')
-        for line, mode, expected, sql in blocks(md):
-            if mode == 'skip':
-                print(f'--  {md}:{line} 実行しない（sql-check: skip）')
-                continue
-            total += 1
-            count_in_dir += 1
-            p = psql(db, sql)
-            if show:
-                print(f'\n=== {md}:{line}\n{p.stdout}{p.stderr}')
-            errors = [l for l in p.stderr.splitlines() if 'ERROR' in l or 'エラー' in l]
-            if mode == 'expect-error':
-                # 「どのエラーになるか」も確かめる（指定した文字列がエラーメッセージに含まれること）
-                ok = p.returncode != 0 and expected in p.stderr
-            else:
-                ok = p.returncode == 0
-            if ok:
-                print(f'OK  {md}:{line}' + ('（期待どおりエラー）' if mode == 'expect-error' else ''))
-            else:
-                failed += 1
-                print(f'NG  {md}:{line}')
-                for l in (errors or p.stderr.splitlines() or ['エラーになりませんでした'])[:5]:
-                    print('    ' + l)
-        psql('postgres', f'DROP DATABASE IF EXISTS {db};')
+                print(f'NG  {md}: 検査用データベース {db} を削除できませんでした')
+                print('    ' + last_line(p))
     if count_in_dir == 0:
         print(f'NG  {d}: 実行対象の SQL が1つもありません（ディレクトリがない場合を含む）')
         failed += 1
