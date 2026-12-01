@@ -3,13 +3,17 @@ package com.example.todo.config.web;
 import java.util.LinkedHashMap;
 
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
@@ -99,5 +103,25 @@ public class SpringSecurityConfig {
     @Bean("userIdMDCPutFilter")
     public UserIdMDCPutFilter userIdMDCPutFilter() {
         return new UserIdMDCPutFilter();
+    }
+
+    /**
+     * ログインの照合方法を設定する。
+     * <p>
+     * ApplicationContextConfig には PasswordEncoder が3つ（passwordEncoder、pbkdf2PasswordEncoder、
+     * bCryptPasswordEncoder）あるため、どれを使うかを Spring Security が自動では決められない。
+     * 設定しないと Spring Security 標準の設定で照合してしまい、登録時と同じ方法で照合されずログインできない。
+     * そのため、登録時と同じ passwordEncoder を使うよう、ここではっきり指定する。
+     * </p>
+     * @param userDetailsService ユーザー名からアカウントを探す処理（TodoUserDetailsService）
+     * @param passwordEncoder 登録時にも使っている passwordEncoder
+     * @return 認証プロバイダ
+     */
+    @Bean
+    public DaoAuthenticationProvider authenticationProvider(UserDetailsService userDetailsService,
+            @Qualifier("passwordEncoder") PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        return provider;
     }
 }

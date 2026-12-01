@@ -2,8 +2,6 @@ package com.example.todo.app.account;
 
 import java.io.Serializable;
 
-import org.terasoluna.gfw.common.validator.constraints.ByteMax;
-
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -20,10 +18,9 @@ public class AccountForm implements Serializable {
     @Pattern(regexp = "^[a-zA-Z0-9_]*$")
     private String username;
 
-    /** BCrypt は72バイトまでしか扱えないので、文字数ではなくUTF-8のバイト数で上限をチェックする。 */
+    /** 平文のパスワード。入力チェックはハッシュ化する前のこの値に対して行う。 */
     @NotBlank
-    @Size(min = 8)
-    @ByteMax(value = 72, charset = "UTF-8")
+    @Size(min = 8, max = 128)
     private String password;
 
     @NotBlank
