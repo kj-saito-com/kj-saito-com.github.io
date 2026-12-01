@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Todo List</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
+</head>
+<body>
+    <div id="wrapper">
+        <h1>Todo List</h1>
+
+        <%-- 処理結果のメッセージ（成功・業務エラー）を表示する --%>
+        <t:messagesPanel />
+
+        <%-- 作成フォーム（Todoチュートリアルと同じく一覧画面に置く。説明欄は Day17 で追加） --%>
+        <div id="todoForm">
+            <form:form action="${pageContext.request.contextPath}/todo/create" method="post" modelAttribute="todoForm">
+                <table>
+                    <tr>
+                        <th><form:label path="todoTitle">タイトル</form:label></th>
+                        <td>
+                            <form:input path="todoTitle" size="40" />
+                            <form:errors path="todoTitle" cssClass="text-error" element="div" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <th><form:label path="todoDescription">説明</form:label></th>
+                        <td>
+                            <form:textarea path="todoDescription" rows="2" cols="40" />
+                            <form:errors path="todoDescription" cssClass="text-error" element="div" />
+                        </td>
+                    </tr>
+                </table>
+                <form:button>Create Todo</form:button>
+            </form:form>
+        </div>
+        <hr />
+
+        <%-- 検索フォーム（Day18）。検索条件を URL に残すため GET で送る --%>
+        <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
+            modelAttribute="todoSearchForm" cssClass="search">
+            <form:label path="todoTitle">タイトル</form:label>
+            <form:input path="todoTitle" />
+            <form:label path="finished">状態</form:label>
+            <form:select path="finished">
+                <form:option value="">すべて</form:option>
+                <form:option value="false">未完了</form:option>
+                <form:option value="true">完了</form:option>
+            </form:select>
+            <form:button>検索</form:button>
+        </form:form>
+
+        <div id="todoList">
+            <c:choose>
+                <c:when test="${page.totalElements == 0}">
+                    <p>ToDoはありません。</p>
+                </c:when>
+                <c:otherwise>
+                    <p>${f:h(page.totalElements)}件中 ${f:h(page.number * page.size + 1)}〜${f:h(page.number * page.size + page.numberOfElements)}件</p>
+                    <table class="todo-list">
+                        <tr>
+                            <th>タイトル</th>
+                            <th>説明</th>
+                            <th>作成日時</th>
+                            <th>操作</th>
+                        </tr>
+                        <c:forEach items="${page.content}" var="todo">
+                            <tr>
+                                <%-- f:h() で HTML エスケープする（XSS対策）。画面に出す値は必ずエスケープする --%>
+                                <td class="${todo.finished ? 'strike' : ''}">${f:h(todo.todoTitle)}</td>
+                                <td>${f:h(todo.todoDescription)}</td>
+                                <%-- spring:eval は Todo の @DateTimeFormat に従って日時を整形し、HTMLエスケープもする --%>
+                                <td><spring:eval expression="todo.createdAt" /></td>
+                                <td>
+                                    <a href="${pageContext.request.contextPath}/todo/updateForm?todoId=${f:u(todo.todoId)}">Edit</a>
+                                    <c:choose>
+                                        <c:when test="${todo.finished}">
+                                            <form:form action="${pageContext.request.contextPath}/todo/unfinish" method="post"
+                                                modelAttribute="todoForm" cssClass="inline">
+                                                <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                                <form:button>Unfinish</form:button>
+                                            </form:form>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <form:form action="${pageContext.request.contextPath}/todo/finish" method="post"
+                                                modelAttribute="todoForm" cssClass="inline">
+                                                <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                                <form:button>Finish</form:button>
+                                            </form:form>
+                                        </c:otherwise>
+                                    </c:choose>
+                                    <form:form action="${pageContext.request.contextPath}/todo/delete" method="post"
+                                        modelAttribute="todoForm" cssClass="inline" onsubmit="return confirm('Delete this Todo?');">
+                                        <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                        <form:button>Delete</form:button>
+                                    </form:form>
+                                </td>
+                            </tr>
+                        </c:forEach>
+                    </table>
+
+                    <%-- ページ切り替えのリンク（Day18）。criteriaQuery で検索条件もリンクに付ける --%>
+                    <t:pagination page="${page}" outerElementClass="pagination"
+                        criteriaQuery="${f:query(todoSearchForm)}" />
+                </c:otherwise>
+            </c:choose>
+        </div>
+        <p><a href="${pageContext.request.contextPath}/">Home</a></p>
+    </div>
+</body>
+</html>
