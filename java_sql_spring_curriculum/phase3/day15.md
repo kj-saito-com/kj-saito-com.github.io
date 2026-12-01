@@ -1,720 +1,682 @@
 ---
 layout: default
-title: "Day 15: Controller層の実装"
+title: "Day 15: アプリケーション層（Controller、Form、入力チェック、JSP）"
 ---
-# Day 15: Controller層の実装
+# Day 15: アプリケーション層（Controller、Form、入力チェック、JSP）
 
 ## 学習の目的と背景
 
-TERASOLUNAフレームワークにおいて、Controller層はWebアプリケーションの入り口として重要な役割を担います。ユーザーからのリクエストを受け付け、適切な処理を行い、結果をビューに渡す責務があります。
+Day13・14 で、データベースを読み書きする Repository と、業務ルールを守る Service ができました。今日は、いちばん上の **アプリケーション層** を作り、ブラウザから ToDo を操作できるようにします。
 
-本日の学習では、TERASOLUNAフレームワークにおけるController層の実装方法を学び、ToDoアプリケーションのController層を実装します。これにより、Spring MVCの基本的な使い方と、TERASOLUNAフレームワークにおけるController層の設計・実装パターンを理解することを目指します。
+**今日の終わりには、Todoアプリ チュートリアルのアプリが完成します。** ブラウザで ToDo を作成・完了・削除できるようになります。
 
-## 学習内容の解説
+| 作るもの | 役割 |
+|---|---|
+| `TodoForm` | 画面から送られてくる入力値を入れるクラス。入力チェックのルールも書く |
+| `TodoMapper` | `TodoForm` の値を `Todo` に詰め替える（MapStruct） |
+| `TodoController` | リクエストを受け取り、入力チェックをして Service を呼び、表示する画面を決める |
+| `todo/list.jsp` | ToDo 一覧と、作成・完了・削除のボタンがある画面 |
+| `TodoControllerTest` | ブラウザからの操作をまねて、Controller から画面までを確かめるテスト |
 
-### 1. Spring MVCの基本
+**前提**
 
-#### Spring MVCとは
+- Day14 の演習が終わっていること（`TodoService`、`TodoServiceImpl`）
+- Day11 の HTTP（GET と POST、リダイレクト、ステータスコード）と Spring MVC の流れ
+- 今日の作業用のブランチ（`day15`）を作っておくこと
 
-Spring MVCは、Spring Frameworkの一部として提供されるWebアプリケーションフレームワークです。MVCアーキテクチャ（Model-View-Controller）に基づいており、以下の特徴があります：
+---
 
-1. **リクエスト駆動型**
-   - HTTPリクエストを受け取り、適切なコントローラメソッドにディスパッチ
-   - アノテーションベースの設定
+## 1. 作る画面と URL
 
-2. **柔軟な設定**
-   - XMLベースの設定
-   - Javaベースの設定
-   - アノテーションベースの設定
+| HTTPメソッド | URL | 処理 | 結果 |
+|---|---|---|---|
+| GET | `/todo/list` | 一覧を表示 | `todo/list.jsp` を表示 |
+| POST | `/todo/create` | ToDo を作成（`todoTitle` を送る） | 成功：`/todo/list` へリダイレクト。入力エラー・業務エラー：一覧画面にメッセージを出す |
+| POST | `/todo/finish` | 完了にする（`todoId` を送る） | 同上 |
+| POST | `/todo/delete` | 削除する（`todoId` を送る） | 同上 |
 
-3. **強力なバインディング機能**
-   - リクエストパラメータからJavaオブジェクトへの自動バインディング
-   - 型変換とバリデーション
+ブラウザでは、アプリ名（コンテキストパス）を付けて `http://localhost:8080/todo/todo/list` で開きます。
 
-4. **ビューテクノロジーとの統合**
-   - JSP、Thymeleaf、FreeMarkerなど様々なビューテクノロジーをサポート
-   - ビューリゾルバによる柔軟なビュー解決
-
-#### Spring MVCのアーキテクチャ
-
-Spring MVCのアーキテクチャは以下のコンポーネントで構成されています：
-
-1. **DispatcherServlet**
-   - フロントコントローラとして機能
-   - リクエストを受け取り、適切なコントローラにディスパッチ
-   - レスポンスの生成を調整
-
-2. **HandlerMapping**
-   - リクエストとハンドラ（コントローラメソッド）のマッピングを管理
-   - URLパターン、HTTPメソッド、リクエストパラメータなどに基づいてマッピング
-
-3. **Controller**
-   - リクエストを処理し、モデルを更新
-   - ビュー名を返す
-
-4. **ModelAndView**
-   - モデル（データ）とビュー（表示）の情報を保持
-   - コントローラからビューへの橋渡し
-
-5. **ViewResolver**
-   - ビュー名からビューオブジェクトを解決
-   - 様々なビューテクノロジーをサポート
-
-6. **View**
-   - モデルデータを使用してレスポンスを生成
-   - HTML、JSON、XMLなど様々な形式をサポート
-
-#### リクエスト処理の流れ
-
-Spring MVCにおけるリクエスト処理の流れは以下の通りです：
-
-1. クライアントがリクエストを送信
-2. DispatcherServletがリクエストを受け取る
-3. HandlerMappingがリクエストを処理するコントローラメソッドを特定
-4. DispatcherServletがコントローラメソッドを呼び出す
-5. コントローラメソッドがリクエストを処理し、ModelAndViewを返す
-6. DispatcherServletがViewResolverを使用してビューを解決
-7. ビューがモデルデータを使用してレスポンスを生成
-8. DispatcherServletがレスポンスをクライアントに返す
-
-### 2. TERASOLUNAフレームワークにおけるController層
-
-#### Controller層の責務
-
-TERASOLUNAフレームワークにおけるController層の主な責務は以下の通りです：
-
-1. **リクエストの受け付け**
-   - URLマッピング
-   - HTTPメソッドの指定
-   - リクエストパラメータの取得
-
-2. **入力値の検証**
-   - バリデーションの実行
-   - エラーハンドリング
-
-3. **ビジネスロジックの呼び出し**
-   - Serviceの呼び出し
-   - トランザクション境界の設定
-
-4. **ビューの選択**
-   - 遷移先の決定
-   - リダイレクト・フォワードの選択
-
-5. **レスポンスの生成**
-   - モデル属性の設定
-   - ビュー名の返却
-
-#### Controller層の設計指針
-
-TERASOLUNAフレームワークにおけるController層の設計指針は以下の通りです：
-
-1. **リソース指向の設計**
-   - URLはリソースを表現
-   - HTTPメソッドはリソースに対する操作を表現
-
-2. **責務の分離**
-   - コントローラはリクエスト処理に集中
-   - ビジネスロジックはServiceに委譲
-   - 表示ロジックはViewに委譲
-
-3. **シンプルな実装**
-   - 複雑なロジックを避ける
-   - 条件分岐を最小限に抑える
-   - 共通処理はAOPで実現
-
-4. **適切な粒度**
-   - 機能単位でコントローラを分割
-   - メソッド単位で処理を分割
-
-#### Controller層のアノテーション
-
-TERASOLUNAフレームワークにおけるController層の主なアノテーションは以下の通りです：
-
-1. **@Controller**
-   - クラスをコントローラとして指定
-   - コンポーネントスキャンの対象となる
-
-2. **@RequestMapping**
-   - リクエストとハンドラメソッドのマッピングを指定
-   - クラスレベルとメソッドレベルで指定可能
-   - value属性でURLパターンを指定
-   - method属性でHTTPメソッドを指定
-   - params属性でリクエストパラメータの条件を指定
-   - consumes属性でContent-Typeの条件を指定
-   - produces属性でAcceptの条件を指定
-
-3. **@GetMapping, @PostMapping, @PutMapping, @DeleteMapping, @PatchMapping**
-   - 特定のHTTPメソッドに対するマッピングを簡潔に指定
-   - @RequestMappingのショートカット
-
-4. **@PathVariable**
-   - URLパスの一部をメソッド引数にバインド
-   - RESTfulなURLの実現に有用
-
-5. **@RequestParam**
-   - リクエストパラメータをメソッド引数にバインド
-   - required属性でパラメータの必須/任意を指定
-   - defaultValue属性でデフォルト値を指定
-
-6. **@ModelAttribute**
-   - リクエストパラメータをJavaオブジェクトにバインド
-   - フォームデータの受け取りに使用
-
-7. **@Valid**
-   - バインドされたオブジェクトのバリデーションを実行
-   - JSR-303/JSR-349のバリデーションアノテーションと連携
-
-8. **@InitBinder**
-   - カスタムバインディングの設定
-   - バリデータの登録
-   - プロパティエディタの登録
-
-9. **@ExceptionHandler**
-   - コントローラ内で発生した例外のハンドリング
-   - 特定の例外クラスに対する処理を指定
-
-10. **@ControllerAdvice**
-    - 複数のコントローラに共通する設定を提供
-    - グローバルな例外ハンドリング
-    - グローバルなモデル属性の追加
-    - グローバルなバインディング設定
-
-### 3. Controller層の実装パターン
-
-#### 基本的な実装パターン
-
-TERASOLUNAフレームワークにおけるController層の基本的な実装パターンは以下の通りです：
-
-**1. 一覧表示**
+## 2. Controller
 
 ```java
-@Controller
-@RequestMapping("/todos")
+@Controller                       // Controller の Bean にする
+@RequestMapping("todo")           // このクラスのメソッドは、すべて /todo の下の URL
 public class TodoController {
-    
-    @Autowired
-    private TodoService todoService;
-    
-    @GetMapping
+
+    private final TodoService todoService;     // コンストラクタで受け取る（DI）
+
+    @GetMapping("list")            // GET /todo/list
     public String list(Model model) {
-        List<Todo> todos = todoService.findAll();
-        model.addAttribute("todos", todos);
-        return "todo/list";
+        Collection<Todo> todos = todoService.findAll();
+        model.addAttribute("todos", todos);    // JSP に渡す値を Model に入れる
+        return "todo/list";                    // 表示する JSP（/WEB-INF/views/todo/list.jsp）
     }
 }
 ```
 
-**2. 詳細表示**
+- `@GetMapping`・`@PostMapping` で、どのメソッド・どの URL のリクエストを受け付けるかを決めます。
+- 引数に `Model` を書くと、Spring MVC が渡してくれます。`model.addAttribute("名前", 値)` で入れた値は、JSP で `${名前}` として使えます。
+- 戻り値の文字列が、表示する JSP の名前です。`"redirect:/todo/list"` のように `redirect:` を付けると、リダイレクト（ブラウザに「このURLを開き直して」と頼む 302 のレスポンス）になります。
+
+## 3. Form と入力チェック
+
+### 3.1 Form
+
+**Form** は、画面から送られてきた値を入れるクラスです。ブラウザから `todoTitle=牛乳を買う` が送られてくると、Spring MVC が `TodoForm` の `setTodoTitle("牛乳を買う")` を呼んで値を入れてくれます（**バインド**）。
+
+Form とドメイン層の `Todo` は、別のクラスにします。`Todo` には ID や作成日時など、画面から受け取ってはいけない項目があるからです。
+
+### 3.2 Bean Validation（入力チェック）
+
+Form のフィールドに **アノテーション** を付けて、入力チェックのルールを書きます。
+
+| アノテーション | チェックの内容 |
+|---|---|
+| `@NotNull` | `null` でない（送られてきている） |
+| `@NotEmpty` | `null` でも空文字でもない |
+| `@Size(min = 1, max = 30)` | 文字数が1〜30 |
+
+Controller の引数で、Form の前に **`@Validated`** を付けると、Spring MVC がチェックを実行し、結果を直後の引数 **`BindingResult`** に入れます。
 
 ```java
-@GetMapping("/{id}")
-public String show(@PathVariable Long id, Model model) {
-    Todo todo = todoService.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Todo not found"));
-    model.addAttribute("todo", todo);
-    return "todo/show";
-}
-```
-
-**3. 新規作成（フォーム表示）**
-
-```java
-@GetMapping("/create")
-public String createForm(@ModelAttribute TodoForm todoForm) {
-    return "todo/createForm";
-}
-```
-
-**4. 新規作成（フォーム送信）**
-
-```java
-@PostMapping("/create")
-public String create(@Validated TodoForm todoForm,
-                    BindingResult bindingResult,
-                    Model model) {
-    if (bindingResult.hasErrors()) {
-        return "todo/createForm";
+@PostMapping("create")
+public String create(@Validated TodoForm todoForm, BindingResult bindingResult, Model model) {
+    if (bindingResult.hasErrors()) {      // チェックに引っかかったら
+        return list(model);               // 一覧画面をもう一度表示する（エラーメッセージ付き）
     }
-    
-    Todo todo = beanMapper.map(todoForm, Todo.class);
+    ...
+}
+```
+
+> `BindingResult` は、必ず Form の **すぐ後ろ** の引数に書きます。間に別の引数があると、チェックの結果を受け取れず、エラーの画面になります。
+
+### 3.3 グループで、チェックするルールを切り替える
+
+Todoチュートリアルでは、作成・完了・削除の3つの処理で、同じ `TodoForm` を使います。でも、チェックしたい項目はそれぞれ違います。
+
+| 処理 | 送られてくる値 | チェックしたいこと |
+|---|---|---|
+| 作成 | `todoTitle` | タイトルが1〜30文字 |
+| 完了・削除 | `todoId` | ID が空でない |
+
+そこで、入力チェックの **グループ** を使います。グループは、中身のない **インタフェース** を「名札」として使う仕組みです。
+
+```java
+public class TodoForm implements Serializable {
+
+    public static interface TodoCreate { }      // 作成のときのグループ
+    public static interface TodoFinish { }      // 完了のときのグループ
+
+    @NotEmpty(groups = { TodoFinish.class })    // 完了のときだけチェック
+    private String todoId;
+
+    @Size(min = 1, max = 30, groups = { TodoCreate.class })   // 作成のときだけチェック
+    private String todoTitle;
+}
+```
+
+Controller では、`@Validated` にどのグループでチェックするかを書きます。
+
+```java
+public String create(@Validated({ Default.class, TodoCreate.class }) TodoForm todoForm, ...)
+```
+
+`Default.class`（`jakarta.validation.groups.Default`）は、「グループを指定していないルール」のことです。一緒に書いておくと、あとでグループなしのルールを足したときにも、チェックされるようになります。
+
+## 4. 業務エラーと、見つからないときの扱い
+
+Service が投げた例外は、Controller で次のように扱います。
+
+| 例外 | 扱い |
+|---|---|
+| `BusinessException`（B01・B02） | Controller で `catch` し、例外に入っている `ResultMessages` を Model に入れて、一覧画面をもう一度表示する |
+| `ResourceNotFoundException`（ID の ToDo がない） | Controller では `catch` しない。ブランクプロジェクトの設定（`SpringMvcConfig` の `SystemExceptionResolver`）が、「見つかりません」のエラー画面（404）を表示する |
+
+```java
+try {
     todoService.create(todo);
-    
-    return "redirect:/todos";
+} catch (BusinessException e) {
+    model.addAttribute(e.getResultMessages());   // 名前を省略すると "resultMessages" という名前で入る
+    return list(model);
 }
 ```
 
-**5. 編集（フォーム表示）**
+## 5. PRG パターン
+
+データを変える POST の処理が成功したら、画面を直接表示せずに、**リダイレクト** で一覧画面（GET）に移ります。これを **PRG パターン**（Post → Redirect → Get）といいます。
+
+```
+① POST /todo/create         → ② 302（/todo/list へ移ってください）
+③ GET  /todo/list           → ④ 200（一覧画面）
+```
+
+POST の結果の画面を直接表示すると、ブラウザの再読み込み（F5）で **同じ POST がもう一度送られ**、同じ ToDo が二重に作成されてしまいます。リダイレクトしておけば、再読み込みしても送られるのは GET（一覧を見るだけ）なので安全です。
+
+リダイレクトすると Model の値は消えてしまうので、「作成しました」のような成功メッセージは **フラッシュ属性** で渡します。フラッシュ属性は、リダイレクトの次のリクエストまでだけ、セッションに一時的に保存される値です。
 
 ```java
-@GetMapping("/{id}/edit")
-public String editForm(@PathVariable Long id, Model model) {
-    Todo todo = todoService.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Todo not found"));
-    
-    TodoForm todoForm = beanMapper.map(todo, TodoForm.class);
-    model.addAttribute("todoForm", todoForm);
-    model.addAttribute("todoId", id);
-    
-    return "todo/editForm";
+public String create(..., RedirectAttributes attributes) {
+    ...
+    attributes.addFlashAttribute(ResultMessages.success().add(
+            ResultMessage.fromText("Created successfully!")));
+    return "redirect:/todo/list";
 }
 ```
 
-**6. 編集（フォーム送信）**
+> 入力エラー・業務エラーのときは、リダイレクトせずに一覧画面をそのまま表示します。入力した値とエラーメッセージを、画面に残すためです。
+
+## 6. MapStruct で Form を Todo に詰め替える
+
+`TodoForm` の値を `Todo` に入れる処理は、`todo.setTodoTitle(form.getTodoTitle());` のように手で書くこともできますが、項目が増えると大変です。**MapStruct** を使うと、インタフェースを書くだけで、同じ名前のフィールドどうしの詰め替えのクラスを、**コンパイルのときに自動で作って** くれます。
 
 ```java
-@PostMapping("/{id}/edit")
-public String edit(@PathVariable Long id,
-                  @Validated TodoForm todoForm,
-                  BindingResult bindingResult,
-                  Model model) {
-    if (bindingResult.hasErrors()) {
-        model.addAttribute("todoId", id);
-        return "todo/editForm";
-    }
-    
-    Todo todo = todoService.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Todo not found"));
-    
-    beanMapper.map(todoForm, todo);
-    todoService.update(todo);
-    
-    return "redirect:/todos";
+@Mapper                                          // MapStruct の Mapper
+public interface TodoMapper {
+
+    @Mapping(target = "createdAt", ignore = true)   // TodoForm にない項目は「詰め替えない」と明示する
+    @Mapping(target = "finished", ignore = true)
+    Todo map(TodoForm form);
 }
 ```
 
-**7. 削除**
+ブランクプロジェクトの `pom.xml` には、MapStruct が自動で作るクラスを DI コンテナの Bean にする設定（`-Amapstruct.defaultComponentModel=spring`）が入っているので、Controller のコンストラクタで `TodoMapper` を受け取れます。
 
-```java
-@PostMapping("/{id}/delete")
-public String delete(@PathVariable Long id) {
-    todoService.delete(id);
-    return "redirect:/todos";
-}
-```
+> 自動で作られたクラスは `target/generated-sources/annotations` の下にあります（`TodoMapperImpl.java`）。中を見ると、`setTodoTitle(form.getTodoTitle())` のようなコードが書かれています。
 
-#### PRG（Post-Redirect-Get）パターン
+## 7. JSP
 
-PRGパターンは、フォーム送信後にリダイレクトを行うことで、ブラウザの更新ボタンによる二重送信を防ぐパターンです。
+### 7.1 タグライブラリ
 
-```java
-@PostMapping("/create")
-public String create(@Validated TodoForm todoForm,
-                    BindingResult bindingResult,
-                    Model model,
-                    RedirectAttributes redirectAttributes) {
-    if (bindingResult.hasErrors()) {
-        return "todo/createForm";
-    }
-    
-    Todo todo = beanMapper.map(todoForm, Todo.class);
-    todoService.create(todo);
-    
-    redirectAttributes.addFlashAttribute("successMessage", "Todo created successfully");
-    
-    return "redirect:/todos";
-}
-```
+ブランクプロジェクトの JSP は、先頭で共通の設定（`WEB-INF/views/common/include.jsp`）を読み込むようになっていて、次のタグが使えます。
 
-#### フラッシュスコープの活用
+| 書き方 | 意味 |
+|---|---|
+| `<c:forEach items="${todos}" var="todo">` | 一覧を1件ずつ繰り返す（JSTL） |
+| `<c:choose>`・`<c:when test="…">`・`<c:otherwise>` | 条件で表示を切り替える（if 〜 else） |
+| `<form:form action="…" method="post" modelAttribute="todoForm">` | フォーム。`modelAttribute` の Form の値を入力欄に表示する |
+| `<form:input path="todoTitle" />` | 入力欄。`path` は Form のフィールド名 |
+| `<form:errors path="todoTitle" />` | そのフィールドの入力エラーのメッセージ |
+| `<form:hidden path="todoId" value="…" />` | 画面に表示しない値（隠し項目）を送る |
+| `<t:messagesPanel />` | `ResultMessages`（成功・業務エラーのメッセージ）を表示する（TERASOLUNA） |
+| `${f:h(todo.todoTitle)}` | 値を **HTML エスケープ** して表示する（TERASOLUNA） |
 
-フラッシュスコープは、リダイレクト後も値を保持するためのスコープです。
+### 7.2 XSS 対策：画面に出す値は必ず `f:h()` でエスケープする
 
-```java
-@PostMapping("/create")
-public String create(@Validated TodoForm todoForm,
-                    BindingResult bindingResult,
-                    Model model,
-                    RedirectAttributes redirectAttributes) {
-    if (bindingResult.hasErrors()) {
-        return "todo/createForm";
-    }
-    
-    Todo todo = beanMapper.map(todoForm, Todo.class);
-    todoService.create(todo);
-    
-    redirectAttributes.addFlashAttribute("successMessage", "Todo created successfully");
-    redirectAttributes.addFlashAttribute("todoId", todo.getId());
-    
-    return "redirect:/todos";
-}
+利用者が入力した値を、そのまま HTML に埋め込むのは危険です。例えば、タイトルに `<script>alert('x')</script>` と入力されたとき、そのまま表示すると、ブラウザがそれを **プログラムとして実行** してしまいます。これを悪用する攻撃を **XSS**（クロスサイトスクリプティング）といいます。
 
-@GetMapping
-public String list(Model model) {
-    List<Todo> todos = todoService.findAll();
-    model.addAttribute("todos", todos);
-    
-    // フラッシュスコープの値は自動的にモデルに追加される
-    // successMessage, todoIdがモデルに含まれる
-    
-    return "todo/list";
-}
-```
+`f:h()` は、`<` を `&lt;` のように変換（**エスケープ**）して、ただの文字として表示させます。**画面に出す値は、必ず `f:h()` で囲みます。**
 
-#### 例外ハンドリング
+### 7.3 CSRF 対策のトークン
 
-コントローラ内での例外ハンドリングは、@ExceptionHandlerアノテーションを使用します。
+ブランクプロジェクトの Spring Security は、最初から **CSRF 対策** が有効です。CSRF（クロスサイトリクエストフォージェリ）は、悪意のあるサイトに仕込んだフォームから、利用者のブラウザを使ってこのアプリに勝手に POST を送らせる攻撃です。
 
-```java
-@ExceptionHandler(ResourceNotFoundException.class)
-public String handleResourceNotFoundException(ResourceNotFoundException e, Model model) {
-    model.addAttribute("errorMessage", e.getMessage());
-    return "error/resourceNotFound";
-}
-```
+対策として、Spring Security はフォームに **CSRF トークン**（推測できない文字列）を埋め込み、POST のときにトークンが正しいかを確かめます。トークンがない・違う POST は `403 Forbidden` で拒否されます。
 
-グローバルな例外ハンドリングは、@ControllerAdviceアノテーションを使用します。
+`<form:form>` を使えば、トークンの隠し項目（`_csrf`）が **自動で** 入ります。POST のフォームは、必ず `<form:form>` で書きます（普通の `<form>` タグで書くとトークンが入らず、403 になります）。
 
-```java
-@ControllerAdvice
-public class GlobalExceptionHandler {
-    
-    @ExceptionHandler(ResourceNotFoundException.class)
-    public String handleResourceNotFoundException(ResourceNotFoundException e, Model model) {
-        model.addAttribute("errorMessage", e.getMessage());
-        return "error/resourceNotFound";
-    }
-    
-    @ExceptionHandler(Exception.class)
-    public String handleException(Exception e, Model model) {
-        model.addAttribute("errorMessage", "An error occurred");
-        return "error/systemError";
-    }
-}
-```
+---
 
-#### バリデーション
+## 実践課題（演習）
 
-バリデーションは、@Validatedアノテーションと、BindingResultを使用します。
+ファイルはすべて、`src/main/java` の下のパッケージ `com.example.todo.app.todo`（JSP は `src/main/webapp/WEB-INF/views/todo`）に作ります。
 
-```java
-@PostMapping("/create")
-public String create(@Validated TodoForm todoForm,
-                    BindingResult bindingResult,
-                    Model model) {
-    if (bindingResult.hasErrors()) {
-        return "todo/createForm";
-    }
-    
-    // バリデーションエラーがない場合の処理
-    
-    return "redirect:/todos";
-}
-```
+### 演習1: Form を作る（難易度：基本）
 
-カスタムバリデーションは、@InitBinderアノテーションを使用します。
-
-```java
-@InitBinder("todoForm")
-public void initBinder(WebDataBinder binder) {
-    binder.addValidators(todoValidator);
-}
-```
-
-#### ページネーション
-
-ページネーションは、Pageableインターフェースを使用します。
-
-```java
-@GetMapping
-public String list(@PageableDefault(size = 10, sort = "id") Pageable pageable, Model model) {
-    Page<Todo> todoPage = todoService.findAll(pageable);
-    model.addAttribute("todoPage", todoPage);
-    return "todo/list";
-}
-```
-
-### 4. ToDoアプリケーションのController層の実装
-
-#### TodoController
-
-ToDoアプリケーションのController層の実装例を示します。
+#### 雛形コード：`TodoForm.java`
 
 ```java
 package com.example.todo.app.todo;
 
-import java.util.List;
+import java.io.Serializable;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+/**
+ * ToDo一覧画面の入力値（Todoチュートリアルと同じ）。
+ * 作成・完了・削除で同じ Form を使い、入力チェックはグループで切り替える。
+ */
+public class TodoForm implements Serializable {
+
+    /** 作成のときだけチェックするグループ。 */
+    public static interface TodoCreate {
+    }
+
+    // TODO: 完了のときだけチェックするグループ TodoFinish と、削除のときだけチェックするグループ TodoDelete を作る
+
+    private static final long serialVersionUID = 1L;
+
+    // TODO: 完了・削除のときに「空でない」ことをチェックする
+    private String todoId;
+
+    // TODO: 作成のときに「null でない」ことと「1〜30文字」であることをチェックする
+    private String todoTitle;
+
+    // TODO: 2つのフィールドのゲッターとセッターを作る
+}
+```
+
+### 演習2: Mapper を作る（難易度：基本）
+
+#### 雛形コード：`TodoMapper.java`
+
+```java
+package com.example.todo.app.todo;
+
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+
+import com.example.todo.domain.model.Todo;
+
+/**
+ * TodoForm から Todo への詰め替え（MapStruct が実装クラスを自動で作る）。
+ */
+// TODO: MapStruct の Mapper であることを表すアノテーションを付ける
+public interface TodoMapper {
+
+    // TODO: TodoForm を受け取って Todo を返す map メソッドを宣言する。
+    //       TodoForm にない createdAt と finished は、詰め替えない（ignore）と指定する
+}
+```
+
+#### 実装ヒント
+
+1. `Todo` にあって `TodoForm` にない項目を指定し忘れると、コンパイルのときに `Unmapped target properties: "createdAt, finished"` という **警告** が出ます。エラーではありませんが、「わざと詰め替えていない」ことをはっきりさせるため、`ignore = true` を書きます。
+2. `TodoMapper` を作ったら、プロジェクトを右クリック →「Maven」→「プロジェクトの更新」を実行すると、Eclipse が自動で作られたクラスを認識します。
+
+### 演習3: Controller を作る（難易度：応用）
+
+#### 雛形コード：`TodoController.java`
+
+一覧（`list`）と作成（`create`）は完成しています。これを見本に、完了（`finish`）と削除（`delete`）を作ってください。
+
+```java
+package com.example.todo.app.todo;
+
+import java.util.Collection;
+
+import jakarta.validation.groups.Default;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.message.ResultMessage;
+import org.terasoluna.gfw.common.message.ResultMessages;
 
+import com.example.todo.app.todo.TodoForm.TodoCreate;
+import com.example.todo.app.todo.TodoForm.TodoDelete;
+import com.example.todo.app.todo.TodoForm.TodoFinish;
 import com.example.todo.domain.model.Todo;
 import com.example.todo.domain.service.todo.TodoService;
-import com.example.todo.domain.service.user.UserDetails;
 
 @Controller
-@RequestMapping("/todos")
+@RequestMapping("todo")
 public class TodoController {
-    
-    @Autowired
-    private TodoService todoService;
-    
-    @Autowired
-    private TodoValidator todoValidator;
-    
-    @Autowired
-    private BeanMapper beanMapper;
-    
+
+    private final TodoService todoService;
+
+    private final TodoMapper beanMapper;
+
+    public TodoController(TodoService todoService, TodoMapper beanMapper) {
+        this.todoService = todoService;
+        this.beanMapper = beanMapper;
+    }
+
+    /** 画面の入力欄で使う Form を用意する。 */
     @ModelAttribute
     public TodoForm setUpForm() {
         return new TodoForm();
     }
-    
-    @InitBinder("todoForm")
-    public void initBinder(WebDataBinder binder) {
-        binder.addValidators(todoValidator);
-    }
-    
-    @GetMapping
-    public String list(@AuthenticationPrincipal UserDetails userDetails,
-                      @RequestParam(required = false) Boolean completed,
-                      Model model) {
-        List<Todo> todos;
-        if (completed != null) {
-            todos = todoService.findByUserIdAndCompleted(userDetails.getUserId(), completed);
-        } else {
-            todos = todoService.findByUserId(userDetails.getUserId());
-        }
+
+    @GetMapping("list")
+    public String list(Model model) {
+        Collection<Todo> todos = todoService.findAll();
         model.addAttribute("todos", todos);
         return "todo/list";
     }
-    
-    @GetMapping("/{id}")
-    public String show(@AuthenticationPrincipal UserDetails userDetails,
-                      @PathVariable Long id,
-                      Model model) {
-        Todo todo = todoService.findOne(id);
-        if (todo == null || !todo.getUserId().equals(userDetails.getUserId())) {
-            throw new ResourceNotFoundException("Todo not found");
-        }
-        model.addAttribute("todo", todo);
-        return "todo/show";
-    }
-    
-    @GetMapping("/create")
-    public String createForm() {
-        return "todo/createForm";
-    }
-    
-    @PostMapping("/create")
-    public String create(@AuthenticationPrincipal UserDetails userDetails,
-                        @Validated TodoForm todoForm,
-                        BindingResult bindingResult,
-                        Model model,
-                        RedirectAttributes redirectAttributes) {
+
+    @PostMapping("create")
+    public String create(@Validated({ Default.class, TodoCreate.class }) TodoForm todoForm,
+            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
         if (bindingResult.hasErrors()) {
-            return "todo/createForm";
+            return list(model);
         }
-        
-        Todo todo = beanMapper.map(todoForm, Todo.class);
-        todo.setUserId(userDetails.getUserId());
-        todo.setCompleted(false);
-        
-        todoService.create(todo);
-        
-        redirectAttributes.addFlashAttribute("successMessage", "Todo created successfully");
-        
-        return "redirect:/todos";
+
+        Todo todo = beanMapper.map(todoForm);
+        try {
+            todoService.create(todo);
+        } catch (BusinessException e) {
+            model.addAttribute(e.getResultMessages());
+            return list(model);
+        }
+
+        attributes.addFlashAttribute(ResultMessages.success().add(
+                ResultMessage.fromText("Created successfully!")));
+        return "redirect:/todo/list";
     }
-    
-    @GetMapping("/{id}/edit")
-    public String editForm(@AuthenticationPrincipal UserDetails userDetails,
-                          @PathVariable Long id,
-                          Model model) {
-        Todo todo = todoService.findOne(id);
-        if (todo == null || !todo.getUserId().equals(userDetails.getUserId())) {
-            throw new ResourceNotFoundException("Todo not found");
-        }
-        
-        TodoForm todoForm = beanMapper.map(todo, TodoForm.class);
-        model.addAttribute("todoForm", todoForm);
-        model.addAttribute("todoId", id);
-        
-        return "todo/editForm";
-    }
-    
-    @PostMapping("/{id}/edit")
-    public String edit(@AuthenticationPrincipal UserDetails userDetails,
-                      @PathVariable Long id,
-                      @Validated TodoForm todoForm,
-                      BindingResult bindingResult,
-                      Model model,
-                      RedirectAttributes redirectAttributes) {
-        if (bindingResult.hasErrors()) {
-            model.addAttribute("todoId", id);
-            return "todo/editForm";
-        }
-        
-        Todo todo = todoService.findOne(id);
-        if (todo == null || !todo.getUserId().equals(userDetails.getUserId())) {
-            throw new ResourceNotFoundException("Todo not found");
-        }
-        
-        beanMapper.map(todoForm, todo);
-        
-        todoService.update(todo);
-        
-        redirectAttributes.addFlashAttribute("successMessage", "Todo updated successfully");
-        
-        return "redirect:/todos";
-    }
-    
-    @PostMapping("/{id}/delete")
-    public String delete(@AuthenticationPrincipal UserDetails userDetails,
-                        @PathVariable Long id,
-                        RedirectAttributes redirectAttributes) {
-        Todo todo = todoService.findOne(id);
-        if (todo == null || !todo.getUserId().equals(userDetails.getUserId())) {
-            throw new ResourceNotFoundException("Todo not found");
-        }
-        
-        todoService.delete(id);
-        
-        redirectAttributes.addFlashAttribute("successMessage", "Todo deleted successfully");
-        
-        return "redirect:/todos";
-    }
-    
-    @ExceptionHandler(ResourceNotFoundException.class)
-    public String handleResourceNotFoundException(ResourceNotFoundException e, Model model) {
-        model.addAttribute("errorMessage", e.getMessage());
-        return "error/resourceNotFound";
+
+    // TODO: POST /todo/finish を受け付ける finish メソッドを作る
+    //       - TodoFinish グループで入力チェックし、エラーなら一覧を表示する
+    //       - todoService.finish(form.getTodoId()) を呼ぶ。BusinessException なら一覧にメッセージを出す
+    //       - 成功したら "Finished successfully!" をフラッシュ属性に入れて、/todo/list へリダイレクトする
+
+    // TODO: POST /todo/delete を受け付ける delete メソッドを作る（TodoDelete グループ、"Deleted successfully!"）
+}
+```
+
+#### 実装ヒント
+
+1. `@ModelAttribute` を付けた `setUpForm` は、このクラスのどのメソッドが呼ばれる前にも実行され、戻り値が `todoForm` という名前で Model に入ります。JSP の `<form:form modelAttribute="todoForm">` は、これを使います。
+2. `finish` と `delete` の引数の Form は、変数名を `form` にしても構いません。Model に入る名前はクラス名から決まる（`todoForm`）ので、変数名には影響されません。
+
+### 演習4: 一覧画面の JSP を作る（難易度：応用）
+
+#### 課題
+
+`src/main/webapp/WEB-INF/views` の下に `todo` フォルダを作り、`list.jsp` を作ってください。
+
+#### 雛形コード：`list.jsp`
+
+```jsp
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Todo List</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
+<style type="text/css">
+.strike {
+    text-decoration: line-through;
+}
+.inline {
+    display: inline-block;
+}
+</style>
+</head>
+<body>
+    <h1>Todo List</h1>
+    <div id="todoForm">
+        <%-- TODO: 処理結果のメッセージ（成功・業務エラー）を表示する --%>
+
+        <%-- 作成フォーム --%>
+        <form:form action="${pageContext.request.contextPath}/todo/create" method="post" modelAttribute="todoForm">
+            <%-- TODO: todoTitle の入力欄と、todoTitle の入力エラーのメッセージ（cssClass="text-error"）を置く --%>
+            <form:button>Create Todo</form:button>
+        </form:form>
+    </div>
+    <hr />
+    <div id="todoList">
+        <ul>
+            <%-- TODO: Model の todos を1件ずつ繰り返し、<li> の中に次を表示する
+                 - 完了済みなら、タイトルを <span class="strike"> で囲んで表示する（取り消し線）
+                 - 未完了なら、タイトルと「Finish」ボタン（/todo/finish に todoId を送るフォーム。cssClass="inline"）を表示する
+                 - どちらの場合も、「Delete」ボタン（/todo/delete に todoId を送るフォーム。cssClass="inline"）を表示する
+                   削除のフォームには onsubmit="return confirm('Delete this Todo?');" を付けて、確認ダイアログを出す
+                 - タイトルや ID を画面に出すときは、必ず f:h() でエスケープする --%>
+        </ul>
+    </div>
+    <p><a href="${pageContext.request.contextPath}/">Home</a></p>
+</body>
+</html>
+```
+
+#### 実装ヒント
+
+1. JSP の先頭に `include.jsp` を読み込む指示を書く必要はありません。ブランクプロジェクトの `web.xml` で、すべての JSP の先頭に自動で読み込むよう設定されています。
+2. `<c:when test="${todo.finished}">` のように書くと、`todo.isFinished()` の結果で切り替わります。
+3. 完了・削除のフォームでも `modelAttribute="todoForm"` を指定し、`<form:hidden path="todoId" value="${f:h(todo.todoId)}" />` で ID を送ります。
+
+### 演習5: Controller をテストする（難易度：応用）
+
+#### 課題
+
+Controller のテストは、Spring MVC と Spring Security の設定を読み込んで、**MockMvc**（ブラウザの代わりにリクエストを送る道具）で動かします。
+
+1. `pom.xml` の、テスト用の `<dependency>`（`spring-test` などがあるところ）に、次の2つを足します。
+
+```xml
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.hamcrest</groupId>
+            <artifactId>hamcrest</artifactId>
+            <scope>test</scope>
+        </dependency>
+```
+
+   （バージョンは、ブランクプロジェクトが読み込んでいる TERASOLUNA の設定で決まるので、書きません）
+
+2. `src/test/java` の下に、次の2つのクラスを作ります。`WebTestSupport` は完成版なので、そのまま使ってください。`TodoControllerTest` の `// TODO:` の2つのテストを完成させます（雛形のままだと `fail` でわざと失敗します）。
+
+#### 雛形コード：`com.example.todo.app.WebTestSupport`（完成版）
+
+```java
+package com.example.todo.app;
+
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+
+import com.example.todo.config.app.ApplicationContextConfig;
+import com.example.todo.config.web.SpringMvcConfig;
+import com.example.todo.config.web.SpringSecurityConfig;
+
+/**
+ * Controller のテストの共通部分。
+ * アプリと同じ設定（Spring MVC・Spring Security・DB）で動かし、MockMvc で画面からの操作をまねる。
+ * テストごとにトランザクションをロールバックするので、データベースの中身は変わらない。
+ */
+@SpringJUnitWebConfig(classes = {ApplicationContextConfig.class, SpringSecurityConfig.class,
+        SpringMvcConfig.class})
+@Transactional
+public abstract class WebTestSupport {
+
+    @Autowired
+    protected WebApplicationContext context;
+
+    protected MockMvc mockMvc;
+
+    @BeforeEach
+    void setUpMockMvc() {
+        mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
 }
 ```
 
-## 実践課題（演習）
+#### 雛形コード：`com.example.todo.app.todo.TodoControllerTest`
 
-### 課題1: TodoControllerの実装
+```java
+package com.example.todo.app.todo;
 
-以下の要件に基づいて、TodoControllerを実装してください。
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-**要件:**
-1. ToDoの一覧表示
-2. ToDoの詳細表示
-3. ToDoの新規作成
-4. ToDoの編集
-5. ToDoの削除
-6. 完了状態によるフィルタリング
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 
-### 課題2: UserControllerの実装
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MvcResult;
 
-以下の要件に基づいて、UserControllerを実装してください。
+import com.example.todo.app.WebTestSupport;
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.todo.TodoRepository;
 
-**要件:**
-1. ユーザー登録
-2. ユーザー名の重複チェック
-3. パスワードの一致チェック
-4. 登録成功時のメッセージ表示
+/**
+ * TodoController のテスト（Day15 の時点。まだログインはない）。
+ * MockMvc で、ブラウザからのリクエストをまねて Controller を動かす。
+ */
+class TodoControllerTest extends WebTestSupport {
 
-### 課題3: 例外ハンドリングの実装
+    @Autowired
+    TodoRepository todoRepository;
 
-以下の要件に基づいて、例外ハンドリングを実装してください。
+    @Autowired
+    JdbcTemplate jdbcTemplate;
 
-**要件:**
-1. リソースが見つからない場合の例外ハンドリング
-2. システムエラーの例外ハンドリング
-3. バリデーションエラーの例外ハンドリング
+    @BeforeEach
+    void setUp() {
+        jdbcTemplate.update("DELETE FROM todo");
+    }
 
-### 課題4: コントローラのテスト実装
+    @Test
+    void 作成すると一覧に表示される() throws Exception {
+        // with(csrf())：正しい CSRF トークンを付けて送る
+        mockMvc.perform(post("/todo/create").with(csrf()).param("todoTitle", "牛乳を買う"))
+                .andExpect(redirectedUrl("/todo/list"))                     // PRG：一覧へリダイレクト
+                .andExpect(flash().attributeExists("resultMessages"));      // 成功メッセージ
 
-以下の要件に基づいて、コントローラのテストを実装してください。
+        List<Todo> todos = todosOnList();
+        assertEquals(1, todos.size());
+        assertEquals("牛乳を買う", todos.get(0).getTodoTitle());
+    }
 
-**要件:**
-1. 一覧表示のテスト
-2. 詳細表示のテスト
-3. 新規作成のテスト
-4. 編集のテスト
-5. 削除のテスト
-6. 例外ハンドリングのテスト
+    @Test
+    void タイトルが31文字だと作成できない() throws Exception {
+        mockMvc.perform(post("/todo/create").with(csrf()).param("todoTitle", "a".repeat(31)))
+                .andExpect(view().name("todo/list"))                        // リダイレクトせず一覧を表示
+                .andExpect(model().attributeHasFieldErrorCode("todoForm", "todoTitle", "Size"));
+    }
 
-## 実務での活用シーン
+    @Test
+    void 未完了が5件あると作成できない_B01() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/todo/create").with(csrf()).param("todoTitle", "ToDo" + i));
+        }
+        mockMvc.perform(post("/todo/create").with(csrf()).param("todoTitle", "6件目"))
+                .andExpect(view().name("todo/list"))
+                .andExpect(model().attributeExists("resultMessages"));      // 業務エラーのメッセージ
+        assertEquals(5, todosOnList().size());
+    }
 
-### 1. Webアプリケーション開発
+    @Test
+    void 完了にできる_完了済みは完了にできない_B02() throws Exception {
+        mockMvc.perform(post("/todo/create").with(csrf()).param("todoTitle", "ToDo"));
+        String todoId = todosOnList().get(0).getTodoId();
 
-Controller層の実装は、Webアプリケーション開発の中核となります。以下のような場面で活用されます：
+        mockMvc.perform(post("/todo/finish").with(csrf()).param("todoId", todoId))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertTrue(todoRepository.findById(todoId).orElseThrow().isFinished());
 
-- **企業の業務システム開発**
-  - 社内システムの開発
-  - 顧客管理システムの開発
-  - 在庫管理システムの開発
+        mockMvc.perform(post("/todo/finish").with(csrf()).param("todoId", todoId))
+                .andExpect(view().name("todo/list"))
+                .andExpect(model().attributeExists("resultMessages"));
+    }
 
-- **ECサイトの開発**
-  - 商品一覧・詳細表示
-  - 注文処理
-  - ユーザー管理
+    @Test
+    void 削除できる() throws Exception {
+        // TODO: ToDo を1件作成し、一覧から ID を取り出す（上のテストと同じ書き方）
+        // TODO: /todo/delete に todoId を送ると /todo/list へリダイレクトし、
+        //       Repository の findById で見つからなくなることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
 
-- **情報ポータルサイトの開発**
-  - 記事の一覧・詳細表示
-  - 検索機能
-  - ユーザーコメント機能
+    @Test
+    void 存在しないToDoを削除しようとすると404() throws Exception {
+        mockMvc.perform(post("/todo/delete").with(csrf()).param("todoId", "no-such-id"))
+                .andExpect(status().isNotFound());
+    }
 
-### 2. RESTful APIの開発
+    @Test
+    void CSRFトークンがないPOSTは受け付けない() throws Exception {
+        // TODO: with(csrf()) を付けずに /todo/create へ POST すると、ステータスコードが 403 になることを確かめる
+        //       （status().isForbidden() を使う）
+        fail("未実装：テストを書いたら、この行を消す");
+    }
 
-Controller層の実装は、RESTful APIの開発にも活用されます：
+    /** 一覧画面を表示して、Model に入っている todos を取り出す。 */
+    @SuppressWarnings("unchecked")
+    private List<Todo> todosOnList() throws Exception {
+        MvcResult result = mockMvc.perform(get("/todo/list"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return new ArrayList<>((Collection<Todo>) result.getModelAndView().getModel().get("todos"));
+    }
+}
+```
 
-- **モバイルアプリのバックエンド**
-  - データの取得・更新API
-  - 認証・認可API
-  - プッシュ通知API
+#### 動かし方
 
-- **マイクロサービスアーキテクチャ**
-  - サービス間通信のAPI
-  - ゲートウェイAPI
-  - 外部連携API
+`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 19, Failures: 0, Errors: 0`（Repository 6・Service 6・Controller 7）になれば成功です。
 
-- **SPA（Single Page Application）のバックエンド**
-  - データの取得・更新API
-  - 認証・認可API
-  - ファイルアップロードAPI
+### 演習6: ブラウザで動かす（難易度：基本）
 
-### 3. バッチ処理のWeb管理画面
+#### 課題
 
-バッチ処理のWeb管理画面の開発にも活用されます：
+Day12 と同じ方法で Tomcat を起動し（すでに起動しているときは再起動し）、`http://localhost:8080/todo/todo/list` を開いて、次を確かめてください。
 
-- **バッチジョブの管理**
-  - ジョブの一覧・詳細表示
-  - ジョブの実行・停止
-  - ジョブのスケジュール設定
+1. ToDo を作成・完了・削除できる。削除のときに確認ダイアログが出る。
+2. 空のタイトル、31文字のタイトルで作成すると、入力欄の横にエラーメッセージが出る。
+3. 未完了の ToDo が5件ある状態で作成すると、`[E001] …` のメッセージが出る。
+4. 開発者ツールの「ネットワーク」で「ログを保持」（Preserve log）にチェックを入れてから ToDo を作成し、`POST /todo/create`（302）→ `GET /todo/list`（200）の順にリクエストが送られていることを確かめる。
+5. 作成した直後に F5 で再読み込みしても、ToDo が二重に作成されないことを確かめる。
+6. タイトルに `<b>太字</b>` と入力して作成すると、一覧にどう表示されるか確かめる。ページのソース（右クリック →「ページのソースを表示」）で、その部分がどう書かれているかも見る。
 
-- **バッチ処理の監視**
-  - 実行状況の表示
-  - エラー通知
-  - パフォーマンス監視
+---
 
-- **バッチ処理のパラメータ設定**
-  - パラメータの一覧・詳細表示
-  - パラメータの編集
-  - パラメータのインポート・エクスポート
+## 解説と補足
 
-### 4. 管理画面の開発
+### 今日作ったファイル
 
-管理画面の開発にも活用されます：
+```
+src/main/java/com/example/todo/app/todo/TodoForm.java
+src/main/java/com/example/todo/app/todo/TodoMapper.java
+src/main/java/com/example/todo/app/todo/TodoController.java
+src/main/webapp/WEB-INF/views/todo/list.jsp
+src/test/java/com/example/todo/app/WebTestSupport.java
+src/test/java/com/example/todo/app/todo/TodoControllerTest.java
+pom.xml（テスト用のライブラリを2つ追加）
+```
 
-- **コンテンツ管理システム（CMS）**
-  - コンテンツの一覧・詳細表示
-  - コンテンツの作成・編集・削除
-  - コンテンツの公開・非公開
+### 1周目の Todoアプリの全体像
 
-- **ユーザー管理**
-  - ユーザーの一覧・詳細表示
-  - ユーザーの作成・編集・削除
-  - ユーザーの権限設定
+```
+ブラウザ ─ POST /todo/create ─→ TodoController.create
+                                   │ ① TodoForm にバインド、入力チェック（@Validated）
+                                   │ ② TodoMapper で Todo に詰め替え
+                                   ▼
+                                 TodoServiceImpl.create       ← @Transactional（AOP）
+                                   │ ③ B01 のチェック、ID・作成日時の設定
+                                   ▼
+                                 TodoRepository.create         ← MyBatis が作った実装
+                                   │ ④ TodoRepository.xml の INSERT を実行
+                                   ▼
+                                 PostgreSQL
+ブラウザ ←─ 302（/todo/list へ）─ ⑤ 成功メッセージをフラッシュ属性に入れてリダイレクト
+```
 
-- **システム設定**
-  - 設定の一覧・詳細表示
-  - 設定の編集
-  - 設定のインポート・エクスポート
+これで、Todoアプリ チュートリアルの範囲が完成しました。明日（Day16）は、ログインを作り、ログインした人だけがこの画面を使えるようにします。
 
 ## 解答例
 
