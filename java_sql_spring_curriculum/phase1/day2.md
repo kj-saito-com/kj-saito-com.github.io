@@ -18,16 +18,18 @@ title: "Day 2: コレクションフレームワークの効果的な活用"
 - ArrayListの基本的な使い方
 
 ### 環境準備
-- Eclipse 2023-12 (4.30.0)
-- Java 21
+- Eclipse（Pleiades All in One。入れ方は[環境構築](../phase0/setup.md)を参照）
+- Java 21（Pleiades に入っている JDK 21）
 
 ### プロジェクト作成手順
 
 1. Eclipseを起動します。
-2. 「File」→「New」→「Java Project」を選択します。
+2. メニューの「ファイル」→「新規」→「Java プロジェクト」を選択します。
 3. プロジェクト名を「JavaCollections_Day2」と入力します。
-4. 「JRE」の設定で「Use an execution environment JRE:」から「JavaSE-21」を選択します。
-5. 「Finish」をクリックしてプロジェクトを作成します。
+4. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
+5. 「完了」をクリックしてプロジェクトを作成します。
+
+> 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
 
 ## 基本概念の解説
 
@@ -233,25 +235,25 @@ public class Person {
 ### クラスの作成
 
 1. プロジェクト「JavaCollections_Day2」を右クリックします。
-2. 「New」→「Class」を選択します。
-3. 「Name」に作成するクラス名（例：`CollectionDemo`）を入力します。
+2. 「新規」→「クラス」を選択します。
+3. 「名前」に作成するクラス名（例：`CollectionDemo`）を入力します。
 4. 「public static void main(String[] args)」にチェックを入れます。
-5. 「Finish」をクリックしてクラスを作成します。
+5. 「完了」をクリックしてクラスを作成します。
 
 ### hashCode()とequals()の自動生成
 
 1. クラスのエディタ内で右クリックします。
-2. 「Source」→「Generate hashCode() and equals()...」を選択します。
+2. 「ソース」→「hashCode() および equals() の生成...」を選択します。
 3. ハッシュコードと等価性の判定に使用するフィールドを選択します。
-4. 「Generate」をクリックして生成します。
+4. 「生成」をクリックして生成します。
 
 ### コレクションの操作とデバッグ
 
 1. コレクションを操作するコードを記述します。
 2. ブレークポイントを設定します（行番号の左側をダブルクリック）。
-3. 右クリックして「Debug As」→「Java Application」を選択します。
+3. 右クリックして「デバッグ」→「Java アプリケーション」を選択します。
 4. デバッグパースペクティブで変数の値を確認します。
-5. 「Step Over」（F6）などのボタンで実行を制御します。
+5. 「ステップオーバー」（F6）などのボタンで実行を制御します。
 
 ## コア演習（必須）
 

@@ -18,16 +18,18 @@ title: "Day 1: 入出力処理の基本と応用"
 - 例外処理の基本（try-catch文）
 
 ### 環境準備
-- Eclipse 2023-12 (4.30.0)
-- Java 21
+- Eclipse（Pleiades All in One。入れ方は[環境構築](../phase0/setup.md)を参照）
+- Java 21（Pleiades に入っている JDK 21）
 
 ### プロジェクト作成手順
 
 1. Eclipseを起動します。
-2. 「File」→「New」→「Java Project」を選択します。
+2. メニューの「ファイル」→「新規」→「Java プロジェクト」を選択します。
 3. プロジェクト名を「JavaIO_Day1」と入力します。
-4. 「JRE」の設定で「Use an execution environment JRE:」から「JavaSE-21」を選択します。
-5. 「Finish」をクリックしてプロジェクトを作成します。
+4. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
+5. 「完了」をクリックしてプロジェクトを作成します。
+
+> 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
 
 ## 基本概念の解説
 
@@ -57,7 +59,7 @@ Javaの入出力ストリームは大きく分けて以下の4種類がありま
 ファイルからテキストを読み込む最も基本的な方法は、`FileReader`と`BufferedReader`を組み合わせる方法です。
 
 ```java
-try (BufferedReader reader = new BufferedReader(new FileReader("input.txt"))) {
+try (BufferedReader reader = new BufferedReader(new FileReader("input.txt", StandardCharsets.UTF_8))) {
     String line;
     while ((line = reader.readLine()) != null) {
         System.out.println(line);
@@ -75,7 +77,7 @@ Java 7から導入された構文で、リソース（ここではBufferedReader
 ファイルにテキストを書き込む基本的な方法は、`FileWriter`と`BufferedWriter`を組み合わせる方法です。
 
 ```java
-try (BufferedWriter writer = new BufferedWriter(new FileWriter("output.txt"))) {
+try (BufferedWriter writer = new BufferedWriter(new FileWriter("output.txt", StandardCharsets.UTF_8))) {
     writer.write("Hello, Java I/O!");
     writer.newLine();  // 改行を追加
     writer.write("This is a test.");
@@ -145,6 +147,10 @@ try {
 
 ファイルの読み書きを行う際は、適切な文字エンコーディングを指定することが重要です。特に日本語を含むファイルを扱う場合は注意が必要です。
 
+Java 18 から、文字エンコーディングを指定しないときの既定値は OS に関係なく UTF-8 になりました（それより前は、Windows では Shift-JIS 系の MS932 でした）。
+それでも、**読み書きするファイルの文字エンコーディングはコードの中で指定する** のが基本です。動かす Java のバージョンや設定に左右されず、読む人にも「このファイルは UTF-8」と伝わるからです。
+この教材では、`new FileReader(ファイル名, StandardCharsets.UTF_8)` のように指定しています（`FileReader`/`FileWriter` に文字エンコーディングを渡す書き方は Java 11 から使えます）。下の `InputStreamReader` を使う書き方は、それより古い Java でも使える方法です。
+
 ```java
 // UTF-8エンコーディングでファイルを読み込む
 try (BufferedReader reader = new BufferedReader(
@@ -164,32 +170,34 @@ try (BufferedWriter writer = new BufferedWriter(
 ### クラスの作成
 
 1. プロジェクト「JavaIO_Day1」を右クリックします。
-2. 「New」→「Class」を選択します。
-3. 「Name」に作成するクラス名（例：`FileIOBasic`）を入力します。
+2. 「新規」→「クラス」を選択します。
+3. 「名前」に作成するクラス名（例：`FileIOBasic`）を入力します。
 4. 「public static void main(String[] args)」にチェックを入れます。
-5. 「Finish」をクリックしてクラスを作成します。
+5. 「完了」をクリックしてクラスを作成します。
 
 ### ファイルの作成と配置
 
 1. プロジェクト「JavaIO_Day1」を右クリックします。
-2. 「New」→「File」を選択します。
-3. 「File name」に作成するファイル名（例：`sample.log`）を入力します。
-4. 「Finish」をクリックしてファイルを作成します。
+2. 「新規」→「ファイル」を選択します。
+3. 「ファイル名」に作成するファイル名（例：`sample.log`）を入力します。
+4. 「完了」をクリックしてファイルを作成します。
+
+> プログラムを Eclipse から実行すると、`"input.txt"` のような相対パスは **プロジェクトのフォルダ** を起点に探されます。読み込むファイルは `src` の中ではなく、プロジェクト直下に置いてください。
 5. エディタでファイルを開き、内容を入力して保存します。
 
 ### プログラムの実行
 
 1. 実行したいクラスのエディタ上で右クリックします。
-2. 「Run As」→「Java Application」を選択します。
+2. 「実行」→「Java アプリケーション」を選択します。
 3. コンソール画面に実行結果が表示されます。
 
 ### デバッグの基本
 
 1. ブレークポイントを設定したい行の左端をダブルクリックします（青い丸が表示されます）。
-2. クラスのエディタ上で右クリックし、「Debug As」→「Java Application」を選択します。
+2. クラスのエディタ上で右クリックし、「デバッグ」→「Java アプリケーション」を選択します。
 3. デバッグパースペクティブに切り替わり、ブレークポイントで実行が一時停止します。
-4. 「Step Over」（F6）、「Step Into」（F5）、「Step Return」（F7）などのボタンで実行を制御します。
-5. 変数の値は「Variables」ビューで確認できます。
+4. 「ステップオーバー」（F6）、「ステップイン」（F5）、「ステップリターン」（F7）などのボタンで実行を制御します。
+5. 変数の値は「変数」ビューで確認できます。
 
 ## コア演習（必須）
 
@@ -709,7 +717,7 @@ public void generateDailyStatistics(String logFile, String outputFile) throws IO
     Map<String, Integer> urlCounts = new HashMap<>();
     Map<String, Integer> errorCounts = new HashMap<>();
     
-    try (BufferedReader reader = new BufferedReader(new FileReader(logFile))) {
+    try (BufferedReader reader = new BufferedReader(new FileReader(logFile, StandardCharsets.UTF_8))) {
         String line;
         while ((line = reader.readLine()) != null) {
             // ログエントリを解析
@@ -728,7 +736,7 @@ public void generateDailyStatistics(String logFile, String outputFile) throws IO
     }
     
     // 統計情報をファイルに出力
-    try (BufferedWriter writer = new BufferedWriter(new FileWriter(outputFile))) {
+    try (BufferedWriter writer = new BufferedWriter(new FileWriter(outputFile, StandardCharsets.UTF_8))) {
         writer.write("URL別アクセス数:\n");
         for (Map.Entry<String, Integer> entry : urlCounts.entrySet()) {
             writer.write(entry.getKey() + ": " + entry.getValue() + "\n");
@@ -751,7 +759,7 @@ public void generateDailyStatistics(String logFile, String outputFile) throws IO
 public void convertCsvToJson(String csvFile, String jsonFile) throws IOException {
     List<Map<String, String>> records = new ArrayList<>();
     
-    try (BufferedReader reader = new BufferedReader(new FileReader(csvFile))) {
+    try (BufferedReader reader = new BufferedReader(new FileReader(csvFile, StandardCharsets.UTF_8))) {
         String line = reader.readLine();
         if (line == null) {
             return; // 空のファイル
@@ -774,7 +782,7 @@ public void convertCsvToJson(String csvFile, String jsonFile) throws IOException
     }
     
     // JSONファイルに出力
-    try (BufferedWriter writer = new BufferedWriter(new FileWriter(jsonFile))) {
+    try (BufferedWriter writer = new BufferedWriter(new FileWriter(jsonFile, StandardCharsets.UTF_8))) {
         writer.write("[\n");
         
         for (int i = 0; i < records.size(); i++) {
