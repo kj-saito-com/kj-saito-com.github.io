@@ -44,12 +44,12 @@ class AccountServiceImplTest {
     void 登録するとパスワードはハッシュ化して保存される_R06() {
         when(clockFactory.tick()).thenReturn(Clock.systemDefaultZone());
         when(accountRepository.existsByUsername("taro")).thenReturn(false);
-        when(passwordEncoder.encode("password123")).thenReturn("{bcrypt}hashed");
+        when(passwordEncoder.encode("password123")).thenReturn("{pbkdf2}hashed");
 
         Account account = accountService.register("taro", "password123");
 
         assertEquals("taro", account.getUsername());
-        assertEquals("{bcrypt}hashed", account.getPassword());
+        assertEquals("{pbkdf2}hashed", account.getPassword());
         verify(accountRepository).create(account);
     }
 

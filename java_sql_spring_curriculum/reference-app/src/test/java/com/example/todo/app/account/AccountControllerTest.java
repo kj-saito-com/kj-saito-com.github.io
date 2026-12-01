@@ -46,23 +46,28 @@ class AccountControllerTest extends WebTestSupport {
     }
 
     @Test
-    void パスワードが72バイトを超えるとエラーになる() throws Exception {
-        // 日本語は UTF-8 で1文字3バイトなので、25文字で75バイトになる
-        String password = "あ".repeat(25);
-        mockMvc.perform(post("/account/register").with(csrf())
-                .param("username", "new_user")
-                .param("password", password)
-                .param("confirmPassword", password))
-                .andExpect(view().name("account/registerForm"))
-                .andExpect(model().attributeHasFieldErrorCode("accountForm", "password", "ByteMax"));
+    void パスワードが短すぎたり長すぎたりするとエラーになる() throws Exception {
+        for (String password : new String[] { "a".repeat(7), "a".repeat(129) }) {
+            mockMvc.perform(post("/account/register").with(csrf())
+                    .param("username", "new_user")
+                    .param("password", password)
+                    .param("confirmPassword", password))
+                    .andExpect(view().name("account/registerForm"))
+                    .andExpect(model().attributeHasFieldErrorCode("accountForm", "password", "Size"));
+        }
+    }
 
-        // 英数字73文字も同じ
-        String ascii = "a".repeat(73);
-        mockMvc.perform(post("/account/register").with(csrf())
-                .param("username", "new_user")
-                .param("password", ascii)
-                .param("confirmPassword", ascii))
-                .andExpect(model().attributeHasFieldErrorCode("accountForm", "password", "ByteMax"));
+    @Test
+    void 長いパスワードや日本語のパスワードでも登録してログインできる() throws Exception {
+        for (String[] c : new String[][] { { "long_user", "a".repeat(128) }, { "ja_user", "あいうえおかきくけこ" } }) {
+            mockMvc.perform(post("/account/register").with(csrf())
+                    .param("username", c[0])
+                    .param("password", c[1])
+                    .param("confirmPassword", c[1]))
+                    .andExpect(redirectedUrl("/login"));
+            mockMvc.perform(formLogin("/login").user(c[0]).password(c[1]))
+                    .andExpect(redirectedUrl("/todo/list"));
+        }
     }
 
     @Test

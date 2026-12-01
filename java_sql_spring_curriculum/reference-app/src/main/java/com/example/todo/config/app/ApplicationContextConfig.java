@@ -43,8 +43,7 @@ public class ApplicationContextConfig {
         idToPasswordEncoder.put("argon2", argon2PasswordEncoder());
         idToPasswordEncoder.put("scrypt", sCryptPasswordEncoder());
         */
-        // 新しく登録するパスワードは BCrypt でハッシュ化する（統一仕様 R06）。保存値の先頭に {bcrypt} が付く
-        return new DelegatingPasswordEncoder("bcrypt", idToPasswordEncoder);
+        return new DelegatingPasswordEncoder("pbkdf2", idToPasswordEncoder);
     }
     // @formatter:on
 

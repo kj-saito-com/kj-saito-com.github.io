@@ -158,7 +158,7 @@ class TodoRepositoryTest {
     private Long createAccount(String username) {
         Account account = new Account();
         account.setUsername(username);
-        account.setPassword("{bcrypt}dummy");
+        account.setPassword("{pbkdf2}dummy");
         account.setEnabled(true);
         account.setCreatedAt(LocalDateTime.now());
         account.setUpdatedAt(LocalDateTime.now());

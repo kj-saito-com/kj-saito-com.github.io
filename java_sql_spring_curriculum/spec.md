@@ -109,7 +109,7 @@ Day14〜18 の段階では画面がまだないので、動作はテストコー
 | R03 | 完了済みのToDoは「完了」にできない。未完了のToDoは「未完了に戻す」ことができない | メッセージ `e.td.todo.8002` / `e.td.todo.8003` |
 | R04 | 他の人（別の画面）が先に更新したToDoは更新できない（楽観ロック） | メッセージ `e.td.todo.8004` |
 | R05 | ユーザー名は重複できない | メッセージ `e.td.account.8001` |
-| R06 | パスワードはハッシュ化（BCrypt）して保存する。平文では保存しない | ― |
+| R06 | パスワードはハッシュ化（ブランクプロジェクトの初期設定の PBKDF2）して保存する。平文では保存しない | ― |
 
 **R02 を確実に守るための決まり（同時に操作されたとき）**
 
@@ -158,7 +158,7 @@ Day10 で学ぶ行ロックを、アプリの中で使う例です。
 |---|---|---|---|
 | account_id | BIGSERIAL | 主キー | アカウントID（自動採番） |
 | username | VARCHAR(50) | NOT NULL、UNIQUE | ユーザー名 |
-| password | VARCHAR(100) | NOT NULL | ハッシュ化したパスワード。先頭にハッシュの方式を表す `{bcrypt}` が付く |
+| password | VARCHAR(255) | NOT NULL | ハッシュ化したパスワード。先頭にハッシュの方式を表す `{pbkdf2}` が付く（全体で104文字） |
 | enabled | BOOLEAN | NOT NULL、初期値 TRUE | 有効フラグ |
 | created_at | TIMESTAMP | NOT NULL | 作成日時 |
 | updated_at | TIMESTAMP | NOT NULL | 更新日時 |
@@ -188,7 +188,7 @@ DROP TABLE IF EXISTS account;
 CREATE TABLE account (
     account_id  BIGSERIAL    PRIMARY KEY,
     username    VARCHAR(50)  NOT NULL UNIQUE,
-    password    VARCHAR(100) NOT NULL,
+    password    VARCHAR(255) NOT NULL,
     enabled     BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -215,8 +215,13 @@ CREATE INDEX idx_todo_account_id_completed ON todo (account_id, completed);
 
 **パスワードの保存形式**
 
-ブランクプロジェクトの `ApplicationContextConfig` にある `passwordEncoder` は、複数のハッシュ方式を扱える `DelegatingPasswordEncoder` です。保存する値の先頭に `{bcrypt}` のような方式名を付けて、どの方式でハッシュ化したかを区別します。
-ブランクプロジェクトの初期設定では新しいパスワードを `pbkdf2` でハッシュ化するので、R06 に合わせて **既定の方式を `bcrypt` に変更します**（Day18）。
+ブランクプロジェクトの `ApplicationContextConfig` にある `passwordEncoder` は、複数のハッシュ方式を扱える `DelegatingPasswordEncoder` です。保存する値の先頭に `{pbkdf2}` のような方式名を付けて、どの方式でハッシュ化したかを区別します。
+新しいパスワードは、ブランクプロジェクトの初期設定どおり **PBKDF2** でハッシュ化します。この設定は変更しません。
+
+ただし、ブランクプロジェクトには PasswordEncoder が3つ（`passwordEncoder`、`pbkdf2PasswordEncoder`、`bCryptPasswordEncoder`）あり、Spring Security はログインの照合にどれを使えばよいか自動では決められません。
+そのため `SpringSecurityConfig` に `DaoAuthenticationProvider` を定義し、**登録時と同じ `passwordEncoder` で照合する** ように指定します。指定を忘れると、登録はできてもログインできません（Day18）。
+
+ハッシュ化は「暗号化」とは違い、元のパスワードに戻せません。ログインのときは、入力されたパスワードを同じ方法でハッシュ化して、保存してある値と比べます（Day18 で学びます）。
 
 **データの扱い**
 
@@ -239,7 +244,7 @@ PostgreSQLのJDBCドライバは、`pom.xml` でコメントアウトされて�
 
 ```sql
 INSERT INTO account (username, password)
-VALUES ('demo', '{bcrypt}$2a$10$H8uCE9I9z.pMzvieMP6o7eMalBOPVQFGwanCMQiB6jbtKxsHG0Wp2');
+VALUES ('demo', '{pbkdf2}7c283d5b087222cabd10e371c90d8d7de338b1a6fb6de96a442f616a1105d3047e9e0f338942da1c0387be4812a435d9');
 ```
 
 ### 4.5 パッケージとクラス
@@ -377,14 +382,12 @@ public interface AccountService {
 | `TodoSearchForm` | title | なし |
 | | completed | なし（未選択・`true`・`false`） |
 | `AccountForm` | username | 必須、4〜50文字、半角英数字と `_` のみ |
-| | password | 必須、8文字以上、**UTF-8で72バイト以内**（下の注を参照） |
+| | password | 必須、8〜128文字 |
 | | confirmPassword | 必須。`password` と一致すること（`AccountFormValidator` でチェック） |
 
-**パスワードを72バイト以内にする理由**
+**入力チェックはハッシュ化の前に行う**
 
-BCryptは、パスワードの先頭72バイトまでしか使わない仕組みです。そのため、Spring Security 7 の BCrypt は、72バイトを超えるパスワードをハッシュ化しようとすると例外（`IllegalArgumentException`）を投げます。
-文字数で「100文字まで」とチェックすると、英数字73文字や、日本語25文字（UTF-8で1文字3バイト）のパスワードがチェックを通ってしまい、登録処理でエラーになります。
-そこで `AccountForm` では、文字数ではなく **UTF-8に変換したときのバイト数** で上限をチェックします。TERASOLUNA の入力チェック部品 `@ByteMax(value = 72, charset = "UTF-8")` を使います（`pom.xml` に `terasoluna-gfw-validator` を追加します）。
+入力チェックは、画面から送られてきた **平文のパスワード** に対して、Controller で行います（`AccountForm` の `@Size` など）。チェックを通ったものだけを Service でハッシュ化して保存します。上限の128文字は、極端に長い入力でハッシュ化に時間がかかるのを防ぐためのものです。
 
 
 **Controller**

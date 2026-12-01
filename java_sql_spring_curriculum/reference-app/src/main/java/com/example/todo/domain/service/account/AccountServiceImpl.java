@@ -2,6 +2,7 @@ package com.example.todo.domain.service.account;
 
 import java.time.LocalDateTime;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -23,7 +24,9 @@ public class AccountServiceImpl implements AccountService {
 
     private final ClockFactory clockFactory;
 
-    public AccountServiceImpl(AccountRepository accountRepository, PasswordEncoder passwordEncoder,
+    // PasswordEncoder は3つあるので、ログイン時（SpringSecurityConfig）と同じ passwordEncoder を名前で指定する
+    public AccountServiceImpl(AccountRepository accountRepository,
+            @Qualifier("passwordEncoder") PasswordEncoder passwordEncoder,
             ClockFactory clockFactory) {
         this.accountRepository = accountRepository;
         this.passwordEncoder = passwordEncoder;

@@ -27,7 +27,7 @@ class AccountRepositoryTest {
     @Test
     void 初期データのdemoユーザーを取得できる() {
         Account demo = accountRepository.findByUsername("demo").orElseThrow();
-        assertTrue(demo.getPassword().startsWith("{bcrypt}"));
+        assertTrue(demo.getPassword().startsWith("{pbkdf2}"));
         assertTrue(demo.isEnabled());
     }
 
@@ -53,7 +53,7 @@ class AccountRepositoryTest {
     private Account newAccount(String username) {
         Account account = new Account();
         account.setUsername(username);
-        account.setPassword("{bcrypt}dummy");
+        account.setPassword("{pbkdf2}dummy");
         account.setEnabled(true);
         account.setCreatedAt(LocalDateTime.now());
         account.setUpdatedAt(LocalDateTime.now());

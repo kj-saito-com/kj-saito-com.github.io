@@ -33,10 +33,10 @@ Java・SQL・Spring カリキュラムの Phase3 で作る ToDo アプリの完�
 
 | ファイル | 変えたこと |
 |---|---|
-| `pom.xml` | Java 21 にした。PostgreSQL の JDBC ドライバ、`terasoluna-gfw-validator`、`spring-security-test`、`hamcrest` を追加。H2 を削除 |
+| `pom.xml` | Java 21 にした。PostgreSQL の JDBC ドライバ、`spring-security-test`、`hamcrest` を追加。H2 を削除 |
 | `todo-infra.properties` | 接続先を PostgreSQL にした |
 | `TodoEnvConfig` | 起動時に SQL を自動実行する `dataSourceInitializer` を削除（データが消えないようにするため） |
-| `ApplicationContextConfig` | 新しいパスワードを BCrypt でハッシュ化するようにした。メッセージファイルを UTF-8 で読むようにした |
-| `SpringSecurityConfig` | ログイン画面・ログアウト後の移動先・ログインが必要な URL を設定 |
+| `ApplicationContextConfig` | メッセージファイルを UTF-8 で読むようにした（パスワードのハッシュ方式はブランクプロジェクトの初期設定 PBKDF2 のまま） |
+| `SpringSecurityConfig` | ログイン画面・ログアウト後の移動先・ログインが必要な URL を設定。ログインの照合に、登録時と同じ `passwordEncoder` を使うよう指定 |
 | `HelloController` | `/` にアクセスしたら ToDo 一覧に移動するようにした |
 | `application-messages.properties` | ToDo アプリのメッセージと入力チェックのメッセージを追加 |

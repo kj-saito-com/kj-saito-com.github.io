@@ -155,11 +155,6 @@
             <artifactId>terasoluna-gfw-mybatis3-dependencies</artifactId>
             <type>pom</type>
         </dependency>
-        <!-- 入力チェック用の部品（@ByteMax など）。ブランクプロジェクトに追加したもの -->
-        <dependency>
-            <groupId>org.terasoluna.gfw</groupId>
-            <artifactId>terasoluna-gfw-validator</artifactId>
-        </dependency>
         <dependency>
             <groupId>org.terasoluna.gfw</groupId>
             <artifactId>terasoluna-gfw-recommended-dependencies</artifactId>
