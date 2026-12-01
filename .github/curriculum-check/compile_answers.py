@@ -6,6 +6,8 @@
 - 同じページ・同じパッケージのブロックはまとめてコンパイルする
   （例：Day3 演習2 は演習1 の StringProcessor を使う）
 - 1つでもコンパイルエラーがあれば終了コード 1
+- 指定したディレクトリにコンパイル対象が1つもないときも終了コード 1
+  （教材の移動やパスの書き間違いで、確認が丸ごと抜けないようにするため）
 """
 import os, re, subprocess, sys, tempfile, glob
 from collections import defaultdict
@@ -25,9 +27,17 @@ def blocks(md):
             i = j
         i += 1
 
+if len(sys.argv) < 2:
+    sys.exit('使い方: compile_answers.py <answers ディレクトリ> [...]')
+
 failed = 0
 total = 0
 for d in sys.argv[1:]:
+    if not os.path.isdir(d):
+        print(f'NG  {d}: ディレクトリがありません')
+        failed += 1
+        continue
+    groups_in_dir = 0
     for md in sorted(glob.glob(os.path.join(d, '*.md'))):
         groups = defaultdict(list)
         for line, code in blocks(md):
@@ -37,6 +47,7 @@ for d in sys.argv[1:]:
             groups[m.group(1) if m else ''].append((line, code))
         for pkg, items in groups.items():
             total += 1
+            groups_in_dir += 1
             with tempfile.TemporaryDirectory() as tmp:
                 files = []
                 for n, (line, code) in enumerate(items):
@@ -55,5 +66,8 @@ for d in sys.argv[1:]:
                     failed += 1
                     print(f'NG  {where}')
                     print('\n'.join('    ' + l for l in p.stderr.splitlines() if 'error' in l or l.startswith(' ')))
-print(f'\n{total - failed}/{total} グループがコンパイルできました')
+    if groups_in_dir == 0:
+        print(f'NG  {d}: コンパイル対象の Java コードが1つもありません')
+        failed += 1
+print(f'\n{total} グループ中 失敗 {failed} 件（ディレクトリ・対象なしの失敗を含む）')
 sys.exit(1 if failed else 0)

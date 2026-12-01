@@ -214,7 +214,9 @@ try {
 
 ### try-with-resourcesへの変換
 
-Eclipseのメニューには「try-with-resources に変換する」専用の操作はありません。次のように手で書き換えます。
+この演習では、構文の形を身につけるために手で書き換えます。
+
+> Eclipse には「ソース」→「クリーンアップ」の「try-with-resources を使用」（英語版では Source → Clean Up の Use try-with-resource）があり、条件を満たす `try/finally` を自動で変換できます。演習が終わったあとに、自分の書き換えと見比べてみてください。
 
 1. `finally` で `close()` しているリソース（`BufferedReader` など）の変数宣言を、`try (...)` のかっこの中に移します。
 2. `finally` ブロックの `close()` 呼び出しを消します。
