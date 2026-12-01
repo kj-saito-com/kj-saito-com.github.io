@@ -116,7 +116,7 @@ Phase3 で作るToDoアプリのテーブル・クラス・URL・メッセージ
 
 | No | 機能 | 作るDay | 説明 |
 |---|---|---|---|
-| F01 | ToDo一覧 | 15（18で拡張） | 自分のToDoを新しい順に10件ずつ表示する。タイトル（部分一致）と完了状態で絞り込める |
+| F01 | ToDo一覧 | 15（18で拡張） | 自分のToDoを新しい順に10件ずつ表示する。タイトル（部分一致）と完了状態で絞り込める。最後のページより後ろを開いたときは、件数の代わりに「このページにはToDoがありません」と1ページ目へのリンクを表示する |
 | F02 | ToDo作成 | 15（17で拡張） | 一覧画面の入力欄からタイトルと説明を入力して作る |
 | F03 | ToDo完了 | 15 | ToDoを完了にする |
 | F04 | ToDo削除 | 15 | ToDoを削除する（確認ダイアログあり） |
@@ -232,6 +232,40 @@ CREATE INDEX idx_todo_username_finished ON todo (username, finished);
 ```
 
 Day12・16・17では、そのDayで必要な分だけテーブルを作ったり、`ALTER TABLE` で列を足したりします（「6. 日ごとに作るもの」を参照）。テーブルの定義を少しずつ変えていくのも、業務でよくある作業です。
+
+**Day17 のテーブル変更（1周目のデータを引き継ぐ。`src/main/resources/database/migration-day17.sql`）**
+
+1周目で作ったToDoが入っている `todo` テーブルに、いきなり `NOT NULL` の `username` 列を足すと、既存の行の値が空になるため失敗します。
+そこで、次の順番で変更します。持ち主が決まっていない既存のToDoは、初期アカウント `demo` のものにします。
+
+```sql
+BEGIN;
+
+-- ① 持ち主の列を足す。この時点では NOT NULL を付けない
+ALTER TABLE todo ADD COLUMN username VARCHAR(128);
+
+-- ② 既存の行の持ち主を demo にする
+UPDATE todo SET username = 'demo' WHERE username IS NULL;
+
+-- ③ 全部の行に値が入ったので、NOT NULL と外部キーを付ける
+ALTER TABLE todo ALTER COLUMN username SET NOT NULL;
+ALTER TABLE todo ADD CONSTRAINT todo_username_fkey FOREIGN KEY (username) REFERENCES account (username);
+
+-- ④ 説明の列を足す（空でもよい列なので、そのまま足せる）
+ALTER TABLE todo ADD COLUMN todo_description VARCHAR(1000);
+
+-- ⑤ 楽観ロック用の列を足す。DEFAULT 1 があるので、既存の行には 1 が入る
+ALTER TABLE todo ADD COLUMN version INTEGER NOT NULL DEFAULT 1;
+
+-- ⑥ 「自分の未完了のToDoを数える」検索を速くするインデックス
+CREATE INDEX idx_todo_username_finished ON todo (username, finished);
+
+COMMIT;
+```
+
+- 全体を1つのトランザクションにしているので、途中で失敗しても何も変わりません（PostgreSQL はテーブル定義の変更もトランザクションで取り消せます）。
+- 変更後のテーブルは、完成形の `schema.sql` で作ったものと同じになります。GitHub Actions で、1周目のデータが入った状態から移行して確かめています。
+- 1周目のデータが不要なら、移行せずに完成形の `schema.sql` → `data.sql` を実行し直してもかまいません。
 
 **初期データ（`src/main/resources/database/data.sql`）**
 
@@ -473,7 +507,7 @@ Day19 で、次のコードを使って `src/main/resources/i18n/application-mes
 | 14 | ― | `TodoService`（`findAll`、`create`、`finish`、`delete`）。B01・B02 | ― |
 | 15 | ― | ― | `TodoController`、`TodoForm`、`TodoMapper`、`todo/list.jsp`。**チュートリアルのアプリが完成** |
 | 16 | `account` を作り、`demo` を入れる | `Account`、`AccountRepository`、`AccountSharedService`、`AccountUserDetails`、`AccountUserDetailsService` | `SpringSecurityConfig`、`LoginController`、`AccountController`（view）、ログイン画面、ウェルカム画面、アカウント情報画面 |
-| 17 | `todo` に `username`・`todo_description`・`version` を足す | 持ち主のチェック（B03）、更新と楽観ロック（B05） | `@AuthenticationPrincipal`、更新画面 |
+| 17 | `todo` に `username`・`todo_description`・`version` を足す（`migration-day17.sql`。既存のToDoは `demo` のものにする） | 持ち主のチェック（B03）、更新と楽観ロック（B05） | `@AuthenticationPrincipal`、更新画面 |
 | 18 | ― | `TodoCriteria`、ページ単位の検索、`findByIdForUpdate`、`unfinish`（B01・B04） | 検索フォーム、`t:pagination`、未完了に戻すボタン |
 | 19 | ― | `AccountService`（B06・B07）、メッセージのコード化 | アカウント登録画面、相関チェック、`application-messages.properties` |
 | 20 | ― | 総合演習 | 総合演習 |

@@ -59,6 +59,12 @@ jobs:
           psql -c "SELECT version();"
           psql -v ON_ERROR_STOP=1 -f $APP_DIR/src/main/resources/database/schema.sql -f $APP_DIR/src/main/resources/database/data.sql
 
+      - name: Day17 のテーブル変更で1周目のデータを引き継げることを確認する（final のみ）
+        if: matrix.app == 'final'
+        run: |
+          .github/reference-app-e2e/check_migration.sh java_sql_spring_curriculum/reference-app
+          psql -v ON_ERROR_STOP=1 -f $APP_DIR/src/main/resources/database/schema.sql -f $APP_DIR/src/main/resources/database/data.sql
+
       - name: ビルドとテスト（単体テスト・Repository/Controller のテスト）
         working-directory: ${{ env.APP_DIR }}
         run: mvn -B verify

@@ -55,6 +55,13 @@
                 <c:when test="${page.totalElements == 0}">
                     <p>ToDoはありません。</p>
                 </c:when>
+                <%-- 最後のページより後ろ（例：10件しかないのに2ページ目）を開いたとき。件数表示が「10件中 11〜10件」のように
+                     逆転しないよう、件数ではなくメッセージと1ページ目へのリンクを出す --%>
+                <c:when test="${page.numberOfElements == 0}">
+                    <p>このページにはToDoがありません（全${f:h(page.totalElements)}件）。
+                        <a href="${pageContext.request.contextPath}/todo/list?page=0&amp;size=${f:h(page.size)}&amp;${f:query(todoSearchForm)}">1ページ目に戻る</a>
+                    </p>
+                </c:when>
                 <c:otherwise>
                     <p>${f:h(page.totalElements)}件中 ${f:h(page.number * page.size + 1)}〜${f:h(page.number * page.size + page.numberOfElements)}件</p>
                     <table class="todo-list">
