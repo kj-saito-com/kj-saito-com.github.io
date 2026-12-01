@@ -67,9 +67,9 @@ TERASOLUNAフレームワークを使用したWebアプリケーション開発�
 - **Day 11**: <a href="phase3/day11">Webアプリの仕組みとSpringの基本（DI・AOP）</a>
 - **Day 12**: <a href="phase3/day12">TERASOLUNAの全体像とブランクプロジェクトの起動</a>
 - **Day 13**: <a href="phase3/day13">ドメイン層とRepository（MyBatis）</a>
-- **Day 14**: <a href="phase3/day14">ToDoアプリケーションの要件定義と設計</a>
-- **Day 15**: <a href="phase3/day15">Controller層の実装</a>
-- **Day 16**: <a href="phase3/day16">Service層の実装</a>
+- **Day 14**: <a href="phase3/day14">Service層（業務ルール、例外、トランザクション、Mockitoによるテスト）</a>
+- **Day 15**: <a href="phase3/day15">アプリケーション層（Controller、Form、入力チェック、JSP）</a>
+- **Day 16**: <a href="phase3/day16">ログイン（Spring Security）</a>
 - **Day 17**: <a href="phase3/day17">Repository層の実装</a>
 - **Day 18**: <a href="phase3/day18">Domain層の実装</a>
 - **Day 19**: <a href="phase3/day19">Form/DTOの実装</a>
@@ -125,11 +125,11 @@ TERASOLUNAフレームワークを使用したWebアプリケーション開発�
 <li>Day 12: <a href="phase3/answers/day12">解答例</a></li>
 <li>Day 13: <a href="phase3/day13">ドメイン層とRepository（MyBatis）</a></li>
 <li>Day 13: <a href="phase3/answers/day13">解答例</a></li>
-<li>Day 14: <a href="phase3/day14">ToDoアプリケーションの要件定義と設計</a></li>
+<li>Day 14: <a href="phase3/day14">Service層（業務ルール、例外、トランザクション、Mockitoによるテスト）</a></li>
 <li>Day 14: <a href="phase3/answers/day14">解答例</a></li>
-<li>Day 15: <a href="phase3/day15">Controller層の実装</a></li>
+<li>Day 15: <a href="phase3/day15">アプリケーション層（Controller、Form、入力チェック、JSP）</a></li>
 <li>Day 15: <a href="phase3/answers/day15">解答例</a></li>
-<li>Day 16: <a href="phase3/day16">Service層の実装</a></li>
+<li>Day 16: <a href="phase3/day16">ログイン（Spring Security）</a></li>
 <li>Day 16: <a href="phase3/answers/day16">解答例</a></li>
 <li>Day 17: <a href="phase3/day17">Repository層の実装</a></li>
 <li>Day 17: <a href="phase3/answers/day17">解答例</a></li>
