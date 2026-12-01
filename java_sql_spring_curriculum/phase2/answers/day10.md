@@ -4,11 +4,42 @@ title: "Day 10: SQLトラブルシューティングとトランザクション�
 ---
 # Day 10: SQLトラブルシューティングとトランザクション管理 - 解答例
 
+演習はデータベース `day10` で行います（作り方は Day10 の「演習の準備」）。
+
 ## 課題1: トラブルシューティング
+
+まず、問題ページの「演習の準備」にあるテーブルとデータを作っておきます。
+
+```sql
+CREATE TABLE departments (
+    department_id INTEGER PRIMARY KEY,
+    department_name VARCHAR(50) NOT NULL,
+    location VARCHAR(50)
+);
+
+CREATE TABLE employees (
+    employee_id INTEGER PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    salary NUMERIC(10, 2),
+    department_id INTEGER REFERENCES departments (department_id)
+);
+
+INSERT INTO departments (department_id, department_name, location) VALUES
+(30, 'Sales', 'Tokyo'),
+(40, 'IT', 'Osaka');
+
+INSERT INTO employees (employee_id, first_name, last_name, salary, department_id) VALUES
+(1, 'Taro', 'Yamada', 6000, 30),
+(2, 'Hanako', 'Suzuki', 4500, 30),
+(3, 'Ichiro', 'Sato', 7000, 40);
+```
 
 ### クエリ1の解析と修正
 
 **元のクエリ:**
+
+<!-- sql-check: expect-error syntax error at or near "salary" -->
 ```sql
 SELECT employee_id, first_name last_name, salary
 FROM employees
@@ -16,27 +47,32 @@ WHERE department_id = 10
 ORDER salary DESC;
 ```
 
+**エラーメッセージ:** `ERROR: syntax error at or near "salary"`（4行目の `salary` の手前がおかしい、という意味）
+
 **エラーの特定:**
-1. `first_name last_name` の間にカンマがない（構文エラー）
-2. `ORDER` の後に `BY` がない（構文エラー）
+1. `ORDER` の後に `BY` がない（構文エラー）。エラーメッセージが指しているのはこちらです。
+2. `first_name last_name` の間にカンマがない。**これはエラーになりません。** `first_name last_name` は「`first_name` 列に `last_name` という別名を付ける」（`first_name AS last_name` の `AS` を省略した形）と解釈されるからです。結果の列名が `last_name` なのに中身は名前、という見つけにくい間違いになります。
 
 **修正したクエリ:**
 ```sql
 SELECT employee_id, first_name, last_name, salary
 FROM employees
-WHERE department_id = 10
+WHERE department_id = 30
 ORDER BY salary DESC;
 ```
 
+> 準備したデータには部門10がないので、確認のため部門30で実行しています（クエリ2を直したあとなら、部門10でも結果が出ます）。
+
 **ベストプラクティス:**
-- SQL文を書く前に構文を確認する
-- 複数の列を選択する場合は、各列名の間にカンマを入れる
-- ORDER BY句を使用する場合は、必ず「ORDER BY」と記述する
-- SQLクライアントツールの構文ハイライト機能を活用する
+- エラーメッセージの `at or near "…"` を手がかりに、その **手前** を確認する
+- 列の別名には `AS` を省略せずに書く（`first_name AS name`）。カンマ忘れと見分けやすくなる
+- 実行結果の列名と中身が合っているかも確認する
 
 ### クエリ2の解析と修正
 
 **元のクエリ:**
+
+<!-- sql-check: expect-error employees_department_id_fkey -->
 ```sql
 INSERT INTO departments (department_id, department_name, location)
 VALUES (10, 'Finance', 'New York');
@@ -48,51 +84,48 @@ WHERE employee_id = 101;
 DELETE FROM departments
 WHERE department_id = 20;
 ```
+
+**エラーメッセージ:** `ERROR: insert or update on table "employees" violates foreign key constraint "employees_department_id_fkey"`、`DETAIL: Key (department_id)=(20) is not present in table "departments".`
 
 **エラーの特定:**
-このクエリセットには、実行順序に関する問題があります。最後の文で department_id = 20 の部門を削除していますが、その部門を参照している従業員（employee_id = 101）が存在します。これは外部キー制約違反になる可能性があります。
+- 2つ目の `INSERT` で、存在しない部門20 に従業員を登録しようとしているため、外部キー制約違反になります（制約違反）。
+- 最後の `DELETE` で部門20 を消そうとしていることから、本来は「部門20 に入った従業員を部門10 に移し、部門20 をなくす」処理だと分かります。部門20 を先に作っておく必要があります。
+- **注意**：1文ずつ確定する設定（自動コミット）で実行すると、エラーの前の **1つ目の `INSERT`（部門10）は成功して残っています**。そのまま修正版を実行すると、今度は部門10 が二重登録になってエラーになります。
 
 **修正したクエリ:**
+
+残ってしまった部門10 を消してから、一連の処理を1つのトランザクションにまとめて実行します。
+
 ```sql
+-- 失敗したときに残ってしまった部門10を消す
+DELETE FROM departments WHERE department_id = 10;
+
+BEGIN;
 INSERT INTO departments (department_id, department_name, location)
 VALUES (10, 'Finance', 'New York');
+-- 従業員を登録する前に、部門20を作っておく
 INSERT INTO departments (department_id, department_name, location)
 VALUES (20, 'HR', 'Chicago');
 INSERT INTO employees (employee_id, first_name, last_name, salary, department_id)
 VALUES (101, 'John', 'Doe', 5000, 20);
+-- 従業員を部門10に移してから、部門20を消す（先に消すと外部キー制約違反になる）
 UPDATE employees
 SET department_id = 10
 WHERE employee_id = 101;
 DELETE FROM departments
 WHERE department_id = 20;
-```
-
-または、外部キー制約を考慮した順序に変更：
-
-```sql
-INSERT INTO departments (department_id, department_name, location)
-VALUES (10, 'Finance', 'New York');
-INSERT INTO departments (department_id, department_name, location)
-VALUES (20, 'HR', 'Chicago');
-INSERT INTO employees (employee_id, first_name, last_name, salary, department_id)
-VALUES (101, 'John', 'Doe', 5000, 20);
-UPDATE employees
-SET department_id = 10
-WHERE employee_id = 101;
--- 従業員を部門10に移動した後で部門20を削除
-DELETE FROM departments
-WHERE department_id = 20;
+COMMIT;
 ```
 
 **ベストプラクティス:**
-- 外部キー制約を持つテーブル間の操作順序に注意する
-- トランザクションを使用して、一連の操作を原子的に実行する
-- 削除操作の前に、参照整合性を確認する
-- ON DELETE CASCADE などの参照アクションを適切に設定する
+- 外部キーでつながったテーブルは、「親（departments）を先に作り、子（employees）を先に消す（または移す）」順番にする
+- 関連する複数の更新は `BEGIN` 〜 `COMMIT` で1つのトランザクションにする。途中で失敗したら `ROLLBACK` すれば、中途半端な状態が残らない
 
 ### クエリ3の解析と修正
 
 **元のクエリ:**
+
+<!-- sql-check: expect-error must appear in the GROUP BY clause -->
 ```sql
 SELECT e.employee_id, e.first_name, e.last_name, d.department_name
 FROM employees e
@@ -101,33 +134,37 @@ WHERE salary > 5000
 GROUP BY department_name;
 ```
 
+**エラーメッセージ:** `ERROR: column "e.employee_id" must appear in the GROUP BY clause or be used in an aggregate function`
+
 **エラーの特定:**
-GROUP BY句に含まれていない列（employee_id, first_name, last_name）がSELECT句に含まれています。PostgreSQLでは、GROUP BY句に含まれていない列は、集約関数（SUM, COUNT, AVG など）で囲む必要があります。
+`GROUP BY department_name` で部門ごとに1行にまとめようとしていますが、SELECT句には従業員ごとに違う値（`employee_id` など）があります。1つの部門に従業員が何人もいると、どの値を出せばよいか決まらないのでエラーになります。
 
 **修正したクエリ:**
-選択する列をすべてGROUP BY句に含める：
+
+目的によって直し方が変わります。
+
+給与5000より多い従業員の一覧が欲しいなら、`GROUP BY` は不要です。
 ```sql
 SELECT e.employee_id, e.first_name, e.last_name, d.department_name
 FROM employees e
 JOIN departments d ON e.department_id = d.department_id
-WHERE salary > 5000
-GROUP BY d.department_name, e.employee_id, e.first_name, e.last_name;
+WHERE e.salary > 5000
+ORDER BY d.department_name, e.employee_id;
 ```
 
-または、集約を目的としない場合はGROUP BY句を削除：
+部門ごとの人数などを知りたいなら、SELECT句を集約関数にします。
 ```sql
-SELECT e.employee_id, e.first_name, e.last_name, d.department_name
+SELECT d.department_name, COUNT(*) AS employee_count, MAX(e.salary) AS max_salary
 FROM employees e
 JOIN departments d ON e.department_id = d.department_id
-WHERE salary > 5000
+WHERE e.salary > 5000
+GROUP BY d.department_name
 ORDER BY d.department_name;
 ```
 
 **ベストプラクティス:**
-- GROUP BY句を使用する場合は、SELECT句の非集約列をすべてGROUP BY句に含める
-- 集約が必要ない場合は、GROUP BY句を使用しない
-- クエリの目的（集約か単純な選択か）を明確にする
-- 複雑なクエリは、段階的に構築してテストする
+- `GROUP BY` を使うときは、SELECT句の列が「GROUP BY に書いた列」か「集約関数（COUNT, SUM, MAX など）」のどちらかになっているか確認する
+- 複数のテーブルを結合するときは、`e.salary` のようにテーブルの別名を付けて書く（どのテーブルの列か分かりやすく、同じ名前の列があってもエラーにならない）
 
 ## 課題2: トランザクション管理
 
@@ -145,26 +182,26 @@ CREATE TABLE accounts (
 -- transactionsテーブルの作成
 CREATE TABLE transactions (
     id SERIAL PRIMARY KEY,
-    from_account INTEGER REFERENCES accounts(id),
-    to_account INTEGER REFERENCES accounts(id),
+    from_account INTEGER NOT NULL REFERENCES accounts(id),
+    to_account INTEGER NOT NULL REFERENCES accounts(id),
     amount NUMERIC(15, 2) NOT NULL CHECK (amount > 0),
     transaction_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    status VARCHAR(20) NOT NULL DEFAULT 'completed',
     description TEXT
 );
 
 -- サンプルデータの挿入
 INSERT INTO accounts (account_number, owner_name, balance)
-VALUES 
+VALUES
     ('1001-2345-6789', 'Alice Smith', 10000.00),
     ('2002-3456-7890', 'Bob Johnson', 5000.00),
     ('3003-4567-8901', 'Charlie Brown', 2000.00);
 ```
 
+`balance` に `CHECK (balance >= 0)` を付けているので、もしプログラムの確認が漏れても、残高がマイナスになる更新はデータベースが拒否します（二重の守り）。
+
 ### 送金処理のストアドプロシージャ
 
 ```sql
--- 送金処理を行うストアドプロシージャ
 CREATE OR REPLACE PROCEDURE transfer_funds(
     p_from_account VARCHAR(20),
     p_to_account VARCHAR(20),
@@ -174,104 +211,114 @@ CREATE OR REPLACE PROCEDURE transfer_funds(
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    v_from_id INTEGER;
-    v_to_id INTEGER;
-    v_from_balance NUMERIC(15, 2);
+    v_from accounts%ROWTYPE;   -- accounts テーブルの1行分を入れる変数
+    v_to accounts%ROWTYPE;
     v_transaction_id INTEGER;
 BEGIN
-    -- トランザクションの開始
-    BEGIN
-        -- 送金元と送金先のアカウントIDを取得
-        SELECT id, balance INTO v_from_id, v_from_balance
-        FROM accounts
-        WHERE account_number = p_from_account
-        FOR UPDATE; -- 行ロックを取得
-        
-        IF NOT FOUND THEN
-            RAISE EXCEPTION '送金元アカウント % が見つかりません', p_from_account;
-        END IF;
-        
-        SELECT id INTO v_to_id
-        FROM accounts
-        WHERE account_number = p_to_account
-        FOR UPDATE; -- 行ロックを取得
-        
-        IF NOT FOUND THEN
-            RAISE EXCEPTION '送金先アカウント % が見つかりません', p_to_account;
-        END IF;
-        
-        -- 同一アカウントへの送金をチェック
-        IF v_from_id = v_to_id THEN
-            RAISE EXCEPTION '同一アカウントへの送金はできません';
-        END IF;
-        
-        -- 残高不足をチェック
-        IF v_from_balance < p_amount THEN
-            RAISE EXCEPTION '残高不足: 現在の残高は % です', v_from_balance;
-        END IF;
-        
-        -- 送金元の残高を減少
-        UPDATE accounts
-        SET balance = balance - p_amount
-        WHERE id = v_from_id;
-        
-        -- 送金先の残高を増加
-        UPDATE accounts
-        SET balance = balance + p_amount
-        WHERE id = v_to_id;
-        
-        -- 送金履歴の記録
-        INSERT INTO transactions (from_account, to_account, amount, description)
-        VALUES (v_from_id, v_to_id, p_amount, p_description)
-        RETURNING id INTO v_transaction_id;
-        
-        -- トランザクションのコミット
-        COMMIT;
-        
-        RAISE NOTICE '送金が完了しました。取引ID: %', v_transaction_id;
-    EXCEPTION
-        WHEN OTHERS THEN
-            -- エラーが発生した場合はロールバック
-            ROLLBACK;
-            RAISE;
-    END;
+    IF p_amount IS NULL OR p_amount <= 0 THEN
+        RAISE EXCEPTION '送金額は0より大きい値にしてください（指定された値: %）', p_amount;
+    END IF;
+
+    IF p_from_account = p_to_account THEN
+        RAISE EXCEPTION '同じ口座への送金はできません';
+    END IF;
+
+    -- 2つの口座を、id の小さい順にまとめてロックする。
+    -- どの送金でも同じ順番でロックするので、デッドロックが起きない（下の解説を参照）
+    PERFORM 1
+    FROM accounts
+    WHERE account_number IN (p_from_account, p_to_account)
+    ORDER BY id
+    FOR UPDATE;
+
+    SELECT * INTO v_from FROM accounts WHERE account_number = p_from_account;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION '送金元口座 % が見つかりません', p_from_account;
+    END IF;
+
+    SELECT * INTO v_to FROM accounts WHERE account_number = p_to_account;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION '送金先口座 % が見つかりません', p_to_account;
+    END IF;
+
+    -- ロックを取ったあとで残高を確認する（確認と更新の間に、他の送金に割り込まれない）
+    IF v_from.balance < p_amount THEN
+        RAISE EXCEPTION '残高不足です（残高: %、送金額: %）', v_from.balance, p_amount;
+    END IF;
+
+    UPDATE accounts SET balance = balance - p_amount WHERE id = v_from.id;
+    UPDATE accounts SET balance = balance + p_amount WHERE id = v_to.id;
+
+    INSERT INTO transactions (from_account, to_account, amount, description)
+    VALUES (v_from.id, v_to.id, p_amount, p_description)
+    RETURNING id INTO v_transaction_id;
+
+    RAISE NOTICE '送金が完了しました。取引ID: %', v_transaction_id;
 END;
 $$;
 ```
 
+**原子性（全部成功か、全部取り消しか）について**
+
+このプロシージャには `COMMIT` も `ROLLBACK` も書いていません。`CALL` したプロシージャは1つのトランザクションの中で動き、途中で `RAISE EXCEPTION` などのエラーが起きると、それまでの `UPDATE` も含めてすべて取り消されます。これで「送金元から引いたのに、送金先に足されていない」という状態は起きません。
+
+> 元の解答例では、プロシージャの中の `BEGIN … EXCEPTION … END` ブロックで `COMMIT` / `ROLLBACK` を呼んでいました。PostgreSQL では、`EXCEPTION` 付きのブロックの中で `COMMIT` すると `cannot commit while a subtransaction is active` というエラーになります。
+
 ### テストケース
 
+**テストケース1: 正常な送金処理**
+
 ```sql
--- テストケース1: 正常な送金処理
 CALL transfer_funds('1001-2345-6789', '2002-3456-7890', 1000.00, '正常な送金テスト');
 
--- 結果の確認
-SELECT * FROM accounts;
+-- Alice が 9000、Bob が 6000 になり、取引が1件記録されている
+SELECT account_number, owner_name, balance FROM accounts ORDER BY id;
 SELECT * FROM transactions;
+```
 
--- テストケース2: 残高不足による送金失敗
+**テストケース2: 残高不足による送金失敗**
+
+<!-- sql-check: expect-error 残高不足です -->
+```sql
+-- Charlie の残高は 2000 なので、3000 は送れない
 CALL transfer_funds('3003-4567-8901', '1001-2345-6789', 3000.00, '残高不足テスト');
+```
 
--- テストケース3: 同時実行による競合
--- 別々のセッションで以下を実行
--- セッション1
-BEGIN;
-CALL transfer_funds('1001-2345-6789', '3003-4567-8901', 500.00, '競合テスト1');
-COMMIT;
+`ERROR: 残高不足です（残高: 2000.00、送金額: 3000.00）` と表示されます。残高と取引履歴が変わっていないことを確認します。
 
--- セッション2
+```sql
+-- 残高はテストケース1のあとのまま、取引も1件のまま
+SELECT account_number, owner_name, balance FROM accounts ORDER BY id;
+SELECT COUNT(*) AS transaction_count FROM transactions;
+```
+
+**テストケース3: 同時実行による競合**
+
+SQLエディタを2つ開き、A・Bと呼びます。それぞれで、上から順に交互に実行します。
+
+<!-- sql-check: skip -->
+```sql
+-- ① A：トランザクションを始めて、Alice → Charlie に送金する（まだ COMMIT しない）
 BEGIN;
-CALL transfer_funds('2002-3456-7890', '1001-2345-6789', 300.00, '競合テスト2');
+CALL transfer_funds('1001-2345-6789', '3003-4567-8901', 500.00, '競合テストA');
+
+-- ② B：逆向きに Charlie → Alice へ送金する
+CALL transfer_funds('3003-4567-8901', '1001-2345-6789', 300.00, '競合テストB');
+--    → B は「実行中」のまま止まる（A が Alice と Charlie の行をロックしているため）
+
+-- ③ A：確定する
 COMMIT;
+--    → A のロックが外れた瞬間に、B の送金が実行されて終わる
+
+-- ④ どちらかで確認する：Alice は 9000 - 500 + 300 = 8800、Charlie は 2000 + 500 - 300 = 2200
+SELECT account_number, owner_name, balance FROM accounts ORDER BY id;
 ```
 
 ### 同時実行テストの結果分析
 
-上記の同時実行テストでは、FOR UPDATE句によって行レベルのロックが取得されるため、一方のトランザクションが完了するまで、もう一方のトランザクションは待機状態になります。これにより、データの整合性が保たれます。
-
-ただし、デッドロックのリスクもあります。例えば、セッション1がアカウント1をロックし、セッション2がアカウント2をロックした後、セッション1がアカウント2をロックしようとし、セッション2がアカウント1をロックしようとすると、デッドロックが発生します。
-
-このような場合、PostgreSQLはデッドロックを検出し、一方のトランザクションをロールバックします。ストアドプロシージャ内のエラーハンドリングにより、ロールバックされたトランザクションは適切に処理されます。
+- **ロックで待たされる**：A が `FOR UPDATE` で2つの口座の行をロックしているので、同じ口座を使う B は、A が `COMMIT`（または `ROLLBACK`）するまで待ちます。B は A の送金が終わったあとの残高を見て処理するので、どちらの送金も失われません（ロストアップデートが起きない）。
+- **デッドロックを防ぐ工夫**：もし「送金元 → 送金先」の順にロックしていたら、A は Alice → Charlie、B は Charlie → Alice の順にロックしようとします。A が Alice を、B が Charlie を取った時点で、お互いが相手の持っている行を待ち続ける「デッドロック」になります（PostgreSQL が検出して片方をエラーにします）。このプロシージャは、どの送金でも **id の小さい順** にロックするので、2つの送金が同じ順番でロックを取りに行き、デッドロックが起きません。
+- **待ち時間に注意**：ロックを持ったまま長く待つ（今回の A のように `COMMIT` しない）と、他の処理がすべて止まります。トランザクションは短く保ち、終わったらすぐ確定します。
 
 ## 課題3: データ整合性の確保
 
@@ -389,8 +436,10 @@ EXECUTE FUNCTION restore_book_stock();
 CREATE OR REPLACE FUNCTION log_book_price_change()
 RETURNS TRIGGER AS $$
 BEGIN
-    -- 価格が変更された場合のみ記録
-    IF NEW.price != OLD.price THEN
+    -- 価格が変更された場合のみ記録する。
+    -- != だと、どちらかが NULL のとき結果が NULL になり「変更なし」扱いになるので、
+    -- NULL も比べられる IS DISTINCT FROM を使う
+    IF NEW.price IS DISTINCT FROM OLD.price THEN
         INSERT INTO book_price_history (book_id, old_price, new_price)
         VALUES (OLD.id, OLD.price, NEW.price);
     END IF;
@@ -454,13 +503,21 @@ VALUES (1, 1, 2, 15.99);
 -- 在庫の確認
 SELECT id, title, stock FROM books WHERE id = 1;
 
--- テストケース2: 在庫不足による注文失敗
+-- テストケース2: 在庫不足による注文失敗（注文を作る）
 INSERT INTO orders (customer_id, status)
 VALUES (2, 'pending');
+```
 
--- 以下はエラーになるはず（在庫が足りない）
+<!-- sql-check: expect-error 在庫が不足しています -->
+```sql
+-- 以下はエラーになるはず（書籍2の在庫は50冊しかない）
 INSERT INTO order_items (order_id, book_id, quantity, price)
 VALUES (2, 2, 100, 12.50);
+```
+
+```sql
+-- 書籍2の在庫は50のまま変わっていない
+SELECT id, title, stock FROM books WHERE id = 2;
 
 -- テストケース3: 注文キャンセルと在庫の復元
 INSERT INTO orders (customer_id, status)
@@ -484,16 +541,33 @@ UPDATE books SET price = 16.99 WHERE id = 1;
 -- 価格変更履歴の確認
 SELECT * FROM book_price_history;
 
--- テストケース5: 制約違反のテスト
--- タイトルなしの書籍を挿入（エラーになるはず）
+```
+
+テストケース5: 制約違反のテスト。それぞれエラーになることを確かめます（1つずつ実行します）。
+
+<!-- sql-check: expect-error violates not-null constraint -->
+```sql
+-- タイトルなしの書籍を挿入（NOT NULL 制約違反）
 INSERT INTO books (author_id, publisher_id, publication_year, price, stock)
 VALUES (1, 1, 2000, 19.99, 10);
+```
 
--- 負の価格の書籍を挿入（エラーになるはず）
+<!-- sql-check: expect-error books_price_check -->
+```sql
+-- 負の価格の書籍を挿入（CHECK 制約違反）
 INSERT INTO books (title, author_id, publisher_id, publication_year, price, stock)
 VALUES ('Invalid Book', 1, 1, 2000, -19.99, 10);
+```
 
--- 無効なステータスの注文を作成（エラーになるはず）
+<!-- sql-check: expect-error books_stock_check -->
+```sql
+-- 在庫をマイナスにする更新（CHECK 制約違反）
+UPDATE books SET stock = -1 WHERE id = 1;
+```
+
+<!-- sql-check: expect-error orders_status_check -->
+```sql
+-- 無効なステータスの注文を作成（CHECK 制約違反）
 INSERT INTO orders (customer_id, status)
 VALUES (4, 'invalid_status');
 ```

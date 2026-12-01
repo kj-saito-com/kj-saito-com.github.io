@@ -7,11 +7,7 @@ title: "Day 6: PostgreSQL環境構築と基本操作 - 解答例"
 ## 課題1: 書籍管理データベースの設計と実装
 
 ```sql
--- データベースの作成
-CREATE DATABASE book_management;
-
--- データベースへの接続
--- A5M2では、接続リストから新しく作成したデータベースを選択します
+-- データベース practice に接続して実行する（作り方は Day6 の「3. 練習用のデータベースを作る」）
 
 -- 著者テーブルの作成
 CREATE TABLE authors (
@@ -76,7 +72,7 @@ CREATE TABLE book_categories (
 
 -- インデックスの作成
 CREATE INDEX idx_books_title ON books(title);
-CREATE INDEX idx_books_isbn ON books(isbn);
+-- isbn には UNIQUE 制約を付けたので、インデックスが自動で作られている（自分で作る必要はない）
 CREATE INDEX idx_books_publisher_id ON books(publisher_id);
 CREATE INDEX idx_authors_last_name ON authors(last_name);
 CREATE INDEX idx_publishers_name ON publishers(name);
@@ -251,11 +247,11 @@ WHERE name = 'Database';
 COMMIT;
 
 -- 8. インデックスの作成によるパフォーマンス向上
--- 書籍タイトルの部分一致検索のためのインデックス
-CREATE INDEX idx_books_title_gin ON books USING gin (title gin_trgm_ops);
-
--- 事前にtrgmモジュールのインストールが必要
+-- タイトルの部分一致検索（LIKE '%Code%'）のためのインデックス。
+-- gin_trgm_ops は拡張機能 pg_trgm の機能なので、先に拡張機能を入れる
+-- （CREATE EXTENSION は管理者ユーザーで実行する）
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX idx_books_title_gin ON books USING gin (title gin_trgm_ops);
 
 -- 出版年と価格の複合インデックス
 CREATE INDEX idx_books_year_price ON books(publication_year, price);
@@ -263,7 +259,9 @@ CREATE INDEX idx_books_year_price ON books(publication_year, price);
 -- 著者のフルネーム検索のためのインデックス
 CREATE INDEX idx_authors_fullname ON authors((first_name || ' ' || last_name));
 
--- インデックスの効果を確認するためのEXPLAIN ANALYZE
+-- 実行計画を確認する。データが数行しかないうちは、インデックスがあっても
+-- 「全部読んだ方が速い」と判断されて Seq Scan（全件読み）になることが多い。
+-- インデックスの効果は、Day9 でデータを増やしてから確かめる
 EXPLAIN ANALYZE
 SELECT b.title, b.isbn, b.price
 FROM books b
@@ -285,9 +283,9 @@ ORDER BY b.price DESC;
    - 各テーブルに適切な列と制約を設定
 
 2. **正規化**
-   - 第1正規形: 各列が原子的な値を持つように設計
-   - 第2正規形: 部分関数従属性を排除（例: 書籍と著者の関係を中間テーブルで表現）
-   - 第3正規形: 推移的関数従属性を排除（例: 出版社の情報を別テーブルに分離）
+   - 第1正規形: 1冊に複数いる著者を「著者1, 著者2」のように1つの列に詰め込まず、中間テーブル（book_authors）の行に分けている
+   - 第2正規形: 中間テーブルの主キーは（book_id, author_id）の組。書籍のタイトルのように book_id だけで決まる情報は中間テーブルに置かず、books に置いている
+   - 第3正規形: 出版社の住所や電話番号は「出版社」で決まる情報なので、books に持たせず publishers に分けている
 
 3. **制約の実装**
    - 主キー制約: 各テーブルの`id`列にPRIMARY KEY制約
@@ -324,7 +322,7 @@ ORDER BY b.price DESC;
 
 3. **パフォーマンス最適化**
    - 様々な種類のインデックスの作成
-   - 全文検索のためのGINインデックスとtrgm拡張機能の使用
+   - 部分一致検索（LIKE '%…%'）のためのGINインデックスとpg_trgm拡張機能の使用（先頭が決まっていない部分一致には、普通のインデックスが使えない）
    - 複合インデックスによる複数条件での検索の最適化
    - EXPLAIN ANALYZEを使用したクエリプランの分析
 
@@ -350,4 +348,5 @@ ORDER BY b.price DESC;
 
 4. **エラーハンドリング**
    - SQLエラーが発生した場合、エラーメッセージが表示されます
-   - トランザクション内でエラーが発生した場合、ROLLBACKを使用して変更を取り消すことができます
+   - `BEGIN` のあとでエラーが起きると、そのトランザクションの中ではそれ以降のSQLが実行できなくなります（`current transaction is aborted` と表示されます）。`ROLLBACK` を実行して変更を取り消し、原因を直してから `BEGIN` からやり直します
+   - 例えば、課題2の6で同じISBNの書籍を2回追加しようとすると、UNIQUE制約違反のエラーになります。`ROLLBACK` すれば、同じトランザクションで先に追加した著者も取り消されます
