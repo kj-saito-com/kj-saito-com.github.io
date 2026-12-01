@@ -1,606 +1,268 @@
 ---
 layout: default
-title: "Day 14: ToDoアプリケーションの要件定義と設計 - 解答例"
+title: "Day 14: Service層（業務ルール、例外、トランザクション、Mockitoによるテスト） - 解答例"
 ---
-# Day 14: ToDoアプリケーションの要件定義と設計 - 解答例
+# Day 14: Service層（業務ルール、例外、トランザクション、Mockitoによるテスト） - 解答例
 
-## 課題1: 要件定義書の作成
+このページのコードは、1周目の完成版 [`reference-app/round1`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/round1) から取っています。GitHub Actions で、Day14 の時点の状態（完成版から Day15 以降のファイルを除いたもの）でもビルドとテストが通ることを毎回確かめています。
 
-```
-# ToDoアプリケーション要件定義書
+## 演習1: Service のインタフェースを作る
 
-## 1. はじめに
+### `src/main/java/com/example/todo/domain/service/todo/TodoService.java`
 
-### 1.1 目的
-本書は、ToDoアプリケーションの要件を定義するものである。
+```java
+package com.example.todo.domain.service.todo;
 
-### 1.2 対象読者
-- 開発者
-- テスト担当者
-- プロジェクト管理者
+import java.util.Collection;
 
-### 1.3 用語定義
-- ToDo: タスクや作業項目
-- ユーザー: システムを利用する人
+import com.example.todo.domain.model.Todo;
 
-## 2. 機能要件
+/**
+ * ToDoの業務処理（Todoチュートリアルと同じ）。
+ */
+public interface TodoService {
 
-### 2.1 ユーザー管理機能
-- ユーザー登録
-  - ユーザー名とパスワードを入力して登録
-  - ユーザー名は一意であること
-  - パスワードは8文字以上であること
-- ログイン・ログアウト
-  - ユーザー名とパスワードによる認証
-  - セッション管理
-- パスワード変更
-  - 現在のパスワードを確認後、新しいパスワードに変更
+    Collection<Todo> findAll();
 
-### 2.2 ToDo管理機能
-- ToDoの一覧表示
-  - ログインユーザーのToDoを一覧表示
-  - 完了状態によるフィルタリング
-- ToDoの詳細表示
-  - タイトル、説明、完了状態、作成日時、更新日時を表示
-- ToDoの新規作成
-  - タイトル（必須）と説明を入力して作成
-- ToDoの編集
-  - タイトル、説明、完了状態を編集
-- ToDoの削除
-  - 確認後に削除
-- ToDoの完了・未完了の切り替え
-  - チェックボックスで切り替え
+    Todo create(Todo todo);
 
-### 2.3 検索・フィルタリング機能
-- タイトルによる検索
-  - 部分一致検索
-- 完了状態によるフィルタリング
-  - 全て、完了、未完了
-- 作成日時によるソート
-  - 昇順・降順
+    Todo finish(String todoId);
 
-## 3. 非機能要件
-
-### 3.1 パフォーマンス
-- ページロード時間は3秒以内
-- 100件のToDoを表示しても応答時間が劣化しない
-
-### 3.2 セキュリティ
-- パスワードはハッシュ化して保存
-- クロスサイトスクリプティング（XSS）対策
-- クロスサイトリクエストフォージェリ（CSRF）対策
-- SQLインジェクション対策
-
-### 3.3 可用性
-- 24時間365日の稼働
-- 計画的なメンテナンス時間を除き、99.9%の可用性
-
-### 3.4 保守性
-- コードの可読性と一貫性
-- 適切なドキュメント
-- テストの自動化
-
-### 3.5 ユーザビリティ
-- 直感的なUI
-- レスポンシブデザイン
-- アクセシビリティへの配慮
-
-## 4. ユースケース
-
-### 4.1 ユーザー登録
-- アクター: 未登録ユーザー
-- 前提条件: なし
-- 基本フロー:
-  1. ユーザーが登録ページにアクセスする
-  2. ユーザー名、パスワードを入力する
-  3. 登録ボタンをクリックする
-  4. システムがユーザー情報を検証する
-  5. システムがユーザー情報を保存する
-  6. システムがログインページにリダイレクトする
-- 代替フロー:
-  - 4a. ユーザー名が既に使用されている場合
-    1. システムがエラーメッセージを表示する
-    2. ユーザーが別のユーザー名を入力する
-  - 4b. パスワードが要件を満たさない場合
-    1. システムがエラーメッセージを表示する
-    2. ユーザーが別のパスワードを入力する
-
-### 4.2 ログイン
-- アクター: 登録済みユーザー
-- 前提条件: ユーザーが登録済みであること
-- 基本フロー:
-  1. ユーザーがログインページにアクセスする
-  2. ユーザー名、パスワードを入力する
-  3. ログインボタンをクリックする
-  4. システムが認証情報を検証する
-  5. システムがToDoリストページにリダイレクトする
-- 代替フロー:
-  - 4a. 認証情報が不正な場合
-    1. システムがエラーメッセージを表示する
-    2. ユーザーが認証情報を再入力する
-
-### 4.3 ToDoの作成
-- アクター: ログイン済みユーザー
-- 前提条件: ユーザーがログイン済みであること
-- 基本フロー:
-  1. ユーザーがToDoリストページで「新規作成」ボタンをクリックする
-  2. システムが新規作成フォームを表示する
-  3. ユーザーがタイトル、説明を入力する
-  4. ユーザーが保存ボタンをクリックする
-  5. システムがToDoを保存する
-  6. システムがToDoリストページを更新する
-- 代替フロー:
-  - 4a. 必須項目が未入力の場合
-    1. システムがエラーメッセージを表示する
-    2. ユーザーが必須項目を入力する
-
-### 4.4 ToDoの編集
-- アクター: ログイン済みユーザー
-- 前提条件: ユーザーがログイン済みであり、ToDoが存在すること
-- 基本フロー:
-  1. ユーザーがToDoリストページで編集したいToDoの「編集」ボタンをクリックする
-  2. システムが編集フォームを表示する
-  3. ユーザーがタイトル、説明を編集する
-  4. ユーザーが保存ボタンをクリックする
-  5. システムがToDoを更新する
-  6. システムがToDoリストページを更新する
-- 代替フロー:
-  - 4a. 必須項目が未入力の場合
-    1. システムがエラーメッセージを表示する
-    2. ユーザーが必須項目を入力する
-
-### 4.5 ToDoの削除
-- アクター: ログイン済みユーザー
-- 前提条件: ユーザーがログイン済みであり、ToDoが存在すること
-- 基本フロー:
-  1. ユーザーがToDoリストページで削除したいToDoの「削除」ボタンをクリックする
-  2. システムが確認ダイアログを表示する
-  3. ユーザーが「はい」をクリックする
-  4. システムがToDoを削除する
-  5. システムがToDoリストページを更新する
-- 代替フロー:
-  - 3a. ユーザーが「いいえ」をクリックした場合
-    1. システムが確認ダイアログを閉じる
-    2. 操作を中止する
-
-### 4.6 ToDoの完了・未完了の切り替え
-- アクター: ログイン済みユーザー
-- 前提条件: ユーザーがログイン済みであり、ToDoが存在すること
-- 基本フロー:
-  1. ユーザーがToDoリストページでToDoの完了チェックボックスをクリックする
-  2. システムがToDoの完了状態を切り替える
-  3. システムがToDoリストページを更新する
-
-## 5. 画面遷移図
-
-```
-[ログイン画面] -----> [ToDoリスト画面] -----> [ToDo詳細画面]
-    |                      |                      |
-    |                      |                      |
-    v                      v                      v
-[ユーザー登録画面]    [ToDo作成画面]        [ToDo編集画面]
+    void delete(String todoId);
+}
 ```
 
-## 6. 制約条件
+## 演習2: Service の実装クラスを作る
 
-### 6.1 技術的制約
-- 言語: Java
-- フレームワーク: Spring Framework (TERASOLUNA)
-- データベース: PostgreSQL
-- フロントエンド: JSP, HTML, CSS, JavaScript
+### `src/main/java/com/example/todo/domain/service/todo/TodoServiceImpl.java`
 
-### 6.2 環境的制約
-- サーバー: Tomcat
-- JDK: 11以上
-- メモリ: 2GB以上
+```java
+package com.example.todo.domain.service.todo;
 
-## 7. 付録
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.UUID;
 
-### 7.1 画面一覧
-1. ログイン画面
-2. ユーザー登録画面
-3. ToDoリスト画面
-4. ToDo詳細画面
-5. ToDo作成画面
-6. ToDo編集画面
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.exception.ResourceNotFoundException;
+import org.terasoluna.gfw.common.message.ResultMessage;
+import org.terasoluna.gfw.common.message.ResultMessages;
 
-### 7.2 エラーメッセージ一覧
-- ユーザー名が既に使用されています
-- パスワードは8文字以上である必要があります
-- タイトルは必須です
-- ユーザー名またはパスワードが正しくありません
-```
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.todo.TodoRepository;
 
-## 課題2: データベース設計
+@Service
+@Transactional
+public class TodoServiceImpl implements TodoService {
 
-**ER図**
+    /** 業務ルール B01：未完了のToDoの上限。 */
+    private static final long MAX_UNFINISHED_COUNT = 5;
 
-```
-+---------------+       +---------------+       +---------------+
-|     users     |       |  user_todos   |       |     todos     |
-+---------------+       +---------------+       +---------------+
-| id (PK)       |       | user_id (PK)  |       | id (PK)       |
-| username      |       | todo_id (PK)  |       | title         |
-| password      |       |               |       | description   |
-| enabled       |       |               |       | completed     |
-| created_at    |       |               |       | created_at    |
-| updated_at    |       |               |       | updated_at    |
-+---------------+       +---------------+       +---------------+
-       |                  |           |                 |
-       |                  |           |                 |
-       +------------------+           +-----------------+
-```
+    private final TodoRepository todoRepository;
 
-**テーブル定義書**
+    public TodoServiceImpl(TodoRepository todoRepository) {
+        this.todoRepository = todoRepository;
+    }
 
-```
-# テーブル定義書
+    private Todo findOne(String todoId) {
+        return todoRepository.findById(todoId).orElseThrow(() -> {
+            ResultMessages messages = ResultMessages.error();
+            messages.add(ResultMessage.fromText(
+                    "[E404] The requested Todo is not found. (id=" + todoId + ")"));
+            return new ResourceNotFoundException(messages);
+        });
+    }
 
-## usersテーブル
+    @Override
+    @Transactional(readOnly = true)
+    public Collection<Todo> findAll() {
+        return todoRepository.findAll();
+    }
 
-| カラム名 | データ型 | 制約 | 説明 |
-|---------|---------|------|------|
-| id | SERIAL | PRIMARY KEY | ユーザーID |
-| username | VARCHAR(100) | NOT NULL UNIQUE | ユーザー名 |
-| password | VARCHAR(100) | NOT NULL | パスワード（ハッシュ化） |
-| enabled | BOOLEAN | NOT NULL DEFAULT TRUE | 有効状態 |
-| created_at | TIMESTAMP | NOT NULL | 作成日時 |
-| updated_at | TIMESTAMP | NOT NULL | 更新日時 |
+    @Override
+    public Todo create(Todo todo) {
+        // B01：未完了のToDoは5件まで
+        long unfinishedCount = todoRepository.countByFinished(false);
+        if (unfinishedCount >= MAX_UNFINISHED_COUNT) {
+            ResultMessages messages = ResultMessages.error();
+            messages.add(ResultMessage.fromText(
+                    "[E001] The count of un-finished Todo must not be over " + MAX_UNFINISHED_COUNT + "."));
+            throw new BusinessException(messages);
+        }
 
-## todosテーブル
+        // IDと作成日時は、画面から受け取らずにここで決める
+        todo.setTodoId(UUID.randomUUID().toString());
+        todo.setCreatedAt(LocalDateTime.now());
+        todo.setFinished(false);
 
-| カラム名 | データ型 | 制約 | 説明 |
-|---------|---------|------|------|
-| id | SERIAL | PRIMARY KEY | ToDoのID |
-| title | VARCHAR(256) | NOT NULL | タイトル |
-| description | TEXT | | 説明 |
-| completed | BOOLEAN | NOT NULL DEFAULT FALSE | 完了状態 |
-| created_at | TIMESTAMP | NOT NULL | 作成日時 |
-| updated_at | TIMESTAMP | NOT NULL | 更新日時 |
+        todoRepository.create(todo);
+        return todo;
+    }
 
-## user_todosテーブル
+    @Override
+    public Todo finish(String todoId) {
+        Todo todo = findOne(todoId);
+        // B02：完了済みのToDoは完了にできない
+        if (todo.isFinished()) {
+            ResultMessages messages = ResultMessages.error();
+            messages.add(ResultMessage.fromText(
+                    "[E002] The requested Todo is already finished. (id=" + todoId + ")"));
+            throw new BusinessException(messages);
+        }
+        todo.setFinished(true);
+        todoRepository.update(todo);
+        return todo;
+    }
 
-| カラム名 | データ型 | 制約 | 説明 |
-|---------|---------|------|------|
-| user_id | INTEGER | NOT NULL REFERENCES users(id) | ユーザーID |
-| todo_id | INTEGER | NOT NULL REFERENCES todos(id) | ToDoID |
-| | | PRIMARY KEY (user_id, todo_id) | 複合主キー |
-```
-
-**インデックス設計**
-
-```
-# インデックス設計
-
-## usersテーブル
-
-| インデックス名 | カラム | 種類 | 説明 |
-|--------------|-------|------|------|
-| users_pkey | id | PRIMARY KEY | 主キー |
-| idx_users_username | username | UNIQUE | ユーザー名の一意性 |
-
-## todosテーブル
-
-| インデックス名 | カラム | 種類 | 説明 |
-|--------------|-------|------|------|
-| todos_pkey | id | PRIMARY KEY | 主キー |
-| idx_todos_title | title | B-TREE | タイトルによる検索 |
-| idx_todos_completed | completed | B-TREE | 完了状態による検索 |
-| idx_todos_created_at | created_at | B-TREE | 作成日時によるソート |
-
-## user_todosテーブル
-
-| インデックス名 | カラム | 種類 | 説明 |
-|--------------|-------|------|------|
-| user_todos_pkey | user_id, todo_id | PRIMARY KEY | 主キー |
-| idx_user_todos_user_id | user_id | B-TREE | ユーザーIDによる検索 |
-| idx_user_todos_todo_id | todo_id | B-TREE | ToDoIDによる検索 |
-```
-
-**制約の設定**
-
-```
-# 制約の設定
-
-## usersテーブル
-
-| 制約名 | 種類 | カラム | 説明 |
-|-------|------|-------|------|
-| users_pkey | PRIMARY KEY | id | 主キー |
-| users_username_key | UNIQUE | username | ユーザー名の一意性 |
-| chk_users_username_not_empty | CHECK | username | ユーザー名が空でないこと |
-| chk_users_password_not_empty | CHECK | password | パスワードが空でないこと |
-
-## todosテーブル
-
-| 制約名 | 種類 | カラム | 説明 |
-|-------|------|-------|------|
-| todos_pkey | PRIMARY KEY | id | 主キー |
-| chk_todos_title_not_empty | CHECK | title | タイトルが空でないこと |
-
-## user_todosテーブル
-
-| 制約名 | 種類 | カラム | 説明 |
-|-------|------|-------|------|
-| user_todos_pkey | PRIMARY KEY | user_id, todo_id | 主キー |
-| fk_user_todos_user_id | FOREIGN KEY | user_id | usersテーブルへの外部キー |
-| fk_user_todos_todo_id | FOREIGN KEY | todo_id | todosテーブルへの外部キー |
-```
-
-## 課題3: アプリケーション設計
-
-**パッケージ構成**
-
-```
-com.example.todo
-├── app
-│   ├── todo
-│   │   ├── TodoController.java
-│   │   ├── TodoForm.java
-│   │   └── TodoValidator.java
-│   └── user
-│       ├── UserController.java
-│       ├── UserForm.java
-│       └── UserValidator.java
-├── domain
-│   ├── model
-│   │   ├── Todo.java
-│   │   └── User.java
-│   ├── repository
-│   │   ├── TodoRepository.java
-│   │   └── UserRepository.java
-│   └── service
-│       ├── todo
-│       │   ├── TodoService.java
-│       │   └── TodoServiceImpl.java
-│       └── user
-│           ├── UserService.java
-│           └── UserServiceImpl.java
-└── infra
-    ├── mybatis
-    │   ├── repository
-    │   │   ├── TodoRepositoryImpl.java
-    │   │   └── UserRepositoryImpl.java
-    │   └── typehandler
-    │       └── LocalDateTimeTypeHandler.java
-    └── config
-        ├── app
-        │   └── ApplicationContextConfig.java
-        ├── web
-        │   └── WebMvcConfig.java
-        └── infra
-            └── InfrastructureConfig.java
-```
-
-**クラス図**
-
-```
-+------------------+       +------------------+       +------------------+
-| TodoController   |       | TodoService      |       | TodoRepository   |
-+------------------+       +------------------+       +------------------+
-| - todoService    |------>| - todoRepository |------>| + findAll()      |
-+------------------+       +------------------+       | + findById()     |
-| + list()         |       | + findAll()      |       | + findByUserId() |
-| + show()         |       | + findById()     |       | + create()       |
-| + createForm()   |       | + findByUserId() |       | + update()       |
-| + create()       |       | + create()       |       | + delete()       |
-| + editForm()     |       | + update()       |       +------------------+
-| + edit()         |       | + delete()       |                ^
-| + delete()       |       +------------------+                |
-+------------------+                ^                          |
-                                    |                          |
-                                    |                          |
-                            +------------------+       +------------------+
-                            | TodoServiceImpl  |       | TodoRepositoryImpl|
-                            +------------------+       +------------------+
-                            | - todoRepository |------>| - sqlSession     |
-                            +------------------+       +------------------+
-                            | + findAll()      |       | + findAll()      |
-                            | + findById()     |       | + findById()     |
-                            | + findByUserId() |       | + findByUserId() |
-                            | + create()       |       | + create()       |
-                            | + update()       |       | + update()       |
-                            | + delete()       |       | + delete()       |
-                            +------------------+       +------------------+
-```
-
-**シーケンス図（ToDoリスト表示の例）**
-
-```
-ユーザー        TodoController        TodoService        TodoRepository        DB
-   |                  |                    |                    |               |
-   | HTTP GET /todos  |                    |                    |               |
-   |----------------->|                    |                    |               |
-   |                  | findByUserId()     |                    |               |
-   |                  |------------------->|                    |               |
-   |                  |                    | findByUserId()     |               |
-   |                  |                    |------------------->|               |
-   |                  |                    |                    | SELECT文実行  |
-   |                  |                    |                    |-------------->|
-   |                  |                    |                    |               |
-   |                  |                    |                    | 結果セット    |
-   |                  |                    |                    |<--------------|
-   |                  |                    | Todoリスト         |               |
-   |                  |                    |<-------------------|               |
-   |                  | Todoリスト         |                    |               |
-   |                  |<-------------------|                    |               |
-   |                  | JSPにデータ設定    |                    |               |
-   |                  |----------------    |                    |               |
-   |                  |                |   |                    |               |
-   |                  |<---------------    |                    |               |
-   | HTML応答         |                    |                    |               |
-   |<-----------------|                    |                    |               |
-   |                  |                    |                    |               |
-```
-
-**各レイヤの責務**
-
-```
-# 各レイヤの責務
-
-## Webレイヤ（app）
-- HTTPリクエストの受け付け
-- 入力値の検証
-- ビジネスロジックの呼び出し
-- モデルへのデータ設定
-- ビューの選択
-- HTTPレスポンスの生成
-
-## Serviceレイヤ（domain.service）
-- トランザクション境界
-- ビジネスロジックの実装
-- 複数のリポジトリの連携
-- 認可チェック
-- 入力値の業務的な検証
-
-## Domainレイヤ（domain.model, domain.repository）
-- ドメインオブジェクトの定義
-- リポジトリインターフェースの定義
-- ドメインルールの表現
-
-## Infrastructureレイヤ（infra）
-- リポジトリの実装
-- データアクセスの実装
-- 外部システム連携の実装
-- 技術的な共通機能の提供
-```
-
-## 課題4: 画面設計
-
-**ワイヤーフレーム（ToDoリスト画面の例）**
-
-```
-+------------------------------------------+
-|                                          |
-|  ToDoアプリケーション    [ログアウト]    |
-|                                          |
-+------------------------------------------+
-|                                          |
-|  ようこそ、{ユーザー名}さん              |
-|                                          |
-|  新規TODO: [                      ] [追加]|
-|                                          |
-|  表示: [すべて ▼]                        |
-|                                          |
-|  +------------------------------------+  |
-|  | □ 牛乳を買う           [編集][削除]|  |
-|  | ■ 報告書を提出する     [編集][削除]|  |
-|  | □ 会議の準備をする     [編集][削除]|  |
-|  +------------------------------------+  |
-|                                          |
-+------------------------------------------+
-```
-
-**画面遷移図**
-
-```
-+---------------+       +---------------+       +---------------+
-| ログイン画面  | ----> | ToDoリスト画面 | ----> | ToDo詳細画面  |
-+---------------+       +---------------+       +---------------+
-       |                       |                       |
-       |                       |                       |
-       v                       v                       v
-+---------------+       +---------------+       +---------------+
-|ユーザー登録画面|       | ToDo作成画面  |       | ToDo編集画面  |
-+---------------+       +---------------+       +---------------+
-```
-
-**入力項目と検証ルール**
-
-```
-# 入力項目と検証ルール
-
-## ユーザー登録画面
-- ユーザー名
-  - 必須
-  - 4文字以上100文字以下
-  - 英数字のみ
-  - 一意性チェック
-- パスワード
-  - 必須
-  - 8文字以上100文字以下
-  - 英数字混在
-- パスワード（確認）
-  - 必須
-  - パスワードと一致
-
-## ログイン画面
-- ユーザー名
-  - 必須
-- パスワード
-  - 必須
-
-## ToDo作成画面
-- タイトル
-  - 必須
-  - 1文字以上256文字以下
-- 説明
-  - 任意
-  - 1000文字以下
-
-## ToDo編集画面
-- タイトル
-  - 必須
-  - 1文字以上256文字以下
-- 説明
-  - 任意
-  - 1000文字以下
-- 完了
-  - チェックボックス
-```
-
-**エラーメッセージ定義**
-
-```
-# エラーメッセージ定義
-
-## ユーザー関連
-- ユーザー名は必須です
-- ユーザー名は4文字以上100文字以下で入力してください
-- ユーザー名は英数字のみ使用できます
-- このユーザー名は既に使用されています
-- パスワードは必須です
-- パスワードは8文字以上100文字以下で入力してください
-- パスワードは英字と数字を含める必要があります
-- パスワード（確認）はパスワードと一致する必要があります
-- ユーザー名またはパスワードが正しくありません
-
-## ToDo関連
-- タイトルは必須です
-- タイトルは1文字以上256文字以下で入力してください
-- 説明は1000文字以下で入力してください
-- ToDoが見つかりません
-- ToDoの作成に失敗しました
-- ToDoの更新に失敗しました
-- ToDoの削除に失敗しました
+    @Override
+    public void delete(String todoId) {
+        Todo todo = findOne(todoId);
+        todoRepository.delete(todo);
+    }
+}
 ```
 
 ### 解説
 
-課題1～4の解答例では、TERASOLUNAフレームワークの推奨アーキテクチャに基づいて、ToDoアプリケーションの要件定義と設計を行いました。
+1. **`@Service` と `@Transactional`**：`@Service` で Bean になり、Controller（Day15）にコンストラクタで渡せるようになります。クラスに付けた `@Transactional` は、すべての public メソッドに効きます。`findAll` には `@Transactional(readOnly = true)` を付けて、読むだけのメソッドであることを示しています（メソッドに付けた指定が、クラスの指定より優先されます）。
+2. **B01 の判定は `>=`**：上限が5件なので、「今の未完了が5件以上なら、6件目は作れない」という判定になります。`>` と書くと、5件あるときに6件目が作れてしまいます。境目の値（4件と5件）をテストで確かめるのはこのためです。
+3. **ID・作成日時・完了状態を Service で設定する**：画面から送られた `Todo` に何が入っていても、ここで上書きします。`finished` も `false` にしておくと、「作ったときから完了済み」という ToDo は作れません。
+4. **`finish` と `delete` で `findOne` を使う**：ID の ToDo がなければ `ResourceNotFoundException` を投げる処理を、1か所にまとめています。
 
-1. **要件定義書**
-   - 機能要件と非機能要件を明確に区別
-   - ユースケースを詳細に記述
-   - 画面遷移図を作成
-   - 制約条件を明記
+## 演習3: Service をテストする
 
-2. **データベース設計**
-   - ER図で全体構造を表現
-   - テーブル定義書で詳細を記述
-   - インデックス設計でパフォーマンスを考慮
-   - 制約の設定でデータ整合性を確保
+### `src/test/java/com/example/todo/domain/service/todo/TodoServiceImplTest.java`
 
-3. **アプリケーション設計**
-   - パッケージ構成でレイヤ構造を表現
-   - クラス図で静的構造を表現
-   - シーケンス図で動的振る舞いを表現
-   - 各レイヤの責務を明確に定義
+```java
+package com.example.todo.domain.service.todo;
 
-4. **画面設計**
-   - ワイヤーフレームで画面レイアウトを表現
-   - 画面遷移図で画面間の関係を表現
-   - 入力項目と検証ルールでユーザー入力の品質を確保
-   - エラーメッセージ定義でユーザーエクスペリエンスを向上
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-これらの設計ドキュメントは、実装フェーズでの指針となり、品質の高いアプリケーション開発を支援します。特に、TERASOLUNAフレームワークの多層アーキテクチャに準拠した設計により、保守性と拡張性の高いアプリケーションを構築することができます。
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.exception.ResourceNotFoundException;
+
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.todo.TodoRepository;
+
+/**
+ * TodoServiceImpl の単体テスト。Repository はモック（偽物）に置き換えて、業務ルールだけを確認する。
+ */
+@ExtendWith(MockitoExtension.class)
+class TodoServiceImplTest {
+
+    @Mock
+    TodoRepository todoRepository;
+
+    @InjectMocks
+    TodoServiceImpl todoService;
+
+    @Test
+    void create_未完了が4件なら作成でき_IDと作成日時が入る() {
+        when(todoRepository.countByFinished(false)).thenReturn(4L);
+        Todo todo = new Todo();
+        todo.setTodoTitle("新しいToDo");
+
+        Todo created = todoService.create(todo);
+
+        assertNotNull(created.getTodoId());
+        assertEquals(36, created.getTodoId().length(), "UUID は36文字");
+        assertNotNull(created.getCreatedAt());
+        assertFalse(created.isFinished());
+        verify(todoRepository).create(todo);
+    }
+
+    @Test
+    void create_未完了が5件なら作成できない_B01() {
+        when(todoRepository.countByFinished(false)).thenReturn(5L);
+
+        BusinessException e = assertThrows(BusinessException.class, () -> todoService.create(new Todo()));
+
+        assertTrue(e.getResultMessages().getList().get(0).getText().startsWith("[E001]"));
+        verify(todoRepository, never()).create(any());
+    }
+
+    @Test
+    void finish_未完了なら完了にできる() {
+        Todo todo = todo("id-1", false);
+        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo));
+
+        Todo finished = todoService.finish("id-1");
+
+        assertTrue(finished.isFinished());
+        verify(todoRepository).update(todo);
+    }
+
+    @Test
+    void finish_完了済みなら業務エラー_B02() {
+        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", true)));
+
+        BusinessException e = assertThrows(BusinessException.class, () -> todoService.finish("id-1"));
+
+        assertTrue(e.getResultMessages().getList().get(0).getText().startsWith("[E002]"));
+        verify(todoRepository, never()).update(any());
+    }
+
+    @Test
+    void finish_存在しないToDoはResourceNotFoundException() {
+        when(todoRepository.findById("no-such-id")).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> todoService.finish("no-such-id"));
+    }
+
+    @Test
+    void delete_ToDoを削除できる() {
+        Todo todo = todo("id-1", false);
+        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo));
+
+        todoService.delete("id-1");
+
+        verify(todoRepository).delete(todo);
+    }
+
+    private Todo todo(String todoId, boolean finished) {
+        Todo todo = new Todo();
+        todo.setTodoId(todoId);
+        todo.setTodoTitle("ToDo");
+        todo.setFinished(finished);
+        return todo;
+    }
+}
+```
+
+### 実行結果
+
+```
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 -- in com.example.todo.domain.service.todo.TodoServiceImplTest
+```
+
+### 解説
+
+1. **業務エラーのテストでは、「エラーになった」ことと「データを変えていない」ことの両方を確かめます。** `assertThrows` だけだと、例外を投げる前に `create` を呼んでしまうバグ（登録してから例外を投げる）を見逃します。`verify(todoRepository, never()).create(any())` で、登録していないことも確かめます。
+2. **メッセージの先頭を確かめる理由**：`BusinessException` は B01 でも B02 でも投げられます。`[E001]`・`[E002]` で始まることを確かめると、「別のルールのエラーになっていた」という間違いに気付けます。
+3. **存在しない ID のテスト**：`thenReturn(Optional.empty())` と書かなくても、Mockito は設定していない `Optional` を返すメソッドに空の `Optional` を返します。ただ、テストを読む人に「ここでは見つからない場合を試している」と伝わるよう、はっきり書いています。
+
+## 演習4: 同時に作成されたときを考える
+
+1. **はい、あります。** リクエスト A とリクエスト B が、どちらも相手の登録より前に `countByFinished(false)` を実行すると、どちらも「4件」と数え、どちらも B01 のチェックを通ります。その結果、両方が登録され、**未完了が6件** になります。
+2. **`@Transactional` だけでは防げない理由**：PostgreSQL の初期設定の分離レベルは READ COMMITTED で、「コミット済みのデータだけが見える」という意味です。A がまだコミットしていない登録は、B からは見えません（逆も同じ）。それぞれのトランザクションの中では正しく数えていても、2つのトランザクションが同時に動くと、お互いの登録を知らないまま判定してしまいます。トランザクションは「途中で失敗したら全部取り消す」ことは保証しますが、「同時に動く処理を1つずつ順番にする」ことまでは、初期設定では保証しません。
+3. **防ぐ方法の例**
+   - **行ロック（`SELECT … FOR UPDATE`）で順番にする**：件数を数える前に、そのユーザーを表す行（例えば `account` テーブルの自分の行）を `FOR UPDATE` でロックします。同じユーザーの2つ目のリクエストは、1つ目のトランザクションが終わるまで待たされるので、1つ目の登録を数えたうえで判定できます。**このカリキュラムでは、Day18 でこの方法を使います**（[カリキュラム統一仕様](../../spec.md)の「B01 を確実に守るための決まり」）。
+   - **分離レベルを SERIALIZABLE にする**：同時に動いたトランザクションが矛盾する場合、PostgreSQL が片方をエラーにします。エラーになった方をやり直す処理が必要になります。
+   - **データベースの制約で守る**：「件数が5件まで」は、CHECK 制約のような1行だけを見る制約では表せません。このように複数の行にまたがるルールは、アプリ側でロックを使って守るのが一般的です。
