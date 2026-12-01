@@ -558,34 +558,44 @@ ORDER BY b.price DESC;
 
 **結果が同じになるかの確認**
 
-出版社が登録されていない高い本を1冊足し、元のクエリと書き換えたクエリの結果を比べます。`EXCEPT` は「左の結果にあって右の結果にない行」を返すので、両方向とも0行なら同じ結果です。元のクエリは時間がかかるので、比べる範囲を価格の高い本に絞っています（結果を比べるだけなら、範囲を絞っても確かめられます）。
+出版社が登録されていない高い本を1冊足し、元のクエリと書き換えたクエリの結果を比べます。`EXCEPT ALL` は「左の結果にあって右の結果にない行」を返します。**両方向**（元にあって書き換え後にない行・書き換え後にあって元にない行）を調べ、どちらも0行なら同じ結果です。片方向だけだと、書き換え後に余計な行が増えたことに気付けません。`EXCEPT` ではなく `EXCEPT ALL` にしているのは、同じ行が何回出てくるか（重複の数）まで比べるためです。
+
+元のクエリは時間がかかるので、比べる範囲を価格の高い本に絞っています（結果を比べるだけなら、範囲を絞っても確かめられます）。
 
 ```sql
 -- 出版社なしの本を1冊足す（price は条件に合う高さにする）
 INSERT INTO books (title, isbn, publication_year, price, publisher_id)
 VALUES ('Publisher Unknown Book', '9799999999999', 2024, 99.90, NULL);
 
--- 元のクエリにあって、書き換えたクエリにない行（0行ならOK）
-SELECT b1.title, b1.price,
-       (SELECT AVG(b2.price) FROM books b2 WHERE b2.publisher_id = b1.publisher_id) AS publisher_avg_price,
-       (SELECT MAX(b3.price) FROM books b3 WHERE b3.publisher_id = b1.publisher_id) AS publisher_max_price
-FROM books b1
-WHERE b1.price > (SELECT AVG(price) * 1.5 FROM books) AND b1.price >= 99.5
-EXCEPT
-SELECT b.title, b.price, ps.avg_price, ps.max_price
-FROM books b
-LEFT JOIN (
-    SELECT publisher_id, AVG(price) AS avg_price, MAX(price) AS max_price
-    FROM books
-    GROUP BY publisher_id
-) ps ON b.publisher_id = ps.publisher_id
-WHERE b.price > (SELECT AVG(price) * 1.5 FROM books) AND b.price >= 99.5;
+WITH original AS (
+    -- 元のクエリ（相関サブクエリ）
+    SELECT b1.title, b1.price,
+           (SELECT AVG(b2.price) FROM books b2 WHERE b2.publisher_id = b1.publisher_id) AS publisher_avg_price,
+           (SELECT MAX(b3.price) FROM books b3 WHERE b3.publisher_id = b1.publisher_id) AS publisher_max_price
+    FROM books b1
+    WHERE b1.price > (SELECT AVG(price) * 1.5 FROM books) AND b1.price >= 99.5
+),
+rewritten AS (
+    -- 書き換えたクエリ
+    SELECT b.title, b.price, ps.avg_price, ps.max_price
+    FROM books b
+    LEFT JOIN (
+        SELECT publisher_id, AVG(price) AS avg_price, MAX(price) AS max_price
+        FROM books
+        GROUP BY publisher_id
+    ) ps ON b.publisher_id = ps.publisher_id
+    WHERE b.price > (SELECT AVG(price) * 1.5 FROM books) AND b.price >= 99.5
+)
+-- どちらの方向も0行なら、2つのクエリの結果は同じ（0行が返ればOK）
+SELECT 'only_in_original' AS diff, * FROM (SELECT * FROM original EXCEPT ALL SELECT * FROM rewritten) AS o
+UNION ALL
+SELECT 'only_in_rewritten' AS diff, * FROM (SELECT * FROM rewritten EXCEPT ALL SELECT * FROM original) AS r;
 
 -- 確認が終わったら、足した本を消しておく
 DELETE FROM books WHERE isbn = '9799999999999';
 ```
 
-試しに `LEFT JOIN` を `JOIN` に変えて実行すると、`Publisher Unknown Book` の行が1行返ってきます（元のクエリにはあるのに、書き換えたクエリにはない）。
+試しに `LEFT JOIN` を `JOIN` に変えて実行すると、`only_in_original` として `Publisher Unknown Book` の行が1行返ってきます（元のクエリにはあるのに、書き換えたクエリにはない）。
 
 ## 課題3: データベース設計の最適化
 

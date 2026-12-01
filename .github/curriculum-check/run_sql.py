@@ -66,7 +66,9 @@ for d in args:
     pages = sorted(glob.glob(os.path.join(d, '*.md'))) if os.path.isdir(d) else []
     count_in_dir = 0
     for md in pages:
-        db = f"check_{RUN_ID}_{re.sub(r'\W', '_', os.path.splitext(os.path.basename(md))[0])}"
+        # f-string の {} の中にバックスラッシュを書くと Python 3.11 以前で文法エラーになるので、先に変数に入れる
+        page_name = re.sub(r'\W', '_', os.path.splitext(os.path.basename(md))[0])
+        db = f'check_{RUN_ID}_{page_name}'
         p = admin(f'CREATE DATABASE {db}')
         if p.returncode != 0:
             failed += 1
