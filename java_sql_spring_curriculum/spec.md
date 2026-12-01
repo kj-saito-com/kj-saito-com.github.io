@@ -171,7 +171,7 @@ Day14〜18 の段階では画面がまだないので、動作はテストコー
 
 列名を `id` ではなく `todo_id` / `account_id` にしているのは、JOINしたときにどのテーブルのIDかが一目で分かるようにするためです。
 
-**DDL（`src/main/resources/database/POSTGRESQL-schema.sql`）**
+**DDL（`src/main/resources/database/schema.sql`）**
 
 ```sql
 DROP TABLE IF EXISTS todo;
@@ -201,11 +201,28 @@ CREATE TABLE todo (
 CREATE INDEX idx_todo_account_id_completed ON todo (account_id, completed);
 ```
 
-**初期データ（`src/main/resources/database/POSTGRESQL-dataload.sql`）**
+**初期データ（`src/main/resources/database/data.sql`）**
 
 動作確認用に、ユーザー名 `demo`・パスワード `demo1234` のアカウントを1件入れます。
 
-ブランクプロジェクトは、アプリの起動時にこの2つのファイルを実行します（`todo-infra.properties` の `database=POSTGRESQL` からファイル名が決まります）。そのため **アプリを起動するたびにテーブルが作り直され、データは初期状態に戻ります**。研修用としてはこのほうが扱いやすいので、この動きのまま使います。
+**データの扱い**
+
+- データは PostgreSQL の `todo` データベース（[開発環境の準備](phase0/setup)の4章で作成）に保存します。アプリを再起動しても、作ったToDoは消えません。
+- テーブルの作成と初期データの投入は、Day13 で `todo` ユーザーとして接続し、`schema.sql` → `data.sql` の順に **自分で1回実行** します。
+- **最初の状態に戻したいとき** は、同じ順番でもう一度実行します。`schema.sql` の先頭でテーブルを削除（`DROP TABLE IF EXISTS`）しているので、何度実行しても同じ状態から始められます。
+- ブランクプロジェクトには、アプリの起動時にSQLファイルを自動で実行する設定（`TodoEnvConfig` の `dataSourceInitializer`）があります。起動のたびにデータが消えないように、Day12 でこの設定を削除します。
+
+**接続設定（`src/main/resources/META-INF/spring/todo-infra.properties`）**
+
+```properties
+database=POSTGRESQL
+database.url=jdbc:postgresql://localhost:5432/todo
+database.username=todo
+database.password=todo
+database.driverClassName=org.postgresql.Driver
+```
+
+PostgreSQLのJDBCドライバは、`pom.xml` でコメントアウトされている `org.postgresql:postgresql` の依存関係を有効にして使います。
 
 ```sql
 INSERT INTO account (username, password)
