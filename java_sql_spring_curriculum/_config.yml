@@ -2,3 +2,5 @@ title: Java SQL Spring Curriculum
 description: Java・SQL・Springの学習カリキュラム
 theme: jekyll-theme-midnight
 baseurl: "/java_sql_spring_curriculum"
+exclude:
+  - reference-app

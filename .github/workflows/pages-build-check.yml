@@ -1,0 +1,43 @@
+# 公開前の確認：Pages と同じ手順でサイトをビルドし、
+# 公開してはいけないもの（reference-app のソースやSQL）が成果物に入っていないことを確かめる。
+# デプロイはしない。
+name: Pages ビルド確認
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # jekyll-gh-pages.yml の Build job と同じビルド
+      - name: Build with Jekyll
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+      - name: Build java_sql_spring_curriculum
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./java_sql_spring_curriculum
+          destination: ./_site/java_sql_spring_curriculum
+
+      - name: 成果物に reference-app が入っていないことを確認する
+        run: |
+          echo "成果物の java_sql_spring_curriculum 直下:"
+          ls -1 _site/java_sql_spring_curriculum
+          found=$(find _site -path '*reference-app*' -o -name '*.java' -o -name '*.sql' -o -name 'pom.xml' | head -20)
+          if [ -n "$found" ]; then
+            echo "NG: 公開してはいけないファイルが成果物に入っています"
+            echo "$found"
+            exit 1
+          fi
+          test -f _site/java_sql_spring_curriculum/index.html
+          echo "OK  reference-app・Javaソース・SQL は成果物に入っていない（教材の index.html はある）"
