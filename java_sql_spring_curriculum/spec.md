@@ -105,11 +105,18 @@ Day14〜18 の段階では画面がまだないので、動作はテストコー
 | No | ルール | 違反したとき |
 |---|---|---|
 | R01 | 自分のToDoしか見たり変更したりできない | 「ToDoが見つかりません」（他人のToDoがあることも教えない） |
-| R02 | 未完了のToDoは1人 **5件まで** | 作成できない。メッセージ `e.td.todo.8001` |
+| R02 | 未完了のToDoは1人 **5件まで**。ToDoの作成と、完了済みを未完了に戻す操作の両方で守る | 作成・未完了に戻すことができない。メッセージ `e.td.todo.8001` |
 | R03 | 完了済みのToDoは「完了」にできない。未完了のToDoは「未完了に戻す」ことができない | メッセージ `e.td.todo.8002` / `e.td.todo.8003` |
 | R04 | 他の人（別の画面）が先に更新したToDoは更新できない（楽観ロック） | メッセージ `e.td.todo.8004` |
 | R05 | ユーザー名は重複できない | メッセージ `e.td.account.8001` |
 | R06 | パスワードはハッシュ化（BCrypt）して保存する。平文では保存しない | ― |
+
+**R02 を確実に守るための決まり（同時に操作されたとき）**
+
+「件数を数えてから作成する」だけでは、同じ人が2つの画面で同時に作成ボタンを押したとき、どちらも「まだ4件」と数えてしまい、6件になることがあります。
+これを防ぐため、ToDoの作成と未完了に戻す処理では、件数を数える前に **そのアカウントの `account` 行をロックします**（`SELECT … FOR UPDATE`）。
+同じアカウントの処理は、先にロックを取った処理が終わる（トランザクションがコミットされる）まで待たされるので、件数の確認と更新が1件ずつ順番に行われます。
+Day10 で学ぶ行ロックを、アプリの中で使う例です。
 
 ### 4.3 画面とURL
 
@@ -320,6 +327,7 @@ public interface TodoRepository {
 public interface AccountRepository {
     Optional<Account> findByUsername(String username);
     boolean existsByUsername(String username);
+    Optional<Account> findByIdForUpdate(Long accountId);   // SELECT … FOR UPDATE で行をロックする（R02用）
     void create(Account account);    // 採番した accountId を account に設定する
 }
 ```
@@ -330,10 +338,10 @@ public interface AccountRepository {
 public interface TodoService {
     Page<Todo> findPage(TodoCriteria criteria, Pageable pageable);
     Todo findOne(Long todoId, Long accountId);     // R01：自分のものでなければ ResourceNotFoundException
-    Todo create(Todo todo);                        // R02
+    Todo create(Todo todo);                        // R02（アカウント行をロックしてから件数を確認）
     Todo update(Todo todo);                        // R01、R04
     Todo complete(Long todoId, Long accountId);    // R01、R03
-    Todo reopen(Long todoId, Long accountId);      // R01、R03
+    Todo reopen(Long todoId, Long accountId);      // R01、R02（アカウント行をロックしてから件数を確認）、R03
     void delete(Long todoId, Long accountId);      // R01
 }
 ```
@@ -363,8 +371,15 @@ public interface AccountService {
 | `TodoSearchForm` | title | なし |
 | | completed | なし（未選択・`true`・`false`） |
 | `AccountForm` | username | 必須、4〜50文字、半角英数字と `_` のみ |
-| | password | 必須、8〜100文字 |
+| | password | 必須、8文字以上、**UTF-8で72バイト以内**（下の注を参照） |
 | | confirmPassword | 必須。`password` と一致すること（`AccountFormValidator` でチェック） |
+
+**パスワードを72バイト以内にする理由**
+
+BCryptは、パスワードの先頭72バイトまでしか使わない仕組みです。そのため、Spring Security 7 の BCrypt は、72バイトを超えるパスワードをハッシュ化しようとすると例外（`IllegalArgumentException`）を投げます。
+文字数で「100文字まで」とチェックすると、英数字73文字や、日本語25文字（UTF-8で1文字3バイト）のパスワードがチェックを通ってしまい、登録処理でエラーになります。
+そこで `AccountForm` では、文字数ではなく **UTF-8に変換したときのバイト数** で上限をチェックします（Day17 でカスタムの入力チェックとして作ります）。
+
 
 **Controller**
 
@@ -392,7 +407,7 @@ public interface AccountService {
 | `i.td.todo.0004` | 情報 | ToDoを未完了に戻しました。 |
 | `i.td.todo.0005` | 情報 | ToDoを削除しました。 |
 | `e.td.todo.5001` | エラー | ToDoが見つかりません。（ID：{0}） |
-| `e.td.todo.8001` | エラー | 未完了のToDoは{0}件までしか作れません。 |
+| `e.td.todo.8001` | エラー | 未完了のToDoは{0}件までです。どれかを完了にしてから操作してください。 |
 | `e.td.todo.8002` | エラー | このToDoはすでに完了しています。 |
 | `e.td.todo.8003` | エラー | このToDoはまだ完了していません。 |
 | `e.td.todo.8004` | エラー | ほかの画面で先に更新されました。一覧からやり直してください。 |
