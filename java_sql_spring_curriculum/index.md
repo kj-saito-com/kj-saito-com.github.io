@@ -5,16 +5,21 @@ title: Java・SQL・Spring（TERASOLUNA）学習カリキュラム概要
 # Java・SQL・Spring（TERASOLUNA）学習カリキュラム概要
 
 ## カリキュラムの目的
-本カリキュラムは、Javaの基礎研修を終えた3年目エンジニアを対象に、Java・SQL・Spring（TERASOLUNA）の知識を再確認・強化するための20日間の学習プログラムです。特に入出力処理やコレクション操作などの基本から、実践的なWebアプリケーション開発までを体系的に学習します。
+本カリキュラムは、Javaの基礎研修を終えた新人〜若手エンジニアを対象に、Java・SQL・Spring（TERASOLUNA）を使った業務Webアプリケーション開発を身につけるための20日間の学習プログラムです。入出力処理やコレクション操作などの基本から、HTTPやセッションといったWebの仕組み、Gitによる資産管理、実践的なWebアプリケーション開発までを順番に学習します。
 
 ## 対象者
-- Javaの基礎研修を終えた3年目エンジニア
-- 業務経験あり。今後TERASOLUNAを用いた業務開発に従事予定
-- 知識の穴や理解の浅い部分を補完したい
-- 特に入出力、コレクション操作に苦手意識がある
+- Javaの基礎研修を終えた新人〜若手エンジニア
+- Javaの文法（クラス、継承、インタフェース、コレクション、例外）は書ける
+- HTTP、セッション、Gitによる資産管理、SQL、Webアプリ開発は、このカリキュラムで学ぶ
+- 今後TERASOLUNAを用いた業務開発に従事予定
+
+## はじめに読むページ
+- [カリキュラム統一仕様（ToDoアプリ設計書）](spec)：使う技術とバージョン、Phase3で作るToDoアプリのテーブル・クラス・URLの決まりごと
+- [Phase0: 開発環境の準備](phase0/setup)：Day1の前にパソコンの準備をします
+- [Phase0: Gitによる資産管理](phase0/git)：毎日の演習の提出に使います
 
 ## 学習期間
-- 全20日間（1人月）
+- 事前準備（Phase0）＋全20日間（1人月）
 - 1日あたり5〜6時間の学習時間を想定（実務内トレーニング）
 
 ## 全体構成（3フェーズ）
@@ -23,9 +28,12 @@ title: Java・SQL・Spring（TERASOLUNA）学習カリキュラム概要
 - **Phase 3（Day 11〜20）**：Spring（TERASOLUNAスタイル）でのWebアプリ開発実践
 
 ## 使用技術
-- 言語：Java
-- DB：PostgreSQL
-- フレームワーク：TERASOLUNA準拠構成（Spring MVC, Spring Security, MyBatis）
+- 言語：Java 21
+- DB：PostgreSQL 18
+- フレームワーク：TERASOLUNA Server Framework for Java 5.11.0（Spring MVC, Spring Security, MyBatis）
+- APサーバ：Apache Tomcat 11
+- 資産管理：Git / GitHub
+- 詳しくは[カリキュラム統一仕様](spec)を参照してください
 
 ## 最終成果物
 - ログイン機能を実装したToDoアプリケーション（CRUD機能完備）
@@ -53,6 +61,8 @@ PostgreSQLを使用した実践的なSQL操作、パフォーマンスチュー�
 
 ### Phase 3: Spring（TERASOLUNA）でのWebアプリ開発実践（Day 11〜20）
 TERASOLUNAフレームワークを使用したWebアプリケーション開発の全工程を学び、実際にToDoアプリケーションを構築します。
+
+> **改修中のお知らせ**：Phase3は、[カリキュラム統一仕様](spec)の「3. カリキュラムの構成」に合わせて、日の順番と内容を作り直しています。作り直しが終わるまでは、下のページと統一仕様で名前や順番が違うところがあります。
 
 - **Day 11**: <a href="phase3/day11">Spring Frameworkの基本概念</a>
 - **Day 12**: <a href="phase3/day12">TERASOLUNAフレームワークの概要と特徴</a>
