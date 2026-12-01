@@ -18,16 +18,18 @@ Stream APIはJava 8で導入された機能で、コレクションの要素を�
 - ラムダ式の基本構文
 
 ### 環境準備
-- Eclipse 2023-12 (4.30.0)
-- Java 21
+- Eclipse（Pleiades All in One。入れ方は[環境構築](../phase0/setup.md)を参照）
+- Java 21（Pleiades に入っている JDK 21）
 
 ### プロジェクト作成手順
 
 1. Eclipseを起動します。
-2. 「File」→「New」→「Java Project」を選択します。
+2. メニューの「ファイル」→「新規」→「Java プロジェクト」を選択します。
 3. プロジェクト名を「JavaStreams_Day5」と入力します。
-4. 「JRE」の設定で「Use an execution environment JRE:」から「JavaSE-21」を選択します。
-5. 「Finish」をクリックしてプロジェクトを作成します。
+4. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
+5. 「完了」をクリックしてプロジェクトを作成します。
+
+> 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
 
 ## 基本概念の解説
 
@@ -293,10 +295,10 @@ for (String name : names) {
 ### クラスの作成
 
 1. プロジェクト「JavaStreams_Day5」を右クリックします。
-2. 「New」→「Class」を選択します。
-3. 「Name」に作成するクラス名（例：`StreamDemo`）を入力します。
+2. 「新規」→「クラス」を選択します。
+3. 「名前」に作成するクラス名（例：`StreamDemo`）を入力します。
 4. 「public static void main(String[] args)」にチェックを入れます。
-5. 「Finish」をクリックしてクラスを作成します。
+5. 「完了」をクリックしてクラスを作成します。
 
 ### Stream APIのコード補完
 
@@ -307,16 +309,18 @@ for (String name : names) {
 ### Stream APIのデバッグ
 
 1. Stream APIを使用するコードにブレークポイントを設定します（行番号の左側をダブルクリック）。
-2. 右クリックして「Debug As」→「Java Application」を選択します。
+2. 右クリックして「デバッグ」→「Java アプリケーション」を選択します。
 3. デバッグパースペクティブで変数の値を確認します。
-4. 「Step Over」（F6）などのボタンで実行を制御します。
+4. 「ステップオーバー」（F6）などのボタンで実行を制御します。
 5. Stream APIの中間操作は遅延評価されるため、終端操作が呼び出されるまでブレークポイントが有効にならない場合があります。
 
-### ループからStreamへのリファクタリング
+### ループからStreamへの書き換え
 
-1. 従来のループ処理を選択します。
-2. 右クリックして「Refactor」→「Convert to Stream」を選択します。
-3. Eclipseが自動的にStream APIを使用したコードに変換します。
+Eclipseには、ループをStream APIに自動で変換する機能はありません。手で書き換えるときは、次の順で進めると間違えにくくなります。
+
+1. 書き換える前に、ループ版の実行結果を控えておきます。
+2. `if` で絞り込んでいる部分を `filter`、値を変換している部分を `map`、結果をリストに入れている部分を `collect` に置き換えます。
+3. 実行して、結果がループ版と同じになることを確かめます。
 
 ## コア演習（必須）
 
