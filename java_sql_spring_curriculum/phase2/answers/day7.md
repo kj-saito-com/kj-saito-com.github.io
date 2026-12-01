@@ -2,6 +2,8 @@
 layout: default
 title: "Day 7: 複雑なJOINとサブクエリの活用 - 解答例"
 ---
+
+<!-- sql-check: setup ../books-sample.sql -->
 # Day 7: 複雑なJOINとサブクエリの活用 - 解答例
 
 ## 課題1: 複雑なJOIN操作の実践
@@ -37,13 +39,11 @@ ORDER BY
 ```sql
 SELECT 
     a.first_name || ' ' || a.last_name AS author_name,
-    STRING_AGG(DISTINCT b.title, ', ') AS book_titles,
-    STRING_AGG(DISTINCT 
-        CASE 
-            WHEN co.id != a.id THEN co.first_name || ' ' || co.last_name 
-            ELSE NULL 
-        END, 
-        ', ' ORDER BY co.first_name, co.last_name) AS co_authors
+    STRING_AGG(DISTINCT b.title, ', ' ORDER BY b.title) AS book_titles,
+    -- FILTER (WHERE ...)：条件に合う行だけを集計する。著者本人は共著者に含めない
+    STRING_AGG(DISTINCT co.first_name || ' ' || co.last_name, ', '
+               ORDER BY co.first_name || ' ' || co.last_name)
+        FILTER (WHERE co.id <> a.id) AS co_authors
 FROM 
     authors a
 LEFT JOIN 
@@ -175,83 +175,45 @@ ORDER BY
 ### 3. 各カテゴリにおいて、最も高価な書籍と最も安価な書籍を取得するクエリ
 
 ```sql
-WITH category_price_stats AS (
-    SELECT 
+WITH category_books AS (
+    -- カテゴリと書籍を結合した一覧（FROM句のサブクエリの代わりに WITH で名前を付ける）
+    SELECT
         c.id AS category_id,
         c.name AS category_name,
-        MIN(b.price) AS min_price,
-        MAX(b.price) AS max_price
-    FROM 
+        b.title,
+        b.price
+    FROM
         categories c
-    JOIN 
+    JOIN
         book_categories bc ON c.id = bc.category_id
-    JOIN 
+    JOIN
         books b ON bc.book_id = b.id
-    GROUP BY 
-        c.id, c.name
+),
+price_range AS (
+    -- カテゴリごとの最安値と最高値
+    SELECT
+        category_id,
+        MIN(price) AS min_price,
+        MAX(price) AS max_price
+    FROM
+        category_books
+    GROUP BY
+        category_id
 )
-SELECT 
-    cps.category_name,
-    min_book.title AS cheapest_book,
-    min_book.price AS min_price,
-    max_book.title AS most_expensive_book,
-    max_book.price AS max_price
-FROM 
-    category_price_stats cps
-JOIN (
-    SELECT 
-        c.id AS category_id,
-        b.title,
-        b.price
-    FROM 
-        books b
-    JOIN 
-        book_categories bc ON b.id = bc.book_id
-    JOIN 
-        categories c ON bc.category_id = c.id
-    WHERE 
-        (c.id, b.price) IN (
-            SELECT 
-                c2.id, 
-                MIN(b2.price)
-            FROM 
-                categories c2
-            JOIN 
-                book_categories bc2 ON c2.id = bc2.category_id
-            JOIN 
-                books b2 ON bc2.book_id = b2.id
-            GROUP BY 
-                c2.id
-        )
-) min_book ON cps.category_id = min_book.category_id
-JOIN (
-    SELECT 
-        c.id AS category_id,
-        b.title,
-        b.price
-    FROM 
-        books b
-    JOIN 
-        book_categories bc ON b.id = bc.book_id
-    JOIN 
-        categories c ON bc.category_id = c.id
-    WHERE 
-        (c.id, b.price) IN (
-            SELECT 
-                c2.id, 
-                MAX(b2.price)
-            FROM 
-                categories c2
-            JOIN 
-                book_categories bc2 ON c2.id = bc2.category_id
-            JOIN 
-                books b2 ON bc2.book_id = b2.id
-            GROUP BY 
-                c2.id
-        )
-) max_book ON cps.category_id = max_book.category_id
-ORDER BY 
-    cps.category_name;
+SELECT
+    cb.category_name,
+    pr.min_price,
+    STRING_AGG(cb.title, ', ' ORDER BY cb.title) FILTER (WHERE cb.price = pr.min_price) AS cheapest_books,
+    pr.max_price,
+    STRING_AGG(cb.title, ', ' ORDER BY cb.title) FILTER (WHERE cb.price = pr.max_price) AS most_expensive_books
+FROM
+    category_books cb
+JOIN
+    price_range pr ON cb.category_id = pr.category_id
+GROUP BY
+    cb.category_id, cb.category_name, pr.min_price, pr.max_price
+ORDER BY
+    cb.category_name;
 ```
 
 ### 4. 書籍を1冊も出版していない出版社を取得するクエリ（EXISTS演算子を使用）
@@ -299,6 +261,24 @@ ORDER BY
     diff_from_overall_avg DESC;
 ```
 
+参考：HAVING句でサブクエリを使うと、「平均価格が全体の平均より高い出版社」だけに絞り込めます。
+
+```sql
+SELECT
+    p.name AS publisher_name,
+    ROUND(AVG(b.price), 2) AS avg_price
+FROM
+    publishers p
+JOIN
+    books b ON p.id = b.publisher_id
+GROUP BY
+    p.id, p.name
+HAVING
+    AVG(b.price) > (SELECT AVG(price) FROM books)
+ORDER BY
+    avg_price DESC;
+```
+
 ## 解答の解説
 
 ### 課題1の解説
@@ -309,7 +289,10 @@ ORDER BY
 
 #### 2. 各著者ごとの書籍タイトル一覧と共著者一覧
 
-このクエリでは、自己結合（著者テーブルを2回参照）を使用して、各著者とその共著者を関連付けています。STRING_AGG関数を使用して、書籍タイトルと共著者名を連結しています。CASE式を使用して、著者自身が共著者リストに含まれないようにしています。
+このクエリでは、自己結合（著者テーブルを2回参照）を使用して、各著者とその共著者を関連付けています。STRING_AGG関数を使用して、書籍タイトルと共著者名を連結しています。`FILTER (WHERE co.id <> a.id)` で、著者自身が共著者リストに含まれないようにしています。
+
+**注意：`DISTINCT` と `ORDER BY` を一緒に使うとき**
+`STRING_AGG(DISTINCT 式, ', ' ORDER BY …)` の `ORDER BY` には、`DISTINCT` を付けた式と **同じ式** しか書けません。`STRING_AGG(DISTINCT 姓名, ', ' ORDER BY 名, 姓)` のように別の列で並べようとすると、`in an aggregate with DISTINCT, ORDER BY expressions must appear in argument list` というエラーになります。重複を取り除いたあとの値の並べ方が決まらないためです。
 
 #### 3. 書籍、著者、出版社、カテゴリの完全外部結合
 
@@ -331,7 +314,10 @@ ORDER BY
 
 #### 3. 各カテゴリの最高価格と最低価格の書籍
 
-このクエリでは、共通テーブル式（CTE）と相関サブクエリを組み合わせて使用しています。CTEでは各カテゴリの最高価格と最低価格を計算し、その後2つのサブクエリを使用して、それぞれの価格に一致する書籍を特定しています。
+このクエリでは、共通テーブル式（CTE）を2つ使っています。`category_books` でカテゴリと書籍を結合し、`price_range` でカテゴリごとの最安値・最高値を求めます。最後に2つを結合し、価格が最安値（最高値）と同じ書籍のタイトルを `FILTER` 付きの `STRING_AGG` でまとめています。
+
+**同じ価格の書籍が複数あるとき（同率）に注意**
+サンプルデータの Programming には、最安値 39.99 の本が2冊、最高値 59.99 の本が2冊あります。「最安の本の一覧」と「最高値の本の一覧」をそれぞれ別の行として結合すると、2 × 2 = 4 行に増えてしまいます。この解答例では、同じ価格の本を1つのセルにまとめて、カテゴリごとに1行になるようにしています。最大・最小を求める問題では、「同率があったらどうするか」を必ず確認しましょう。
 
 #### 4. 書籍を出版していない出版社
 
@@ -340,6 +326,17 @@ ORDER BY
 #### 5. 出版社ごとの平均価格と全体平均との差
 
 このクエリでは、SELECT句でスカラーサブクエリを使用して、全体の平均価格を計算し、各出版社の平均価格との差を計算しています。CASE式を使用して、平均価格が全体平均より高いか低いかを示す分類も追加しています。
+
+### 制約条件との対応
+
+| 制約条件 | 使っている場所 |
+|---|---|
+| WHERE句のサブクエリ | 課題2-1（全体の平均価格）、課題2-2（`IN (SELECT …)`）、課題2-4（`NOT EXISTS`） |
+| FROM句のサブクエリ | 課題2-2・2-3（`WITH` で名前を付けたサブクエリ。FROM句にそのまま書いても同じ意味） |
+| SELECT句のサブクエリ | 課題2-5（全体の平均価格との差） |
+| HAVING句のサブクエリ | 課題2-5 の参考クエリ |
+| 相関サブクエリ | 課題2-4（外側の `p.id` を内側で使っている） |
+| 非相関サブクエリ | 課題2-1・2-5（外側の値を使わず、1回計算すれば済む） |
 
 ### A5M2での実行のポイント
 

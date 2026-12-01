@@ -247,12 +247,15 @@ SELECT
     AVG(b.price) OVER () AS overall_avg,
     AVG(b.price) OVER (ORDER BY b.publication_year) AS cumulative_avg,
     AVG(b.price) OVER (ORDER BY b.publication_year ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) AS moving_avg_3rows,
-    AVG(b.price) OVER (ORDER BY b.publication_year RANGE BETWEEN INTERVAL '1 YEAR' PRECEDING AND INTERVAL '1 YEAR' FOLLOWING) AS moving_avg_3years
+    -- publication_year は整数なので、範囲も整数で書く（前後1年 = 1 PRECEDING / 1 FOLLOWING）
+    AVG(b.price) OVER (ORDER BY b.publication_year RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING) AS moving_avg_3years
 FROM 
     books b
 ORDER BY 
     b.publication_year;
 ```
+
+`ROWS` は「前後の **行**」、`RANGE` は「並べ替えの値が前後いくつ以内の行」を範囲にします。`publication_year` が 2017 の行なら、`RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING` は出版年が 2016〜2018 の本すべての平均です。`INTERVAL '1 YEAR'` のような期間の書き方は、並べ替えの列が日付型（`DATE` や `TIMESTAMP`）のときに使います。
 
 ### 5. 集計関数と分析関数の組み合わせ
 
@@ -351,9 +354,19 @@ A5M2では、集計関数と分析関数を使用したクエリの結果を視�
 
 ## 実践課題（演習）
 
+### 演習の準備：サンプルデータを入れる
+
+演習は、Day6で作った書籍管理データベース（`practice` データベース）を使います。結果を確かめやすいように、Day6の解答例と同じテーブルにデータを増やしたSQLを用意しました。
+
+1. [books-sample.sql](books-sample.sql) を開き、中身を全部コピーします。
+2. `practice` データベースにつないだSQLエディタに貼り付けて、全部実行します。
+
+同じ名前のテーブルは消してから作り直すので、Day6で自分が入れたデータは消えます（残したい場合は、先に別のデータベースで試してください）。データを壊してしまったときも、もう一度実行すれば元に戻せます。
+
+
 ### 課題1: 基本的な集計と分析
 
-前回作成した書籍管理データベースを使用して、以下のクエリを作成してください。
+書籍管理データベース（サンプルデータ）を使用して、以下のクエリを作成してください。
 
 **要件:**
 1. 出版社ごとの書籍数、平均価格、最高価格、最低価格を計算するクエリ
@@ -368,7 +381,7 @@ A5M2では、集計関数と分析関数を使用したクエリの結果を視�
 
 ### 課題2: 高度な集計と分析
 
-前回作成した書籍管理データベースを使用して、以下のクエリを作成してください。
+書籍管理データベース（サンプルデータ）を使用して、以下のクエリを作成してください。
 
 **要件:**
 1. 書籍の価格を4分位（四分位）に分け、各分位ごとの書籍数と平均価格を計算するクエリ

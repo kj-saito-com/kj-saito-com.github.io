@@ -18,16 +18,18 @@ Javaの進化とともに、より簡潔で読みやすいコードを書くた�
 - インターフェースの基本的な使い方
 
 ### 環境準備
-- Eclipse 2023-12 (4.30.0)
-- Java 21
+- Eclipse（Pleiades All in One。入れ方は[環境構築](../phase0/setup.md)を参照）
+- Java 21（Pleiades に入っている JDK 21）
 
 ### プロジェクト作成手順
 
 1. Eclipseを起動します。
-2. 「File」→「New」→「Java Project」を選択します。
+2. メニューの「ファイル」→「新規」→「Java プロジェクト」を選択します。
 3. プロジェクト名を「JavaLambda_Day3」と入力します。
-4. 「JRE」の設定で「Use an execution environment JRE:」から「JavaSE-21」を選択します。
-5. 「Finish」をクリックしてプロジェクトを作成します。
+4. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
+5. 「完了」をクリックしてプロジェクトを作成します。
+
+> 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
 
 ## 基本概念の解説
 
@@ -210,30 +212,29 @@ Supplier<ArrayList<String>> s = ArrayList::new;
 ### クラスの作成
 
 1. プロジェクト「JavaLambda_Day3」を右クリックします。
-2. 「New」→「Class」を選択します。
-3. 「Name」に作成するクラス名（例：`LambdaDemo`）を入力します。
+2. 「新規」→「クラス」を選択します。
+3. 「名前」に作成するクラス名（例：`LambdaDemo`）を入力します。
 4. 「public static void main(String[] args)」にチェックを入れます。
-5. 「Finish」をクリックしてクラスを作成します。
+5. 「完了」をクリックしてクラスを作成します。
 
 ### ラムダ式の入力支援
 
-1. 関数型インターフェースの変数を宣言します（例：`Runnable r = `）。
-2. `=`の後にスペースを入力し、`Ctrl + Space`を押します。
-3. 候補リストから「Lambda Expression」を選択します。
-4. Eclipseが自動的にラムダ式の雛形を生成します。
+1. 関数型インターフェースの変数を宣言します（例：`Runnable r = new `）。
+2. `new `の後で `Ctrl + Space` を押し、候補から `Runnable()` を選ぶと、匿名クラスの形が自動で入力されます。
+3. 匿名クラスの `new Runnable()` の部分にカーソルを置いて「Ctrl + 1」を押し、「ラムダ式に変換」を選ぶとラムダ式になります（次の「匿名クラスからラムダ式への変換」と同じ操作です）。
 
 ### ラムダ式のデバッグ
 
 1. ラムダ式を含むコードにブレークポイントを設定します（行番号の左側をダブルクリック）。
-2. 右クリックして「Debug As」→「Java Application」を選択します。
+2. 右クリックして「デバッグ」→「Java アプリケーション」を選択します。
 3. デバッグパースペクティブで変数の値を確認します。
-4. 「Step Into」（F5）を使用して、ラムダ式の内部に入ることができます。
+4. 「ステップイン」（F5）を使用して、ラムダ式の内部に入ることができます。
 
 ### 匿名クラスからラムダ式への変換
 
-1. 匿名クラスを含むコードを選択します。
-2. 右クリックして「Refactor」→「Convert Anonymous to Lambda Expression」を選択します。
-3. Eclipseが自動的に匿名クラスをラムダ式に変換します。
+1. 匿名クラスの `new インターフェース名()` の部分にカーソルを置きます。
+2. 「Ctrl + 1」（クイックフィックス）を押し、「ラムダ式に変換」を選択します。
+3. Eclipseが匿名クラスをラムダ式に書き換えます。逆に、ラムダ式の `->` にカーソルを置いて「Ctrl + 1」を押すと「匿名クラスの作成に変換」が選べます。
 
 ## コア演習（必須）
 
@@ -317,6 +318,9 @@ public class AnonymousClassDemo {
 
 #### 課題
 演習1で実装した匿名クラスをラムダ式に書き換えてください：
+
+> 演習2は演習1の続きです。演習1で作った`StringProcessor`インターフェース（パッケージ`lambda.basic`）を使うので、演習1と同じパッケージにクラスを作ってください。
+
 1. `Runnable`インターフェース
 2. `Comparator<String>`インターフェース
 3. 独自の関数型インターフェース`StringProcessor`
@@ -472,7 +476,8 @@ public class LambdaVsAnonymousDemo {
         System.out.println("\n===== 外部変数の参照の違い =====");
         
         // 外部変数
-        int[] counter = {0};  // 配列を使って実質的なfinalを回避
+        // counter 自体（どの配列を指すか）は変えないので「実質的にfinal」のまま。中身は変えられる
+        int[] counter = {0};
         
         // 匿名クラスでの外部変数の参照
         Runnable anonymousRunnable = new Runnable() {
@@ -510,7 +515,7 @@ public class LambdaVsAnonymousDemo {
 #### 実装ヒント
 1. `compareThis`メソッドでは、匿名クラス内の`this`は匿名クラス自身を参照し、ラムダ式内の`this`は囲むクラス（`LambdaVsAnonymousDemo`）を参照することを確認します。
 2. `compareShadowing`メソッドでは、匿名クラス内で外部変数と同名の変数を宣言できますが、ラムダ式内では外部変数と同名の変数を宣言するとコンパイルエラーになることを確認します。
-3. `compareExternalVarReference`メソッドでは、匿名クラスとラムダ式の両方で外部変数を参照できますが、その変数は実質的にfinalである必要があることを確認します。配列を使って実質的なfinalを回避する方法も確認します。
+3. `compareExternalVarReference`メソッドでは、匿名クラスとラムダ式の両方で外部変数を参照できますが、その変数は実質的にfinal（代入し直さない）である必要があることを確認します。配列の変数自体は代入し直さず、中身だけを変える方法も確認します。
 
 ## 発展演習（オプション）
 

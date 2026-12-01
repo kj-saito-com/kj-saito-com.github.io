@@ -66,14 +66,15 @@ CREATE INDEX idx_books_price ON books(price);
 -- 複合インデックスの作成
 CREATE INDEX idx_books_publisher_year ON books(publisher_id, publication_year);
 
--- ユニークインデックスの作成
-CREATE UNIQUE INDEX idx_books_isbn ON books(isbn);
+-- ユニークインデックスの作成（同じ値を2回入れられなくなる。
+-- books.isbn には UNIQUE 制約があり、同じ働きのインデックスが自動で作られているので、ここでは別の例として書いている）
+CREATE UNIQUE INDEX idx_publishers_email ON publishers(email);
+
+-- インデックスの再構築（大量の更新・削除のあとで、インデックスが膨らんだときなど）
+REINDEX INDEX idx_books_price;
 
 -- インデックスの削除
 DROP INDEX idx_books_price;
-
--- インデックスの再構築
-REINDEX INDEX idx_books_price;
 ```
 
 #### インデックスの選択基準
@@ -123,7 +124,7 @@ CREATE TABLE sales_2024 PARTITION OF sales
 
 - **インデックス列の使用**: WHERE句でインデックス列を使用します。
 - **関数の回避**: インデックス列に関数を適用すると、インデックスが使用されなくなる場合があります。
-- **LIKE演算子の注意点**: 前方一致（'abc%'）はインデックスを使用できますが、後方一致（'%abc'）や中間一致（'%abc%'）はインデックスを使用できません。
+- **LIKE演算子の注意点**: 前方一致（'abc%'）はインデックスを使用できますが、後方一致（'%abc'）や中間一致（'%abc%'）は普通のインデックスでは使用できません（中間一致には Day6 で使った `pg_trgm` の GIN インデックスを使います）。また、データベースの照合順序が `C` 以外（日本語版 Windows でインストールした場合など）では、前方一致に使うインデックスに `text_pattern_ops` を付ける必要があります（例：`CREATE INDEX ... ON books (title text_pattern_ops);`）。
 
 ```sql
 -- インデックスを使用する例
@@ -139,14 +140,18 @@ SELECT * FROM books WHERE UPPER(title) = 'DATABASE DESIGN';
 
 #### JOIN操作の最適化
 
-- **結合順序**: 小さいテーブルから大きいテーブルへの結合が一般的に効率的です。
+- **結合順序**: どのテーブルから結合するかは、PostgreSQLのプランナーが統計情報をもとに自動で決めます。SQLに書いた順番で決まるわけではありません。
 - **結合方法**: ネステッドループ結合（小さいテーブル）、ハッシュ結合（大きいテーブル、等価結合）、マージ結合（ソート済みデータ）の特性を理解します。
 - **結合条件**: 結合条件にインデックスを作成します。
 
+外部キーの列には、インデックスが自動では作られません。結合によく使う `books.publisher_id` には、Day6 の解答例（と `books-sample.sql`）で `idx_books_publisher_id` を作ってあります。`publishers.id` は主キーなので、インデックスが自動で作られています。どちらもあることを確かめてから、結合してみましょう。
+
 ```sql
--- 結合条件にインデックスを作成
-CREATE INDEX idx_books_publisher_id ON books(publisher_id);
-CREATE INDEX idx_publishers_id ON publishers(id);
+-- 結合条件の列にインデックスがあることを確認する
+SELECT tablename, indexname, indexdef
+FROM pg_indexes
+WHERE (tablename = 'books' AND indexdef LIKE '%(publisher_id)%')
+   OR (tablename = 'publishers' AND indexname = 'publishers_pkey');
 
 -- 効率的な結合
 SELECT b.title, p.name
@@ -157,7 +162,7 @@ WHERE b.price > 50;
 
 #### 集約関数と GROUP BY の最適化
 
-- **インデックスの活用**: GROUP BY句で使用される列にインデックスを作成します。
+- **まず行数を減らす**: GROUP BY の前に WHERE 句で行を絞るほど、集計する行が減って速くなります。
 - **HAVING vs WHERE**: 可能な限りWHERE句でフィルタリングを行い、HAVING句は集約後のフィルタリングにのみ使用します。
 
 ```sql
@@ -179,15 +184,15 @@ HAVING COUNT(*) > 5;
 -- 非相関サブクエリ
 SELECT *
 FROM books
-WHERE publisher_id IN (SELECT id FROM publishers WHERE country = 'USA');
+WHERE publisher_id IN (SELECT id FROM publishers WHERE name LIKE 'O%');
 
 -- 共通テーブル式（CTE）
-WITH usa_publishers AS (
-    SELECT id FROM publishers WHERE country = 'USA'
+WITH o_publishers AS (
+    SELECT id FROM publishers WHERE name LIKE 'O%'
 )
 SELECT *
 FROM books
-WHERE publisher_id IN (SELECT id FROM usa_publishers);
+WHERE publisher_id IN (SELECT id FROM o_publishers);
 ```
 
 ### 5. データベース設定の最適化
@@ -241,28 +246,40 @@ FROM pg_stat_user_indexes;
 スロークエリログを有効にすると、実行時間が長いクエリを記録できます。
 
 ```sql
--- スロークエリログの設定
+-- スロークエリログの設定（管理者ユーザーで実行する）
 ALTER SYSTEM SET log_min_duration_statement = 1000; -- 1000ミリ秒以上のクエリをログに記録
-ALTER SYSTEM SET log_statement = 'none'; -- 'none', 'ddl', 'mod', 'all'のいずれか
+SELECT pg_reload_conf();  -- 設定を読み直して反映する
 ```
+
+`ALTER SYSTEM` は設定ファイル（`postgresql.auto.conf`）に書き込むだけなので、`pg_reload_conf()` で読み直すか、PostgreSQLを再起動するまで反映されません。
 
 #### クエリのキャンセルと終了
 
 長時間実行されているクエリをキャンセルまたは終了させることができます。
 
 ```sql
--- クエリのキャンセル（通常の方法）
-SELECT pg_cancel_backend(pid);
+-- クエリのキャンセル（通常の方法）。12345 には pg_stat_activity で調べた pid を入れる
+SELECT pg_cancel_backend(12345);
 
--- クエリの強制終了（最終手段）
-SELECT pg_terminate_backend(pid);
+-- クエリの強制終了（最終手段。その接続ごと切断される）
+SELECT pg_terminate_backend(12345);
 ```
 
 ## 実践課題（演習）
 
+### 演習の準備：データを大量に増やす
+
+インデックスの効果は、データが少ないと確かめられません。数十行しかないテーブルでは、PostgreSQLは「インデックスを使うより全部読んだ方が速い」と判断するからです。そこで、書籍を約20万冊に増やしてから演習を行います。
+
+1. [books-sample.sql](books-sample.sql) を `practice` データベースで実行します（Day7・Day8と同じサンプルデータに戻します）。
+2. 続けて [books-bulk.sql](books-bulk.sql) を実行します。出版社100社・著者約5,000人・書籍約20万冊になります。数十秒かかることがあります。
+
+**用語解説：EXPLAIN と EXPLAIN ANALYZE**
+`EXPLAIN` はSQLを **実行せずに**、「どう実行するつもりか（実行計画）」を表示します。`EXPLAIN ANALYZE` は **実際に実行して**、計画と一緒にかかった時間や行数を表示します。`EXPLAIN ANALYZE` を `UPDATE` や `DELETE` に付けると本当にデータが変わるので注意してください。
+
 ### 課題1: 実行計画の分析
 
-前回作成した書籍管理データベースを使用して、以下のクエリの実行計画を分析してください。
+書籍管理データベース（データを増やしたもの）を使用して、以下のクエリの実行計画を分析してください。
 
 **要件:**
 1. 以下のクエリの実行計画を取得し、分析してください。
@@ -288,7 +305,7 @@ SELECT pg_terminate_backend(pid);
 
 ### 課題2: クエリの最適化
 
-前回作成した書籍管理データベースを使用して、以下のクエリを最適化してください。
+書籍管理データベース（データを増やしたもの）を使用して、以下のクエリを最適化してください。
 
 **要件:**
 1. 以下のクエリのパフォーマンスを分析し、最適化してください。
@@ -334,7 +351,7 @@ SELECT pg_terminate_backend(pid);
 
 ### 課題3: データベース設計の最適化
 
-前回作成した書籍管理データベースの設計を見直し、パフォーマンスの観点から最適化を提案してください。
+書籍管理データベースの設計を見直し、パフォーマンスの観点から最適化を提案してください。
 
 **要件:**
 1. テーブル設計（正規化レベル、データ型など）の観点から最適化を提案してください。
@@ -361,18 +378,19 @@ SELECT pg_terminate_backend(pid);
 6. **実際の行数**: EXPLAIN ANALYZEを使用した場合、`rows=10`の形式で表示され、実際に返された行数
 7. **ループ数**: EXPLAIN ANALYZEを使用した場合、`loops=1`の形式で表示され、操作が実行された回数
 
+例えば、書籍20万冊のデータで `SELECT id, title, price FROM books WHERE price > 99;` の実行計画を取ると、次のようになります（数値は環境によって変わります）。
+
 ```
-Sort  (cost=69.85..71.35 rows=600 width=396) (actual time=0.286..0.293 rows=15 loops=1)
-  Sort Key: b.title
-  Sort Method: quicksort  Memory: 26kB
-  ->  Hash Join  (cost=10.00..40.00 rows=600 width=396) (actual time=0.100..0.200 rows=15 loops=1)
-        Hash Cond: (b.publisher_id = p.id)
-        ->  Seq Scan on books b  (cost=0.00..20.00 rows=600 width=200) (actual time=0.010..0.050 rows=15 loops=1)
-              Filter: (price > 30)
-        ->  Hash  (cost=5.00..5.00 rows=100 width=196) (actual time=0.050..0.050 rows=10 loops=1)
-              Buckets: 1024  Batches: 1  Memory Usage: 9kB
-              ->  Seq Scan on publishers p  (cost=0.00..5.00 rows=100 width=196) (actual time=0.010..0.030 rows=10 loops=1)
+ Bitmap Heap Scan on books  (cost=40.90..2554.19 rows=2127 width=21) (actual time=0.316..1.179 rows=2198.00 loops=1)
+   Recheck Cond: (price > '99'::numeric)
+   Heap Blocks: exact=836
+   ->  Bitmap Index Scan on idx_books_price  (cost=0.00..40.37 rows=2127 width=0) (actual time=0.219..0.219 rows=2198.00 loops=1)
+         Index Cond: (price > '99'::numeric)
+ Planning Time: 0.176 ms
+ Execution Time: 1.269 ms
 ```
+
+下の行（字下げが深い方）から読みます。まず `Bitmap Index Scan` でインデックスを使って条件に合う行の場所を集め、次に `Bitmap Heap Scan` でその行だけをテーブルから読んでいます。`rows=` が2つありますが、左（`cost=` の側）は実行前の見積もり、右（`actual` の側）は実際の行数です。この2つが大きくずれているときは、統計情報が古い（`ANALYZE` が必要）ことがあります。
 
 ### インデックス選択のガイドライン
 
@@ -380,7 +398,7 @@ Sort  (cost=69.85..71.35 rows=600 width=396) (actual time=0.286..0.293 rows=15 l
 2. **WHERE句で頻繁に使用される列**: 検索条件で頻繁に使用される列にはインデックスを作成します。
 3. **JOIN条件で使用される列**: 結合条件で使用される列にはインデックスを作成します。
 4. **ORDER BY句で使用される列**: ソート操作を高速化するために、ORDER BY句で使用される列にはインデックスを作成します。
-5. **複合インデックス**: 複数の列が一緒に使用される場合は、複合インデックスを検討します。複合インデックスの列順序は重要です（最も選択的な列を最初に配置することが一般的）。
+5. **複合インデックス**: 複数の列が一緒に使用される場合は、複合インデックスを検討します。列の順序が重要で、`=` で比べる列を先に、範囲（`>` や `BETWEEN`）で比べる列を後に置くのが基本です。また、`(a, b)` のインデックスは `a` だけの検索には使えますが、`b` だけの検索には基本的に使えません。
 6. **カバリングインデックス**: クエリで必要な全ての列をインデックスに含めることで、テーブルへのアクセスを回避できます。
 7. **インデックスのオーバーヘッド**: インデックスはデータ更新時のオーバーヘッドを増加させるため、更新が頻繁な列には注意が必要です。
 
@@ -388,21 +406,31 @@ Sort  (cost=69.85..71.35 rows=600 width=396) (actual time=0.286..0.293 rows=15 l
 
 1. **インデックスの確認**: 適切なインデックスが存在するか確認します。
 2. **WHERE句の最適化**: インデックスを活用できるようにWHERE句を調整します。
-3. **JOIN順序の最適化**: 小さいテーブルから大きいテーブルへの結合を検討します。
+3. **結合する行数の確認**: 結合の前に絞り込める条件はないか、不要な結合をしていないかを確認します（結合の順番自体はプランナーが決めます）。
 4. **サブクエリの最適化**: 相関サブクエリを非相関サブクエリやJOINに変換できないか検討します。
 5. **集約関数の最適化**: GROUP BY句の前にWHERE句でフィルタリングを行います。
 6. **LIMIT句の活用**: 全ての結果が必要ない場合はLIMIT句を使用します。
 7. **不要な列の排除**: SELECT *の代わりに必要な列のみを指定します。
 8. **一時テーブルやCTEの活用**: 複雑なクエリを分解して可読性と効率を向上させます。
 
-### A5M2でのパフォーマンス分析
+### A5M2・pgAdminでのパフォーマンス分析
 
-A5M2では、以下の機能を使用してパフォーマンスを分析できます：
+A5M2やpgAdminには実行計画を図で表示する機能がありますが、メニューの場所はツールやバージョンで変わります。どのツールでも確実なのは、**SQLの前に `EXPLAIN ANALYZE` を付けて実行し、結果の文字をそのまま読む** 方法です。この教材の解答例もこの方法で取っています。
 
-1. **実行計画の表示**: クエリを選択し、「実行計画」ボタンをクリックするか、クエリの前に「EXPLAIN」または「EXPLAIN ANALYZE」を追加します。
-2. **テーブル統計の表示**: テーブルを右クリックし、「統計情報」を選択します。
-3. **インデックスの管理**: テーブルを右クリックし、「インデックス」を選択します。
-4. **システムカタログの参照**: 「システムオブジェクト」ツリーからシステムカタログやビューを参照できます。
+テーブルやインデックスの情報は、次のSQLでも確かめられます。
+
+```sql
+-- テーブルの行数（統計情報上の見積もり）と、全件読み・インデックス読みの回数
+SELECT relname, n_live_tup, seq_scan, idx_scan
+FROM pg_stat_user_tables
+ORDER BY relname;
+
+-- テーブルごとのインデックスの一覧
+SELECT tablename, indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+ORDER BY tablename, indexname;
+```
 
 ## 実務での活用シーン
 

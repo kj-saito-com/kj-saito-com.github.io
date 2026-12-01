@@ -1,0 +1,53 @@
+# 教材の解答ページに載せているコードが、実際に動くことを確かめる
+#   - Phase1：Java のコードが Java 21 でコンパイルできる
+#   - Phase2：SQL が PostgreSQL 18 で上から順に実行できる
+name: 教材コードの確認
+
+on:
+  pull_request:
+    paths:
+      - 'java_sql_spring_curriculum/phase1/**'
+      - 'java_sql_spring_curriculum/phase2/**'
+      - '.github/curriculum-check/**'
+      - '.github/workflows/curriculum-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-answers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Phase1 の解答コードをコンパイルする
+        run: python3 .github/curriculum-check/compile_answers.py java_sql_spring_curriculum/phase1/answers
+
+  run-sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL のバージョン
+        run: psql -X -At -d postgres -c 'SELECT version()'
+      - name: Phase2 の解答の SQL を実行する
+        run: python3 .github/curriculum-check/run_sql.py java_sql_spring_curriculum/phase2/answers

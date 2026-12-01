@@ -11,6 +11,7 @@ title: "Day 1: 入出力処理の基本と応用 - 解答例"
 package io.basic;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 基本的なファイル入出力を行うクラス
@@ -26,8 +27,8 @@ public class FileNumbering {
      */
     public void numberLines(String inputFile, String outputFile) throws IOException {
         // BufferedReaderとBufferedWriterを使用
-        try (BufferedReader reader = new BufferedReader(new FileReader(inputFile));
-             BufferedWriter writer = new BufferedWriter(new FileWriter(outputFile))) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(inputFile, StandardCharsets.UTF_8));
+             BufferedWriter writer = new BufferedWriter(new FileWriter(outputFile, StandardCharsets.UTF_8))) {
             
             String line;
             int lineNumber = 1;
@@ -84,6 +85,7 @@ import java.io.*;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.nio.charset.StandardCharsets;
 
 /**
  * ログファイル解析を行うクラス
@@ -105,7 +107,7 @@ public class LogAnalyzer {
         Map<String, Integer> statusCounts = new HashMap<>();
         Map<String, Integer> ipCounts = new HashMap<>();
         
-        try (BufferedReader reader = new BufferedReader(new FileReader(logFile))) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(logFile, StandardCharsets.UTF_8))) {
             String line;
             
             while ((line = reader.readLine()) != null) {
@@ -198,6 +200,7 @@ package io.csv;
 
 import java.io.*;
 import java.util.*;
+import java.nio.charset.StandardCharsets;
 
 /**
  * CSVファイル処理を行うクラス
@@ -213,8 +216,8 @@ public class CsvProcessor {
      * @throws IOException 入出力エラーが発生した場合
      */
     public void processCSV(String inputCsv, String outputCsv) throws IOException {
-        try (BufferedReader reader = new BufferedReader(new FileReader(inputCsv));
-             BufferedWriter writer = new BufferedWriter(new FileWriter(outputCsv))) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(inputCsv, StandardCharsets.UTF_8));
+             BufferedWriter writer = new BufferedWriter(new FileWriter(outputCsv, StandardCharsets.UTF_8))) {
             
             String line;
             boolean isFirstLine = true;
