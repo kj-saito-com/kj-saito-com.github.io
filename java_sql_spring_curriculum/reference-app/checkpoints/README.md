@@ -7,3 +7,4 @@ CI（`.github/reference-app-e2e/checkpoint.py`）で `round1` から各 Day の�
 - `day15/`：Day15 の時点のファイルのうち、`round1` と中身が違うもの
   - `SpringSecurityConfig.java`、`include.jsp`、`welcome/home.jsp`：ブランクプロジェクトのまま（Day16 で変える）
   - `TodoControllerTest.java`：ログインがないので `.with(demo())` を付けない版（Day15 の解答例はこのファイルから取る）
+  - `database/schema.sql`：Day12 の `todo` テーブルだけ（`account` と `data.sql` は Day16 で作る）。Day12 の解答例はこのファイルから取る
