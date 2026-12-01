@@ -349,7 +349,7 @@ Eclipse のサーバー設定がうまくいかない場合は、次の方法で
 ここまでできたら、Git で今日の作業をコミットし、プッシュします（[Gitによる資産管理](../phase0/git.md)の提出の流れ）。
 
 1. `todo` フォルダの中の `target` フォルダ（ビルドで作られるファイル）や、`log` フォルダの中のログファイルはコミットしません。リポジトリの一番上の `.gitignore`（[Gitによる資産管理](../phase0/git.md)の7章で作ったもの）に、`target/` と `*.log` が書かれていることを確認します。Eclipse が作る `.project`・`.classpath`・`.settings/` も、同じ `.gitignore` で除外されます。
-2. リポジトリの一番上で `git status` を実行し、`todo/` の下のファイル（`todo/pom.xml`、`todo/src/...`）が表示され、`target` やログファイルが表示されないことを確認します。
+2. リポジトリの一番上で `git status --untracked-files=all` を実行し、`todo/` の下のファイル（`todo/pom.xml`、`todo/src/...`）が1つずつ表示され、`target` の下のファイルやログファイルが表示されないことを確認します（`--untracked-files=all` を付けないと、まだ一度も追加していないフォルダは `todo/` とまとめて1行で表示され、中のファイルを1つずつ確認できません）。
 3. `git add todo` でアプリのファイルを追加し、コミットして、`day12` をプッシュします。
 
 ---

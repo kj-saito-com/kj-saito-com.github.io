@@ -532,7 +532,7 @@ class TaskServiceTest {
 
 #### 作業の保存
 
-演習2・3が終わったら、リポジトリの一番上で `git status` を実行し、`spring-basics/pom.xml` と `spring-basics/src/...` が表示され、`target` フォルダが表示されないことを確認してから、コミットしてプッシュします（`target/` は Phase0 で作った `.gitignore` で除外されます）。
+演習2・3が終わったら、リポジトリの一番上で `git status --untracked-files=all` を実行し、`spring-basics/pom.xml` と `spring-basics/src/...` の下のファイルが表示され、`target` の下のファイルが表示されないことを確認してから、コミットしてプッシュします（`target/` は Phase0 で作った `.gitignore` で除外されます）（`--untracked-files=all` を付けないと、まだ一度も追加していないフォルダは `spring-basics/` とまとめて1行で表示され、中のファイルを1つずつ確認できません）。
 
 **考えてみよう**
 
