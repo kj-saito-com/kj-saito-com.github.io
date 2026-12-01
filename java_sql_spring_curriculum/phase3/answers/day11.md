@@ -1,530 +1,293 @@
 ---
 layout: default
-title: "Day 11: Spring Frameworkの基本概念とTERASOLUNAフレームワーク - 解答例"
+title: "Day 11: Webアプリの仕組みとSpringの基本（DI・AOP） - 解答例"
 ---
-# Day 11: Spring Frameworkの基本概念とTERASOLUNAフレームワーク - 解答例
+# Day 11: Webアプリの仕組みとSpringの基本（DI・AOP） - 解答例
 
-## コア演習1: Spring DIコンテナの基本
+演習2・3のコードは、完成版のプロジェクト [`reference-app/day11-spring-basics`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/day11-spring-basics) から取っています。GitHub Actions で、ビルドとテストが通ることを毎回確かめています。
 
-### MessageService.java
+## 演習1: HTTPのやり取りを見る
+
+### 手順Aの結果の例
+
+| 確認すること | 結果 |
+|---|---|
+| リクエストのメソッド | `GET`（アドレス欄に入れたURLを開く・再読み込みするのは、ページをもらうだけなので GET） |
+| ステータスコード | `200`（ブラウザに保存した内容が使えたときは `304`） |
+| `Content-Type` | `text/html; charset=utf-8`（HTMLで、文字コードはUTF-8） |
+| 読み込まれたほかのファイル | CSS（見た目の指定）、画像（アイコンなど）、JavaScript など。ページのHTMLを読んだブラウザが、そこに書かれているファイルを **別のリクエストで** もらいに行っている |
+
+存在しないページを開くと、ステータスコードは `404` になります。画面には「ページがない」という内容が表示されますが、これもサーバが返した「404のレスポンスのボディ」です。
+
+### 手順Bの見方
+
+`curl -i` の出力は、次の3つに分かれています。
+
+```
+HTTP/2 200                          ← ステータス行（HTTPのバージョンとステータスコード）
+content-type: text/html; charset=utf-8
+last-modified: ...                  ← ここまでがヘッダ（名前: 値）
+...
+                                    ← 空行（ここでヘッダが終わる）
+<!DOCTYPE html>                     ← ここからボディ（ブラウザが画面に表示する中身）
+...
+```
+
+ブラウザは、このボディのHTMLを読んで画面を作っています。curl は画面を作らないので、HTMLの文字がそのまま表示されます。
+
+> `HTTP/2` と表示されることがあります。HTTPの新しい版で、通信の効率が上がっていますが、メソッド・ステータスコード・ヘッダ・ボディという考え方は同じです。
+
+### 考えてみよう
+
+- **304について**：`304 Not Modified` は「前に送ったものから変わっていないので、手元に保存してあるものを使ってください」という意味です。ブラウザは一度もらったCSSや画像を保存しておき（**キャッシュ**）、再読み込みのときに「これを持っているが、変わったか」とサーバに確かめます。変わっていなければ、中身を送り直さずに済みます。
+- **Set-Cookieについて**：この教材のページは、誰が見ても同じ内容で、ログインもありません。サーバが利用者を見分ける必要がないので、Cookieを使う理由がなく、`Set-Cookie` も送られていません。Day16でログインを作ると、`Set-Cookie: JSESSIONID=…` が返ってくるようになります。
+
+## 演習2: DIコンテナで部品を組み立てる
+
+### TaskRepository.java（問題ページと同じ）
+
 ```java
-package com.example.di;
+package com.example.basics.task;
 
-public interface MessageService {
-    String getMessage();
+import java.util.List;
+
+/**
+ * タスクを取り出す部品の「約束（インタフェース）」。
+ * TaskService はこのインタフェースだけを知っていて、実際にどのクラスが使われるかは知らない。
+ */
+public interface TaskRepository {
+
+    /** 未完了のタスクのタイトルを返す。 */
+    List<String> findUnfinishedTitles();
 }
 ```
 
-### SimpleMessageService.java
+### InMemoryTaskRepository.java
+
 ```java
-package com.example.di;
+package com.example.basics.task;
+
+import java.util.List;
+
+import org.springframework.stereotype.Repository;
+
+/**
+ * TaskRepository の実装。練習なので、データベースではなくプログラムの中にデータを持つ。
+ * @Repository を付けると、DIコンテナがこのクラスのオブジェクト（Bean）を作って管理する。
+ */
+@Repository
+public class InMemoryTaskRepository implements TaskRepository {
+
+    @Override
+    public List<String> findUnfinishedTitles() {
+        return List.of("牛乳を買う", "報告書を書く", "部屋を掃除する");
+    }
+}
+```
+
+### TaskService.java
+
+```java
+package com.example.basics.task;
+
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 
+/**
+ * タスクの業務処理。
+ * 使う部品（TaskRepository）を自分で new せず、コンストラクタで受け取る（コンストラクタインジェクション）。
+ */
 @Service
-public class SimpleMessageService implements MessageService {
-    
-    @Override
-    public String getMessage() {
-        return "Hello, Spring DI!";
+public class TaskService {
+
+    private final TaskRepository taskRepository;
+
+    // コンストラクタが1つだけなら、DIコンテナは引数に合う Bean を自動で渡す（@Autowired を書かなくてよい）
+    public TaskService(TaskRepository taskRepository) {
+        this.taskRepository = taskRepository;
+    }
+
+    /** 未完了のタスクの件数を文章で返す。 */
+    public String summary() {
+        List<String> titles = taskRepository.findUnfinishedTitles();
+        return "未完了のタスクは " + titles.size() + " 件です";
     }
 }
 ```
 
-### MessagePrinter.java
+### AppConfig.java
+
+演習3の `@EnableAspectJAutoProxy` まで入った完成形です。演習2の時点では、`@Configuration` と `@ComponentScan` の2つがあれば動きます。
+
 ```java
-package com.example.di;
+package com.example.basics;
 
-import org.springframework.stereotype.Component;
-
-@Component
-public class MessagePrinter {
-    
-    private final MessageService messageService;
-    
-    // コンストラクタインジェクション
-    public MessagePrinter(MessageService messageService) {
-        this.messageService = messageService;
-    }
-    
-    public void printMessage() {
-        System.out.println(messageService.getMessage());
-    }
-}
-```
-
-### Application.java
-```java
-package com.example.di;
-
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.Configuration;
-
-@Configuration
-@ComponentScan
-public class Application {
-    
-    public static void main(String[] args) {
-        // Spring DIコンテナを初期化
-        try (AnnotationConfigApplicationContext context = 
-                new AnnotationConfigApplicationContext(Application.class)) {
-            
-            // MessagePrinterを取得して実行
-            MessagePrinter printer = context.getBean(MessagePrinter.class);
-            printer.printMessage();
-        }
-    }
-}
-```
-
-### 解説
-この演習では、Spring DIコンテナの基本的な使い方を実装しています。
-
-1. `MessageService`インターフェースを定義し、`SimpleMessageService`クラスで実装しています。
-2. `@Service`アノテーションにより、`SimpleMessageService`はSpring DIコンテナによって管理されるコンポーネントとして認識されます。
-3. `MessagePrinter`クラスは`@Component`アノテーションが付与され、コンストラクタインジェクションによって`MessageService`の実装を受け取ります。
-4. `Application`クラスでは、`@Configuration`と`@ComponentScan`アノテーションを使用して、DIコンテナの設定を行っています。
-5. `main`メソッドでは、`AnnotationConfigApplicationContext`を使用してDIコンテナを初期化し、`MessagePrinter`のインスタンスを取得して実行しています。
-
-## コア演習2: Spring AOPの基本
-
-### LoggingAspect.java
-```java
-package com.example.di;
-
-import org.aspectj.lang.JoinPoint;
-import org.aspectj.lang.annotation.Aspect;
-import org.aspectj.lang.annotation.Before;
-import org.aspectj.lang.annotation.After;
-import org.springframework.stereotype.Component;
-
-@Aspect
-@Component
-public class LoggingAspect {
-    
-    @Before("execution(* com.example.di.MessageService.*(..))")
-    public void logBefore(JoinPoint joinPoint) {
-        System.out.println("メソッド実行前: " + joinPoint.getSignature().getName());
-    }
-    
-    @After("execution(* com.example.di.MessagePrinter.*(..))")
-    public void logAfter(JoinPoint joinPoint) {
-        System.out.println("メソッド実行後: " + joinPoint.getSignature().getName());
-    }
-}
-```
-
-### Application.java（更新版）
-```java
-package com.example.di;
-
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 
+/**
+ * DIコンテナの設定。
+ * @ComponentScan：このクラスのパッケージ（com.example.basics）とその下から、
+ *                 @Component・@Service・@Repository などが付いたクラスを探して Bean にする。
+ * @EnableAspectJAutoProxy：@Aspect が付いた Bean を使えるようにする。
+ */
 @Configuration
 @ComponentScan
 @EnableAspectJAutoProxy
-public class Application {
-    
+public class AppConfig {
+}
+```
+
+### Main.java
+
+演習3で足す「実際のクラス」の表示まで入った完成形です。
+
+```java
+package com.example.basics;
+
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+
+import com.example.basics.task.TaskService;
+
+/**
+ * DIコンテナを起動して、TaskService を取り出して使う。
+ */
+public class Main {
+
     public static void main(String[] args) {
-        // Spring DIコンテナを初期化
-        try (AnnotationConfigApplicationContext context = 
-                new AnnotationConfigApplicationContext(Application.class)) {
-            
-            // MessagePrinterを取得して実行
-            MessagePrinter printer = context.getBean(MessagePrinter.class);
-            printer.printMessage();
+        // try-with-resources：最後に DIコンテナを閉じる（Day4 で学んだ書き方）
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(AppConfig.class)) {
+            TaskService taskService = context.getBean(TaskService.class);
+            System.out.println(taskService.summary());
+            // 実際に使われているクラスを表示する（AOP のための「代理のクラス」になっている）
+            System.out.println("TaskService の実際のクラス: " + taskService.getClass().getName());
         }
     }
 }
 ```
 
-### 解説
-この演習では、Spring AOPの基本的な使い方を実装しています。
-
-1. `LoggingAspect`クラスに`@Aspect`と`@Component`アノテーションを付与し、アスペクトとして定義しています。
-2. `@Before`アドバイスを使用して、`MessageService`のメソッド実行前にログを出力します。
-3. `@After`アドバイスを使用して、`MessagePrinter`のメソッド実行後にログを出力します。
-4. `Application`クラスに`@EnableAspectJAutoProxy`アノテーションを追加して、AOPを有効化しています。
-
-実行結果は以下のようになります：
-```
-メソッド実行前: getMessage
-Hello, Spring DI!
-メソッド実行後: printMessage
-```
-
-## コア演習3: TERASOLUNAフレームワークの構成要素の理解
-
-### クラス図
+### 実行結果（演習2の時点）
 
 ```
-[Controller]
-- Webリクエストを受け付け、適切なServiceを呼び出す
-- FormオブジェクトとDomain Modelの変換を行う
-- 処理結果に応じたViewを選択する
- ↓ 利用
-[Service]
-- ビジネスロジックを実装する
-- トランザクション境界となる
-- Repositoryを利用してデータアクセスを行う
- ↓ 利用
-[Repository]
-- データアクセスの抽象化を提供する
-- データベースやファイルなどの永続化層へのアクセスを担当
- ↓ 操作
-[Domain Model]
-- ビジネスデータとロジックをカプセル化する
-- エンティティやValueObjectなどで構成される
-
-[Form/DTO] ←→ [Domain Model]
-- FormはWebリクエストのデータを保持する
-- DTOはレイヤー間のデータ転送に使用される
-- 相互に変換処理が必要
+未完了のタスクは 3 件です
 ```
 
 ### 解説
 
-TERASOLUNAフレームワークの主要構成要素とその役割は以下の通りです：
+1. `InMemoryTaskRepository` に `@Repository`、`TaskService` に `@Service` を付けると、DIコンテナがそれぞれのBeanを作ります。
+2. `@ComponentScan` が、`AppConfig` のあるパッケージ `com.example.basics` とその下（`com.example.basics.task` など）から、これらのクラスを見つけます。
+3. DIコンテナは `TaskService` を作るとき、コンストラクタの引数 `TaskRepository` に合うBeanとして `InMemoryTaskRepository` を見つけて渡します。`TaskService` のコードには、`InMemoryTaskRepository` という名前は一度も出てきません。
+4. `Main` は `new TaskService(...)` をせず、組み立て済みのBeanを `context.getBean(TaskService.class)` で受け取るだけです。
 
-1. **Controller（コントローラ層）**
-   - Webリクエストを受け付け、適切なServiceを呼び出す役割を担います
-   - FormオブジェクトのバリデーションやDomain Modelへの変換を行います
-   - 処理結果に応じたViewを選択します
-   - `@Controller`アノテーションを使用します
+### 考えてみよう
 
-2. **Service（サービス層）**
-   - ビジネスロジックを実装する役割を担います
-   - トランザクション境界となります（`@Transactional`）
-   - 複数のRepositoryを組み合わせて処理を行うことがあります
-   - `@Service`アノテーションを使用します
+- **DIコンテナなしでテストできる理由**：`TaskService` は使う部品をコンストラクタで受け取るので、テストでは「テスト用の部品」（ラムダ式で作った `TaskRepository`）を渡せます。DIコンテナが無くても、`new TaskService(テスト用の部品)` と書くだけで組み立てられます。
+- **`new InMemoryTaskRepository()` と書いていたら**：`TaskService` は必ず `InMemoryTaskRepository` を使うので、テストで部品を差し替えられません。データが常に3件なので、「0件のとき」のテストも書けなくなります。部品がデータベースを使うクラスだったら、テストのたびにデータベースが必要になります。
 
-3. **Repository（リポジトリ層）**
-   - データアクセスの抽象化を提供する役割を担います
-   - データベースやファイルなどの永続化層へのアクセスを担当します
-   - MyBatisやJPAなどのO/Rマッパーと連携します
-   - `@Repository`アノテーションを使用します
+### 発展：テストでDIコンテナを起動する
 
-4. **Domain Model（ドメインモデル）**
-   - ビジネスデータとロジックをカプセル化する役割を担います
-   - エンティティやValueObjectなどで構成されます
-   - 永続化の詳細を知らない、純粋なJavaオブジェクトとして実装されます
+DIコンテナが正しく組み立てられているかを確かめるテストも書けます（`spring-test` の `@SpringJUnitConfig`）。完成版のプロジェクトには、次のテストも入れています。
 
-5. **Form/DTO**
-   - Formはユーザーからの入力データを保持します（`@RequestParam`、`@ModelAttribute`）
-   - DTOはレイヤー間のデータ転送に使用されます
-   - Domain Modelとの間で相互変換が必要です
-
-これらの構成要素が連携することで、関心事の分離が実現され、保守性と拡張性が向上します。
-
-## 発展演習: Spring MVCの基本
-
-### UserController.java
 ```java
-package com.example.web;
+package com.example.basics;
 
-import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-@Controller
-@RequestMapping("/users")
-public class UserController {
-    
-    private final UserService userService;
-    
-    public UserController(UserService userService) {
-        this.userService = userService;
+import com.example.basics.task.TaskService;
+
+/**
+ * DIコンテナを起動して、Bean が組み立てられていることを確かめるテスト。
+ */
+@SpringJUnitConfig(AppConfig.class)
+class AppConfigTest {
+
+    @Autowired
+    TaskService taskService;
+
+    @Test
+    void TaskServiceにInMemoryTaskRepositoryが渡されている() {
+        assertEquals("未完了のタスクは 3 件です", taskService.summary());
     }
-    
-    @GetMapping
-    public String list(Model model) {
-        List<User> users = userService.findAll();
-        model.addAttribute("users", users);
-        return "users/list";
-    }
-    
-    @GetMapping("/{id}")
-    public String detail(@PathVariable Long id, Model model) {
-        User user = userService.findById(id)
-                .orElseThrow(() -> new UserNotFoundException(id));
-        model.addAttribute("user", user);
-        return "users/detail";
+
+    @Test
+    void TaskServiceはAOPの代理のクラスになっている() {
+        assertTrue(AopUtils.isAopProxy(taskService));
     }
 }
 ```
 
-### UserService.java
+## 演習3: AOPで処理を足す
+
+### ExecutionTimeLoggingAspect.java
+
 ```java
-package com.example.web;
+package com.example.basics.aop;
 
-import java.util.List;
-import java.util.Optional;
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
+import org.aspectj.lang.annotation.Aspect;
+import org.springframework.stereotype.Component;
 
-public interface UserService {
-    
-    List<User> findAll();
-    
-    Optional<User> findById(Long id);
-}
-```
+/**
+ * 「Service のメソッドにかかった時間を表示する」という処理を、Service のコードを変えずに足す（AOP）。
+ */
+@Aspect
+@Component
+public class ExecutionTimeLoggingAspect {
 
-### UserServiceImpl.java
-```java
-package com.example.web;
-
-import java.util.List;
-import java.util.Optional;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-@Service
-@Transactional
-public class UserServiceImpl implements UserService {
-    
-    private final UserRepository userRepository;
-    
-    public UserServiceImpl(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
-    public List<User> findAll() {
-        return userRepository.findAll();
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<User> findById(Long id) {
-        return userRepository.findById(id);
+    // execution(...)：どのメソッドに処理を足すかの指定（ポイントカット）。
+    // 「com.example.basics.task パッケージの、名前が Service で終わるクラスの、すべてのメソッド」
+    @Around("execution(* com.example.basics.task.*Service.*(..))")
+    public Object logExecutionTime(ProceedingJoinPoint joinPoint) throws Throwable {
+        long start = System.nanoTime();
+        try {
+            // 本来のメソッドを呼び出す
+            return joinPoint.proceed();
+        } finally {
+            long elapsedMicros = (System.nanoTime() - start) / 1_000;
+            System.out.println("[AOP] " + joinPoint.getSignature().toShortString()
+                    + " にかかった時間: " + elapsedMicros + " マイクロ秒");
+        }
     }
 }
 ```
 
-### UserRepository.java
-```java
-package com.example.web;
+`AppConfig` と `Main` の完成形は、演習2の解答に載せたとおりです（`@EnableAspectJAutoProxy` と、実際のクラス名の表示を足しています）。
 
-import java.util.List;
-import java.util.Optional;
+### 実行結果
 
-public interface UserRepository {
-    
-    List<User> findAll();
-    
-    Optional<User> findById(Long id);
-}
 ```
-
-### UserRepositoryImpl.java（インメモリ実装）
-```java
-package com.example.web;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-
-import org.springframework.stereotype.Repository;
-
-@Repository
-public class UserRepositoryImpl implements UserRepository {
-    
-    private final Map<Long, User> userMap = new HashMap<>();
-    
-    public UserRepositoryImpl() {
-        // サンプルデータの初期化
-        User user1 = new User();
-        user1.setId(1L);
-        user1.setName("山田太郎");
-        user1.setEmail("yamada@example.com");
-        
-        User user2 = new User();
-        user2.setId(2L);
-        user2.setName("鈴木花子");
-        user2.setEmail("suzuki@example.com");
-        
-        userMap.put(user1.getId(), user1);
-        userMap.put(user2.getId(), user2);
-    }
-    
-    @Override
-    public List<User> findAll() {
-        return new ArrayList<>(userMap.values());
-    }
-    
-    @Override
-    public Optional<User> findById(Long id) {
-        return Optional.ofNullable(userMap.get(id));
-    }
-}
-```
-
-### User.java
-```java
-package com.example.web;
-
-public class User {
-    
-    private Long id;
-    private String name;
-    private String email;
-    
-    // Getters and Setters
-    public Long getId() {
-        return id;
-    }
-    
-    public void setId(Long id) {
-        this.id = id;
-    }
-    
-    public String getName() {
-        return name;
-    }
-    
-    public void setName(String name) {
-        this.name = name;
-    }
-    
-    public String getEmail() {
-        return email;
-    }
-    
-    public void setEmail(String email) {
-        this.email = email;
-    }
-}
-```
-
-### UserNotFoundException.java
-```java
-package com.example.web;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
-@ResponseStatus(HttpStatus.NOT_FOUND)
-public class UserNotFoundException extends RuntimeException {
-    
-    private static final long serialVersionUID = 1L;
-    
-    public UserNotFoundException(Long id) {
-        super("User not found with id: " + id);
-    }
-}
-```
-
-### users/list.jsp
-```html
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>ユーザー一覧</title>
-</head>
-<body>
-    <h1>ユーザー一覧</h1>
-    
-    <table border="1">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>名前</th>
-                <th>メールアドレス</th>
-                <th>操作</th>
-            </tr>
-        </thead>
-        <tbody>
-            <c:forEach items="${users}" var="user">
-                <tr>
-                    <td>${user.id}</td>
-                    <td>${user.name}</td>
-                    <td>${user.email}</td>
-                    <td>
-                        <a href="${pageContext.request.contextPath}/users/${user.id}">詳細</a>
-                    </td>
-                </tr>
-            </c:forEach>
-        </tbody>
-    </table>
-</body>
-</html>
-```
-
-### users/detail.jsp
-```html
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>ユーザー詳細</title>
-</head>
-<body>
-    <h1>ユーザー詳細</h1>
-    
-    <table border="1">
-        <tr>
-            <th>ID</th>
-            <td>${user.id}</td>
-        </tr>
-        <tr>
-            <th>名前</th>
-            <td>${user.name}</td>
-        </tr>
-        <tr>
-            <th>メールアドレス</th>
-            <td>${user.email}</td>
-        </tr>
-    </table>
-    
-    <p><a href="${pageContext.request.contextPath}/users">一覧に戻る</a></p>
-</body>
-</html>
+[AOP] TaskService.summary() にかかった時間: 469 マイクロ秒
+未完了のタスクは 3 件です
+TaskService の実際のクラス: com.example.basics.task.TaskService$$SpringCGLIB$$0
 ```
 
 ### 解説
 
-この発展演習では、Spring MVCを使用した簡単なユーザー管理機能を実装しています。
+1. `@Aspect` と `@Component` で、アスペクトのBeanを登録します。`@EnableAspectJAutoProxy` があると、Springはアスペクトのポイントカットに当てはまるBean（ここでは `TaskService`）を、**代理のクラス** で包みます。
+2. `Main` が受け取った `taskService` は、実は代理のクラス（`TaskService$$SpringCGLIB$$0`）のオブジェクトです。`summary()` を呼ぶと、代理のクラスが `logExecutionTime` を呼び、その中の `joinPoint.proceed()` で本物の `summary()` が実行されます。
+3. `TaskService.java` は1文字も変えていません。これがAOPの利点です。
 
-1. **Controller層**
-   - `UserController`クラスは、ユーザー一覧と詳細表示のエンドポイントを提供します
-   - `@Controller`と`@RequestMapping`アノテーションを使用して、リクエストマッピングを定義しています
-   - `Model`オブジェクトを使用して、ビューに渡すデータを設定しています
+### 考えてみよう
 
-2. **Service層**
-   - `UserService`インターフェースと`UserServiceImpl`クラスは、ビジネスロジックを提供します
-   - `@Service`と`@Transactional`アノテーションを使用して、サービスとトランザクション境界を定義しています
-   - 読み取り専用の操作には`@Transactional(readOnly = true)`を使用しています
+- **クラス名が `TaskService$$SpringCGLIB$$0` になる理由**：Springが `TaskService` を継承した代理のクラスを実行時に作り、そのBeanを渡しているからです（CGLIB は、代理のクラスを作るのに使っているライブラリの名前です）。
+- **`[AOP]` の行が先に出る理由**：`Main` の `System.out.println(taskService.summary())` は、先に `summary()` を最後まで実行してから、その結果を表示します。`summary()` の実行の最後（`finally`）で `[AOP]` の行が表示され、そのあとで `println` が結果を表示するので、この順番になります。
 
-3. **Repository層**
-   - `UserRepository`インターフェースと`UserRepositoryImpl`クラスは、データアクセスを提供します
-   - 簡略化のため、インメモリのマップを使用していますが、実際のアプリケーションではデータベースを使用します
-   - `@Repository`アノテーションを使用して、リポジトリとして定義しています
+## 演習4: Cookieとセッションの確認問題
 
-4. **Domain Model**
-   - `User`クラスは、ユーザー情報を表現するドメインモデルです
-   - シンプルなJavaクラスとして実装されています
-
-5. **例外処理**
-   - `UserNotFoundException`クラスは、ユーザーが見つからない場合の例外を表現します
-   - `@ResponseStatus`アノテーションを使用して、HTTPステータスコードを設定しています
-
-6. **View**
-   - JSPを使用して、ユーザー一覧と詳細表示のビューを実装しています
-   - JSTLを使用して、動的なコンテンツを生成しています
-
-この実装により、MVCパターンに基づいた、保守性と拡張性の高いWebアプリケーションが実現されています。
+1. **ステートレス**：HTTPのサーバは、リクエストを1回ずつ別々に扱い、前のリクエストのことを覚えていません。そのため、ログインに成功しても、次のリクエストでは「さっきログインした人」かどうかが分かりません。ログインした状態を続けるには、別の仕組みが必要です。
+2. **2回目以降の見分け方**：ログインに成功すると、サーバは利用者の情報を入れる **セッション** をサーバの中に作り、その番号である **セッションID** を、レスポンスの `Set-Cookie` で **Cookie**（`JSESSIONID`）としてブラウザに保存させます。ブラウザは次からのリクエストに必ずこのCookieを付けて送るので、サーバはセッションIDから自分のセッションを探し、「ログイン済みの〇〇さん」だと分かります。
+3. **セッションIDを盗まれたら**：サーバはセッションIDしか見ていないので、同じ値を送ってきた人を本人だと思ってしまい、なりすましができてしまいます（**セッションハイジャック**）。対策の例：
+   - 通信を `https` で暗号化し、Cookieに `Secure` を付けて https のときだけ送る
+   - Cookieに `HttpOnly` を付けて、JavaScriptから読めないようにする
+   - ログインに成功したときにセッションIDを新しくする（ログイン前のIDを使い回させない）
+   - ログアウトしたらセッションを消す。一定時間使われていないセッションは無効にする
+4. **ログインフォームを GET で送ると**：ユーザー名とパスワードが、URLのクエリ文字列（`?username=…&password=…`）に入ります。URLは、ブラウザの履歴、サーバのアクセスログ、ブックマークなどに残るため、パスワードが漏れる原因になります。また、GET は「何も変えない操作」として扱われるので、ログインのように状態を変える操作には使いません。ログインは POST で送ります。
