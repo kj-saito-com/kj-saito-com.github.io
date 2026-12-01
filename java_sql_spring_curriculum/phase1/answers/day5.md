@@ -353,21 +353,18 @@ Stream API vs ループ処理（上位10個の抽出）: 2184 ms vs 2053 ms
 ## 演習3: 可読性と保守性の観点からの選択（難易度：応用）
 
 ### 解答例
+問題の雛形の `TODO` の部分（3つのメソッドと、選択理由の出力）を埋めたものです。どちらを選ぶかに唯一の正解はありません。**理由を説明できること**が大切です。
+
 ```java
 package streams.readability;
 
-import java.io.BufferedReader;
-import java.io.FileReader;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * 可読性と保守性の観点からStream APIとループ処理を比較するデモクラス
@@ -400,8 +397,7 @@ public class ReadabilityDemo {
         
         @Override
         public String toString() {
-            return "User [id=" + id + ", name=" + name + ", age=" + age + 
-                   ", department=" + department + ", salary=" + salary + "]";
+            return "User [id=" + id + ", name=" + name + ", age=" + age + ", department=" + department + ", salary=" + salary + "]";
         }
     }
     
@@ -430,425 +426,282 @@ public class ReadabilityDemo {
     }
     
     /**
-     * データソースを表すクラス
+     * 製品を表すクラス
      */
-    static class DataSource<T> {
+    static class Product {
+        private String id;
         private String name;
-        private List<T> data;
+        private double price;
+        private String category;
         
-        public DataSource(String name, List<T> data) {
+        public Product(String id, String name, double price, String category) {
+            this.id = id;
             this.name = name;
-            this.data = data;
+            this.price = price;
+            this.category = category;
         }
         
+        public String getId() { return id; }
         public String getName() { return name; }
-        public List<T> getData() { return data; }
+        public double getPrice() { return price; }
+        public String getCategory() { return category; }
+        
+        @Override
+        public String toString() {
+            return "Product [id=" + id + ", name=" + name + ", price=" + price + ", category=" + category + "]";
+        }
     }
     
     /**
-     * シナリオ1: ユーザーのリストから特定の条件に一致するユーザーを検索し、その情報を表示する
-     * Stream APIを使用した実装
+     * 注文を表すクラス
      */
-    public static void findUsersWithStream(List<User> users, String department, int minAge) {
-        System.out.println("===== Stream APIを使用したユーザー検索 =====");
+    static class Order {
+        private String id;
+        private String userId;
+        private String productId;
+        private int quantity;
         
-        List<User> filteredUsers = users.stream()
-                .filter(user -> user.getDepartment().equals(department) && user.getAge() >= minAge)
-                .sorted((u1, u2) -> Double.compare(u2.getSalary(), u1.getSalary())) // 給与の降順でソート
+        public Order(String id, String userId, String productId, int quantity) {
+            this.id = id;
+            this.userId = userId;
+            this.productId = productId;
+            this.quantity = quantity;
+        }
+        
+        public String getId() { return id; }
+        public String getUserId() { return userId; }
+        public String getProductId() { return productId; }
+        public int getQuantity() { return quantity; }
+        
+        @Override
+        public String toString() {
+            return "Order [id=" + id + ", userId=" + userId + ", productId=" + productId + ", quantity=" + quantity + "]";
+        }
+    }
+    
+    /**
+     * 注文詳細を表すクラス
+     */
+    static class OrderDetail {
+        private String orderId;
+        private String productName;
+        private String userName;
+        private int quantity;
+        private double totalPrice;
+        
+        public OrderDetail(String orderId, String productName, String userName, int quantity, double totalPrice) {
+            this.orderId = orderId;
+            this.productName = productName;
+            this.userName = userName;
+            this.quantity = quantity;
+            this.totalPrice = totalPrice;
+        }
+        
+        @Override
+        public String toString() {
+            return "OrderDetail [orderId=" + orderId + ", productName=" + productName + ", userName=" + userName + ", quantity=" + quantity + ", totalPrice=" + totalPrice + "]";
+        }
+    }
+    
+    /**
+     * シナリオ1: ユーザーのリストから特定の条件に一致するユーザーを検索し、その情報を表示します。
+     * 条件: 30歳以上で、開発部門に所属し、給与が50万円以上のユーザー
+     * 
+     * @param users ユーザーのリスト
+     * @return 条件に一致するユーザーのリスト
+     */
+    public static List<User> findUsersScenario1(List<User> users) {
+        // Stream API を選ぶ。「条件で絞り込んでリストにする」だけなので、
+        // filter の中に条件がそのまま並び、読めば何をしているか分かる
+        return users.stream()
+                .filter(u -> u.getAge() >= 30)
+                .filter(u -> u.getDepartment().equals("開発"))
+                .filter(u -> u.getSalary() >= 500000)
                 .collect(Collectors.toList());
-        
-        System.out.println("部署: " + department + ", 最小年齢: " + minAge);
-        System.out.println("検索結果: " + filteredUsers.size() + "件");
-        
-        filteredUsers.forEach(user -> {
-            System.out.println("ID: " + user.getId() + 
-                             ", 名前: " + user.getName() + 
-                             ", 年齢: " + user.getAge() + 
-                             ", 給与: " + user.getSalary());
-        });
     }
     
     /**
-     * シナリオ1: ユーザーのリストから特定の条件に一致するユーザーを検索し、その情報を表示する
-     * ループ処理を使用した実装
+     * シナリオ2: 大量のログファイルから特定のパターンに一致する行を抽出し、集計します。
+     * 条件: ERRORレベルのログエントリを抽出し、メッセージごとに出現回数を集計
+     * 
+     * @param logEntries ログエントリのリスト
+     * @return メッセージごとの出現回数を含むマップ
      */
-    public static void findUsersWithLoop(List<User> users, String department, int minAge) {
-        System.out.println("===== ループ処理を使用したユーザー検索 =====");
-        
-        List<User> filteredUsers = new ArrayList<>();
-        
-        // ユーザーのフィルタリング
-        for (User user : users) {
-            if (user.getDepartment().equals(department) && user.getAge() >= minAge) {
-                filteredUsers.add(user);
-            }
-        }
-        
-        // 給与の降順でソート
-        filteredUsers.sort((u1, u2) -> Double.compare(u2.getSalary(), u1.getSalary()));
-        
-        System.out.println("部署: " + department + ", 最小年齢: " + minAge);
-        System.out.println("検索結果: " + filteredUsers.size() + "件");
-        
-        // 結果の表示
-        for (User user : filteredUsers) {
-            System.out.println("ID: " + user.getId() + 
-                             ", 名前: " + user.getName() + 
-                             ", 年齢: " + user.getAge() + 
-                             ", 給与: " + user.getSalary());
-        }
+    public static Map<String, Long> analyzeLogsScenario2(List<LogEntry> logEntries) {
+        // Stream API を選ぶ。「絞り込み → グループごとに数える」は groupingBy で1文になる。
+        // ループで書くと、Map に「なければ0を入れて、1を足す」処理を自分で書くことになる。
+        // LinkedHashMap::new を指定すると、最初に出てきた順に結果が並ぶ（指定しないと順番は決まらない）
+        return logEntries.stream()
+                .filter(log -> log.getLevel().equals("ERROR"))
+                .collect(Collectors.groupingBy(LogEntry::getMessage, LinkedHashMap::new, Collectors.counting()));
     }
     
     /**
-     * シナリオ2: 大量のログファイルから特定のパターンに一致する行を抽出し、集計する
-     * Stream APIを使用した実装
+     * シナリオ3: 複数のデータソースから取得したデータを結合し、変換して出力します。
+     * 条件: 注文情報と製品情報とユーザー情報を結合し、注文詳細を作成
+     * 
+     * @param orders 注文のリスト
+     * @param products 製品のリスト
+     * @param users ユーザーのリスト
+     * @return 注文詳細のリスト
      */
-    public static void processLogsWithStream(String logFilePath, String pattern, String targetLevel) {
-        System.out.println("===== Stream APIを使用したログ処理 =====");
-        
-        try (Stream<String> lines = Files.lines(Paths.get(logFilePath))) {
-            // ログエントリへの変換とフィルタリング
-            List<LogEntry> filteredLogs = lines
-                    .map(line -> {
-                        String[] parts = line.split(" ", 3);
-                        if (parts.length >= 3) {
-                            String timestamp = parts[0];
-                            String level = parts[1].replace("[", "").replace("]", "");
-                            String message = parts[2];
-                            return new LogEntry(timestamp, level, message);
-                        }
-                        return null;
-                    })
-                    .filter(entry -> entry != null && 
-                                     entry.getLevel().equals(targetLevel) && 
-                                     entry.getMessage().contains(pattern))
-                    .collect(Collectors.toList());
-            
-            // 時間帯ごとの集計
-            Map<String, Long> hourlyStats = filteredLogs.stream()
-                    .collect(Collectors.groupingBy(
-                            entry -> entry.getTimestamp().substring(0, 2), // 時間部分を抽出
-                            Collectors.counting()
-                    ));
-            
-            System.out.println("パターン: " + pattern + ", レベル: " + targetLevel);
-            System.out.println("一致するログエントリ: " + filteredLogs.size() + "件");
-            System.out.println("時間帯ごとの集計:");
-            
-            hourlyStats.entrySet().stream()
-                    .sorted(Map.Entry.comparingByKey())
-                    .forEach(entry -> System.out.println(entry.getKey() + "時: " + entry.getValue() + "件"));
-            
-        } catch (IOException e) {
-            System.err.println("ログファイルの読み込み中にエラーが発生しました: " + e.getMessage());
-        }
-    }
-    
-    /**
-     * シナリオ2: 大量のログファイルから特定のパターンに一致する行を抽出し、集計する
-     * ループ処理を使用した実装
-     */
-    public static void processLogsWithLoop(String logFilePath, String pattern, String targetLevel) {
-        System.out.println("===== ループ処理を使用したログ処理 =====");
-        
-        List<LogEntry> filteredLogs = new ArrayList<>();
-        Map<String, Long> hourlyStats = new HashMap<>();
-        
-        try (BufferedReader reader = new BufferedReader(new FileReader(logFilePath))) {
-            String line;
-            
-            // ログファイルの各行を処理
-            while ((line = reader.readLine()) != null) {
-                String[] parts = line.split(" ", 3);
-                if (parts.length >= 3) {
-                    String timestamp = parts[0];
-                    String level = parts[1].replace("[", "").replace("]", "");
-                    String message = parts[2];
-                    
-                    // 条件に一致するログエントリをフィルタリング
-                    if (level.equals(targetLevel) && message.contains(pattern)) {
-                        LogEntry entry = new LogEntry(timestamp, level, message);
-                        filteredLogs.add(entry);
-                        
-                        // 時間帯ごとの集計
-                        String hour = timestamp.substring(0, 2);
-                        hourlyStats.put(hour, hourlyStats.getOrDefault(hour, 0L) + 1);
-                    }
-                }
+    public static List<OrderDetail> processOrdersScenario3(List<Order> orders, List<Product> products, List<User> users) {
+        // 結合の本体はループで書く。製品やユーザーが見つからない場合の扱いなど、
+        // 条件分岐が入る処理は、ループの方が1つずつ追いやすい。
+        // ただし、ID で探すための Map を作る部分は Stream API の方が短く書ける（toMap）
+        Map<String, Product> productById = products.stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        Map<String, User> userById = users.stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+
+        List<OrderDetail> details = new ArrayList<>();
+        for (Order order : orders) {
+            Product product = productById.get(order.getProductId());
+            User user = userById.get(order.getUserId());
+            if (product == null || user == null) {
+                // 製品かユーザーが見つからない注文は、理由を出して飛ばす
+                System.out.println("注文 " + order.getId() + " は製品かユーザーが見つからないため飛ばします");
+                continue;
             }
-            
-            System.out.println("パターン: " + pattern + ", レベル: " + targetLevel);
-            System.out.println("一致するログエントリ: " + filteredLogs.size() + "件");
-            System.out.println("時間帯ごとの集計:");
-            
-            // 時間帯ごとの集計結果を表示
-            List<String> hours = new ArrayList<>(hourlyStats.keySet());
-            hours.sort(String::compareTo);
-            
-            for (String hour : hours) {
-                System.out.println(hour + "時: " + hourlyStats.get(hour) + "件");
-            }
-            
-        } catch (IOException e) {
-            System.err.println("ログファイルの読み込み中にエラーが発生しました: " + e.getMessage());
+            double totalPrice = product.getPrice() * order.getQuantity();
+            details.add(new OrderDetail(order.getId(), product.getName(), user.getName(),
+                    order.getQuantity(), totalPrice));
         }
-    }
-    
-    /**
-     * シナリオ3: 複数のデータソースから取得したデータを結合し、変換して出力する
-     * Stream APIを使用した実装
-     */
-    public static <T> void processMultipleDataSourcesWithStream(List<DataSource<T>> dataSources) {
-        System.out.println("===== Stream APIを使用した複数データソース処理 =====");
-        
-        // 全データソースからのデータを結合
-        List<T> combinedData = dataSources.stream()
-                .peek(source -> System.out.println("データソース: " + source.getName() + " (" + source.getData().size() + "件)"))
-                .flatMap(source -> source.getData().stream())
-                .collect(Collectors.toList());
-        
-        System.out.println("結合後のデータ: " + combinedData.size() + "件");
-        
-        // データの種類ごとに異なる処理を適用
-        if (!combinedData.isEmpty()) {
-            Object firstItem = combinedData.get(0);
-            
-            if (firstItem instanceof User) {
-                // ユーザーデータの場合
-                @SuppressWarnings("unchecked")
-                List<User> users = (List<User>) combinedData;
-                
-                // 部署ごとの平均給与を計算
-                Map<String, Double> avgSalaryByDept = users.stream()
-                        .collect(Collectors.groupingBy(
-                                User::getDepartment,
-                                Collectors.averagingDouble(User::getSalary)
-                        ));
-                
-                System.out.println("部署ごとの平均給与:");
-                avgSalaryByDept.forEach((dept, avgSalary) -> 
-                        System.out.println(dept + ": " + String.format("%.2f", avgSalary)));
-                
-            } else if (firstItem instanceof LogEntry) {
-                // ログデータの場合
-                @SuppressWarnings("unchecked")
-                List<LogEntry> logs = (List<LogEntry>) combinedData;
-                
-                // レベルごとのログ数を集計
-                Map<String, Long> countByLevel = logs.stream()
-                        .collect(Collectors.groupingBy(
-                                LogEntry::getLevel,
-                                Collectors.counting()
-                        ));
-                
-                System.out.println("レベルごとのログ数:");
-                countByLevel.forEach((level, count) -> 
-                        System.out.println(level + ": " + count + "件"));
-            }
-        }
-    }
-    
-    /**
-     * シナリオ3: 複数のデータソースから取得したデータを結合し、変換して出力する
-     * ループ処理を使用した実装
-     */
-    public static <T> void processMultipleDataSourcesWithLoop(List<DataSource<T>> dataSources) {
-        System.out.println("===== ループ処理を使用した複数データソース処理 =====");
-        
-        // 全データソースからのデータを結合
-        List<T> combinedData = new ArrayList<>();
-        
-        for (DataSource<T> source : dataSources) {
-            System.out.println("データソース: " + source.getName() + " (" + source.getData().size() + "件)");
-            combinedData.addAll(source.getData());
-        }
-        
-        System.out.println("結合後のデータ: " + combinedData.size() + "件");
-        
-        // データの種類ごとに異なる処理を適用
-        if (!combinedData.isEmpty()) {
-            Object firstItem = combinedData.get(0);
-            
-            if (firstItem instanceof User) {
-                // ユーザーデータの場合
-                @SuppressWarnings("unchecked")
-                List<User> users = (List<User>) combinedData;
-                
-                // 部署ごとの給与合計と人数を計算
-                Map<String, Double> totalSalaryByDept = new HashMap<>();
-                Map<String, Integer> countByDept = new HashMap<>();
-                
-                for (User user : users) {
-                    String dept = user.getDepartment();
-                    double salary = user.getSalary();
-                    
-                    totalSalaryByDept.put(dept, totalSalaryByDept.getOrDefault(dept, 0.0) + salary);
-                    countByDept.put(dept, countByDept.getOrDefault(dept, 0) + 1);
-                }
-                
-                // 部署ごとの平均給与を計算
-                Map<String, Double> avgSalaryByDept = new HashMap<>();
-                for (String dept : totalSalaryByDept.keySet()) {
-                    double totalSalary = totalSalaryByDept.get(dept);
-                    int count = countByDept.get(dept);
-                    avgSalaryByDept.put(dept, totalSalary / count);
-                }
-                
-                System.out.println("部署ごとの平均給与:");
-                for (String dept : avgSalaryByDept.keySet()) {
-                    double avgSalary = avgSalaryByDept.get(dept);
-                    System.out.println(dept + ": " + String.format("%.2f", avgSalary));
-                }
-                
-            } else if (firstItem instanceof LogEntry) {
-                // ログデータの場合
-                @SuppressWarnings("unchecked")
-                List<LogEntry> logs = (List<LogEntry>) combinedData;
-                
-                // レベルごとのログ数を集計
-                Map<String, Long> countByLevel = new HashMap<>();
-                
-                for (LogEntry log : logs) {
-                    String level = log.getLevel();
-                    countByLevel.put(level, countByLevel.getOrDefault(level, 0L) + 1);
-                }
-                
-                System.out.println("レベルごとのログ数:");
-                for (String level : countByLevel.keySet()) {
-                    long count = countByLevel.get(level);
-                    System.out.println(level + ": " + count + "件");
-                }
-            }
-        }
+        return details;
     }
     
     public static void main(String[] args) {
-        // ユーザーデータの作成
+        // ユーザーのリスト
         List<User> users = Arrays.asList(
-            new User("U001", "山田太郎", 35, "開発部", 450000),
-            new User("U002", "佐藤花子", 28, "営業部", 380000),
-            new User("U003", "鈴木一郎", 42, "開発部", 520000),
-            new User("U004", "田中美咲", 31, "人事部", 410000),
-            new User("U005", "伊藤健太", 38, "営業部", 480000),
-            new User("U006", "渡辺裕子", 26, "開発部", 350000),
-            new User("U007", "高橋誠", 45, "経理部", 550000),
-            new User("U008", "中村和子", 33, "開発部", 430000),
-            new User("U009", "小林大輔", 29, "営業部", 400000),
-            new User("U010", "加藤真理", 37, "人事部", 470000)
+            new User("U001", "山田太郎", 35, "開発", 600000),
+            new User("U002", "佐藤花子", 28, "営業", 450000),
+            new User("U003", "鈴木一郎", 42, "開発", 800000),
+            new User("U004", "田中美咲", 31, "人事", 500000),
+            new User("U005", "伊藤健太", 25, "開発", 400000)
         );
         
-        // シナリオ1: ユーザー検索
-        System.out.println("\n***** シナリオ1: ユーザー検索 *****\n");
-        findUsersWithStream(users, "開発部", 30);
-        System.out.println();
-        findUsersWithLoop(users, "開発部", 30);
+        // ログエントリのリスト
+        List<LogEntry> logEntries = Arrays.asList(
+            new LogEntry("2023-01-01 10:00:00", "INFO", "アプリケーションが起動しました"),
+            new LogEntry("2023-01-01 10:05:00", "ERROR", "データベース接続エラー"),
+            new LogEntry("2023-01-01 10:10:00", "WARN", "メモリ使用率が高くなっています"),
+            new LogEntry("2023-01-01 10:15:00", "ERROR", "データベース接続エラー"),
+            new LogEntry("2023-01-01 10:20:00", "INFO", "バックアップが完了しました"),
+            new LogEntry("2023-01-01 10:25:00", "ERROR", "ファイルが見つかりません"),
+            new LogEntry("2023-01-01 10:30:00", "ERROR", "データベース接続エラー")
+        );
         
-        // シナリオ2: ログ処理
-        // 注: 実際のログファイルがない場合は、このシナリオはスキップされます
-        System.out.println("\n***** シナリオ2: ログ処理 *****\n");
-        String logFilePath = "logs/application.log";
-        if (Files.exists(Paths.get(logFilePath))) {
-            processLogsWithStream(logFilePath, "ERROR", "ERROR");
-            System.out.println();
-            processLogsWithLoop(logFilePath, "ERROR", "ERROR");
-        } else {
-            System.out.println("ログファイルが見つかりません: " + logFilePath);
-            System.out.println("シナリオ2をスキップします。");
+        // 製品のリスト
+        List<Product> products = Arrays.asList(
+            new Product("P001", "ノートパソコン", 150000, "電子機器"),
+            new Product("P002", "スマートフォン", 100000, "電子機器"),
+            new Product("P003", "デスクトップPC", 200000, "電子機器"),
+            new Product("P004", "プリンター", 50000, "電子機器"),
+            new Product("P005", "オフィスチェア", 30000, "家具")
+        );
+        
+        // 注文のリスト
+        List<Order> orders = Arrays.asList(
+            new Order("O001", "U001", "P001", 1),
+            new Order("O002", "U002", "P002", 2),
+            new Order("O003", "U003", "P003", 1),
+            new Order("O004", "U001", "P004", 3),
+            new Order("O005", "U004", "P005", 2)
+        );
+        
+        // シナリオ1: ユーザーのリストから特定の条件に一致するユーザーを検索し、その情報を表示する
+        System.out.println("===== シナリオ1: ユーザー検索 =====");
+        List<User> filteredUsers = findUsersScenario1(users);
+        System.out.println("条件に一致するユーザー:");
+        for (User user : filteredUsers) {
+            System.out.println(user);
         }
         
-        // シナリオ3: 複数データソース処理
-        System.out.println("\n***** シナリオ3: 複数データソース処理 *****\n");
+        // シナリオ2: 大量のログファイルから特定のパターンに一致する行を抽出し、集計する
+        System.out.println("\n===== シナリオ2: ログ分析 =====");
+        Map<String, Long> logStats = analyzeLogsScenario2(logEntries);
+        System.out.println("ERRORレベルのログメッセージの出現回数:");
+        for (Map.Entry<String, Long> entry : logStats.entrySet()) {
+            System.out.println(entry.getKey() + ": " + entry.getValue() + "回");
+        }
         
-        // ユーザーデータソースの作成
-        List<DataSource<User>> userDataSources = Arrays.asList(
-            new DataSource<>("社内システム", users.subList(0, 5)),
-            new DataSource<>("外部システム", users.subList(5, 10))
-        );
+        // シナリオ3: 複数のデータソースから取得したデータを結合し、変換して出力する
+        System.out.println("\n===== シナリオ3: データ結合と変換 =====");
+        List<OrderDetail> orderDetails = processOrdersScenario3(orders, products, users);
+        System.out.println("注文詳細:");
+        for (OrderDetail detail : orderDetails) {
+            System.out.println(detail);
+        }
         
-        processMultipleDataSourcesWithStream(userDataSources);
-        System.out.println();
-        processMultipleDataSourcesWithLoop(userDataSources);
+        // 選択理由の説明
+        System.out.println("\n===== 選択理由の説明 =====");
+        System.out.println("シナリオ1（ユーザー検索）:");
+        System.out.println("  Stream API。条件で絞り込むだけなので、filter に条件が並んで読みやすい。条件の追加も filter を1行足すだけで済む。");
+        
+        System.out.println("\nシナリオ2（ログ分析）:");
+        System.out.println("  Stream API。groupingBy と counting で「メッセージごとの件数」が1文で書け、集計用の Map を自分で更新するコードが要らない。");
+        
+        System.out.println("\nシナリオ3（データ結合と変換）:");
+        System.out.println("  ループ。見つからない場合の分岐があるので、1件ずつ処理する流れが見えるループの方が追いやすい。検索用の Map 作りだけは Stream API を使った。");
     }
 }
 ```
 
+### 実行結果
+```
+===== シナリオ1: ユーザー検索 =====
+条件に一致するユーザー:
+User [id=U001, name=山田太郎, age=35, department=開発, salary=600000.0]
+User [id=U003, name=鈴木一郎, age=42, department=開発, salary=800000.0]
+
+===== シナリオ2: ログ分析 =====
+ERRORレベルのログメッセージの出現回数:
+データベース接続エラー: 3回
+ファイルが見つかりません: 1回
+
+===== シナリオ3: データ結合と変換 =====
+注文詳細:
+OrderDetail [orderId=O001, productName=ノートパソコン, userName=山田太郎, quantity=1, totalPrice=150000.0]
+OrderDetail [orderId=O002, productName=スマートフォン, userName=佐藤花子, quantity=2, totalPrice=200000.0]
+OrderDetail [orderId=O003, productName=デスクトップPC, userName=鈴木一郎, quantity=1, totalPrice=200000.0]
+OrderDetail [orderId=O004, productName=プリンター, userName=山田太郎, quantity=3, totalPrice=150000.0]
+OrderDetail [orderId=O005, productName=オフィスチェア, userName=田中美咲, quantity=2, totalPrice=60000.0]
+
+===== 選択理由の説明 =====
+シナリオ1（ユーザー検索）:
+  Stream API。条件で絞り込むだけなので、filter に条件が並んで読みやすい。条件の追加も filter を1行足すだけで済む。
+
+シナリオ2（ログ分析）:
+  Stream API。groupingBy と counting で「メッセージごとの件数」が1文で書け、集計用の Map を自分で更新するコードが要らない。
+
+シナリオ3（データ結合と変換）:
+  ループ。見つからない場合の分岐があるので、1件ずつ処理する流れが見えるループの方が追いやすい。検索用の Map 作りだけは Stream API を使った。
+```
+
 ### 解説
-この解答例では、3つの異なるシナリオに対して、Stream APIとループ処理の両方を実装し、可読性と保守性の観点から比較しています。
 
-#### シナリオ1: ユーザー検索
+#### シナリオ1: ユーザー検索 → Stream API
+- 「条件で絞り込んでリストにする」だけの処理は、Stream API がいちばん得意な形です。
+- 条件を1つずつ `filter` に分けると、読む人は上から条件を確認するだけで済みます。条件が増えても `filter` を1行足すだけです。
+- ループで書くと、空のリストを作る → `if` で判定する → `add` する、という「やり方」のコードが並び、「何を探しているか」が見えにくくなります。
 
-**Stream APIの利点:**
-- コードが簡潔で、処理の流れが明確
-- フィルタリング、ソート、収集の各ステップが一連の流れとして表現されている
-- 中間処理と終端処理の区別が明確
+#### シナリオ2: ログ分析 → Stream API
+- 「絞り込み → グループごとに数える」は `groupingBy(キー, counting())` で1文になります。
+- ループで書くと、`Map` に「キーがなければ 0 を入れ、1 を足す」処理を自分で書く必要があり、書き間違いの余地が増えます。
+- `groupingBy` に `LinkedHashMap::new` を渡しているのは、結果の並び順を「最初に出てきた順」に固定するためです。渡さないと `HashMap` になり、表示の順番は決まりません。
 
-**ループ処理の利点:**
-- 処理の各ステップが明示的に分離されている
-- デバッグが容易（各ステップで変数の状態を確認できる）
-- 初心者にとって理解しやすい場合がある
+#### シナリオ3: データ結合と変換 → ループ（一部 Stream API）
+- 注文1件ごとに「製品を探す・ユーザーを探す・見つからなければ飛ばす・金額を計算する」と、分岐を含む手順が続きます。こうした処理はループの方が1行ずつ追いやすく、デバッガで止めて変数を確かめるのも簡単です。
+- ただし「ID で探すための `Map` を作る」部分は `Collectors.toMap` を使うと短く書けます。1つのメソッドの中で両方を使い分けてかまいません。
+- 注文ごとにリスト全体を探すと、注文数 × 製品数の回数だけ比較が走ります。先に `Map` にしておくと、1回で取り出せます。
 
-**選択の理由:**
-このシナリオでは、Stream APIの方が適切です。理由は以下の通りです：
-1. 処理の流れ（フィルタリング→ソート→収集）が明確で、一連の操作として表現できる
-2. コードが簡潔で、意図が明確に伝わる
-3. 将来的に処理を追加・変更する場合も、パイプラインに操作を追加するだけで済む
+#### まとめ
+| 向いている書き方 | こんなとき |
+|---|---|
+| Stream API | 絞り込み・変換・集計を順につなぐだけの処理。「何をするか」をそのまま書ける |
+| ループ | 途中で分岐や例外処理が多い、途中で処理を打ち切る条件が複雑、1件ずつ状態を確かめたい |
 
-#### シナリオ2: ログ処理
-
-**Stream APIの利点:**
-- ファイル読み込みから処理までを一連の流れとして表現できる
-- 複雑な集計処理（groupingBy）が簡潔に記述できる
-- 並列処理に容易に切り替えられる（parallelStream）
-
-**ループ処理の利点:**
-- 処理の流れが直線的で追いやすい
-- 各ステップでの中間結果が明示的
-- 複雑なエラー処理を組み込みやすい
-
-**選択の理由:**
-このシナリオでも、Stream APIの方が適切です。理由は以下の通りです：
-1. 大量のデータを処理する場合、Stream APIの遅延評価が効率的
-2. 集計処理（groupingBy）がStream APIでは非常に簡潔に記述できる
-3. 将来的に並列処理が必要になった場合、parallelStreamに切り替えるだけで済む
-
-#### シナリオ3: 複数データソース処理
-
-**Stream APIの利点:**
-- データの結合と変換が一連の流れとして表現できる
-- flatMapを使用した複数ソースのデータ結合が簡潔
-- 集計処理（groupingBy, averagingDouble）が簡潔に記述できる
-
-**ループ処理の利点:**
-- 処理の各ステップが明示的
-- 型の扱いが明確（キャストの範囲が限定的）
-- 複雑な条件分岐を組み込みやすい
-
-**選択の理由:**
-このシナリオでも、Stream APIの方が適切です。理由は以下の通りです：
-1. 複数データソースの結合と変換という複雑な処理が簡潔に表現できる
-2. 集計処理が非常に簡潔に記述できる
-3. コードの可読性が高く、意図が明確に伝わる
-
-#### 総合的な考察
-
-1. **Stream APIが適している場合:**
-   - データの変換、フィルタリング、集計など、一連の操作を行う場合
-   - コードの簡潔さと可読性が重要な場合
-   - 並列処理の可能性がある場合
-   - 関数型プログラミングのパラダイムに慣れているチームの場合
-
-2. **ループ処理が適している場合:**
-   - 単純な処理や、処理の各ステップを明示的に分離したい場合
-   - パフォーマンスが最も重要な場合（特に単純な操作）
-   - デバッグのしやすさが重要な場合
-   - チームメンバーが従来の命令型プログラミングに慣れている場合
-
-3. **ハイブリッドアプローチ:**
-   - 実際のプロジェクトでは、Stream APIとループ処理を状況に応じて使い分けることが最も効果的
-   - 複雑な集計や変換にはStream API、単純な処理やパフォーマンスクリティカルな部分にはループ処理を使用する
-
-この解答例を通じて、Stream APIとループ処理の特性を理解し、状況に応じた適切な選択ができるようになります。
-
+チームで決まりがあるときは、それに合わせるのがいちばんです。迷ったら「半年後に別の人が読んで、すぐ分かるのはどちらか」で選びましょう。
 
 ## 発展演習1: 並列Streamの活用と注意点
 
@@ -1074,7 +927,7 @@ public class ParallelStreamDemo {
 package streams.advanced;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -1197,13 +1050,14 @@ public class LazyEvaluationDemo {
         System.out.println("結果: " + result);
         
         System.out.println("\n===== 短絡評価のデモ =====");
-        Optional<Integer> firstPerfect = IntStream.rangeClosed(1, 1000)
+        // IntStream の findFirst() が返すのは Optional<Integer> ではなく OptionalInt（int 専用の Optional）
+        OptionalInt firstPerfect = IntStream.rangeClosed(1, 1000)
                 .filter(LazyEvaluationDemo::isPerfect)
                 .peek(n -> System.out.println("完全数が見つかりました: " + n))
                 .findFirst(); // 最初の完全数が見つかった時点で終了
                 
         if (firstPerfect.isPresent()) {
-            System.out.println("1から1000までの最初の完全数: " + firstPerfect.get());
+            System.out.println("1から1000までの最初の完全数: " + firstPerfect.getAsInt());
         } else {
             System.out.println("1から1000までの範囲に完全数はありません。");
         }

@@ -18,16 +18,18 @@ title: "Day 4: 例外処理の設計と実装"
 - 継承とインターフェースの基本的な理解
 
 ### 環境準備
-- Eclipse 2023-12 (4.30.0)
-- Java 21
+- Eclipse（Pleiades All in One。入れ方は[環境構築](../phase0/setup.md)を参照）
+- Java 21（Pleiades に入っている JDK 21）
 
 ### プロジェクト作成手順
 
 1. Eclipseを起動します。
-2. 「File」→「New」→「Java Project」を選択します。
+2. メニューの「ファイル」→「新規」→「Java プロジェクト」を選択します。
 3. プロジェクト名を「JavaExceptions_Day4」と入力します。
-4. 「JRE」の設定で「Use an execution environment JRE:」から「JavaSE-21」を選択します。
-5. 「Finish」をクリックしてプロジェクトを作成します。
+4. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
+5. 「完了」をクリックしてプロジェクトを作成します。
+
+> 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
 
 ## 基本概念の解説
 
@@ -103,7 +105,7 @@ try {
 Java 7以降では、`try-with-resources`構文を使用して、自動的にリソースをクローズすることができます。この構文は、`AutoCloseable`インターフェースを実装したリソースに対して使用できます。
 
 ```java
-try (FileReader reader = new FileReader("file.txt");
+try (FileReader reader = new FileReader("file.txt", StandardCharsets.UTF_8);
      BufferedReader bufferedReader = new BufferedReader(reader)) {
     // リソースを使用するコード
     String line = bufferedReader.readLine();
@@ -138,7 +140,7 @@ public void validateAge(int age) {
 
 ```java
 public void readFile(String fileName) throws IOException {
-    FileReader reader = new FileReader(fileName);
+    FileReader reader = new FileReader(fileName, StandardCharsets.UTF_8);
     BufferedReader bufferedReader = new BufferedReader(reader);
     
     try {
@@ -197,31 +199,35 @@ try {
 ### クラスの作成
 
 1. プロジェクト「JavaExceptions_Day4」を右クリックします。
-2. 「New」→「Class」を選択します。
-3. 「Name」に作成するクラス名（例：`ExceptionDemo`）を入力します。
+2. 「新規」→「クラス」を選択します。
+3. 「名前」に作成するクラス名（例：`ExceptionDemo`）を入力します。
 4. 「public static void main(String[] args)」にチェックを入れます。
-5. 「Finish」をクリックしてクラスを作成します。
+5. 「完了」をクリックしてクラスを作成します。
 
 ### 例外処理の自動生成
 
 1. 例外が発生する可能性のあるコードを記述します。
 2. エラーが表示された行にカーソルを置きます。
 3. 「Ctrl + 1」を押して、クイックフィックスのメニューを表示します。
-4. 「Surround with try/catch」または「Add throws declaration」を選択します。
+4. 「try/catch で囲む」または「throws 宣言の追加」を選択します。
 5. Eclipseが自動的に例外処理コードを生成します。
 
 ### try-with-resourcesへの変換
 
-1. 従来の`try-finally`ブロックを選択します。
-2. 右クリックして「Refactor」→「Convert to try-with-resources」を選択します。
-3. Eclipseが自動的に`try-with-resources`構文に変換します。
+Eclipseのメニューには「try-with-resources に変換する」専用の操作はありません。次のように手で書き換えます。
+
+1. `finally` で `close()` しているリソース（`BufferedReader` など）の変数宣言を、`try (...)` のかっこの中に移します。
+2. `finally` ブロックの `close()` 呼び出しを消します。
+3. 書き換えたあと、エラーが出ていないことを確認し、実行して動きが変わっていないことを確かめます。
+
+> リソースを使う文を選んで「Ctrl + 1」を押すと、「try-with-resources で囲む」という候補が出ることがあります。新しく囲むときはこれを使えます。
 
 ### 例外のデバッグ
 
 1. 例外が発生する可能性のあるコードにブレークポイントを設定します（行番号の左側をダブルクリック）。
-2. 右クリックして「Debug As」→「Java Application」を選択します。
+2. 右クリックして「デバッグ」→「Java アプリケーション」を選択します。
 3. デバッグパースペクティブで変数の値を確認します。
-4. 「Step Over」（F6）などのボタンで実行を制御します。
+4. 「ステップオーバー」（F6）などのボタンで実行を制御します。
 5. 例外が発生した場合、デバッガは自動的に停止し、例外の詳細を表示します。
 
 ## コア演習（必須）
