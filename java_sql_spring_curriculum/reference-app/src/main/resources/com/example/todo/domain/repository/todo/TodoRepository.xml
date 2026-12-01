@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- namespace は Repository インタフェースの完全修飾名と同じにする -->
+<mapper namespace="com.example.todo.domain.repository.todo.TodoRepository">
+
+    <!-- 列名（todo_id）とフィールド名（todoId）は mapUnderscoreToCamelCase の設定で自動的に対応する -->
+    <sql id="selectColumns">
+        todo_id, account_id, title, description, completed, completed_at,
+        created_at, updated_at, version
+    </sql>
+
+    <!-- 検索条件。件数取得と一覧取得で同じ条件を使うので、共通にしておく -->
+    <sql id="whereByCriteria">
+        <where>
+            account_id = #{criteria.accountId}
+            <if test="criteria.title != null and criteria.title != ''">
+                <!-- %や_を含むタイトルでも正しく部分一致検索できるよう、TERASOLUNAの部品でエスケープする -->
+                <bind name="titleContaining"
+                    value="@org.terasoluna.gfw.common.query.QueryEscapeUtils@toContainingCondition(criteria.title)" />
+                AND title LIKE #{titleContaining} ESCAPE '~'
+            </if>
+            <if test="criteria.completed != null">
+                AND completed = #{criteria.completed}
+            </if>
+        </where>
+    </sql>
+
+    <select id="findById" resultType="Todo">
+        SELECT
+            <include refid="selectColumns" />
+        FROM
+            todo
+        WHERE
+            todo_id = #{todoId}
+    </select>
+
+    <select id="findPageByCriteria" resultType="Todo">
+        SELECT
+            <include refid="selectColumns" />
+        FROM
+            todo
+        <include refid="whereByCriteria" />
+        ORDER BY
+            created_at DESC, todo_id DESC
+        LIMIT #{pageable.pageSize}
+        OFFSET #{pageable.offset}
+    </select>
+
+    <select id="countByCriteria" resultType="long">
+        SELECT
+            COUNT(*)
+        FROM
+            todo
+        <include refid="whereByCriteria" />
+    </select>
+
+    <select id="countByAccountIdAndCompleted" resultType="long">
+        SELECT
+            COUNT(*)
+        FROM
+            todo
+        WHERE
+            account_id = #{accountId}
+            AND completed = #{completed}
+    </select>
+
+    <!-- useGeneratedKeys：DBが採番した todo_id を、引数の todo の todoId に入れてくれる -->
+    <insert id="create" useGeneratedKeys="true" keyProperty="todoId" keyColumn="todo_id">
+        INSERT INTO todo (
+            account_id, title, description, completed, completed_at,
+            created_at, updated_at, version
+        ) VALUES (
+            #{accountId}, #{title}, #{description}, #{completed}, #{completedAt},
+            #{createdAt}, #{updatedAt}, 1
+        )
+    </insert>
+
+    <!-- 楽観ロック：画面を開いたときの version と一致したときだけ更新し、version を1増やす。
+         ほかの画面で先に更新されていると、0件更新になる（戻り値は false） -->
+    <update id="update">
+        UPDATE
+            todo
+        SET
+            title = #{title},
+            description = #{description},
+            completed = #{completed},
+            completed_at = #{completedAt},
+            updated_at = #{updatedAt},
+            version = version + 1
+        WHERE
+            todo_id = #{todoId}
+            AND version = #{version}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM
+            todo
+        WHERE
+            todo_id = #{todoId}
+    </delete>
+</mapper>

@@ -40,13 +40,13 @@ Phase3 で作るToDoアプリのテーブル・クラス・URL・メッセージ
 | DB | PostgreSQL | 18 | |
 | ビルド | Maven | 3.9系 | |
 | IDE | Eclipse（Pleiades All in One Java Full Edition） | 最新版 | JDKとTomcatの設定が楽なため |
-| テスト | JUnit / Mockito | 5（Jupiter） / 5系 | JUnit4の書き方（`@RunWith`、`@Before`）は使わない |
+| テスト | JUnit Jupiter / Mockito | 6 / 5系 | TERASOLUNA 5.11 が使っているバージョン。JUnit4の書き方（`@RunWith`、`@Before`）は使わない |
 | 資産管理 | Git / GitHub | 最新版 | |
 
 **書き方のルール（古い書き方を使わない）**
 
 - `javax.*` ではなく `jakarta.*` を使う（例：`jakarta.validation.constraints.NotBlank`）
-- テストは JUnit 5（`@Test`、`@BeforeEach`、`assertThrows`、`@ExtendWith(MockitoExtension.class)`）で書く
+- テストは JUnit Jupiter（`@Test`、`@BeforeEach`、`assertThrows`、`@ExtendWith(MockitoExtension.class)`）で書く
 - JSPのタグライブラリは、TERASOLUNA のブランクプロジェクトにある `include.jsp` と同じ宣言を使う
 
 ---
@@ -126,6 +126,7 @@ Day10 で学ぶ行ロックを、アプリの中で使う例です。
 | アカウント登録 | `account/registerForm.jsp` | |
 | ToDo一覧 | `todo/list.jsp` | 検索フォーム、一覧、ページ切り替え |
 | ToDo作成・更新 | `todo/form.jsp` | 作成と更新で共通の画面 |
+| （共通部品） | `layout/header.jsp` | ログイン中のユーザー名とログアウトボタン。ログイン後の画面に `<%@ include %>` で入れる |
 
 | HTTPメソッド | URL | 処理 | 結果 |
 |---|---|---|---|
@@ -157,7 +158,7 @@ Day10 で学ぶ行ロックを、アプリの中で使う例です。
 |---|---|---|---|
 | account_id | BIGSERIAL | 主キー | アカウントID（自動採番） |
 | username | VARCHAR(50) | NOT NULL、UNIQUE | ユーザー名 |
-| password | VARCHAR(100) | NOT NULL | BCryptでハッシュ化したパスワード |
+| password | VARCHAR(100) | NOT NULL | ハッシュ化したパスワード。先頭にハッシュの方式を表す `{bcrypt}` が付く |
 | enabled | BOOLEAN | NOT NULL、初期値 TRUE | 有効フラグ |
 | created_at | TIMESTAMP | NOT NULL | 作成日時 |
 | updated_at | TIMESTAMP | NOT NULL | 更新日時 |
@@ -212,6 +213,11 @@ CREATE INDEX idx_todo_account_id_completed ON todo (account_id, completed);
 
 動作確認用に、ユーザー名 `demo`・パスワード `demo1234` のアカウントを1件入れます。
 
+**パスワードの保存形式**
+
+ブランクプロジェクトの `ApplicationContextConfig` にある `passwordEncoder` は、複数のハッシュ方式を扱える `DelegatingPasswordEncoder` です。保存する値の先頭に `{bcrypt}` のような方式名を付けて、どの方式でハッシュ化したかを区別します。
+ブランクプロジェクトの初期設定では新しいパスワードを `pbkdf2` でハッシュ化するので、R06 に合わせて **既定の方式を `bcrypt` に変更します**（Day18）。
+
 **データの扱い**
 
 - データは PostgreSQL の `todo` データベース（[開発環境の準備](phase0/setup)の4章で作成）に保存します。アプリを再起動しても、作ったToDoは消えません。
@@ -233,7 +239,7 @@ PostgreSQLのJDBCドライバは、`pom.xml` でコメントアウトされて�
 
 ```sql
 INSERT INTO account (username, password)
-VALUES ('demo', '$2a$10$H8uCE9I9z.pMzvieMP6o7eMalBOPVQFGwanCMQiB6jbtKxsHG0Wp2');
+VALUES ('demo', '{bcrypt}$2a$10$H8uCE9I9z.pMzvieMP6o7eMalBOPVQFGwanCMQiB6jbtKxsHG0Wp2');
 ```
 
 ### 4.5 パッケージとクラス
@@ -378,7 +384,7 @@ public interface AccountService {
 
 BCryptは、パスワードの先頭72バイトまでしか使わない仕組みです。そのため、Spring Security 7 の BCrypt は、72バイトを超えるパスワードをハッシュ化しようとすると例外（`IllegalArgumentException`）を投げます。
 文字数で「100文字まで」とチェックすると、英数字73文字や、日本語25文字（UTF-8で1文字3バイト）のパスワードがチェックを通ってしまい、登録処理でエラーになります。
-そこで `AccountForm` では、文字数ではなく **UTF-8に変換したときのバイト数** で上限をチェックします（Day17 でカスタムの入力チェックとして作ります）。
+そこで `AccountForm` では、文字数ではなく **UTF-8に変換したときのバイト数** で上限をチェックします。TERASOLUNA の入力チェック部品 `@ByteMax(value = 72, charset = "UTF-8")` を使います（`pom.xml` に `terasoluna-gfw-validator` を追加します）。
 
 
 **Controller**
@@ -415,7 +421,7 @@ BCryptは、パスワードの先頭72バイトまでしか使わない仕組み
 | `e.td.account.8001` | エラー | このユーザー名はすでに使われています。 |
 | `e.td.account.8002` | エラー | パスワードと確認用パスワードが一致しません。 |
 
-入力チェックのメッセージ（「〜は必須です」など）は `ValidationMessages.properties` に書きます。
+入力チェックのメッセージ（「〜を入力してください」など）も、同じ `application-messages.properties` に `NotBlank = {0}を入力してください。` のように書きます。`{0}` には項目名が入り、項目名も同じファイルに `title = タイトル` のように書きます。
 
 ---
 

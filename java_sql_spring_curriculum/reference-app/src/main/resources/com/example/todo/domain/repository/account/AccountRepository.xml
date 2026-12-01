@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.todo.domain.repository.account.AccountRepository">
+
+    <sql id="selectColumns">
+        account_id, username, password, enabled, created_at, updated_at
+    </sql>
+
+    <select id="findByUsername" resultType="Account">
+        SELECT
+            <include refid="selectColumns" />
+        FROM
+            account
+        WHERE
+            username = #{username}
+    </select>
+
+    <select id="existsByUsername" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM account WHERE username = #{username}
+        )
+    </select>
+
+    <!-- FOR UPDATE：この行をロックする。同じ行をロックしようとした別のトランザクションは、
+         こちらのトランザクションが終わるまで待たされる -->
+    <select id="findByIdForUpdate" resultType="Account">
+        SELECT
+            <include refid="selectColumns" />
+        FROM
+            account
+        WHERE
+            account_id = #{accountId}
+        FOR UPDATE
+    </select>
+
+    <insert id="create" useGeneratedKeys="true" keyProperty="accountId" keyColumn="account_id">
+        INSERT INTO account (
+            username, password, enabled, created_at, updated_at
+        ) VALUES (
+            #{username}, #{password}, #{enabled}, #{createdAt}, #{updatedAt}
+        )
+    </insert>
+</mapper>
