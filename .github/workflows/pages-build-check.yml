@@ -1,5 +1,6 @@
 # 公開前の確認：Pages と同じ手順でサイトをビルドし、
-# 公開してはいけないもの（reference-app のソースやSQL）が成果物に入っていないことを確かめる。
+# 公開してはいけないもの（reference-app のソースやSQL）が成果物に入っていないことと、
+# 教材として公開する SQL（phase2 のサンプルデータ）が入っていることを確かめる。
 # デプロイはしない。
 name: Pages ビルド確認
 
@@ -33,11 +34,16 @@ jobs:
         run: |
           echo "成果物の java_sql_spring_curriculum 直下:"
           ls -1 _site/java_sql_spring_curriculum
-          found=$(find _site -path '*reference-app*' -o -name '*.java' -o -name '*.sql' -o -name 'pom.xml' | head -20)
+          # reference-app 配下、Java ソース、pom.xml は公開しない。
+          # SQL は、教材として公開する phase2 のサンプルデータ以外は公開しない
+          found=$(find _site \( -path '*reference-app*' -o -name '*.java' -o -name 'pom.xml' \
+                     -o \( -name '*.sql' -not -path '_site/java_sql_spring_curriculum/phase2/*' \) \) | head -20)
           if [ -n "$found" ]; then
             echo "NG: 公開してはいけないファイルが成果物に入っています"
             echo "$found"
             exit 1
           fi
           test -f _site/java_sql_spring_curriculum/index.html
-          echo "OK  reference-app・Javaソース・SQL は成果物に入っていない（教材の index.html はある）"
+          test -f _site/java_sql_spring_curriculum/phase2/books-sample.sql
+          test -f _site/java_sql_spring_curriculum/phase2/books-bulk.sql
+          echo "OK  reference-app・Javaソース・教材以外のSQL は成果物に入っていない（index.html と phase2 のサンプルSQL はある）"
