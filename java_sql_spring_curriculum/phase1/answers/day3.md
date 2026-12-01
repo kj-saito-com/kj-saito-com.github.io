@@ -103,6 +103,8 @@ public class AnonymousClassDemo {
 
 ## 演習2: ラムダ式の基本
 
+> `StringProcessor`インターフェースは演習1で作ったもの（同じパッケージ`lambda.basic`）をそのまま使います。
+
 ### 解答例
 ```java
 package lambda.basic;
@@ -206,7 +208,9 @@ public class LambdaVsAnonymousDemo {
                 // thisは匿名クラス自身を参照
                 System.out.println("匿名クラス内のthis: " + this);
                 
-                // 外部クラスのインスタンス変数にアクセスするには、外部クラス名.thisを使用
+                // 外側のクラスのインスタンスは「外側クラス名.this」で参照できる
+                // （instanceVar とだけ書いても参照できる。名前がぶつかったときに、この書き方が必要になる）
+                System.out.println("外側のクラスのthis: " + LambdaVsAnonymousDemo.this);
                 System.out.println("外部クラスのインスタンス変数: " + LambdaVsAnonymousDemo.this.instanceVar);
             }
         };
@@ -242,11 +246,13 @@ public class LambdaVsAnonymousDemo {
             
             @Override
             public void run() {
-                // varは匿名クラス内の変数を参照
+                // varは匿名クラス内の変数を参照（メソッドのローカル変数 var は隠れて見えなくなる）
                 System.out.println("匿名クラス内のvar: " + var);
+                System.out.println("this.var（同じもの）: " + this.var);
                 
-                // 外部変数にアクセスするには、外部クラス名.thisを使用
-                System.out.println("外部のvar: " + LambdaVsAnonymousDemo.this.var);
+                // 注意：隠れてしまったローカル変数 var を参照する書き方はありません。
+                // 「外部クラス名.this.名前」で参照できるのは外側のクラスのフィールドだけで、
+                // メソッドのローカル変数には使えません（LambdaVsAnonymousDemo.this.var はコンパイルエラー）。
             }
         };
         
@@ -273,7 +279,9 @@ public class LambdaVsAnonymousDemo {
         System.out.println("\n===== 外部変数の参照の違い =====");
         
         // 外部変数
-        int[] counter = {0};  // 配列を使って実質的なfinalを回避
+        // counter 自体（どの配列を指すか）は変えないので「実質的にfinal」のまま。
+        // 中身（counter[0]）は変えられる
+        int[] counter = {0};
         
         // 匿名クラスでの外部変数の参照
         Runnable anonymousRunnable = new Runnable() {
@@ -314,16 +322,17 @@ public class LambdaVsAnonymousDemo {
 この解答例では、ラムダ式と匿名クラスの3つの主要な違いを比較しています。
 
 1. **thisの参照の違い**:
-   - 匿名クラス内の`this`は匿名クラス自身を参照します。外部クラスのメンバーにアクセスするには、`外部クラス名.this`を使用する必要があります。
+   - 匿名クラス内の`this`は匿名クラス自身を参照します。外側のクラスのインスタンスそのものは`外部クラス名.this`で参照します（フィールドは名前だけでも参照できますが、匿名クラスに同じ名前があるときはこの書き方が必要です）。
    - ラムダ式内の`this`は囲むクラス（この場合は`LambdaVsAnonymousDemo`）を参照します。外部クラスのメンバーに直接アクセスできます。
 
 2. **変数のシャドーイングの違い**:
-   - 匿名クラス内では、外部スコープの変数と同名の変数を宣言できます（シャドーイング）。
+   - 匿名クラス内では、外部スコープの変数と同名の変数を宣言できます（シャドーイング）。宣言すると外側のローカル変数は隠れ、匿名クラスの中からは参照できなくなります。
    - ラムダ式内では、外部スコープの変数と同名の変数を宣言するとコンパイルエラーになります。
 
 3. **外部変数の参照の違い**:
    - 匿名クラスとラムダ式の両方で、外部の変数を参照できますが、その変数は実質的にfinalである必要があります。
-   - 配列やコレクションを使用することで、実質的なfinalの制約を回避できます（値自体は変更できませんが、配列やコレクションの要素は変更できます）。
+   - 変数`counter`自体（どの配列を指すか）は変えていないので、制約は守ったままです。変えているのは配列の中身（要素）です。
+   - ただし、ラムダ式の中から外の状態を書き換えると、複数のスレッドから動かしたときに値が壊れる原因になります。実務では、ラムダ式は戻り値で結果を返す形にするのが基本です。
 
 これらの違いを理解することで、ラムダ式と匿名クラスを適切に使い分けることができます。一般的に、単純な処理を行う場合はラムダ式の方が簡潔で可読性が高いですが、複雑な処理や状態を持つ場合は匿名クラスの方が適している場合があります。
 
@@ -501,6 +510,7 @@ package lambda.advanced;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;

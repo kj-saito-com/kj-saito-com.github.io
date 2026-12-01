@@ -13,6 +13,7 @@ package exceptions.basic;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 基本的な例外処理を学ぶためのデモクラス
@@ -31,7 +32,7 @@ public class FileReaderDemo {
         String firstLine = "";
         
         try {
-            reader = new BufferedReader(new FileReader(fileName));
+            reader = new BufferedReader(new FileReader(fileName, StandardCharsets.UTF_8));
             firstLine = reader.readLine();
             if (firstLine == null) {
                 firstLine = "";
@@ -63,7 +64,7 @@ public class FileReaderDemo {
     public static String readFirstLineWithTryWithResources(String fileName) throws IOException {
         String firstLine = "";
         
-        try (BufferedReader reader = new BufferedReader(new FileReader(fileName))) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(fileName, StandardCharsets.UTF_8))) {
             firstLine = reader.readLine();
             if (firstLine == null) {
                 firstLine = "";
@@ -82,7 +83,7 @@ public class FileReaderDemo {
      * @param fileName 読み込むファイルのパス
      */
     public static void readAndDisplayFile(String fileName) {
-        try (BufferedReader reader = new BufferedReader(new FileReader(fileName))) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(fileName, StandardCharsets.UTF_8))) {
             String line;
             int lineNumber = 1;
             
@@ -438,6 +439,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.nio.charset.StandardCharsets;
 
 /**
  * ファイル操作に関連する例外を表すクラス
@@ -467,7 +469,7 @@ public class FileUtils {
     public static List<String> readLines(String fileName) throws FileOperationException {
         List<String> lines = new ArrayList<>();
         
-        try (BufferedReader reader = new BufferedReader(new FileReader(fileName))) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(fileName, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 lines.add(line);
@@ -491,7 +493,7 @@ public class FileUtils {
      * @throws FileOperationException ファイル操作エラーが発生した場合
      */
     public static void writeLines(List<String> lines, String fileName) throws FileOperationException {
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(fileName))) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(fileName, StandardCharsets.UTF_8))) {
             for (String line : lines) {
                 writer.write(line);
                 writer.newLine();
