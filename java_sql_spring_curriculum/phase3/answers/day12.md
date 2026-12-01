@@ -219,12 +219,12 @@ public class TodoEnvConfig {
 
 ## 演習3: `todo` テーブルを作る
 
-### `src/main/resources/database/schema.sql`（Day12 の時点）
+### `src/main/resources/database/schema.sql`（Day12 の時点。[`reference-app/checkpoints/day15`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/checkpoints/day15) から取得。CI で Day13〜15 の状態のデータベースもこのファイルで作っています）
 
 ```sql
+-- Day12：Todoチュートリアルと同じ todo テーブル。何度実行しても同じ状態になる
 DROP TABLE IF EXISTS todo;
 
--- Todoチュートリアルと同じ todo テーブル
 CREATE TABLE todo (
     todo_id    VARCHAR(36) PRIMARY KEY,
     todo_title VARCHAR(30) NOT NULL,

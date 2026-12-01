@@ -3,6 +3,8 @@
 
 使い方: python3 checkpoint.py <Day の番号（13〜15）> <出力先のディレクトリ>
 round1 をコピーし、その Day より後で作るファイルを消して、checkpoints/dayNN/ のファイルで上書きする。
+出力先はまだ存在しないパスを指定する（既にあるとエラーにする。作業中のフォルダを消してしまわないため）。
+データベースは、出力先の src/main/resources/database/schema.sql（Day15 以前は Day12 の todo テーブルだけ）で作る。
 """
 import os
 import shutil
@@ -18,7 +20,8 @@ V = 'src/main/webapp/WEB-INF/views/'
 
 # その Day で作るファイル（後の Day の状態を作るときに消す）
 CREATED_ON = {
-    16: [J + 'app/account', J + 'app/login', J + 'domain/model/Account.java',
+    16: ['src/main/resources/database/data.sql',
+         J + 'app/account', J + 'app/login', J + 'domain/model/Account.java',
          J + 'domain/repository/account', R + 'domain/repository/account',
          J + 'domain/service/account', J + 'domain/service/userdetails',
          V + 'account', V + 'login', T + 'app/account', T + 'app/login'],
@@ -33,7 +36,7 @@ def main():
     if day not in (13, 14, 15):
         sys.exit('Day は 13〜15 を指定してください')
     if os.path.exists(dest):
-        shutil.rmtree(dest)
+        sys.exit(f'出力先 {dest} は既にあります。まだ存在しないパスを指定してください')
     shutil.copytree(ROUND1, dest, ignore=shutil.ignore_patterns('target', 'log'))
     for d, paths in CREATED_ON.items():
         if d > day:
@@ -42,7 +45,7 @@ def main():
                 if not os.path.exists(full):
                     sys.exit(f'消す予定のファイルがありません: {p}')
                 shutil.rmtree(full) if os.path.isdir(full) else os.remove(full)
-    # Day15 以前は、Day16 で変えるファイルをブランクプロジェクトのものに戻す
+    # Day15 以前は、Day16 で変えるファイルを、その時点のもの（ブランクプロジェクト・Day12 の schema.sql）に戻す
     overlay = os.path.join(ROOT, 'checkpoints', 'day15')
     for base, _, files in os.walk(overlay):
         for f in files:

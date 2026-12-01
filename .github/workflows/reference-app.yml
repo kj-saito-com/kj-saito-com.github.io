@@ -144,7 +144,6 @@ jobs:
       PGUSER: todo
       PGPASSWORD: todo
       PGDATABASE: todo
-      ROUND1: java_sql_spring_curriculum/reference-app/round1
       APP_DIR: ${{ github.workspace }}/checkpoint-day${{ matrix.day }}
     steps:
       - uses: actions/checkout@v4
@@ -158,8 +157,12 @@ jobs:
       - name: Day${{ matrix.day }} の時点の状態を組み立てる
         run: python3 .github/reference-app-e2e/checkpoint.py ${{ matrix.day }} "$APP_DIR"
 
-      - name: テーブルを作り、初期データを入れる
-        run: psql -v ON_ERROR_STOP=1 -f $ROUND1/src/main/resources/database/schema.sql -f $ROUND1/src/main/resources/database/data.sql
+      - name: テーブルを作る（その Day の教材と同じ。Day13〜15 は Day12 の todo テーブルだけで、account はない）
+        run: |
+          test ! -e "$APP_DIR/src/main/resources/database/data.sql"
+          psql -v ON_ERROR_STOP=1 -f "$APP_DIR/src/main/resources/database/schema.sql"
+          psql -At -c "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'" | tee /tmp/tables.txt
+          test "$(cat /tmp/tables.txt)" = "todo"
 
       - name: ビルドとテスト
         working-directory: ${{ env.APP_DIR }}
