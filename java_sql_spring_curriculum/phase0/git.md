@@ -110,11 +110,13 @@ git log --oneline
 2. git switch -c 作業ブランチ名   作業用のブランチを作る
 3. ファイルを編集
 4. git add / git commit  変更を記録する（何回に分けてもよい）
-5. git push              GitHubに送る
+5. git push -u origin 作業ブランチ名   GitHubに送る（2回目からは git push だけでよい）
 6. GitHubでプルリクエストを作る
 7. レビューを受けて、指摘があれば 3〜5 を繰り返す
 8. 承認されたらマージする
 ```
+
+新しく作ったブランチは、まだGitHub側に同じ名前のブランチがありません。そのため、**最初のpushだけは `-u origin ブランチ名` を付けて**、「このブランチはGitHubの同じ名前のブランチと対応している」と登録します。付けずに `git push` だけを実行すると、エラーになります。
 
 ブランチ名は、何の作業か分かる名前にします。例：`day01`、`feature/todo-list`、`fix/login-error`
 

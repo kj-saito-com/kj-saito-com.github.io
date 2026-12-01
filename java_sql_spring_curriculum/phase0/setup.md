@@ -136,7 +136,15 @@ CREATE DATABASE todo OWNER todo ENCODING 'UTF8';
 SQLを書いて実行したり、テーブルの中身を一覧で見たりするためのツールです。
 
 - **Windows**：「A5:SQL Mk-2」で検索して公式サイトからダウンロードし、展開して起動します。「データベースの追加と削除」→「追加」→「PostgreSQL（直接接続）」を選び、サーバー名 `localhost`、ポート `5432`、ユーザー `postgres`、パスワード（4で決めたもの）を入力します。
-- **Mac**：A5:SQL Mk-2 はWindows専用です。代わりに「pgAdmin 4」を公式サイトから入れます。起動後、「Add New Server」で同じ接続情報を入力します。
+- **Mac**：A5:SQL Mk-2 はWindows専用です。代わりに「pgAdmin 4」を公式サイトから入れます。起動後、「Register」→「Server」を開き、「Connection」タブに次のとおり入力します。Postgres.app の初期設定では、**Macのログインユーザー名で、パスワードなし** で接続します（Windowsの `postgres` ユーザーとは違うので注意してください）。
+
+| 項目 | 入力する値 |
+|---|---|
+| Host name/address | `localhost` |
+| Port | `5432` |
+| Maintenance database | `postgres` |
+| Username | Macのログインユーザー名（ターミナルで `whoami` と打つと表示される名前） |
+| Password | 空欄のまま |
 
 Phase2の教材はA5:SQL Mk-2の画面で説明していますが、pgAdminでも同じSQLを実行できます。
 
