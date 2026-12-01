@@ -116,3 +116,80 @@ jobs:
           echo "$out" | grep -q '^\[AOP\] TaskService.summary() にかかった時間'
           echo "$out" | grep -q '^未完了のタスクは 3 件です$'
           echo "$out" | grep -q 'TaskService\$\$SpringCGLIB\$\$0$'
+
+  # Day13〜15 の時点の状態（round1 から後の Day のファイルを除いたもの）でも、ビルドとテストが通ることを確かめる。
+  # Day15 は、ログインのない状態で Tomcat を起動し、画面から ToDo を操作して確かめる
+  checkpoints:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        day: [13, 14, 15]
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: todo
+          POSTGRES_PASSWORD: todo
+          POSTGRES_DB: todo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: todo
+      PGPASSWORD: todo
+      PGDATABASE: todo
+      APP_DIR: ${{ github.workspace }}/checkpoint-day${{ matrix.day }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Day${{ matrix.day }} の時点の状態を組み立てる
+        run: python3 .github/reference-app-e2e/checkpoint.py ${{ matrix.day }} "$APP_DIR"
+
+      - name: テーブルを作る（その Day の教材と同じ。Day13〜15 は Day12 の todo テーブルだけで、account はない）
+        run: |
+          test ! -e "$APP_DIR/src/main/resources/database/data.sql"
+          psql -v ON_ERROR_STOP=1 -f "$APP_DIR/src/main/resources/database/schema.sql"
+          psql -At -c "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'" | tee /tmp/tables.txt
+          test "$(cat /tmp/tables.txt)" = "todo"
+
+      - name: ビルドとテスト
+        working-directory: ${{ env.APP_DIR }}
+        run: mvn -B verify
+
+      - name: 組み込み Tomcat 11 で起動する（Day15 のみ）
+        if: matrix.day == 15
+        working-directory: .github/reference-app-e2e
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "DELETE FROM todo"
+          mvn -B -q compile dependency:build-classpath -Dmdep.outputFile=cp.txt
+          nohup java -cp "target/classes:$(cat cp.txt)" Run "$APP_DIR/target/todo" > tomcat.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/todo/todo/list | grep -q 200; then exit 0; fi
+            sleep 2
+          done
+          cat tomcat.log
+          exit 1
+
+      - name: 画面から ToDo を操作して確認する（Day15 のみ）
+        if: matrix.day == 15
+        working-directory: .github/reference-app-e2e
+        run: |
+          pip install requests
+          python3 e2e_day15.py
+
+      - name: Tomcat のログ
+        if: always() && matrix.day == 15
+        working-directory: .github/reference-app-e2e
+        run: cat tomcat.log || true
