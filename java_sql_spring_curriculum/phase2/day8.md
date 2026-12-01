@@ -247,12 +247,15 @@ SELECT
     AVG(b.price) OVER () AS overall_avg,
     AVG(b.price) OVER (ORDER BY b.publication_year) AS cumulative_avg,
     AVG(b.price) OVER (ORDER BY b.publication_year ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) AS moving_avg_3rows,
-    AVG(b.price) OVER (ORDER BY b.publication_year RANGE BETWEEN INTERVAL '1 YEAR' PRECEDING AND INTERVAL '1 YEAR' FOLLOWING) AS moving_avg_3years
+    -- publication_year は整数なので、範囲も整数で書く（前後1年 = 1 PRECEDING / 1 FOLLOWING）
+    AVG(b.price) OVER (ORDER BY b.publication_year RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING) AS moving_avg_3years
 FROM 
     books b
 ORDER BY 
     b.publication_year;
 ```
+
+`ROWS` は「前後の **行**」、`RANGE` は「並べ替えの値が前後いくつ以内の行」を範囲にします。`publication_year` が 2017 の行なら、`RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING` は出版年が 2016〜2018 の本すべての平均です。`INTERVAL '1 YEAR'` のような期間の書き方は、並べ替えの列が日付型（`DATE` や `TIMESTAMP`）のときに使います。
 
 ### 5. 集計関数と分析関数の組み合わせ
 

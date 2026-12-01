@@ -508,51 +508,84 @@ SELECT b.title, b.price,
        ps.avg_price AS publisher_avg_price,
        ps.max_price AS publisher_max_price
 FROM books b
-JOIN publisher_stats ps ON b.publisher_id = ps.publisher_id
+-- LEFT JOIN にする：出版社が登録されていない（publisher_id が NULL の）書籍も、元のクエリと同じく結果に残す
+LEFT JOIN publisher_stats ps ON b.publisher_id = ps.publisher_id
 WHERE b.price > (SELECT AVG(price) * 1.5 FROM books)
 ORDER BY b.price DESC;
 ```
 
 ```
- Sort  (cost=23805.68..23972.36 rows=66674 width=81) (actual time=94.465..97.215 rows=38922.00 loops=1)
+ Sort  (cost=23805.68..23972.36 rows=66674 width=81) (actual time=85.110..87.278 rows=38922.00 loops=1)
    Sort Key: b.price DESC
    Sort Method: quicksort  Memory: 3286kB
    InitPlan 1
-     ->  Aggregate  (cost=4970.26..4970.28 rows=1 width=32) (actual time=30.744..30.745 rows=1.00 loops=1)
-           ->  Seq Scan on books books_1  (cost=0.00..4470.21 rows=200021 width=6) (actual time=0.007..9.006 rows=200021.00 loops=1)
-   ->  Hash Join  (cost=6815.34..10301.20 rows=66674 width=81) (actual time=69.712..80.018 rows=38922.00 loops=1)
+     ->  Aggregate  (cost=4970.26..4970.28 rows=1 width=32) (actual time=31.141..31.142 rows=1.00 loops=1)
+           ->  Seq Scan on books books_1  (cost=0.00..4470.21 rows=200021 width=6) (actual time=0.025..12.388 rows=200021.00 loops=1)
+   ->  Hash Left Join  (cost=6815.34..10301.20 rows=66674 width=81) (actual time=63.986..74.198 rows=38922.00 loops=1)
          Hash Cond: (b.publisher_id = ps.publisher_id)
-         ->  Bitmap Heap Scan on books b  (cost=1257.14..4560.57 rows=66674 width=21) (actual time=32.189..35.803 rows=38922.00 loops=1)
+         ->  Bitmap Heap Scan on books b  (cost=1257.14..4560.57 rows=66674 width=21) (actual time=33.330..36.957 rows=38922.00 loops=1)
                Recheck Cond: (price > (InitPlan 1).col1)
                Heap Blocks: exact=1300
-               ->  Bitmap Index Scan on idx_books_price  (cost=0.00..1240.48 rows=66674 width=0) (actual time=32.048..32.049 rows=38922.00 loops=1)
+               ->  Bitmap Index Scan on idx_books_price  (cost=0.00..1240.48 rows=66674 width=0) (actual time=33.192..33.192 rows=38922.00 loops=1)
                      Index Cond: (price > (InitPlan 1).col1)
-         ->  Hash  (cost=5556.94..5556.94 rows=100 width=68) (actual time=37.518..37.593 rows=100.00 loops=1)
+         ->  Hash  (cost=5556.94..5556.94 rows=100 width=68) (actual time=30.651..30.749 rows=100.00 loops=1)
                Buckets: 1024  Batches: 1  Memory Usage: 14kB
-               ->  Subquery Scan on ps  (cost=5533.62..5556.94 rows=100 width=68) (actual time=37.341..37.572 rows=100.00 loops=1)
-                     ->  Finalize GroupAggregate  (cost=5533.62..5555.94 rows=100 width=68) (actual time=37.340..37.562 rows=100.00 loops=1)
+               ->  Subquery Scan on ps  (cost=5533.62..5556.94 rows=100 width=68) (actual time=30.475..30.731 rows=100.00 loops=1)
+                     ->  Finalize GroupAggregate  (cost=5533.62..5555.94 rows=100 width=68) (actual time=30.474..30.718 rows=100.00 loops=1)
                            Group Key: books.publisher_id
-                           ->  Gather Merge  (cost=5533.62..5552.99 rows=170 width=68) (actual time=37.331..37.451 rows=200.00 loops=1)
+                           ->  Gather Merge  (cost=5533.62..5552.99 rows=170 width=68) (actual time=30.466..30.594 rows=200.00 loops=1)
                                  Workers Planned: 1
                                  Workers Launched: 1
-                                 ->  Sort  (cost=4533.61..4533.86 rows=100 width=68) (actual time=27.612..27.617 rows=100.00 loops=2)
+                                 ->  Sort  (cost=4533.61..4533.86 rows=100 width=68) (actual time=28.397..28.403 rows=100.00 loops=2)
                                        Sort Key: books.publisher_id
                                        Sort Method: quicksort  Memory: 34kB
                                        Worker 0:  Sort Method: quicksort  Memory: 34kB
-                                       ->  Partial HashAggregate  (cost=4529.04..4530.29 rows=100 width=68) (actual time=27.557..27.580 rows=100.00 loops=2)
+                                       ->  Partial HashAggregate  (cost=4529.04..4530.29 rows=100 width=68) (actual time=28.344..28.366 rows=100.00 loops=2)
                                              Group Key: books.publisher_id
                                              Batches: 1  Memory Usage: 88kB
                                              Worker 0:  Batches: 1  Memory Usage: 88kB
-                                             ->  Parallel Seq Scan on books  (cost=0.00..3646.59 rows=117659 width=10) (actual time=0.005..5.318 rows=100010.50 loops=2)
- Planning Time: 0.358 ms
- Execution Time: 98.710 ms
+                                             ->  Parallel Seq Scan on books  (cost=0.00..3646.59 rows=117659 width=10) (actual time=0.007..7.642 rows=100010.50 loops=2)
+ Planning Time: 0.550 ms
+ Execution Time: 88.816 ms
 ```
 
 **最適化の説明:**
 
 1. **相関サブクエリをやめた**：出版社ごとの平均・最大は、`GROUP BY publisher_id` で1回だけ計算すれば済みます（100社分＝100行）。それを書籍に結合するので、同じ計算の繰り返しがなくなりました。
-2. **効果**：`Execution Time` が約57秒から約0.1秒になりました。インデックスを足すより、**書き方を変えて計算の回数を減らす** 方が効くことがある例です。
-3. **インデックス**：課題1で作った `idx_books_price` が、ここでは `Bitmap Index Scan` で使われています。条件に合うのが全体の約2割と少なめなので、インデックスを使う方が速いと判断されました（データの状態によっては Seq Scan になることもあります）。
+2. **結果を変えない**：`books.publisher_id` は NULL を許しています。元のクエリでは、出版社が登録されていない書籍も条件に合えば結果に出て、出版社の平均・最大は NULL になります。`JOIN`（内部結合）にすると、結合相手のないその書籍が結果から消えてしまうので、`LEFT JOIN` にしています。**速くする書き換えでは、元のクエリと同じ結果になるかを必ず確かめましょう**（下の確認用SQLを参照）。
+3. **効果**：`Execution Time` が約57秒から約0.09秒になりました。インデックスを足すより、**書き方を変えて計算の回数を減らす** 方が効くことがある例です。
+4. **インデックス**：課題1で作った `idx_books_price` が、ここでは `Bitmap Index Scan` で使われています。条件に合うのが全体の約2割と少なめなので、インデックスを使う方が速いと判断されました（データの状態によっては Seq Scan になることもあります）。
+
+**結果が同じになるかの確認**
+
+出版社が登録されていない高い本を1冊足し、元のクエリと書き換えたクエリの結果を比べます。`EXCEPT` は「左の結果にあって右の結果にない行」を返すので、両方向とも0行なら同じ結果です。元のクエリは時間がかかるので、比べる範囲を価格の高い本に絞っています（結果を比べるだけなら、範囲を絞っても確かめられます）。
+
+```sql
+-- 出版社なしの本を1冊足す（price は条件に合う高さにする）
+INSERT INTO books (title, isbn, publication_year, price, publisher_id)
+VALUES ('Publisher Unknown Book', '9799999999999', 2024, 99.90, NULL);
+
+-- 元のクエリにあって、書き換えたクエリにない行（0行ならOK）
+SELECT b1.title, b1.price,
+       (SELECT AVG(b2.price) FROM books b2 WHERE b2.publisher_id = b1.publisher_id) AS publisher_avg_price,
+       (SELECT MAX(b3.price) FROM books b3 WHERE b3.publisher_id = b1.publisher_id) AS publisher_max_price
+FROM books b1
+WHERE b1.price > (SELECT AVG(price) * 1.5 FROM books) AND b1.price >= 99.5
+EXCEPT
+SELECT b.title, b.price, ps.avg_price, ps.max_price
+FROM books b
+LEFT JOIN (
+    SELECT publisher_id, AVG(price) AS avg_price, MAX(price) AS max_price
+    FROM books
+    GROUP BY publisher_id
+) ps ON b.publisher_id = ps.publisher_id
+WHERE b.price > (SELECT AVG(price) * 1.5 FROM books) AND b.price >= 99.5;
+
+-- 確認が終わったら、足した本を消しておく
+DELETE FROM books WHERE isbn = '9799999999999';
+```
+
+試しに `LEFT JOIN` を `JOIN` に変えて実行すると、`Publisher Unknown Book` の行が1行返ってきます（元のクエリにはあるのに、書き換えたクエリにはない）。
 
 ## 課題3: データベース設計の最適化
 
