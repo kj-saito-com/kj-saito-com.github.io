@@ -1,523 +1,344 @@
 ---
 layout: default
-title: "Day 13: MyBatisとPostgreSQLの連携 - 解答例"
+title: "Day 13: ドメイン層とRepository（MyBatis） - 解答例"
 ---
-# Day 13: MyBatisとPostgreSQLの連携 - 解答例
+# Day 13: ドメイン層とRepository（MyBatis） - 解答例
 
-## コア演習1: PostgreSQLのテーブル作成
+このページのコードは、1周目の完成版 [`reference-app/round1`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/round1) から取っています。GitHub Actions で、PostgreSQL 18 につないでテストが通ることを毎回確かめています。
 
-```sql
--- データベースの作成
-CREATE DATABASE todo_app;
+## 演習1: Model を作る
 
--- データベースに接続
-\c todo_app
+### `src/main/java/com/example/todo/domain/model/Todo.java`
 
--- usersテーブルの作成
-CREATE TABLE users (
-    username VARCHAR(50) PRIMARY KEY,
-    password VARCHAR(100) NOT NULL,
-    role VARCHAR(20) NOT NULL,
-    enabled BOOLEAN NOT NULL
-);
-
--- todoテーブルの作成
-CREATE TABLE todo (
-    todo_id VARCHAR(36) PRIMARY KEY,
-    todo_title VARCHAR(100) NOT NULL,
-    finished BOOLEAN NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    created_by VARCHAR(50) NOT NULL,
-    updated_at TIMESTAMP,
-    FOREIGN KEY (created_by) REFERENCES users(username)
-);
-
--- インデックスの作成
-CREATE INDEX idx_todo_created_by ON todo(created_by);
-CREATE INDEX idx_todo_finished ON todo(finished);
-```
-
-### 解説
-この演習では、TODOアプリケーションで使用するデータベースとテーブルを作成しています。
-
-1. `todo_app`データベースを作成します。
-2. `users`テーブルを作成し、ユーザー情報を管理します。
-   - `username`：プライマリキーとして使用するユーザー名
-   - `password`：ハッシュ化されたパスワード
-   - `role`：ユーザーのロール（権限）
-   - `enabled`：アカウントの有効/無効フラグ
-3. `todo`テーブルを作成し、TODOアイテムを管理します。
-   - `todo_id`：TODOのID（UUID形式）
-   - `todo_title`：TODOのタイトル
-   - `finished`：完了フラグ
-   - `created_at`：作成日時
-   - `created_by`：作成者（usersテーブルの外部キー）
-   - `updated_at`：更新日時
-4. パフォーマンス向上のためのインデックスを作成します。
-   - `created_by`列のインデックス：特定ユーザーのTODO検索を高速化
-   - `finished`列のインデックス：完了/未完了でのフィルタリングを高速化
-
-## コア演習2: MyBatisのマッパーインターフェースとマッピングXMLの作成
-
-### TodoRepositoryMapper.java
 ```java
-package com.example.todo.domain.repository.mybatis;
+package com.example.todo.domain.model;
 
-import com.example.todo.domain.model.Todo;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
+import java.io.Serializable;
+import java.time.LocalDateTime;
 
-import java.util.List;
+/**
+ * ToDo（todo テーブルの1行）。Todoチュートリアルと同じ項目。
+ */
+public class Todo implements Serializable {
 
-@Mapper
-public interface TodoRepositoryMapper {
-    List<Todo> findAll(@Param("createdBy") String createdBy);
-    Todo findOne(@Param("todoId") String todoId);
-    void create(Todo todo);
-    void update(Todo todo);
-    void delete(@Param("todoId") String todoId);
-    long countByCreatedBy(@Param("createdBy") String createdBy);
+    private static final long serialVersionUID = 1L;
+
+    private String todoId;
+
+    private String todoTitle;
+
+    private boolean finished;
+
+    private LocalDateTime createdAt;
+
+    public String getTodoId() {
+        return todoId;
+    }
+
+    public void setTodoId(String todoId) {
+        this.todoId = todoId;
+    }
+
+    public String getTodoTitle() {
+        return todoTitle;
+    }
+
+    public void setTodoTitle(String todoTitle) {
+        this.todoTitle = todoTitle;
+    }
+
+    public boolean isFinished() {
+        return finished;
+    }
+
+    public void setFinished(boolean finished) {
+        this.finished = finished;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
 }
 ```
 
-### TodoRepositoryMapper.xml
-```xml
-<?xml version="1.0" encoding="UTF-8" ?>
-<!DOCTYPE mapper
-        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.example.todo.domain.repository.mybatis.TodoRepositoryMapper">
+## 演習2: Repository のインタフェースを作る
 
+### `src/main/java/com/example/todo/domain/repository/todo/TodoRepository.java`
+
+```java
+package com.example.todo.domain.repository.todo;
+
+import java.util.Collection;
+import java.util.Optional;
+
+import com.example.todo.domain.model.Todo;
+
+/**
+ * todo テーブルを操作する Repository（Todoチュートリアルと同じ）。
+ * このインタフェースがそのまま MyBatis の Mapper になる（実装クラスは作らない）。
+ * SQL は src/main/resources/com/example/todo/domain/repository/todo/TodoRepository.xml に書く。
+ */
+public interface TodoRepository {
+
+    Optional<Todo> findById(String todoId);
+
+    Collection<Todo> findAll();
+
+    void create(Todo todo);
+
+    /** 更新できたら true。 */
+    boolean update(Todo todo);
+
+    void delete(Todo todo);
+
+    long countByFinished(boolean finished);
+}
+```
+
+## 演習3: SQL を XML に書く
+
+### `src/main/resources/com/example/todo/domain/repository/todo/TodoRepository.xml`
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- namespace は Repository インタフェースの完全修飾名と同じにする -->
+<mapper namespace="com.example.todo.domain.repository.todo.TodoRepository">
+
+    <!-- 列（todo_id）と Todo のフィールド（todoId）の対応 -->
     <resultMap id="todoResultMap" type="Todo">
         <id property="todoId" column="todo_id" />
         <result property="todoTitle" column="todo_title" />
         <result property="finished" column="finished" />
         <result property="createdAt" column="created_at" />
-        <result property="createdBy" column="created_by" />
-        <result property="updatedAt" column="updated_at" />
     </resultMap>
+
+    <select id="findById" parameterType="String" resultMap="todoResultMap">
+        SELECT
+            todo_id,
+            todo_title,
+            finished,
+            created_at
+        FROM
+            todo
+        WHERE
+            todo_id = #{todoId}
+    </select>
 
     <select id="findAll" resultMap="todoResultMap">
         SELECT
             todo_id,
             todo_title,
             finished,
-            created_at,
-            created_by,
-            updated_at
+            created_at
         FROM
             todo
-        WHERE
-            created_by = #{createdBy}
         ORDER BY
-            created_at DESC
-    </select>
-
-    <select id="findOne" resultMap="todoResultMap">
-        SELECT
-            todo_id,
-            todo_title,
-            finished,
-            created_at,
-            created_by,
-            updated_at
-        FROM
-            todo
-        WHERE
-            todo_id = #{todoId}
+            created_at DESC, todo_id
     </select>
 
     <insert id="create" parameterType="Todo">
-        INSERT INTO todo
-            (todo_id, todo_title, finished, created_at, created_by)
-        VALUES
-            (#{todoId}, #{todoTitle}, #{finished}, #{createdAt}, #{createdBy})
+        INSERT INTO todo (
+            todo_id,
+            todo_title,
+            finished,
+            created_at
+        ) VALUES (
+            #{todoId},
+            #{todoTitle},
+            #{finished},
+            #{createdAt}
+        )
     </insert>
 
     <update id="update" parameterType="Todo">
-        UPDATE todo
+        UPDATE
+            todo
         SET
             todo_title = #{todoTitle},
-            finished = #{finished},
-            updated_at = #{updatedAt}
+            finished = #{finished}
         WHERE
             todo_id = #{todoId}
     </update>
 
-    <delete id="delete">
-        DELETE FROM todo
+    <delete id="delete" parameterType="Todo">
+        DELETE FROM
+            todo
         WHERE
             todo_id = #{todoId}
     </delete>
 
-    <select id="countByCreatedBy" resultType="long">
+    <select id="countByFinished" parameterType="_boolean" resultType="_long">
         SELECT
             COUNT(*)
         FROM
             todo
         WHERE
-            created_by = #{createdBy}
-    </select>
-</mapper>
-```
-
-### UserRepositoryMapper.java
-```java
-package com.example.todo.domain.repository.mybatis;
-
-import com.example.todo.domain.model.User;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
-
-@Mapper
-public interface UserRepositoryMapper {
-    User findOne(@Param("username") String username);
-    void create(User user);
-    int exists(@Param("username") String username);
-}
-```
-
-### UserRepositoryMapper.xml
-```xml
-<?xml version="1.0" encoding="UTF-8" ?>
-<!DOCTYPE mapper
-        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.example.todo.domain.repository.mybatis.UserRepositoryMapper">
-
-    <resultMap id="userResultMap" type="User">
-        <id property="username" column="username" />
-        <result property="password" column="password" />
-        <result property="role" column="role" />
-        <result property="enabled" column="enabled" />
-    </resultMap>
-
-    <select id="findOne" resultMap="userResultMap">
-        SELECT
-            username,
-            password,
-            role,
-            enabled
-        FROM
-            users
-        WHERE
-            username = #{username}
-    </select>
-
-    <insert id="create" parameterType="User">
-        INSERT INTO users
-            (username, password, role, enabled)
-        VALUES
-            (#{username}, #{password}, #{role}, #{enabled})
-    </insert>
-
-    <select id="exists" resultType="int">
-        SELECT
-            COUNT(*)
-        FROM
-            users
-        WHERE
-            username = #{username}
+            finished = #{finished}
     </select>
 </mapper>
 ```
 
 ### 解説
-この演習では、MyBatisのマッパーインターフェースとマッピングXMLを作成しています。
 
-1. **TodoRepositoryMapper**：
-   - TODOに関するデータアクセス操作を定義するインターフェース
-   - 主なメソッド：findAll、findOne、create、update、delete、countByCreatedBy
+1. **`findAll` の並び順**：`ORDER BY created_at DESC, todo_id` で、作成日時の新しい順に並べます。作成日時がまったく同じ ToDo があると、`created_at` だけでは並び順が決まらず、実行するたびに順番が変わることがあります。2番目の条件に、必ず値が違う `todo_id` を入れておくと、順番が毎回同じになります。
+2. **`create`**：`parameterType="Todo"` なので、`#{todoId}` などは `Todo` のゲッターから値を取り出します。
+3. **`update`**：作成日時は変えないので、`SET` には `todo_title` と `finished` だけを書きます。戻り値が `boolean` のメソッドでは、MyBatis が「更新した行数が1以上なら `true`」に変換します。
+4. **`countByFinished`**：`parameterType="_boolean"`・`resultType="_long"` は、基本型の `boolean`・`long` を表します。引数が1つだけのときは、`#{finished}` のように、引数の名前で値を取り出せます。
 
-2. **TodoRepositoryMapper.xml**：
-   - SQLとJavaオブジェクトのマッピングを定義するXML
-   - resultMapでカラム名とプロパティ名のマッピングを定義
-   - 各メソッドに対応するSQLを定義
+## 演習4: Repository をテストする
 
-3. **UserRepositoryMapper**：
-   - ユーザーに関するデータアクセス操作を定義するインターフェース
-   - 主なメソッド：findOne、create、exists
+### `src/test/java/com/example/todo/domain/repository/todo/TodoRepositoryTest.java`
 
-4. **UserRepositoryMapper.xml**：
-   - ユーザー関連のSQLとJavaオブジェクトのマッピングを定義するXML
-   - ユーザーの検索、登録、存在確認のSQLを定義
-
-## コア演習3: Repositoryインターフェースと実装の作成
-
-### TodoRepository.java
 ```java
-package com.example.todo.domain.repository;
+package com.example.todo.domain.repository.todo;
 
-import com.example.todo.domain.model.Todo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-public interface TodoRepository {
-    List<Todo> findAll(String createdBy);
-    Optional<Todo> findOne(String todoId);
-    Todo create(Todo todo);
-    Todo update(Todo todo);
-    void delete(String todoId);
-    long countByCreatedBy(String createdBy);
-}
-```
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.annotation.Transactional;
 
-### TodoRepositoryImpl.java
-```java
-package com.example.todo.domain.repository;
-
+import com.example.todo.config.app.ApplicationContextConfig;
 import com.example.todo.domain.model.Todo;
-import com.example.todo.domain.repository.mybatis.TodoRepositoryMapper;
-import org.springframework.stereotype.Repository;
 
-import java.util.List;
-import java.util.Optional;
+/**
+ * TodoRepository のテスト。実際の PostgreSQL（todo データベース）に接続して SQL を確認する。
+ * テストごとにトランザクションをロールバックするので、データベースの中身は変わらない。
+ */
+@SpringJUnitConfig(ApplicationContextConfig.class)
+@Transactional
+class TodoRepositoryTest {
 
-@Repository
-public class TodoRepositoryImpl implements TodoRepository {
+    @Autowired
+    TodoRepository todoRepository;
 
-    private final TodoRepositoryMapper todoRepositoryMapper;
+    @Autowired
+    JdbcTemplate jdbcTemplate;
 
-    public TodoRepositoryImpl(TodoRepositoryMapper todoRepositoryMapper) {
-        this.todoRepositoryMapper = todoRepositoryMapper;
+    @BeforeEach
+    void setUp() {
+        // ほかの人が作ったデータに影響されないよう、テストの中では todo を空にしてから始める（最後にロールバックされる）
+        jdbcTemplate.update("DELETE FROM todo");
     }
 
-    @Override
-    public List<Todo> findAll(String createdBy) {
-        return todoRepositoryMapper.findAll(createdBy);
+    @Test
+    void createしたToDoをfindByIdで取得できる() {
+        Todo todo = newTodo("牛乳を買う", false, LocalDateTime.of(2026, 4, 1, 9, 0));
+        todoRepository.create(todo);
+
+        Optional<Todo> found = todoRepository.findById(todo.getTodoId());
+
+        assertTrue(found.isPresent());
+        assertEquals("牛乳を買う", found.get().getTodoTitle());
+        assertFalse(found.get().isFinished());
+        assertEquals(LocalDateTime.of(2026, 4, 1, 9, 0), found.get().getCreatedAt());
     }
 
-    @Override
-    public Optional<Todo> findOne(String todoId) {
-        return Optional.ofNullable(todoRepositoryMapper.findOne(todoId));
+    @Test
+    void 存在しないIDならfindByIdは空を返す() {
+        assertFalse(todoRepository.findById("no-such-id").isPresent());
     }
 
-    @Override
-    public Todo create(Todo todo) {
-        todoRepositoryMapper.create(todo);
+    @Test
+    void findAllは作成日時の新しい順に返す() {
+        todoRepository.create(newTodo("古い", false, LocalDateTime.of(2026, 4, 1, 9, 0)));
+        todoRepository.create(newTodo("新しい", false, LocalDateTime.of(2026, 4, 2, 9, 0)));
+
+        List<Todo> todos = new ArrayList<>(todoRepository.findAll());
+
+        assertEquals(2, todos.size());
+        assertEquals("新しい", todos.get(0).getTodoTitle());
+    }
+
+    @Test
+    void 完了状態ごとに件数を数えられる() {
+        todoRepository.create(newTodo("a", false, LocalDateTime.now()));
+        todoRepository.create(newTodo("b", false, LocalDateTime.now()));
+        todoRepository.create(newTodo("c", true, LocalDateTime.now()));
+
+        assertEquals(2, todoRepository.countByFinished(false));
+        assertEquals(1, todoRepository.countByFinished(true));
+    }
+
+    @Test
+    void 更新できる() {
+        Todo todo = newTodo("ToDo", false, LocalDateTime.now());
+        todoRepository.create(todo);
+
+        todo.setFinished(true);
+        assertTrue(todoRepository.update(todo));
+
+        assertTrue(todoRepository.findById(todo.getTodoId()).orElseThrow().isFinished());
+    }
+
+    @Test
+    void 削除できる() {
+        Todo todo = newTodo("ToDo", false, LocalDateTime.now());
+        todoRepository.create(todo);
+
+        todoRepository.delete(todo);
+
+        assertFalse(todoRepository.findById(todo.getTodoId()).isPresent());
+    }
+
+    private Todo newTodo(String title, boolean finished, LocalDateTime createdAt) {
+        Todo todo = new Todo();
+        todo.setTodoId(UUID.randomUUID().toString());
+        todo.setTodoTitle(title);
+        todo.setFinished(finished);
+        todo.setCreatedAt(createdAt);
         return todo;
-    }
-
-    @Override
-    public Todo update(Todo todo) {
-        todoRepositoryMapper.update(todo);
-        return todo;
-    }
-
-    @Override
-    public void delete(String todoId) {
-        todoRepositoryMapper.delete(todoId);
-    }
-
-    @Override
-    public long countByCreatedBy(String createdBy) {
-        return todoRepositoryMapper.countByCreatedBy(createdBy);
     }
 }
 ```
 
-### UserRepository.java
-```java
-package com.example.todo.domain.repository;
+### 実行結果
 
-import com.example.todo.domain.model.User;
-
-import java.util.Optional;
-
-public interface UserRepository {
-    Optional<User> findOne(String username);
-    User create(User user);
-    boolean exists(String username);
-}
 ```
-
-### UserRepositoryImpl.java
-```java
-package com.example.todo.domain.repository;
-
-import com.example.todo.domain.model.User;
-import com.example.todo.domain.repository.mybatis.UserRepositoryMapper;
-import org.springframework.stereotype.Repository;
-
-import java.util.Optional;
-
-@Repository
-public class UserRepositoryImpl implements UserRepository {
-
-    private final UserRepositoryMapper userRepositoryMapper;
-
-    public UserRepositoryImpl(UserRepositoryMapper userRepositoryMapper) {
-        this.userRepositoryMapper = userRepositoryMapper;
-    }
-
-    @Override
-    public Optional<User> findOne(String username) {
-        return Optional.ofNullable(userRepositoryMapper.findOne(username));
-    }
-
-    @Override
-    public User create(User user) {
-        userRepositoryMapper.create(user);
-        return user;
-    }
-
-    @Override
-    public boolean exists(String username) {
-        return userRepositoryMapper.exists(username) > 0;
-    }
-}
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
 ```
 
 ### 解説
-この演習では、リポジトリパターンに基づいて、Repositoryインターフェースとその実装クラスを作成しています。
 
-1. **TodoRepository**：
-   - TODOに関するビジネスロジックから見たデータアクセスインターフェース
-   - 戻り値の型としてOptionalを使用し、nullの扱いを明示的に
+1. **`findAll` のテスト**：`findAll` の戻り値は `Collection<Todo>` で、「何番目」を指定して取り出せません。`new ArrayList<>(…)` で `List` に入れると、`get(0)` で1件目を取り出せます。わざと古い方を先に登録しているので、並べ替えが正しくなければ1件目が「古い」になり、テストが失敗します。
+2. **件数のテスト**：完了と未完了の件数を変えておく（2件と1件）と、条件を逆に書いてしまった間違い（`finished` の条件の書き忘れなど）にも気付けます。
+3. **`@BeforeEach` で `DELETE FROM todo` している理由**：テストは、自分のパソコンの `todo` データベースで動きます。Day15 以降に画面から ToDo を登録すると、そのデータが残っています。`findAll` や件数のテストが、残っているデータに左右されないよう、テストの最初に空にしています。`@Transactional` があるので、この `DELETE` もテストの最後に取り消され、画面から登録したデータは消えません。
 
-2. **TodoRepositoryImpl**：
-   - TodoRepositoryの実装クラス
-   - TodoRepositoryMapperを使用してデータアクセスを実装
-   - @Repositoryアノテーションでリポジトリとして登録
+### よくあるエラー
 
-3. **UserRepository**：
-   - ユーザーに関するデータアクセスインターフェース
-   - ユーザーの検索、登録、存在確認の操作を定義
+コンソールの **いちばん下の `Caused by:`** に、次のような文が出ていないか確認します。
 
-4. **UserRepositoryImpl**：
-   - UserRepositoryの実装クラス
-   - UserRepositoryMapperを使用してデータアクセスを実装
+| エラーの文 | 原因 | 対処 |
+|---|---|---|
+| `Connection to localhost:5432 refused` | PostgreSQL が動いていない | Windows は「サービス」で PostgreSQL を開始、Mac は Postgres.app で「Start」 |
+| `password authentication failed for user "todo"` | パスワードが違う | `todo-infra.properties` の `database.password` を確認（後ろに空白がないか） |
+| `relation "todo" does not exist` | `todo` テーブルがない、または別のデータベース・別のユーザーで作った | Day12 演習3 の `schema.sql` を、`todo` ユーザーで `todo` データベースに実行する |
+| `Invalid bound statement (not found): com.example.todo.domain.repository.todo.TodoRepository.findById` | XML が見つからない、または `namespace`・`id` がインタフェースと合っていない | XML の置き場所（`src/main/resources` の下の、Repository と同じフォルダ構成）、`namespace` のつづり、`id` とメソッド名を確認 |
+| `No qualifying bean of type 'com.example.todo.domain.repository.todo.TodoRepository'` | Repository のパッケージが `@MapperScan` の範囲（`com.example.todo.domain.repository` の下）の外にある | パッケージ名を確認 |
 
-このリポジトリパターンにより、以下のメリットが得られます：
-- ビジネスロジックとデータアクセスの分離
-- テスタビリティの向上
-- データアクセス技術の変更に対する柔軟性
+## 演習5: `#{…}` と `${…}` の違いを考える
 
-## 発展演習: 動的SQLを使用した検索機能の実装
-
-### TodoSearchCriteria.java
-```java
-package com.example.todo.domain.model;
-
-import java.io.Serializable;
-
-public class TodoSearchCriteria implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private String createdBy;
-    private Boolean finished;
-    private String todoTitle;
-    
-    public String getCreatedBy() {
-        return createdBy;
-    }
-    
-    public void setCreatedBy(String createdBy) {
-        this.createdBy = createdBy;
-    }
-    
-    public Boolean getFinished() {
-        return finished;
-    }
-    
-    public void setFinished(Boolean finished) {
-        this.finished = finished;
-    }
-    
-    public String getTodoTitle() {
-        return todoTitle;
-    }
-    
-    public void setTodoTitle(String todoTitle) {
-        this.todoTitle = todoTitle;
-    }
-}
-```
-
-### TodoRepositoryMapper.java（追加）
-```java
-// 既存のTodoRepositoryMapperインターフェースに以下のメソッドを追加
-List<Todo> findByCondition(@Param("criteria") TodoSearchCriteria criteria);
-```
-
-### TodoRepositoryMapper.xml（追加）
-```xml
-<!-- 既存のTodoRepositoryMapper.xmlに以下のSQLマッピングを追加 -->
-<select id="findByCondition" resultMap="todoResultMap">
-    SELECT
-        todo_id,
-        todo_title,
-        finished,
-        created_at,
-        created_by,
-        updated_at
-    FROM
-        todo
-    <where>
-        <if test="criteria.createdBy != null">
-            created_by = #{criteria.createdBy}
-        </if>
-        <if test="criteria.finished != null">
-            AND finished = #{criteria.finished}
-        </if>
-        <if test="criteria.todoTitle != null and criteria.todoTitle != ''">
-            AND todo_title LIKE '%' || #{criteria.todoTitle} || '%'
-        </if>
-    </where>
-    ORDER BY
-        created_at DESC
-</select>
-```
-
-### TodoRepository.java（追加）
-```java
-// 既存のTodoRepositoryインターフェースに以下のメソッドを追加
-List<Todo> findByCondition(TodoSearchCriteria criteria);
-```
-
-### TodoRepositoryImpl.java（追加）
-```java
-// 既存のTodoRepositoryImplクラスに以下のメソッドを追加
-@Override
-public List<Todo> findByCondition(TodoSearchCriteria criteria) {
-    return todoRepositoryMapper.findByCondition(criteria);
-}
-```
-
-### 使用例
-```java
-// 検索条件の作成
-TodoSearchCriteria criteria = new TodoSearchCriteria();
-criteria.setCreatedBy("user1");
-criteria.setFinished(false);
-criteria.setTodoTitle("買い物");
-
-// 検索の実行
-List<Todo> todos = todoRepository.findByCondition(criteria);
-```
-
-### 解説
-この発展演習では、MyBatisの動的SQLを使用して、条件に応じたTODOの検索機能を実装しています。
-
-1. **TodoSearchCriteria**：
-   - 検索条件を表すクラス
-   - 作成者、完了状態、タイトルによる検索条件を保持
-
-2. **動的SQL**：
-   - `<where>`要素：WHERE句を動的に生成
-   - `<if>`要素：条件が存在する場合のみSQL条件を追加
-   - LIKE検索：タイトルのあいまい検索を実装
-
-3. **リポジトリの拡張**：
-   - TodoRepositoryインターフェースに検索メソッドを追加
-   - TodoRepositoryImplに実装を追加
-
-この実装により、以下のような柔軟な検索が可能になります：
-- 特定ユーザーのTODOのみ検索
-- 完了/未完了のTODOのみ検索
-- タイトルに特定の文字列を含むTODOの検索
-- これらの条件の組み合わせによる検索
-
-動的SQLを使用することで、検索条件の有無に応じて適切なSQLが生成され、不要な条件が含まれないクエリが実行されます。
+1. **`abc` が渡されたとき**
+   - A（`#{todoId}`）：`WHERE todo_id = ?` という SQL と、値 `abc` が **別々に** データベースに送られます。データベースは `?` の場所に値 `abc` を当てはめて実行します。
+   - B（`'${todoId}'`）：値が SQL の文字としてつながり、`WHERE todo_id = 'abc'` という SQL がそのまま送られます。この場合は、結果だけ見ると A と同じです。
+2. **`' OR '1'='1` が渡されたとき**
+   - B：`WHERE todo_id = '' OR '1'='1'` という SQL になります。`'1'='1'` は常に正しいので、**すべての行** が条件に合ってしまいます。他人の ToDo を見られたり、`DELETE` の SQL なら全件消されたりする危険があります（**SQLインジェクション**）。
+   - A：`' OR '1'='1` という **文字列そのもの** を ID として探すだけです。そんな ID の ToDo はないので、何も見つかりません。値が SQL の一部として解釈されることはありません。
+3. **Day10 との対応**：「プリペアドステートメントを使う」対策です。MyBatis の `#{…}` は、内部で JDBC の `PreparedStatement` を使っています。テストのログに出る `Preparing: … WHERE todo_id = ?` と `Parameters: …` は、SQL と値が別々に送られている様子です。

@@ -1,407 +1,374 @@
 ---
 layout: default
-title: "Day 12: TERASOLUNAフレームワークの概要とTODOアプリケーションの設計"
+title: "Day 12: TERASOLUNAの全体像とブランクプロジェクトの起動"
 ---
-# Day 12: TERASOLUNAフレームワークの概要とTODOアプリケーションの設計
+# Day 12: TERASOLUNAの全体像とブランクプロジェクトの起動
 
 ## 学習の目的と背景
 
-TERASOLUNAフレームワークは、Spring Frameworkをベースにした開発基盤であり、日本の企業システム開発において広く利用されています。本日の学習では、TERASOLUNAフレームワークの概要を理解し、これを用いたTODOアプリケーションの設計方法を学びます。
+今日から、ToDoを管理するWebアプリを作り始めます。Day12〜16（1周目）で、TERASOLUNA公式の「Todoアプリ チュートリアル」と「セキュリティチュートリアル」と同じ範囲を、下の層から順に作ります。
 
-実際のプロジェクト開発では、コーディングの前に適切な設計を行うことが重要です。特に、TERASOLUNAフレームワークのような階層化アーキテクチャを採用する場合、各層の責務を明確にした設計が必要となります。
+今日は、アプリの **土台づくり** です。
 
-## 学習内容の解説
+1. TERASOLUNAが何で、アプリがどんな層に分かれているかを知る
+2. 作るアプリの仕様を確認する
+3. TERASOLUNAの **ブランクプロジェクト**（アプリの雛形）を作る
+4. データベースを、ブランクプロジェクトの初期設定（H2）から PostgreSQL に切り替え、`todo` テーブルを作る
+5. Tomcatで起動して、ブラウザで表示する
 
-### 1. TERASOLUNAフレームワークの概要
+今日の終わりには、ブラウザに `Hello world!` と表示されます。見た目は地味ですが、Spring MVC・MyBatis・Spring Security・PostgreSQLへの接続が、すべて組み込まれたアプリが動いている状態です。
 
-#### 1.1 TERASOLUNAフレームワークとは
+**前提**
 
-TERASOLUNAフレームワークは、Spring Frameworkをベースにした開発基盤で、以下の特徴を持っています：
+- [開発環境の準備](../phase0/setup.md)が終わっていること（Java 21、Maven 3.9、PostgreSQL 18、Tomcat 11）。特に「Phase3で使うデータベースを作る」で、ユーザー `todo`（パスワード `todo`）とデータベース `todo` を作っていること
+- Day11の内容（HTTP、MVC、DI）
 
-- Spring Frameworkの機能を最大限に活用
-- 日本の企業システム開発に適した設計・実装ガイドラインを提供
-- 共通ライブラリやサンプルアプリケーションを提供
-- 開発プロセス全体をサポートするドキュメントを提供
+---
 
-#### 1.2 TERASOLUNAフレームワークの構成
+## 1. TERASOLUNAとは
 
-TERASOLUNAフレームワークは、以下の主要コンポーネントで構成されています：
+**TERASOLUNA Server Framework for Java**（以下 TERASOLUNA）は、NTTデータが公開している、Javaの業務Webアプリを作るための開発基盤です。中身は、次のような広く使われているライブラリの組み合わせです。
 
-1. **アプリケーション層**
-   - Controller：Webリクエストの受付と応答
-   - Form：リクエストパラメータの保持とバリデーション
-   - View：画面表示
+| ライブラリ | 役割 | このカリキュラムで使うDay |
+|---|---|---|
+| Spring Framework（DIコンテナ、Spring MVC） | 部品の組み立て、画面の受付（Controller） | 全体 |
+| MyBatis | SQLを実行して、結果をJavaのオブジェクトにする | 13〜 |
+| Spring Security | ログイン、ログアウト、CSRF対策 | 16〜 |
+| Hibernate Validator（Bean Validation） | 入力チェック | 15〜 |
+| MapStruct | オブジェクトの値の詰め替え | 15〜 |
+| TERASOLUNA共通ライブラリ | 業務エラーの例外、メッセージ表示、ページ切り替えの部品など | 14〜 |
 
-2. **ドメイン層**
-   - Service：ビジネスロジックの実装
-   - Repository：データアクセスの抽象化
-   - Model：ビジネスデータの表現
+TERASOLUNAには、「何をどのライブラリでどう書くか」をまとめた **開発ガイドライン** があります。ライブラリの使い方がプロジェクトごと・人ごとにばらばらにならないよう、書き方をそろえるためのものです。このカリキュラムで使うのは **TERASOLUNA 5.11.0**（Spring 7、Java 21、Tomcat 11）です。
 
-3. **インフラストラクチャ層**
-   - RepositoryImpl：データアクセスの実装
-   - 外部システム連携
+> 公式サイトは「TERASOLUNA Server Framework for Java」で検索すると見つかります。開発ガイドラインの中に、このカリキュラムのもとにしている「Todoアプリケーションのチュートリアル」と「セキュリティチュートリアル」があります。
 
-#### 1.3 TERASOLUNAフレームワークの推奨アーキテクチャ
+## 2. アプリの層（レイヤ）
 
-TERASOLUNAフレームワークでは、以下のような階層化アーキテクチャを推奨しています：
-
-```
-[クライアント] ← → [アプリケーション層] ← → [ドメイン層] ← → [インフラストラクチャ層]
-```
-
-この階層化により、以下のメリットが得られます：
-
-- 関心事の分離による保守性の向上
-- 各層の独立したテストが可能
-- 技術変更の影響範囲の局所化
-
-### 2. TODOアプリケーションの要件定義
-
-#### 2.1 機能要件
-
-TODOアプリケーションの主な機能要件は以下の通りです：
-
-1. **ユーザー管理機能**
-   - ユーザー登録
-   - ログイン/ログアウト
-
-2. **TODO管理機能**
-   - TODOの一覧表示
-   - TODOの登録
-   - TODOの更新
-   - TODOの削除
-   - TODOの完了/未完了の切り替え
-
-#### 2.2 非機能要件
-
-TODOアプリケーションの主な非機能要件は以下の通りです：
-
-1. **セキュリティ**
-   - ユーザー認証
-   - 認可（自分のTODOのみ操作可能）
-
-2. **保守性**
-   - TERASOLUNAフレームワークの推奨アーキテクチャに準拠
-   - 適切な例外処理
-   - コードの可読性
-
-3. **パフォーマンス**
-   - 応答時間の最適化
-   - データベースアクセスの効率化
-
-### 3. TODOアプリケーションの設計
-
-#### 3.1 画面設計
-
-TODOアプリケーションの主な画面は以下の通りです：
-
-1. **ログイン画面**
-   - ユーザー名とパスワードの入力フォーム
-   - ユーザー登録へのリンク
-
-2. **ユーザー登録画面**
-   - ユーザー名、パスワード、確認用パスワードの入力フォーム
-
-3. **TODO一覧画面**
-   - TODOの一覧表示
-   - 新規TODO登録フォーム
-   - 各TODOの操作（更新、削除、完了/未完了の切り替え）
-
-#### 3.2 データベース設計
-
-TODOアプリケーションのデータベースは以下のテーブルで構成されます：
-
-1. **usersテーブル**
-   - username (PK)：ユーザー名
-   - password：パスワード（ハッシュ化）
-   - role：ロール（ROLE_USER, ROLE_ADMIN）
-   - enabled：有効フラグ
-
-2. **todoテーブル**
-   - todo_id (PK)：TODOのID
-   - todo_title：TODOのタイトル
-   - finished：完了フラグ
-   - created_at：作成日時
-   - created_by (FK)：作成者（usersテーブルのusernameを参照）
-   - updated_at：更新日時
-
-#### 3.3 クラス設計
-
-TODOアプリケーションの主なクラスは以下の通りです：
-
-1. **アプリケーション層**
-   - `TodoController`：TODO管理のコントローラ
-   - `AuthController`：認証・認可のコントローラ
-   - `TodoForm`：TODOの入力フォーム
-   - `UserForm`：ユーザー登録フォーム
-
-2. **ドメイン層**
-   - `Todo`：TODOのドメインモデル
-   - `User`：ユーザーのドメインモデル
-   - `TodoService`：TODOのビジネスロジック
-   - `UserService`：ユーザーのビジネスロジック
-   - `TodoRepository`：TODOのデータアクセスインターフェース
-   - `UserRepository`：ユーザーのデータアクセスインターフェース
-
-3. **インフラストラクチャ層**
-   - `TodoRepositoryImpl`：TODOのデータアクセス実装
-   - `UserRepositoryImpl`：ユーザーのデータアクセス実装
-
-#### 3.4 シーケンス設計
-
-TODOアプリケーションの主なシーケンスは以下の通りです：
-
-1. **ログイン処理**
-   - ユーザーがログイン画面でユーザー名とパスワードを入力
-   - `AuthController`が認証処理を実行
-   - 認証成功時はTODO一覧画面にリダイレクト
-   - 認証失敗時はエラーメッセージを表示
-
-2. **TODO一覧表示処理**
-   - ユーザーがTODO一覧画面にアクセス
-   - `TodoController`が`TodoService`を呼び出し
-   - `TodoService`が`TodoRepository`を呼び出し
-   - 取得したTODO一覧をビューに渡して表示
-
-3. **TODO登録処理**
-   - ユーザーがTODO一覧画面で新規TODOを入力
-   - `TodoController`が`TodoForm`のバリデーションを実行
-   - バリデーション成功時は`TodoService`を呼び出し
-   - `TodoService`が`TodoRepository`を呼び出し
-   - 登録完了後はTODO一覧画面を再表示
-
-## 実践課題
-
-### コア演習1: TODOアプリケーションの要件定義書作成
-
-**目的**: TODOアプリケーションの要件を整理し、要件定義書を作成する
-
-**手順**:
-1. TODOアプリケーションの機能要件を詳細化する
-2. TODOアプリケーションの非機能要件を詳細化する
-3. 要件定義書としてまとめる
-
-**雛形**:
+TERASOLUNAでは、アプリを次の3つの **層** に分けて作ります。
 
 ```
-# TODOアプリケーション要件定義書
-
-## 1. 概要
-（TODOアプリケーションの概要を記述）
-
-## 2. 機能要件
-### 2.1 ユーザー管理機能
-（ユーザー管理機能の詳細を記述）
-
-### 2.2 TODO管理機能
-（TODO管理機能の詳細を記述）
-
-## 3. 非機能要件
-### 3.1 セキュリティ
-（セキュリティ要件の詳細を記述）
-
-### 3.2 保守性
-（保守性要件の詳細を記述）
-
-### 3.3 パフォーマンス
-（パフォーマンス要件の詳細を記述）
+ ブラウザ
+   │ HTTP
+   ▼
+┌─────────────────────────────────────────────┐
+│ アプリケーション層（app）                   │  画面との受け渡し
+│   Controller、Form、JSP                     │  例：TodoController、todo/list.jsp
+├─────────────────────────────────────────────┤
+│ ドメイン層（domain）                        │  業務のデータとルール
+│   Model（データ）、Service（業務処理）、    │  例：Todo、TodoService
+│   Repository（データの出し入れの約束）      │      TodoRepository（インタフェース）
+├─────────────────────────────────────────────┤
+│ インフラストラクチャ層                      │  データベースとのやり取り
+│   MyBatis（RepositoryのSQL）                │  例：TodoRepository.xml
+└─────────────────────────────────────────────┘
+   │ SQL
+   ▼
+ PostgreSQL
 ```
 
-### コア演習2: TODOアプリケーションの画面設計
+- 上の層は下の層を使いますが、**下の層は上の層を知りません**。例えば、Serviceは「画面がJSPかどうか」を知りませんし、知ってはいけません。
+- これは、Day11で学んだMVCを、さらに細かく分けたものです。Controller と JSP がMVCの C と V、ドメイン層が M に当たります。
 
-**目的**: TODOアプリケーションの画面遷移と画面レイアウトを設計する
+**このアプリのパッケージ**（ベースパッケージは `com.example.todo`）
 
-**手順**:
-1. 画面遷移図を作成する
-2. 各画面のレイアウト案を作成する
-3. 画面設計書としてまとめる
+| パッケージ | 層 | 入れるもの | 作るDay |
+|---|---|---|---|
+| `com.example.todo.app.todo` | アプリケーション層 | `TodoController`、`TodoForm` など | 15 |
+| `com.example.todo.domain.model` | ドメイン層 | `Todo`、`Account` | 13、16 |
+| `com.example.todo.domain.repository.todo` | ドメイン層 | `TodoRepository` | 13 |
+| `com.example.todo.domain.service.todo` | ドメイン層 | `TodoService`、`TodoServiceImpl` | 14 |
+| `com.example.todo.config` | ― | 設定クラス（ブランクプロジェクトにあるもの） | 12で一部変更 |
 
-**雛形**:
+SQLを書くMyBatisのXMLは、`src/main/resources` の下の、Repositoryと同じパッケージ構成の場所に置きます（Day13）。
 
+## 3. 作るアプリ
+
+1周目（Day12〜16）で作るのは、次の機能です。全体の仕様は [カリキュラム統一仕様](../spec.md) にまとめてあります。
+
+| 機能 | 内容 | 作るDay |
+|---|---|---|
+| ToDo一覧 | ToDoを作成日時の新しい順に表示する | 15 |
+| ToDo作成 | タイトル（1〜30文字）を入力して作る。未完了のToDoは5件まで（業務ルール B01） | 15 |
+| ToDo完了 | ToDoを完了にする。完了済みのものは完了にできない（B02） | 15 |
+| ToDo削除 | ToDoを削除する | 15 |
+| ログイン・ログアウト | ユーザー名とパスワードでログインする | 16 |
+| アカウント情報 | ログイン中のアカウントの情報を表示する | 16 |
+
+2周目（Day17〜19）で、「自分のToDoだけを扱う」「更新」「検索とページ切り替え」「アカウント登録」などを足していきます。
+
+**`todo` テーブル**（今日作る。Todoチュートリアルと同じ4列）
+
+| 列 | 型 | 制約 | 意味 |
+|---|---|---|---|
+| `todo_id` | `VARCHAR(36)` | 主キー | ToDoのID。UUID（36文字のランダムな文字列）を入れる |
+| `todo_title` | `VARCHAR(30)` | NOT NULL | タイトル |
+| `finished` | `BOOLEAN` | NOT NULL | 完了しているか |
+| `created_at` | `TIMESTAMP` | NOT NULL | 作成日時 |
+
+## 4. ブランクプロジェクトとは
+
+**ブランクプロジェクト** は、TERASOLUNAが用意している、アプリの雛形です。設定ファイル（DIコンテナ、Spring MVC、Spring Security、MyBatis、ログ、エラー画面など）がひととおり入っていて、`Hello world!` を表示する画面が1つだけあります。業務の部分は空っぽです。
+
+Mavenの **アーキタイプ**（プロジェクトの雛形を作る機能）を使って作ります。このカリキュラムでは、セキュリティチュートリアルと同じ `terasoluna-gfw-web-blank-jsp-mybatis3-archetype`（JSPとMyBatis3を使う構成）を使います。
+
+ブランクプロジェクトは、初期設定では **H2** という「メモリ上で動き、アプリを止めると消えるデータベース」を使います。手軽に試せる反面、データが残らないので、今日 PostgreSQL に切り替えます。
+
+---
+
+## 実践課題（演習）
+
+今日の演習は、順番に進める **手順** です。1つずつ確認しながら進めてください。
+
+始める前に、[Gitによる資産管理](../phase0/git.md)の「6. このカリキュラムでの提出方法」の流れで、提出用のリポジトリに今日の作業用のブランチ（`day12`）を作っておきます。
+
+> **アプリは、提出用のリポジトリの中に作ります。** このページでは、Phase0 で clone した提出用のリポジトリのフォルダを `（リポジトリ）` と書きます（例：`C:\work\training`）。リポジトリの外にアプリを作ると、Git の管理の外になり、プッシュしても提出されません。Day13 以降も、ずっとこの中の `todo` フォルダで作業します。
+
+### 演習1: ブランクプロジェクトを作る（難易度：基本）
+
+#### 課題
+
+1. コマンドプロンプト（Macはターミナル）で、提出用のリポジトリのフォルダ（一番上）に移動し、`day12` ブランチにいることを確かめます。
+
+   ```
+   cd （リポジトリ）
+   git branch
+   ```
+
+   `git branch` の結果で、`day12` の前に `*` が付いていれば OK です。リポジトリのフォルダのパスに、日本語や空白が含まれていないことも確認してください（含まれているとビルドに失敗することがあります）。
+
+2. 次のコマンドを実行します。**1行で** 入力してください（ここでは見やすいように折り返して書いています）。
+
+   ```
+   mvn archetype:generate -B
+    -DarchetypeGroupId=org.terasoluna.gfw.blank
+    -DarchetypeArtifactId=terasoluna-gfw-web-blank-jsp-mybatis3-archetype
+    -DarchetypeVersion=5.11.0.RELEASE
+    -DgroupId=com.example.todo
+    -DartifactId=todo
+    -Dversion=1.0.0-SNAPSHOT
+   ```
+
+   | 指定 | 意味 |
+   |---|---|
+   | `-B` | 質問せずに進める |
+   | `-DarchetypeGroupId` 〜 `-DarchetypeVersion` | どの雛形を使うか（TERASOLUNA 5.11.0 の、JSP・MyBatis3 のブランクプロジェクト） |
+   | `-DgroupId=com.example.todo` | パッケージ名のもとになる名前。Javaのクラスは `com.example.todo` の下に作られる |
+   | `-DartifactId=todo` | プロジェクトの名前。フォルダ名と、アプリのURL（`/todo`）になる |
+
+   `BUILD SUCCESS` と表示され、リポジトリの中に `todo` フォルダ（`（リポジトリ）\todo`）ができれば成功です。
+
+3. Eclipseのメニューで「ファイル」→「インポート」→「Maven」→「既存 Maven プロジェクト」を選び、ルート・ディレクトリーに、いま作った `（リポジトリ）\todo` を指定して「完了」を押します。初回はライブラリのダウンロードに数分かかります。右下の進み具合の表示が消えるまで待ちます。
+
+4. プロジェクト・エクスプローラーで中身を開き、次のファイルがどこにあるか確認してください。
+
+| ファイル | 役割 |
+|---|---|
+| `pom.xml` | 使うライブラリとJavaのバージョン |
+| `src/main/java/com/example/todo/app/welcome/HelloController.java` | `/` にアクセスされたときの Controller |
+| `src/main/webapp/WEB-INF/views/welcome/home.jsp` | `Hello world!` を表示する画面 |
+| `src/main/java/com/example/todo/config/app/` の下のクラス | DIコンテナの設定（データベース、MyBatis、ドメイン層） |
+| `src/main/java/com/example/todo/config/web/` の下のクラス | Spring MVC と Spring Security の設定 |
+| `src/main/resources/META-INF/spring/todo-infra.properties` | データベースの接続先 |
+| `src/main/resources/database/` の下の `H2-schema.sql`、`H2-dataload.sql` | H2 用のテーブル作成・データ投入のSQL |
+| `src/main/webapp/WEB-INF/web.xml` | Tomcat がアプリを起動するときの設定 |
+
+> **アーキタイプのダウンロードに失敗する場合**：会社のネットワークでプロキシ（社外への通信を中継する仕組み）を使っていると、Mavenがインターネットにつながらないことがあります。講師に確認してください。
+
+### 演習2: PostgreSQL につなぐ（難易度：基本）
+
+#### 課題
+
+次の4か所を変更します。
+
+**① `pom.xml`：Javaのバージョンと、データベースのドライバ**
+
+1. いちばん下の方にある `<java-version>17</java-version>` を `21` に変えます。
+2. `<!-- == Begin Database == -->` の下で、コメントになっている PostgreSQL の `<dependency>` のコメントを外します（`<!--` と `-->` を消す）。
+
+   ```xml
+   <!-- == Begin Database == -->
+   <!--        <dependency> -->
+   <!--            <groupId>org.postgresql</groupId> -->
+   <!--            <artifactId>postgresql</artifactId> -->
+   <!--            <version>${postgresql.version}</version> -->
+   <!--            <scope>runtime</scope> -->
+   <!--        </dependency> -->
+   ```
+
+3. `terasoluna-gfw-mybatis3-dependencies` のすぐ下にある、H2（`com.h2database`）の `<dependency>` を消します。
+   - `pom.xml` には `com.h2database` が2か所あります。もう1つは `REMOVE THIS LINE IF YOU USE JPA` で囲まれたコメントの中にあるので、そちらはそのままで構いません。
+
+4. `pom.xml` を保存したら、プロジェクトを右クリック →「Maven」→「プロジェクトの更新」を実行します。Eclipseがライブラリの変更を読み込みます。
+
+> **用語解説：JDBCドライバ**
+> Javaからデータベースにつなぐための部品です。データベースの種類ごとに別のドライバがあり、PostgreSQLには PostgreSQL 用のドライバ（`org.postgresql:postgresql`）を使います。`<scope>runtime</scope>` は「コンパイルには使わず、動かすときだけ使う」という意味です。
+
+**② `todo-infra.properties`：接続先**
+
+`src/main/resources/META-INF/spring/todo-infra.properties` の、先頭の5行を変えます。
+
+```properties
+# TODO: database を POSTGRESQL に変える
+database=H2
+# TODO: 接続先の URL を jdbc:postgresql://localhost:5432/todo に変える
+#       （localhost の 5432 番ポートで動いている PostgreSQL の、todo データベース）
+database.url=jdbc:h2:mem:todo;DB_CLOSE_DELAY=-1
+# TODO: ユーザー名とパスワードを、環境構築で作った todo / todo に変える
+database.username=sa
+database.password=
+# TODO: ドライバのクラスを org.postgresql.Driver に変える
+database.driverClassName=org.h2.Driver
 ```
-# TODOアプリケーション画面設計書
 
-## 1. 画面遷移図
-（画面遷移図を記述）
+6行目から下（`cp.maxActive` など）は、そのままにします。
 
-## 2. 画面レイアウト
-### 2.1 ログイン画面
-（ログイン画面のレイアウト案を記述）
+**③ `TodoEnvConfig.java`：起動時にテーブルを作り直す設定を消す**
 
-### 2.2 ユーザー登録画面
-（ユーザー登録画面のレイアウト案を記述）
+`src/main/java/com/example/todo/config/app/TodoEnvConfig.java` には、アプリの起動時に `H2-schema.sql` と `H2-dataload.sql` を実行する `dataSourceInitializer` という Bean があります。PostgreSQL では、テーブルは自分で作り、アプリを起動し直してもデータが残るようにしたいので、これを消します。
 
-### 2.3 TODO一覧画面
-（TODO一覧画面のレイアウト案を記述）
+```java
+    // TODO: このフィールドを消す（dataSourceInitializer でしか使っていない）
+    /**
+     * Property databaseName.
+     */
+    @Value("${database}")
+    private String database;
 ```
 
-### コア演習3: TODOアプリケーションのデータベース設計
-
-**目的**: TODOアプリケーションのデータベースを設計する
-
-**手順**:
-1. テーブル定義を作成する
-2. ER図を作成する
-3. データベース設計書としてまとめる
-
-**雛形**:
-
-```
-# TODOアプリケーションデータベース設計書
-
-## 1. テーブル定義
-### 1.1 usersテーブル
-| カラム名 | データ型 | 制約 | 説明 |
-|---------|---------|------|------|
-| username | VARCHAR(50) | PRIMARY KEY | ユーザー名 |
-| ... | ... | ... | ... |
-
-### 1.2 todoテーブル
-| カラム名 | データ型 | 制約 | 説明 |
-|---------|---------|------|------|
-| todo_id | VARCHAR(36) | PRIMARY KEY | TODOのID |
-| ... | ... | ... | ... |
-
-## 2. ER図
-（ER図を記述）
+```java
+    // TODO: このメソッドを丸ごと消す
+    /**
+     * Configuration to set up database during initialization.
+     * @param dataSource DataSource to be initialized
+     * @return Bean of configured {@link DataSourceInitializer}
+     */
+    @Bean
+    public DataSourceInitializer dataSourceInitializer(DataSource dataSource) {
+        ...
+    }
 ```
 
-### 発展演習: TODOアプリケーションのクラス設計
+消したあと、使われなくなった import（`ClassPathResource`、`DataSourceInitializer`、`ResourceDatabasePopulator`）に黄色い警告が出ます。`Ctrl + Shift + O` で、使っていない import を消せます。
 
-**目的**: TERASOLUNAフレームワークの推奨アーキテクチャに基づいて、TODOアプリケーションのクラス設計を行う
+**④ 使わなくなったファイルを消す**
 
-**手順**:
-1. アプリケーション層のクラス設計を行う
-2. ドメイン層のクラス設計を行う
-3. インフラストラクチャ層のクラス設計を行う
-4. クラス図を作成する
-5. クラス設計書としてまとめる
+- `src/main/resources/database/H2-schema.sql`
+- `src/main/resources/database/H2-dataload.sql`
+- `src/main/resources/com/example/todo/domain/repository/sample/SampleRepository.xml`（MyBatis のXMLの書き方の見本。中身はすべてコメントです。Day13で自分で `TodoRepository.xml` を作るので消します。`sample` フォルダごと消して構いません）
 
-**雛形**:
+#### 実装ヒント
 
+1. `todo-infra.properties` の値の前後に、空白を入れないようにします。`database.password=todo ` のように後ろに空白があると、パスワードが違うと言われます。
+2. 変更が終わったら、プロジェクトを右クリック →「実行」→「Maven install」（またはコマンドプロンプトで `（リポジトリ）\todo` フォルダに移動して `mvn package`）を実行し、`BUILD SUCCESS` になることを確認します。この時点ではテストが1つもないので、すぐ終わります。
+
+### 演習3: `todo` テーブルを作る（難易度：基本）
+
+#### 課題
+
+1. `src/main/resources/database/` に `schema.sql` というファイルを作り、`todo` テーブルを作るSQLを書きます。
+
+```sql
+-- Day12：Todoチュートリアルと同じ todo テーブル。何度実行しても同じ状態になる
+-- TODO: todo テーブルがあれば消す（DROP TABLE IF EXISTS）
+
+-- TODO: 「3. 作るアプリ」の表のとおりに todo テーブルを作る
+--       （列名・型・制約を表と同じにする。主キーは todo_id）
 ```
-# TODOアプリケーションクラス設計書
 
-## 1. アプリケーション層
-### 1.1 Controller
-（Controllerクラスの設計を記述）
+2. `todo` ユーザーで `todo` データベースにつなぎ、`schema.sql` を実行します。次のどちらかの方法で行います。
 
-### 1.2 Form
-（Formクラスの設計を記述）
+   - **A5:SQL Mk-2・pgAdmin を使う場合**：Day6と同じ手順で、ユーザー `todo`（パスワード `todo`）、データベース `todo` の接続を登録し、`schema.sql` の中身を貼り付けて実行します。
+   - **psql を使う場合**：コマンドプロンプトで `（リポジトリ）\todo` フォルダに移動して、次を実行します。パスワードを聞かれたら `todo` と入力します。
 
-## 2. ドメイン層
-### 2.1 Model
-（Modelクラスの設計を記述）
+     ```
+     psql -h localhost -U todo -d todo -f src/main/resources/database/schema.sql
+     ```
 
-### 2.2 Service
-（Serviceクラスの設計を記述）
+3. 次のSQLで、テーブルができたことを確かめます。
 
-### 2.3 Repository
-（Repositoryインターフェースの設計を記述）
-
-## 3. インフラストラクチャ層
-### 3.1 RepositoryImpl
-（RepositoryImplクラスの設計を記述）
-
-## 4. クラス図
-（クラス図を記述）
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_name = 'todo'
+ORDER BY ordinal_position;
 ```
+
+#### 実装ヒント
+
+1. **必ず `todo` ユーザーで作ります。** 管理者ユーザー（`postgres` など）で作ると、テーブルの持ち主が管理者になり、アプリ（`todo` ユーザーでつなぐ）から使えなくなることがあります。
+2. `schema.sql` をプロジェクトの中に置くのは、「どんなテーブルを使うアプリか」をソースコードと一緒にGitで管理するためです。テーブルを作り直したくなったら、いつでもこのファイルを実行すれば同じ状態に戻ります（**中のデータは消えます**）。
+
+### 演習4: Tomcat で起動する（難易度：基本）
+
+#### 課題
+
+Eclipse の中で Tomcat を動かし、アプリを起動します。
+
+1. メニューの「ウィンドウ」→「ビューの表示」→「サーバー」で、「サーバー」ビューを開きます。
+2. 「サーバー」ビューの何もないところで右クリック →「新規」→「サーバー」を選びます。
+3. 「Apache」→「Tomcat v11.0 サーバー」を選んで「次へ」を押します。
+   - Tomcat のインストール・ディレクトリーを聞かれたら、環境構築で用意した Tomcat 11 のフォルダ（例：`C:\pleiades\tomcat\11`）を指定します。JRE は Java 21 を選びます。
+   - Pleiades に最初から Tomcat のサーバーが登録されている場合は、それを使って構いません（Tomcat 11 であることを確認してください）。
+4. 「使用可能」の一覧から `todo` を選んで「追加」を押し、「構成済み」に移して「完了」を押します。
+5. 「サーバー」ビューで Tomcat を右クリック →「開始」を押します。コンソールにログが流れ、`Server startup in … milliseconds` と表示されたら起動完了です。
+6. ブラウザで `http://localhost:8080/todo/` を開きます。
+
+`Hello world!` と、サーバーの時刻が表示されれば成功です。
+
+#### Eclipse でうまく起動できないとき：war ファイルを Tomcat に置く
+
+Eclipse のサーバー設定がうまくいかない場合は、次の方法でも起動できます。
+
+1. コマンドプロンプトで `（リポジトリ）\todo` フォルダに移動して `mvn package` を実行します。`target/todo.war` ができます（**war ファイル**：Webアプリを1つにまとめたファイル）。
+2. `todo.war` を、Tomcat のフォルダの中の `webapps` フォルダにコピーします。
+3. Tomcat のフォルダの中の `bin` フォルダで、`startup.bat`（Macは `startup.sh`）を実行します。環境変数 `JAVA_HOME` に Java 21 のフォルダが設定されている必要があります（[開発環境の準備](../phase0/setup.md)の2章）。
+4. ブラウザで `http://localhost:8080/todo/` を開きます。止めるときは `shutdown.bat`（`shutdown.sh`）を実行します。
+
+#### 実装ヒント
+
+1. URL の `/todo` は、プロジェクトの名前（`artifactId`）から付いた **コンテキストパス** です。1つの Tomcat で複数のアプリを動かすとき、どのアプリかを区別するためのものです。
+2. コンソールに赤い文字で `Exception` が出て起動しない場合は、いちばん上の例外ではなく、**いちばん下の `Caused by:`** を読みます。本当の原因はたいていそこに書かれています。よくある原因は解答ページにまとめています。
+3. ポート 8080 をほかのソフトが使っていると、`Address already in use` などと表示されて起動しません。前に起動した Tomcat が残っていないか確認します。
+
+### 演習5: 動きを確かめる（難易度：応用）
+
+#### 課題
+
+起動したアプリで、次のことを確かめてください。
+
+1. ブラウザの開発者ツール（Day11 演習1）で、`http://localhost:8080/todo/` を開いたときのリクエストのメソッド・ステータスコード・`Content-Type` を確認します。
+2. `HelloController.java` を開いて読み、Day11 の「2.3 Spring MVCの流れ」の図のどこに当たるか、次の3つを答えてください。
+   - どの URL のリクエストを受け付けているか（どのアノテーションで分かるか）
+   - 画面に渡しているデータは何か（どのメソッドで渡しているか）
+   - どの JSP を表示しているか（何を返しているか）
+3. `home.jsp` を開き、`${serverTime}` の部分が何を表示しているか確認します。
+4. 存在しない URL（`http://localhost:8080/todo/abc`）を開くと、何が表示されますか。ステータスコードはいくつですか。
+
+#### 作業の保存
+
+ここまでできたら、Git で今日の作業をコミットし、プッシュします（[Gitによる資産管理](../phase0/git.md)の提出の流れ）。
+
+1. `todo` フォルダの中の `target` フォルダ（ビルドで作られるファイル）や、`log` フォルダの中のログファイルはコミットしません。リポジトリの一番上の `.gitignore`（[Gitによる資産管理](../phase0/git.md)の7章で作ったもの）に、`target/` と `*.log` が書かれていることを確認します。Eclipse が作る `.project`・`.classpath`・`.settings/` も、同じ `.gitignore` で除外されます。
+2. リポジトリの一番上で `git status --untracked-files=all` を実行し、`todo/` の下のファイル（`todo/pom.xml`、`todo/src/...`）が1つずつ表示され、`target` の下のファイルやログファイルが表示されないことを確認します（`--untracked-files=all` を付けないと、まだ一度も追加していないフォルダは `todo/` とまとめて1行で表示され、中のファイルを1つずつ確認できません）。
+3. `git add todo` でアプリのファイルを追加し、コミットして、`day12` をプッシュします。
+
+---
 
 ## 解説と補足
 
-### TERASOLUNAフレームワークの特徴
+### 今日変更したところのまとめ
 
-TERASOLUNAフレームワークは、Spring Frameworkをベースにしていますが、以下の点で特徴があります：
+| ファイル | 変更 | 理由 |
+|---|---|---|
+| `pom.xml` | Java 21、PostgreSQL のドライバを追加、H2 を削除 | Java 21 で動かし、PostgreSQL につなぐため |
+| `todo-infra.properties` | 接続先を PostgreSQL に | 同上 |
+| `TodoEnvConfig.java` | `dataSourceInitializer` を削除 | 起動のたびにテーブルが作り直されて、データが消えないようにするため |
+| `H2-*.sql`、`SampleRepository.xml` | 削除 | 使わないため |
+| `database/schema.sql` | 追加 | `todo` テーブルの定義を、ソースコードと一緒に管理するため |
 
-1. **日本の企業システム開発に特化**
-   - 日本の企業システム開発の現場で培われたノウハウを集約
-   - 日本語のドキュメントが充実
-   - 日本の開発プロセスに適合した設計・実装ガイドラインを提供
+### 公式チュートリアルとの違い
 
-2. **共通ライブラリの提供**
-   - 例外ハンドリング
-   - コードリスト
-   - ページネーション
-   - メッセージ管理
-
-3. **サンプルアプリケーションの提供**
-   - 実践的なサンプルアプリケーションを提供
-   - ベストプラクティスの実装例を提供
-
-### 階層化アーキテクチャの重要性
-
-TERASOLUNAフレームワークが推奨する階層化アーキテクチャは、以下の理由で重要です：
-
-1. **関心事の分離**
-   - 各層が特定の責務に集中することで、コードの可読性と保守性が向上
-   - 変更の影響範囲を局所化できる
-
-2. **テスタビリティの向上**
-   - 各層を独立してテストできる
-   - モックやスタブを使用して、依存関係を分離したテストが可能
-
-3. **技術変更の容易性**
-   - インフラストラクチャ層の実装を変更しても、ドメイン層やアプリケーション層への影響を最小限に抑えられる
-   - 例えば、データベースをPostgreSQLからOracleに変更しても、ドメイン層のコードは変更不要
-
-### 設計の重要性
-
-アプリケーション開発において、設計は以下の理由で重要です：
-
-1. **開発の効率化**
-   - 事前に設計を行うことで、開発中の手戻りを減らせる
-   - チーム内での認識の共有が容易になる
-
-2. **品質の向上**
-   - 設計段階で問題点を洗い出せる
-   - アーキテクチャの一貫性を確保できる
-
-3. **保守性の向上**
-   - 適切な設計により、将来の機能追加や変更が容易になる
-   - ドキュメントとしての価値がある
-
-## 実務での活用シーン
-
-### 1. 企業システム開発
-
-TERASOLUNAフレームワークは、以下のような企業システム開発で活用されます：
-
-- 社内業務システム
-- 顧客管理システム
-- 販売管理システム
-- 在庫管理システム
-
-これらのシステムでは、保守性や拡張性が重視されるため、TERASOLUNAフレームワークの階層化アーキテクチャが有効です。
-
-### 2. チーム開発
-
-複数の開発者が参加するチーム開発では、以下のような場面でTERASOLUNAフレームワークが活用されます：
-
-- 開発標準の統一
-- コードレビューの効率化
-- 新メンバーの教育
-
-TERASOLUNAフレームワークのガイドラインに従うことで、チーム内での認識の共有が容易になり、品質の向上につながります。
-
-### 3. レガシーシステムのリファクタリング
-
-レガシーシステムのリファクタリングでは、以下のような場面でTERASOLUNAフレームワークが活用されます：
-
-- アーキテクチャの再設計
-- コードの整理と標準化
-- テスタビリティの向上
-
-TERASOLUNAフレームワークの階層化アーキテクチャを採用することで、レガシーシステムの保守性と拡張性を向上させることができます。
-
-### 4. 新規プロジェクトの立ち上げ
-
-新規プロジェクトの立ち上げでは、以下のような場面でTERASOLUNAフレームワークが活用されます：
-
-- プロジェクトの枠組み作り
-- 開発プロセスの確立
-- 品質基準の設定
-
-TERASOLUNAフレームワークのガイドラインとサンプルアプリケーションを参考にすることで、効率的にプロジェクトを立ち上げることができます。
+公式の Todoアプリ チュートリアルは、H2 を使い、アプリの起動時にテーブルを作ります。このカリキュラムでは、業務と同じ形で学ぶため PostgreSQL を使い、テーブルは自分で SQL を実行して作ります。そのほかの違いは [カリキュラム統一仕様](../spec.md) の「4. 公式チュートリアルとの関係」にまとめています。
 
 ## 解答例
 

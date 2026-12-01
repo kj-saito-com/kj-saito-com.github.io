@@ -64,9 +64,9 @@ TERASOLUNAフレームワークを使用したWebアプリケーション開発�
 
 > **改修中のお知らせ**：Phase3は、[カリキュラム統一仕様](spec)の「3. カリキュラムの構成」に合わせて、日の順番と内容を作り直しています。作り直しが終わるまでは、下のページと統一仕様で名前や順番が違うところがあります。
 
-- **Day 11**: <a href="phase3/day11">Spring Frameworkの基本概念</a>
-- **Day 12**: <a href="phase3/day12">TERASOLUNAフレームワークの概要と特徴</a>
-- **Day 13**: <a href="phase3/day13">MyBatisとPostgreSQLの連携</a>
+- **Day 11**: <a href="phase3/day11">Webアプリの仕組みとSpringの基本（DI・AOP）</a>
+- **Day 12**: <a href="phase3/day12">TERASOLUNAの全体像とブランクプロジェクトの起動</a>
+- **Day 13**: <a href="phase3/day13">ドメイン層とRepository（MyBatis）</a>
 - **Day 14**: <a href="phase3/day14">ToDoアプリケーションの要件定義と設計</a>
 - **Day 15**: <a href="phase3/day15">Controller層の実装</a>
 - **Day 16**: <a href="phase3/day16">Service層の実装</a>
@@ -119,11 +119,11 @@ TERASOLUNAフレームワークを使用したWebアプリケーション開発�
 <li>Day 10: <a href="phase2/day10">SQLトラブルシューティングとトランザクション管理</a></li>
 <li>Day 10: <a href="phase2/answers/day10">解答例</a></li>
 
-<li>Day 11: <a href="phase3/day11">Spring Frameworkの基本概念</a></li>
+<li>Day 11: <a href="phase3/day11">Webアプリの仕組みとSpringの基本（DI・AOP）</a></li>
 <li>Day 11: <a href="phase3/answers/day11">解答例</a></li>
-<li>Day 12: <a href="phase3/day12">TERASOLUNAフレームワークの概要と特徴</a></li>
+<li>Day 12: <a href="phase3/day12">TERASOLUNAの全体像とブランクプロジェクトの起動</a></li>
 <li>Day 12: <a href="phase3/answers/day12">解答例</a></li>
-<li>Day 13: <a href="phase3/day13">MyBatisとPostgreSQLの連携</a></li>
+<li>Day 13: <a href="phase3/day13">ドメイン層とRepository（MyBatis）</a></li>
 <li>Day 13: <a href="phase3/answers/day13">解答例</a></li>
 <li>Day 14: <a href="phase3/day14">ToDoアプリケーションの要件定義と設計</a></li>
 <li>Day 14: <a href="phase3/answers/day14">解答例</a></li>

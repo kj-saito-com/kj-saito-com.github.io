@@ -7,10 +7,11 @@ Java・SQL・Spring カリキュラムの Phase3 で作る ToDo アプリの完�
 |---|---|---|
 | [`round1/`](round1) | 1周目の完成形。TERASOLUNA公式の「Todoアプリ チュートリアル」と「セキュリティチュートリアル」の範囲 | Day12〜16 |
 | [`final/`](final) | 2周目まで終えた完成形。ToDoの持ち主、更新、楽観ロック、検索とページ切り替え、未完了に戻す、アカウント登録を追加 | Day17〜20 |
+| [`day11-spring-basics/`](day11-spring-basics) | Day11 の演習（Spring の DI と AOP）の完成形。Webアプリではなく、`main` メソッドから動かす小さなプログラム。データベースは使わない | Day11 |
 
 - 仕様：[カリキュラム統一仕様](../spec.md)
 - 土台：TERASOLUNA Server Framework for Java 5.11.0 のブランクプロジェクト（`terasoluna-gfw-web-blank-jsp-mybatis3-archetype`）
-- 確認：GitHub Actions（`.github/workflows/reference-app.yml`）で、どちらも PostgreSQL 18 を使ったビルド・テストと、組み込み Tomcat 11 での画面の通し確認を毎回行っています
+- 確認：GitHub Actions（`.github/workflows/reference-app.yml`）で、round1・final は PostgreSQL 18 を使ったビルド・テストと、組み込み Tomcat 11 での画面の通し確認を、day11-spring-basics はビルド・テストと実行結果の確認を毎回行っています
 
 ## 動かし方
 
