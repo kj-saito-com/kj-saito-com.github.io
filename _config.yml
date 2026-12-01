@@ -1,1 +1,5 @@
 # Root config (can be empty or shared settings)
+
+# 完成版アプリのソースは Web サイトに出さない（GitHub で見る）
+exclude:
+  - java_sql_spring_curriculum/reference-app

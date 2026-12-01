@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""CI 用：起動した reference-app/final に HTTP でアクセスし、JSP の表示まで含めて各画面の動きを確認する。"""
+import re
+import sys
+
+import requests
+
+BASE = 'http://localhost:8080/todo'
+s = requests.Session()
+s.trust_env = False
+fails = []
+
+
+def csrf(html):
+    m = re.search(r'name="_csrf" value="([^"]+)"', html)
+    return m.group(1) if m else None
+
+
+def check(cond, msg):
+    print(('OK  ' if cond else 'NG  ') + msg)
+    if not cond:
+        fails.append(msg)
+
+
+def get(path):
+    return s.get(BASE + path, allow_redirects=True)
+
+
+def post(path, data, page_html):
+    data = dict(data)
+    data['_csrf'] = csrf(page_html)
+    return s.post(BASE + path, data=data, allow_redirects=True)
+
+
+def todo_ids(html):
+    return list(dict.fromkeys(re.findall(r'updateForm\?todoId=([0-9a-f-]{36})', html)))
+
+
+def login(username, password):
+    page = get('/login/loginForm')
+    return post('/login', {'username': username, 'password': password}, page.text)
+
+
+r = get('/todo/list')
+check('/login/loginForm' in r.url, '未ログインはログイン画面へ')
+r = login('demo', 'wrong')
+check(r.url.endswith('?error=true') and 'alert-error' in r.text, 'ログイン失敗時に例外のメッセージを表示')
+r = login('demo', 'demo')
+r = get('/')
+check('Hello Taro Yamada!' in r.text, 'demoでログインしウェルカム画面')
+
+# 作成（B01）
+lst = get('/todo/list')
+for i in range(1, 6):
+    lst = post('/todo/create', {'todoTitle': f'<b>ToDo{i}</b> 100%', 'todoDescription': f'説明{i}'}, lst.text)
+check('ToDoを作成しました' in lst.text, '作成メッセージ（プロパティファイル）')
+check('&lt;b&gt;ToDo5&lt;/b&gt;' in lst.text and '<b>ToDo5</b>' not in lst.text, 'タイトルはHTMLエスケープされる')
+check(re.search(r'\d{4}/\d{2}/\d{2} \d{2}:\d{2}', lst.text) is not None, '作成日時が yyyy/MM/dd HH:mm 形式')
+r = post('/todo/create', {'todoTitle': '6件目'}, lst.text)
+check('未完了のToDoは5件までです' in r.text, '6件目は作成できない(B01)')
+r = post('/todo/create', {'todoTitle': 'a' * 31}, lst.text)
+check('タイトルは1〜30文字で入力してください' in r.text, '入力チェックのメッセージ')
+
+lst = get('/todo/list')
+ids = todo_ids(lst.text)
+check(len(ids) == 5, '一覧に5件')
+tid = ids[0]
+
+# 更新（B05）
+f = get(f'/todo/updateForm?todoId={tid}')
+check('Update Todo' in f.text, '更新画面')
+ver = re.search(r'name="version"[^>]*value="(\d+)"', f.text).group(1)
+r = post('/todo/update', {'todoId': tid, 'todoTitle': '更新後', 'todoDescription': '説明を変更', 'version': ver}, f.text)
+check('ToDoを更新しました' in r.text and '説明を変更' in r.text, '更新できる')
+r = post('/todo/update', {'todoId': tid, 'todoTitle': '古い画面', 'version': ver}, f.text)
+check('ほかの画面で先に更新されました' in r.text, '古い version は楽観ロックエラー(B05)')
+
+# 完了・未完了に戻す（B01・B02・B04）
+lst = get('/todo/list')
+r = post('/todo/finish', {'todoId': tid}, lst.text)
+check('ToDoを完了にしました' in r.text and 'Unfinish' in r.text, '完了にできる')
+r = post('/todo/finish', {'todoId': tid}, lst.text)
+check('すでに完了しています' in r.text, '完了済みは完了にできない(B02)')
+lst = post('/todo/create', {'todoTitle': '5件目に戻す'}, lst.text)
+r = post('/todo/unfinish', {'todoId': tid}, lst.text)
+check('未完了のToDoは5件までです' in r.text, '未完了5件のとき未完了に戻せない(B01)')
+r = post('/todo/unfinish', {'todoId': todo_ids(lst.text)[0]}, lst.text)
+check('まだ完了していません' in r.text, '未完了のToDoは未完了に戻せない(B04)')
+
+# 検索
+r = get('/todo/list?todoTitle=100%25&finished=false')
+check(len(todo_ids(r.text)) == 4, '検索（タイトルに % を含む・未完了）')
+r = get('/todo/list?finished=true')
+check(len(todo_ids(r.text)) == 1, '完了で絞り込み')
+
+# 削除
+lst = get('/todo/list')
+r = post('/todo/delete', {'todoId': tid}, lst.text)
+check('ToDoを削除しました' in r.text, '削除できる')
+r = get(f'/todo/updateForm?todoId={tid}')
+check(r.status_code == 404, '削除済みのToDoは404')
+
+home = get('/')
+r = post('/logout', {}, home.text)
+check('/login/loginForm' in r.url, 'ログアウトするとログイン画面に戻る')
+
+# アカウント登録（B06）
+f = get('/account/createForm')
+check('Create Account' in f.text, '登録画面はログインしなくても表示できる')
+base = {'firstName': 'Hanako', 'lastName': 'Sato'}
+r = post('/account/create', dict(base, username='demo', password='password123', confirmPassword='password123'), f.text)
+check('このユーザー名はすでに使われています' in r.text, 'ユーザー名の重複(B06)')
+r = post('/account/create', dict(base, username='ab', password='a' * 129, confirmPassword='x'), f.text)
+check('4文字以上128文字以内' in r.text and '8文字以上128文字以内' in r.text, '入力チェックのメッセージ')
+r = post('/account/create', dict(base, username='e2e_user', password='password123', confirmPassword='password999'), f.text)
+check('一致しません' in r.text, '確認用パスワードの不一致')
+r = post('/account/create', dict(base, username='e2e_user', password='password123', confirmPassword='password123'), f.text)
+check('/login/loginForm' in r.url and 'アカウントを登録しました' in r.text, '登録してログイン画面へ')
+r = login('e2e_user', 'password123')
+check('Hello Hanako Sato!' in r.text, '登録したユーザーでログインできる')
+r = get('/todo/list')
+check('ToDoはありません' in r.text, '他人（demo）のToDoは見えない(B03)')
+r = get(f'/todo/updateForm?todoId={ids[1]}')
+check(r.status_code == 404, '他人のToDoの更新画面は404(B03)')
+
+# ページ切り替え
+lst = get('/todo/list')
+for i in range(5):
+    lst = post('/todo/create', {'todoTitle': f'p{i}'}, lst.text)
+    lst = post('/todo/finish', {'todoId': todo_ids(lst.text)[0]}, lst.text)
+for i in range(5):
+    lst = post('/todo/create', {'todoTitle': f'q{i}'}, lst.text)
+lst = get('/todo/list')
+check('10件中 1〜10件' in lst.text and 'pagination' in lst.text, 'ページ切り替えリンクと件数表示')
+
+print('\nFAILS:', len(fails))
+for f_ in fails:
+    print(' -', f_)
+sys.exit(1 if fails else 0)
