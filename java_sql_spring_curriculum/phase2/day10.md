@@ -79,9 +79,9 @@ INSERT INTO tasks (id, employee_id) VALUES (1, 1);
 A5M2などのSQLクライアントツールでは、クエリの実行時間が表示されます。また、PostgreSQLのスロークエリログを有効にすることで、実行時間が長いクエリを記録できます。
 
 ```sql
--- スロークエリログの設定
+-- スロークエリログの設定（管理者ユーザーで実行する）
 ALTER SYSTEM SET log_min_duration_statement = 1000; -- 1000ミリ秒以上のクエリをログに記録
-ALTER SYSTEM SET log_statement = 'none'; -- 'none', 'ddl', 'mod', 'all'のいずれか
+SELECT pg_reload_conf();  -- 設定を読み直して反映する
 ```
 
 **実行計画の分析**
@@ -151,8 +151,8 @@ WHERE state != 'idle';
 問題のあるクエリやトランザクションを終了させることで、ロックを解除できます。
 
 ```sql
--- 特定のプロセスを終了
-SELECT pg_terminate_backend(pid);
+-- 特定のプロセスを終了する。12345 には pg_stat_activity で調べた pid を入れる
+SELECT pg_terminate_backend(12345);
 ```
 
 ### 2. トランザクション管理
@@ -201,20 +201,23 @@ PostgreSQLでは、以下のトランザクション分離レベルがサポー�
 - **SERIALIZABLE**: トランザクションが順番に実行されたかのように動作します。
 
 ```sql
--- トランザクション分離レベルの設定
-SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+-- 分離レベルは、トランザクションを始めた直後（最初のSELECTなどより前）に指定する
+BEGIN;
 SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
-SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
-
 -- 現在のトランザクション分離レベルの確認
 SHOW transaction_isolation;
+COMMIT;
+
+-- BEGIN と同時に指定することもできる
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+COMMIT;
 ```
 
 #### 同時実行制御の問題
 
 **ダーティリード（Dirty Read）**
 
-コミットされていない変更を他のトランザクションが読み取る問題です。PostgreSQLでは、READ COMMITTEDレベル以上で防止されます。
+コミットされていない変更を他のトランザクションが読み取る問題です。PostgreSQLでは、どの分離レベルでも起きません（READ UNCOMMITTEDを指定しても、READ COMMITTEDとして動くため）。
 
 **ノンリピータブルリード（Non-repeatable Read）**
 
@@ -222,11 +225,11 @@ SHOW transaction_isolation;
 
 **ファントムリード（Phantom Read）**
 
-トランザクション内で同じ条件のクエリを実行したときに、新しい行が表示される問題です。SERIALIZABLEレベルで防止されます。
+トランザクション内で同じ条件のクエリを実行したときに、新しい行が表示される問題です。SQLの標準ではSERIALIZABLEで防ぐものとされていますが、PostgreSQLではREPEATABLE READでも起きません。
 
 **ロストアップデート（Lost Update）**
 
-複数のトランザクションが同じデータを更新し、一方の更新が失われる問題です。適切なロック（FOR UPDATE句など）を使用することで防止できます。
+複数のトランザクションが同じデータを「読んでから、読んだ値をもとに更新」すると、一方の更新が失われる問題です。例えば、2人が同時に残高 1000 を読み、それぞれ 100 を引いた 900 を書き込むと、本当は 800 になるはずが 900 になります。適切なロック（FOR UPDATE句など）を使用することで防止できます。Phase3 のToDoアプリでは、`version` 列を使う「楽観ロック」という別の方法も使います。
 
 ```sql
 -- FOR UPDATE句の使用例
@@ -332,7 +335,11 @@ EXECUTE FUNCTION update_modified_column();
 
 #### ストアドプロシージャの活用
 
-ストアドプロシージャは、複数のSQL文をまとめて実行できる関数です。
+ストアドプロシージャは、複数のSQL文をまとめて、データベースの中で実行できる仕組みです。`CALL` で呼び出します。
+
+`CALL` で呼び出したプロシージャは、1つのトランザクションの中で動きます。途中でエラー（`RAISE EXCEPTION` を含む）が起きると、プロシージャの中で行った変更は **すべて取り消されます**。そのため、送金のように「全部成功するか、全部取り消すか」にしたい処理でも、プロシージャの中に `COMMIT` や `ROLLBACK` を書く必要はありません。
+
+> プロシージャの中に `COMMIT` を書くと、`BEGIN` で始めたトランザクションの中から `CALL` したときや、`EXCEPTION` ブロックの中では、`invalid transaction termination` などのエラーになります。初めのうちは、プロシージャの中では `COMMIT` / `ROLLBACK` を使わないようにしましょう。
 
 ```sql
 -- ストアドプロシージャの作成
@@ -344,7 +351,6 @@ CREATE OR REPLACE PROCEDURE transfer_funds(
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    -- トランザクションの開始
     BEGIN
         -- 送金元の残高を減少
         UPDATE accounts SET balance = balance - amount
@@ -357,14 +363,6 @@ BEGIN
         -- 送金履歴の記録
         INSERT INTO transfers (sender_id, receiver_id, amount, transfer_date)
         VALUES (sender_id, receiver_id, amount, NOW());
-        
-        -- トランザクションのコミット
-        COMMIT;
-    EXCEPTION
-        WHEN OTHERS THEN
-            -- エラーが発生した場合はロールバック
-            ROLLBACK;
-            RAISE;
     END;
 END;
 $$;
@@ -397,10 +395,13 @@ pg_dump -h localhost -U username -d dbname | gzip > backup.sql.gz
 ファイルシステムレベルでデータベースクラスタをコピーすることで、物理的なバックアップを作成できます。
 
 ```bash
-# データディレクトリのコピー
+# PostgreSQL を止めてから、データディレクトリをコピーする
+# （動いたままコピーすると、壊れたバックアップになることがある）
+pg_ctl stop -D /var/lib/postgresql/data
 cp -r /var/lib/postgresql/data /backup/data
+pg_ctl start -D /var/lib/postgresql/data
 
-# または、pg_basebackupコマンドを使用
+# または、pg_basebackupコマンドを使用（PostgreSQL を動かしたまま取れる）
 pg_basebackup -h localhost -U username -D /backup/data -P -X stream
 ```
 
@@ -443,11 +444,13 @@ WAL（Write-Ahead Logging）アーカイブを使用して、特定の時点ま�
 3. WALファイルをアーカイブする
 4. 復元時に、特定の時点までWALを適用
 
-```bash
-# recovery.confの設定例
-restore_command = 'cp /path/to/archive/%f %p'
-recovery_target_time = '2023-01-01 12:00:00'
 ```
+# postgresql.conf の設定例（PostgreSQL 12 以降）
+restore_command = 'cp /path/to/archive/%f %p'
+recovery_target_time = '2026-01-01 12:00:00'
+```
+
+PostgreSQL 12 より前は `recovery.conf` というファイルに書いていましたが、今は `postgresql.conf` に書き、データディレクトリに空のファイル `recovery.signal` を置くことで復元を始めます。
 
 ### 5. セキュリティ対策
 
@@ -467,6 +470,8 @@ String query = "SELECT * FROM users WHERE username = '" + username + "' AND pass
 1. プリペアドステートメントの使用
 
 ```java
+// 説明を簡単にするため、パスワードをそのまま比べている。
+// 実際には、パスワードはハッシュ化して保存し、アプリ側で照合する（Phase3 で扱う）
 String query = "SELECT * FROM users WHERE username = ? AND password = ?";
 PreparedStatement stmt = connection.prepareStatement(query);
 stmt.setString(1, username);
@@ -526,20 +531,22 @@ REVOKE INSERT ON users FROM username;
 -- 行レベルセキュリティの有効化
 ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
 
--- ポリシーの作成
+-- ポリシーの作成：owner_name 列が、接続しているデータベースユーザー名と同じ行だけ見える
 CREATE POLICY user_docs ON documents
-    USING (owner_id = current_user_id());
+    USING (owner_name = current_user);
 ```
 
 #### データ暗号化
 
-**列の暗号化**
+**パスワードのハッシュ化（pgcrypto）**
+
+パスワードは、元に戻せる「暗号化」ではなく、元に戻せない「ハッシュ化」をして保存します。拡張機能 pgcrypto を使うと、データベースの中でハッシュ化できます（Phase3 のToDoアプリでは、データベースではなく Spring Security の機能でハッシュ化します）。
 
 ```sql
 -- pgcryptoモジュールの有効化
 CREATE EXTENSION pgcrypto;
 
--- データの暗号化
+-- パスワードをハッシュ化して保存（gen_salt('bf') は bcrypt 方式）
 INSERT INTO users (username, password)
 VALUES ('john', crypt('secret', gen_salt('bf')));
 
@@ -561,9 +568,47 @@ ssl_key_file = 'server.key'
 
 ## 実践課題（演習）
 
+### 演習の準備：Day10用のデータベースを作る
+
+Day10 の演習では、Day6〜9 の書籍管理データベースとは別のテーブル（従業員、口座、注文など）を作ります。課題3では `books` や `authors` という同じ名前で形の違うテーブルを作るので、**新しいデータベース `day10` を作って、その中で演習します**。
+
+1. 管理者ユーザーの接続（データベース `postgres` か `practice`）で、次のSQLを実行します。
+
+   ```sql
+   CREATE DATABASE day10 ENCODING 'UTF8';
+   ```
+
+2. Day6 と同じ手順で、データベース名を `day10` にした接続を登録し、つなぎ直します。
+3. 課題1で使うテーブルとデータを作ります。
+
+```sql
+CREATE TABLE departments (
+    department_id INTEGER PRIMARY KEY,
+    department_name VARCHAR(50) NOT NULL,
+    location VARCHAR(50)
+);
+
+CREATE TABLE employees (
+    employee_id INTEGER PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    salary NUMERIC(10, 2),
+    department_id INTEGER REFERENCES departments (department_id)
+);
+
+INSERT INTO departments (department_id, department_name, location) VALUES
+(30, 'Sales', 'Tokyo'),
+(40, 'IT', 'Osaka');
+
+INSERT INTO employees (employee_id, first_name, last_name, salary, department_id) VALUES
+(1, 'Taro', 'Yamada', 6000, 30),
+(2, 'Hanako', 'Suzuki', 4500, 30),
+(3, 'Ichiro', 'Sato', 7000, 40);
+```
+
 ### 課題1: トラブルシューティング
 
-以下のSQLクエリに含まれるエラーを特定し、修正してください。
+以下のSQLクエリに含まれるエラーを特定し、修正してください。**実際に実行して、エラーメッセージを確かめてから** 直しましょう。エラーメッセージには、原因の場所（`at or near "salary"` など）やどの制約に違反したかが書かれています。
 
 **クエリ1:**
 ```sql
@@ -619,6 +664,8 @@ GROUP BY department_name;
    - 正常な送金処理
    - 残高不足による送金失敗
    - 同時実行による競合（2つの送金処理が同じ口座に対して同時に実行される場合）
+
+> 同時実行のテストには、SQLエディタを2つ開き（A5M2なら同じ接続でSQLエディタをもう1つ開く）、それぞれを別の利用者に見立てて交互に実行します。
 
 ### 課題3: データ整合性の確保
 
