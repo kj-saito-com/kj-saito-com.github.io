@@ -1,0 +1,84 @@
+name: reference-app
+
+# カリキュラムの完成版アプリ（java_sql_spring_curriculum/reference-app）をビルドし、テストする。
+# 解答例のコードはこのアプリから取るので、ここが通っていれば解答例が動くことを確認できる。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'java_sql_spring_curriculum/reference-app/**'
+      - '.github/reference-app-e2e/**'
+      - '.github/workflows/reference-app.yml'
+  pull_request:
+    paths:
+      - 'java_sql_spring_curriculum/reference-app/**'
+      - '.github/reference-app-e2e/**'
+      - '.github/workflows/reference-app.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # 教材と同じ PostgreSQL 18 で確認する
+        image: postgres:18
+        env:
+          POSTGRES_USER: todo
+          POSTGRES_PASSWORD: todo
+          POSTGRES_DB: todo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: todo
+      PGPASSWORD: todo
+      PGDATABASE: todo
+    defaults:
+      run:
+        working-directory: java_sql_spring_curriculum/reference-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: テーブルを作り、初期データを入れる（教材の Day13 と同じ手順）
+        run: |
+          psql -c "SELECT version();"
+          psql -v ON_ERROR_STOP=1 -f src/main/resources/database/schema.sql -f src/main/resources/database/data.sql
+
+      - name: ビルドとテスト（単体テスト・Repository/Controller のテスト）
+        run: mvn -B verify
+
+      - name: 組み込み Tomcat 11 で起動する
+        working-directory: .github/reference-app-e2e
+        run: |
+          psql -v ON_ERROR_STOP=1 -f ../../java_sql_spring_curriculum/reference-app/src/main/resources/database/schema.sql -f ../../java_sql_spring_curriculum/reference-app/src/main/resources/database/data.sql
+          mvn -B -q compile dependency:build-classpath -Dmdep.outputFile=cp.txt
+          nohup java -cp "target/classes:$(cat cp.txt)" Run "$GITHUB_WORKSPACE/java_sql_spring_curriculum/reference-app/target/todo" > tomcat.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/todo/login | grep -q 200; then exit 0; fi
+            sleep 2
+          done
+          cat tomcat.log
+          exit 1
+
+      - name: 画面を通しで操作して確認する（JSP の表示を含む）
+        working-directory: .github/reference-app-e2e
+        run: |
+          pip install requests
+          python3 e2e.py
+
+      - name: Tomcat のログ
+        if: always()
+        working-directory: .github/reference-app-e2e
+        run: cat tomcat.log || true
