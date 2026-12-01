@@ -22,80 +22,33 @@ PostgreSQLは、以下のような特徴を持つオープンソースのリレ�
 - **高度な機能**: JSON対応、全文検索、地理情報処理など多様な機能
 - **アクティブなコミュニティ**: 継続的な改善と豊富なドキュメント
 
-### 2. PostgreSQLのインストールと設定
+### 2. PostgreSQLとツールの準備
 
-#### Windowsでのインストール
+PostgreSQL 18 と、SQLを実行するツール（WindowsはA5:SQL Mk-2、MacはpgAdmin 4）は、[開発環境の準備](../phase0/setup.md)の「4. PostgreSQLを入れる」「5. データベースを画面で操作するツールを入れる」で入れてあります。まだの人は先に済ませてください。
 
-1. PostgreSQLの公式サイト（https://www.postgresql.org/download/windows/）からインストーラをダウンロード
-2. インストーラを実行し、指示に従ってインストール
-3. インストール時に設定するポート番号（デフォルト: 5432）とパスワードを記録
+> このページの画面の説明はA5:SQL Mk-2（以下A5M2）です。pgAdminの場合は、接続したサーバーを右クリックして「Query Tool」を開けば、同じSQLを実行できます。
 
-#### macOSでのインストール
+### 3. 練習用のデータベースを作る
 
-1. Homebrewを使用する場合: `brew install postgresql`
-2. 公式インストーラを使用する場合: PostgreSQLの公式サイトからダウンロードして実行
+Phase2（Day6〜10）のSQLは、練習用のデータベース `practice` の中で実行します。Phase3で使う `todo` データベースとは分けておきます。
 
-#### Linuxでのインストール（Ubuntu）
+1. A5M2で、環境構築で登録した接続（ユーザー `postgres`。Macは自分のユーザー名）を開きます。初めはデータベース `postgres` につながっています。
+2. SQLエディタ（SQLを書いて実行する画面）を開き、次のSQLを実行します。
 
-```bash
-# リポジトリの追加
-sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
-wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo apt-key add -
-
-# パッケージの更新とインストール
-sudo apt-get update
-sudo apt-get -y install postgresql
+```sql
+CREATE DATABASE practice ENCODING 'UTF8';
 ```
 
-#### Dockerを使用したインストール
+3. 接続の設定で、データベース名を `postgres` から `practice` に変えた接続をもう1つ登録し、そちらにつなぎ直します。**これ以降のSQLは、すべて `practice` につないで実行します。**
 
-```bash
-# PostgreSQLコンテナの起動
-docker run --name postgres-db -e POSTGRES_PASSWORD=mysecretpassword -p 5432:5432 -d postgres
+**用語解説：データベースとテーブル**
+PostgreSQLのサーバーの中には、データベースをいくつも作れます。データベースの中にテーブルを作り、テーブルの中にデータ（行）を入れます。別のデータベースのテーブルは見えないので、練習用とアプリ用を分けておくと、お互いに影響しません。
 
-# コンテナ内のPostgreSQLに接続
-docker exec -it postgres-db psql -U postgres
-```
-
-### 3. A5M2のインストールと設定
-
-A5M2は、Windows用の無料データベース管理ツールで、PostgreSQLを含む多くのデータベースに対応しています。
-
-1. A5M2の公式サイト（https://a5m2.mmatsubara.com/）からインストーラをダウンロード
-2. インストーラを実行し、指示に従ってインストール
-3. A5M2を起動し、新しい接続設定を作成：
-   - 「ファイル」→「データベースの追加と削除」を選択
-   - 「追加」ボタンをクリック
-   - 「PostgreSQL」を選択
-   - 接続情報を入力：
-     - 名前：任意の接続名（例：「PostgreSQL_Local」）
-     - ホスト名：localhost（または該当するサーバーのIPアドレス）
-     - ポート番号：5432（または設定したポート番号）
-     - データベース名：postgres（または接続したいデータベース名）
-     - ユーザー名：postgres（または設定したユーザー名）
-     - パスワード：設定したパスワード
-   - 「接続テスト」ボタンをクリックして接続を確認
-   - 「OK」ボタンをクリックして設定を保存
-
-### 4. PostgreSQLの基本操作（A5M2使用）
-
-#### データベースの作成と接続
-
-A5M2でデータベースを作成するには：
-
-1. 接続したPostgreSQLサーバーを右クリック
-2. 「新規データベース作成」を選択
-3. データベース名を入力（例：「mydb」）
-4. 「OK」ボタンをクリック
-
-作成したデータベースに接続するには：
-
-1. 接続リストから該当するデータベースをダブルクリック
-2. または、サーバーを展開して表示されるデータベース一覧から選択
+### 4. PostgreSQLの基本操作
 
 #### テーブルの作成と基本操作
 
-A5M2でSQLを実行するには、「SQL実行」タブを使用します：
+SQLエディタで次のSQLを1つずつ実行して、結果を確かめましょう。複数の文をまとめて実行すると、どの文でエラーになったか分かりにくくなります。慣れるまでは1文ずつ選択して実行しましょう。
 
 ```sql
 -- テーブルの作成
@@ -123,10 +76,13 @@ UPDATE employees SET salary = 80000.00 WHERE id = 1;
 DELETE FROM employees WHERE id = 1;
 ```
 
+**用語解説：SERIAL**
+`SERIAL` は「行を追加するたびに 1, 2, 3 … と自動で番号を振る整数の列」を作る書き方です。`INSERT` で `id` を書かなくても番号が入ります。
+
 A5M2では、テーブル構造の確認は以下の方法で行えます：
 
-1. 左側のオブジェクトブラウザでテーブルを選択
-2. 「列」タブでテーブルの列情報を確認
+1. 左側のツリーで `practice` の中のテーブルを選択
+2. 右側の「列」タブでテーブルの列情報を確認
 3. 「インデックス」タブでインデックス情報を確認
 
 #### インデックスの作成
@@ -136,11 +92,8 @@ A5M2では、テーブル構造の確認は以下の方法で行えます：
 CREATE INDEX idx_employees_department ON employees(department);
 ```
 
-A5M2でインデックスを確認するには：
-
-1. 左側のオブジェクトブラウザでテーブルを展開
-2. 「インデックス」フォルダを展開
-3. 作成したインデックスを確認
+**用語解説：インデックス**
+本の索引のように、「この値の行はどこにあるか」を素早く探すための仕組みです。検索は速くなりますが、行を追加・更新するたびにインデックスも更新されるので、何にでも付ければよいわけではありません。
 
 ### 5. PostgreSQLの主要なデータ型
 
@@ -178,7 +131,12 @@ A5M2でインデックスを確認するには：
 - **主キー（Primary Key）**: テーブル内のレコードを一意に識別する列または列の組み合わせ
 - **外部キー（Foreign Key）**: 他のテーブルの主キーを参照する列
 
+上で作った `employees` は部門名を文字で持っていました。部門を別のテーブルに分けて、外部キーでつなぐ形に作り直してみます。
+
 ```sql
+-- 上で作った employees を消してから作り直す
+DROP TABLE IF EXISTS employees;
+
 -- 部門テーブル
 CREATE TABLE departments (
     id SERIAL PRIMARY KEY,
@@ -192,13 +150,23 @@ CREATE TABLE employees (
     last_name VARCHAR(50) NOT NULL,
     department_id INTEGER REFERENCES departments(id)
 );
+
+INSERT INTO departments (name) VALUES ('IT');
+INSERT INTO employees (first_name, last_name, department_id) VALUES ('John', 'Doe', 1);
+
+-- 存在しない部門（id = 99）を指定すると、外部キー制約のエラーになる
+INSERT INTO employees (first_name, last_name, department_id) VALUES ('Jane', 'Doe', 99);
 ```
+
+最後の `INSERT` は `violates foreign key constraint`（外部キー制約違反）というエラーになります。外部キーがあると、存在しない部門の従業員を登録できなくなり、データの食い違いを防げます。
 
 ## 実践課題（演習）
 
 ### 課題1: 書籍管理データベースの設計と実装
 
-書籍を管理するためのデータベースを設計し、A5M2を使用してPostgreSQLで実装してください。
+書籍を管理するためのデータベースを設計し、`practice` データベースの中に作ってください。
+
+> Day7〜Day9 も、この書籍管理データベースを使います。Day7の最初に、解答例と同じテーブルとサンプルデータを入れ直すSQLを用意しているので、自分の設計が解答例と違っていても大丈夫です。
 
 **要件:**
 1. 以下のエンティティを管理できること
