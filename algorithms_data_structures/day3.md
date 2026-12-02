@@ -176,8 +176,8 @@ OrderEntity order = new OrderEntity("A001", "M-00001", 1000);
 history.push(order);       // 書き換える前の状態を残したつもり
 order.setAmount(900);      // 金額を書き換える
 
-OrderEntity before = history.pop();       // 元に戻したい
-System.out.println(before.getAmount());   // 900（1000 に戻らない）
+order = history.pop();                    // 元に戻したい
+System.out.println(order.getAmount());    // 900（1000 に戻らない）
 ```
 
 スタックに積まれるのは、注文そのものではなく、注文を指す **参照** です（Day 2 の4章）。`history` の中の参照と変数 `order` は、同じ1つの注文を指しているので、`order` を書き換えると、履歴から見ても変わっています。
@@ -194,9 +194,11 @@ OrderEntity order = new OrderEntity("A001", "M-00001", 1000);
 history.push(new OrderEntity(order.getOrderId(), order.getMemberId(), order.getAmount()));
 order.setAmount(900);      // 金額を書き換える
 
-OrderEntity before = history.pop();       // 元に戻したい
-System.out.println(before.getAmount());   // 1000（書き換える前の金額が残っている）
+order = history.pop();                    // 元に戻す（order が、積んでおいた複製を指すようになる）
+System.out.println(order.getAmount());    // 1000（書き換える前の金額に戻った）
 ```
+
+ここで戻るのは、変数 `order` が指す注文です。書き換えた注文を `List` などにも入れているときは、そちらは 900 の注文を指したままなので、入れ直すか、値を書き戻します。
 
 キューでも同じです。処理待ちの列に入れたエンティティを、取り出される前に書き換えると、書き換えた後の値で処理されます。「入れた時点の値」で処理したいなら、入れるときに複製します。
 
