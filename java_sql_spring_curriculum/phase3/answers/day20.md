@@ -55,7 +55,7 @@ GitHub Actions で、このアプリのビルド・テスト（52件）、移行
 | B06 | `AccountServiceImplTest.ユーザー名が使われていたら登録できない_B06`、`AccountControllerTest.使われているユーザー名は登録できない_B06`、`AccountRepositoryTest.同じユーザー名は登録できない` |
 | B07 | `AccountServiceImplTest.登録するとパスワードはハッシュ化して保存される_B07`、`AccountControllerTest.登録したアカウントでログインできる` |
 
-**2. 壊したときに失敗するテスト**（final で確かめた結果）
+**3. 壊したときに失敗するテスト**（final で確かめた結果）
 
 | No | 失敗したテスト |
 |---|---|
@@ -76,7 +76,7 @@ GitHub Actions で、このアプリのビルド・テスト（52件）、移行
 | 3 | JSP で `${todo.todoTitle}` と `${keyword}`・`${username}` をエスケープせずに出している | **XSS**。タイトルに `<script>` を入れた ToDo があると、画面を開いた人のブラウザでスクリプトが動く | `${f:h(todo.todoTitle)}`。URL に入れる値は `${f:u(keyword)}` | 必ず直す |
 | 4 | データを変える操作が GET（リンク）になっている | GET には CSRF トークンが付かないので、**ほかのサイトに置かれたリンクや画像を開いただけで、まとめて完了にされる**。ブラウザの先読みや履歴からの再表示でも実行されることがある | `@PostMapping` にして、`<form:form method="post">` のボタンで送る | 必ず直す |
 | 5 | Service のメソッドが `@Transactional(readOnly = true)` | 読み取り専用のトランザクションの中で `UPDATE` を実行するので、PostgreSQL がエラーにする（`cannot execute UPDATE in a read-only transaction`）。**機能がまったく動かない** | `readOnly = true` を外す（クラスの `@Transactional` だけにする） | 必ず直す |
-| 6 | `todoRepository.update` の戻り値（楽観ロックの結果）を見ていない | 一覧を開いたあとにほかの画面で更新された ToDo は、更新されないのに「完了にしました」と数えられる。**画面の件数と実際が食い違う** | `save` と同じように、`false` なら業務エラー（`e.td.todo.8004`）にする。まとめて処理する場合は、1件でも失敗したら全部取り消す（例外でロールバック）か、成功した件数だけを返すかを、仕様として決める | 必ず直す |
+| 6 | `todoRepository.update` の戻り値（楽観ロックの結果）を見ていない | Service が `findByTitle` で読み込んでから `UPDATE` するまでの間に、ほかのリクエストが同じ ToDo を更新すると、その ToDo は `version` が合わずに更新されない。それなのに「完了にしました」の件数に数えられ、**画面の件数と実際が食い違う**（Day17 の完了と同じく、比べるのは Service が読み込んだときの `version` で、一覧を開いたときの `version` ではない） | `save` と同じように、`false` なら業務エラー（`e.td.todo.8004`）にする。まとめて処理する場合は、1件でも失敗したら全部取り消す（例外でロールバック）か、成功した件数だけを返すかを、仕様として決める | 必ず直す |
 | 7 | POST・処理のあとに、リダイレクトせずに `"todo/list"` を返している | **PRG パターン違反**。再読み込みで同じ処理がもう一度動く。また、一覧の表示に必要な `page` などを Model に入れていないので、一覧が正しく表示されない | `RedirectAttributes` のフラッシュ属性にメッセージを入れて、`redirect:/todo/list` にする | 必ず直す |
 | 8 | メッセージの文言を Java に直接書いている | 文言を直すたびに Java を直す必要があり、ほかのメッセージと言い回しがそろわない | メッセージコード（例：`i.td.todo.0006 = {0}件のToDoを完了にしました。`）を足し、`ResultMessages.success().add("i.td.todo.0006", count)` | できれば直す |
 | 9 | ループの中で1件ずつ `UPDATE` している | 件数が多いと SQL の回数が増えて遅い（ただし、楽観ロックを1件ずつ確かめたいなら、この形にも理由がある） | 件数が多くなる場合は、`UPDATE todo SET finished = true, version = version + 1 WHERE username = ? AND finished = false AND todo_title LIKE ?` の1回にまとめることを検討する | できれば直す |
