@@ -47,3 +47,9 @@ jobs:
           test -f _site/java_sql_spring_curriculum/phase2/books-sample.sql
           test -f _site/java_sql_spring_curriculum/phase2/books-bulk.sql
           echo "OK  reference-app・Javaソース・教材以外のSQL は成果物に入っていない（index.html と phase2 のサンプルSQL はある）"
+
+      - name: トップページ（README）から教材へのリンクがあることを確認する
+        run: |
+          test -f _site/index.html
+          grep -q 'href="https://kj-saito-com.github.io/java_sql_spring_curriculum/"' _site/index.html
+          echo "OK  トップページに教材へのリンクがある"
