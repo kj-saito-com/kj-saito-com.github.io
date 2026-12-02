@@ -4,6 +4,7 @@
 引数に Day（17・18）を渡すと、その Day の時点のアプリ（checkpoint.py で組み立てたもの）として確認する。
 - Day17：未完了に戻す・検索・ページ切り替え・アカウント登録はまだない
 - Day18：アカウント登録はまだない
+- Day20：final に追加課題（期限日）を足したアプリ（checkpoints/day20）。期限日も確かめる
 Day19 より前は画面からアカウントを登録できないので、B03 の確認に使う2人目のアカウントは psql で入れる。
 """
 import os
@@ -170,6 +171,26 @@ if DAY >= 18:
     check('このページにはToDoがありません（全5件）' in r.text and '11〜' not in r.text, '最後のページより後ろは件数を逆転させずにメッセージを出す')
     r = get('/todo/list?page=5&size=10')
     check('1ページ目に戻る' in r.text, '1ページ目に戻るリンク')
+
+# 期限日（Day20 の追加課題。checkpoints/day20 で組み立てたアプリだけ）
+if DAY >= 20:
+    import datetime
+    today = datetime.date.today()
+    lst = get('/todo/list')
+    lst = post('/todo/finish', {'todoId': todo_ids(lst.text)[0]}, lst.text)  # 未完了を4件にして作成できるようにする
+    check('type="date"' in lst.text, '作成フォームに期限日（type="date"）がある')
+    r = post('/todo/create', {'todoTitle': '過去の期限', 'dueDate': str(today - datetime.timedelta(days=1))}, lst.text)
+    check('期限日には今日以降の日付を入力してください' in r.text, '過去の期限日では作成できない(B08)')
+    tomorrow = today + datetime.timedelta(days=1)
+    lst = post('/todo/create', {'todoTitle': '期限あり', 'dueDate': str(tomorrow)}, lst.text)
+    check(tomorrow.strftime('%Y/%m/%d') in lst.text and '期限切れ' not in lst.text, '期限日を付けて作成し、yyyy/MM/dd で表示')
+    tid = todo_ids(lst.text)[0]
+    f = get(f'/todo/updateForm?todoId={tid}')
+    check(f'value="{tomorrow}"' in f.text, '更新画面に期限日（yyyy-MM-dd）が入っている')
+    version = re.search(r'name="version"[^>]*value="(\d+)"', f.text).group(1)
+    r = post('/todo/update', {'todoId': tid, 'todoTitle': '期限あり', 'version': version,
+                              'dueDate': str(today - datetime.timedelta(days=1))}, f.text)
+    check('ToDoを更新しました' in r.text and '期限切れ' in r.text, '更新で期限日を過去にすると「期限切れ」と表示')
 
 print('\nFAILS:', len(fails))
 for f_ in fails:
