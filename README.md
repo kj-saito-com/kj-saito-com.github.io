@@ -1,65 +1,92 @@
-📘 サブサイトの追加方法（GitHub Pages + minima テーマ）
-このリポジトリでは、1リポジトリで複数の独立したサブサイトを管理できます。
-各サブサイトは Jekyll + minima テーマで構築され、GitHub Pages に自動でデプロイされます。
+# kj-saito-com.github.io
 
-✅ 1. サブサイト用ディレクトリを作成
-例：spring_boot_guide
+社内エンジニア教育の教材を公開している GitHub Pages のリポジトリです。
 
-bash
-コピーする
-編集する
-mkdir spring_boot_guide
-✅ 2. サブサイトの _config.yml を作成
-yaml
-コピーする
-編集する
-# spring_boot_guide/_config.yml
-title: Spring Boot Guide
-description: Spring Boot の実践ガイド
-theme: minima
-baseurl: ""
-✅ 3. サブサイトの index.md を作成
-markdown
-コピーする
-編集する
----
-layout: default
-title: Spring Boot Guide TOP
----
+> このファイルは、サイトのトップページ（<https://kj-saito-com.github.io/>）にもそのまま表示されます。
 
-# Spring Boot Guideへようこそ！
+## 公開している教材
 
-このサイトではSpring Bootの実用的な使い方を紹介します。
-✅ 4. GitHub Actions にビルドステップを追加
-.github/workflows/pages.yml の build: ステップに以下を追記：
+| 教材 | URL | 内容 |
+|---|---|---|
+| [Java・SQL・Spring（TERASOLUNA）学習カリキュラム](https://kj-saito-com.github.io/java_sql_spring_curriculum/) | <https://kj-saito-com.github.io/java_sql_spring_curriculum/> | Java の基礎研修を終えた新人〜若手向けの20日間の教材。Java（Day1〜5）、SQL（Day6〜10）、TERASOLUNA での Web アプリ開発（Day11〜20） |
 
-yaml
-コピーする
-編集する
-- name: Build spring_boot_guide site
-  run: |
-    bundle exec jekyll build \
-      --source spring_boot_guide \
-      --destination _site/spring_boot_guide
-これにより、spring_boot_guide/ 以下が /spring_boot_guide/ URLで公開されます。
+カリキュラムの決まりごと（使う技術とバージョン、作る ToDo アプリの仕様）は、[カリキュラム統一仕様](https://kj-saito-com.github.io/java_sql_spring_curriculum/spec) にまとめています。
 
-✅ 5. コミット＆Pushすれば完了！
-bash
-コピーする
-編集する
-git add .
-git commit -m "Add new subsite: spring_boot_guide"
-git push origin main
-GitHub Actions により自動でビルド → gh-pages ブランチにデプロイされます。
+## リポジトリの構成
 
-🌐 アクセスURLの例
-サブサイト名	URL例
-ルートサイト	https://<ユーザー名>.github.io/
-Javaカリキュラム	https://<ユーザー名>.github.io/java_sql_spring_curriculum/
-Spring Bootガイド	https://<ユーザー名>.github.io/spring_boot_guide/
+```
+.
+├── README.md                     このファイル（サイトのトップページ）
+├── _config.yml                   トップページの Jekyll 設定
+├── java_sql_spring_curriculum/   カリキュラムのサイト（/java_sql_spring_curriculum/ で公開）
+│   ├── _config.yml               このサイトの Jekyll 設定（テーマ、公開しないフォルダ）
+│   ├── index.md                  カリキュラムのトップページ
+│   ├── spec.md                   カリキュラム統一仕様
+│   ├── phase0/                   事前準備（開発環境、Git）
+│   ├── phase1/  phase2/  phase3/ 各 Day の問題ページと解答例（answers/）
+│   └── reference-app/            完成版アプリ（サイトには公開しない。GitHub でソースを見る）
+└── .github/
+    ├── workflows/                GitHub Actions（デプロイと、教材の確認）
+    ├── curriculum-check/         Phase1・2 の解答例を確かめるスクリプト
+    └── reference-app-e2e/        完成版アプリを起動して画面を確かめるスクリプト
+```
 
-📦 テーマや構成の再利用について
-すべてのサブサイトで minima テーマを利用可能
+### 完成版アプリ（reference-app）
 
-CSSや共通パーツは個別管理 or 外部共有可
+Phase3 の解答例のコードは、`java_sql_spring_curriculum/reference-app/` の完成版アプリから取っています。
 
+| フォルダ | 中身 |
+|---|---|
+| `round1/` | 1周目（Day12〜16）の完成形。TERASOLUNA 公式の Todo・セキュリティチュートリアルの範囲 |
+| `final/` | 2周目（Day17〜19）まで終えた完成形 |
+| `checkpoints/` | 途中の Day（13〜15、17〜18）の状態を組み立てるための差分と、Day20 の追加課題の解答例 |
+| `day11-spring-basics/` | Day11 の演習（DI と AOP）の完成形 |
+
+詳しくは [reference-app/README.md](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/java_sql_spring_curriculum/reference-app/README.md) を見てください。
+
+## 自動で行っていること（GitHub Actions）
+
+| ワークフロー | いつ動くか | 何をするか |
+|---|---|---|
+| `jekyll-gh-pages.yml` | main に push したとき | トップページとカリキュラムのサイトをビルドし、GitHub Pages に公開する |
+| `pages-build-check.yml` | PR を作ったとき | 公開と同じ手順でビルドし、公開してはいけないもの（reference-app のソースなど）が含まれていないことを確かめる |
+| `curriculum-check.yml` | Phase1・2 を変えた PR | Phase1 の解答例の Java が Java 21 でコンパイルできること、Phase2 の SQL が PostgreSQL 18 で実行できることを確かめる |
+| `reference-app.yml` | reference-app を変えた PR と、main への push | 完成版アプリと途中の Day の状態をビルド・テストし、Tomcat 11 で起動して画面を通しで操作する |
+
+## 教材を直すときの流れ
+
+1. main からブランチを作り、教材を直す
+2. PR を作る（上の確認が自動で動く）
+3. レビューして、確認がすべて成功していればマージする。main にマージすると、サイトに自動で公開される
+
+教材の書き方の決まりは、カリキュラム統一仕様の「8. 教材を書くときのルール」を見てください。
+
+## サブサイトを足すとき
+
+このリポジトリでは、1つのリポジトリで複数のサイトを公開できます。新しいサイト（例：`spring_boot_guide`）を足すときは、次のようにします。
+
+1. フォルダを作り、その中に `_config.yml` と `index.md` を置く
+
+   ```yaml
+   # spring_boot_guide/_config.yml
+   title: Spring Boot Guide
+   description: Spring Boot の実践ガイド
+   theme: jekyll-theme-midnight
+   baseurl: "/spring_boot_guide"
+   ```
+
+2. 次の2つのワークフローに、同じビルドの手順を足す
+   - `.github/workflows/jekyll-gh-pages.yml`（公開用）：`build` ジョブの、`Upload artifact` の前
+   - `.github/workflows/pages-build-check.yml`（PR での確認用）：`Build java_sql_spring_curriculum` の後ろ。こちらにも足しておくと、マージする前の PR の段階で、公開と同じ条件でビルドできるか確かめられる
+
+   ```yaml
+         - name: Build spring_boot_guide
+           uses: actions/jekyll-build-pages@v1
+           with:
+             source: ./spring_boot_guide
+             destination: ./_site/spring_boot_guide
+   ```
+
+3. この README の「公開している教材」の表に足す
+
+main にマージすると、`https://kj-saito-com.github.io/spring_boot_guide/` で公開されます。
