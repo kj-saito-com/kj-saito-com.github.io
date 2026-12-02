@@ -2,13 +2,8 @@ name: reference-app
 
 # カリキュラムの完成版アプリ（java_sql_spring_curriculum/reference-app の round1 と final、Day11 の演習）をビルドし、テストする。
 # 解答例のコードはこのアプリから取るので、ここが通っていれば解答例が動くことを確認できる。
+# PR のときに加えて、毎月1回も動かす（Actions のランナーや PostgreSQL のイメージが変わって動かなくなったことに気づくため）
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'java_sql_spring_curriculum/reference-app/**'
-      - '.github/reference-app-e2e/**'
-      - '.github/workflows/reference-app.yml'
   pull_request:
     # draft の間はジョブを動かさない（各ジョブの if）。「Ready for review」にしたとき（ready_for_review）と、そのあとの push で動かす
     types: [opened, synchronize, reopened, ready_for_review]
@@ -16,9 +11,12 @@ on:
       - 'java_sql_spring_curriculum/reference-app/**'
       - '.github/reference-app-e2e/**'
       - '.github/workflows/reference-app.yml'
+  schedule:
+    # 毎月1日 9:29（日本時間）
+    - cron: '29 0 1 * *'
   workflow_dispatch:
 
-# 同じ PR に続けて push したら、古い実行を止めて最後の1回だけにする（main への反映・定期実行・手動実行は止めない）
+# 同じ PR に続けて push したら、古い実行を止めて最後の1回だけにする（定期実行・手動実行は止めない）
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
