@@ -1,0 +1,214 @@
+name: reference-app
+
+# カリキュラムの完成版アプリ（java_sql_spring_curriculum/reference-app の round1 と final、Day11 の演習）をビルドし、テストする。
+# 解答例のコードはこのアプリから取るので、ここが通っていれば解答例が動くことを確認できる。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'java_sql_spring_curriculum/reference-app/**'
+      - '.github/reference-app-e2e/**'
+      - '.github/workflows/reference-app.yml'
+  pull_request:
+    paths:
+      - 'java_sql_spring_curriculum/reference-app/**'
+      - '.github/reference-app-e2e/**'
+      - '.github/workflows/reference-app.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # round1：1周目（Day12〜16）の完成形、final：2周目（Day17〜20）の完成形
+        app: [round1, final]
+    services:
+      postgres:
+        # 教材と同じ PostgreSQL 18 で確認する
+        image: postgres:18
+        env:
+          POSTGRES_USER: todo
+          POSTGRES_PASSWORD: todo
+          POSTGRES_DB: todo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: todo
+      PGPASSWORD: todo
+      PGDATABASE: todo
+      APP_DIR: java_sql_spring_curriculum/reference-app/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: テーブルを作り、初期データを入れる（教材と同じ手順）
+        run: |
+          psql -c "SELECT version();"
+          psql -v ON_ERROR_STOP=1 -f $APP_DIR/src/main/resources/database/schema.sql -f $APP_DIR/src/main/resources/database/data.sql
+
+      - name: Day17 のテーブル変更で1周目のデータを引き継げることを確認する（final のみ）
+        if: matrix.app == 'final'
+        run: |
+          .github/reference-app-e2e/check_migration.sh java_sql_spring_curriculum/reference-app
+          psql -v ON_ERROR_STOP=1 -f $APP_DIR/src/main/resources/database/schema.sql -f $APP_DIR/src/main/resources/database/data.sql
+
+      - name: ビルドとテスト（単体テスト・Repository/Controller のテスト）
+        working-directory: ${{ env.APP_DIR }}
+        run: mvn -B verify
+
+      - name: 組み込み Tomcat 11 で起動する
+        working-directory: .github/reference-app-e2e
+        run: |
+          psql -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/$APP_DIR/src/main/resources/database/schema.sql" -f "$GITHUB_WORKSPACE/$APP_DIR/src/main/resources/database/data.sql"
+          mvn -B -q compile dependency:build-classpath -Dmdep.outputFile=cp.txt
+          nohup java -cp "target/classes:$(cat cp.txt)" Run "$GITHUB_WORKSPACE/$APP_DIR/target/todo" > tomcat.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/todo/login/loginForm | grep -q 200; then exit 0; fi
+            sleep 2
+          done
+          cat tomcat.log
+          exit 1
+
+      - name: 画面を通しで操作して確認する（JSP の表示を含む）
+        working-directory: .github/reference-app-e2e
+        run: |
+          pip install requests
+          python3 e2e_${{ matrix.app }}.py
+
+      - name: Tomcat のログ
+        if: always()
+        working-directory: .github/reference-app-e2e
+        run: cat tomcat.log || true
+
+  # Day11 の演習（Spring の DI と AOP）の完成版。データベースは使わない
+  day11-spring-basics:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: java_sql_spring_curriculum/reference-app/day11-spring-basics
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: ビルドとテスト
+        run: mvn -B verify
+      - name: Main を実行して、DI と AOP の結果を確認する
+        run: |
+          mvn -B -q dependency:build-classpath -Dmdep.outputFile=cp.txt
+          out=$(java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat cp.txt)" com.example.basics.Main)
+          echo "$out"
+          echo "$out" | grep -q '^\[AOP\] TaskService.summary() にかかった時間'
+          echo "$out" | grep -q '^未完了のタスクは 3 件です$'
+          echo "$out" | grep -q 'TaskService\$\$SpringCGLIB\$\$0$'
+
+  # 途中の Day の時点の状態（round1・final から後の Day のファイルを除いたもの）でも、ビルドとテストが通ることを確かめる。
+  # Day15・17・18・20 は Tomcat で起動し、画面から操作して確かめる。Day20 は final に追加課題（期限日）の解答例を足した状態
+  checkpoints:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        day: [13, 14, 15, 17, 18, 20]
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: todo
+          POSTGRES_PASSWORD: todo
+          POSTGRES_DB: todo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: todo
+      PGPASSWORD: todo
+      PGDATABASE: todo
+      DAY: ${{ matrix.day }}
+      APP_DIR: ${{ github.workspace }}/checkpoint-day${{ matrix.day }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Day${{ matrix.day }} の時点の状態を組み立てる
+        run: python3 .github/reference-app-e2e/checkpoint.py $DAY "$APP_DIR"
+
+      - name: テーブルを作る（その Day の教材と同じ。Day13〜15 は Day12 の todo だけ、Day17 以降は account と todo）
+        run: |
+          DB="$APP_DIR/src/main/resources/database"
+          if [ "$DAY" -le 15 ]; then
+            test ! -e "$DB/data.sql"
+            psql -v ON_ERROR_STOP=1 -f "$DB/schema.sql"
+            expected=todo
+          else
+            psql -v ON_ERROR_STOP=1 -f "$DB/schema.sql" -f "$DB/data.sql"
+            expected=account,todo
+          fi
+          psql -At -c "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'" | tee /tmp/tables.txt
+          test "$(cat /tmp/tables.txt)" = "$expected"
+
+      - name: Day20 の移行（migration-day20.sql）で final のテーブルが Day20 の schema.sql と同じ形になる
+        if: matrix.day == 20
+        run: .github/reference-app-e2e/check_migration_day20.sh "$APP_DIR" java_sql_spring_curriculum/reference-app/final
+
+      - name: ビルドとテスト
+        working-directory: ${{ env.APP_DIR }}
+        run: mvn -B verify
+
+      - name: 組み込み Tomcat 11 で起動する（Day15・17・18・20）
+        if: matrix.day >= 15
+        working-directory: .github/reference-app-e2e
+        run: |
+          DB="$APP_DIR/src/main/resources/database"
+          if [ "$DAY" -le 15 ]; then
+            psql -v ON_ERROR_STOP=1 -f "$DB/schema.sql"
+            ready=/todo/todo/list
+          else
+            psql -v ON_ERROR_STOP=1 -f "$DB/schema.sql" -f "$DB/data.sql"
+            ready=/todo/login/loginForm
+          fi
+          mvn -B -q compile dependency:build-classpath -Dmdep.outputFile=cp.txt
+          nohup java -cp "target/classes:$(cat cp.txt)" Run "$APP_DIR/target/todo" > tomcat.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080$ready" | grep -q 200; then exit 0; fi
+            sleep 2
+          done
+          cat tomcat.log
+          exit 1
+
+      - name: 画面から操作して確認する（Day15・17・18・20）
+        if: matrix.day >= 15
+        working-directory: .github/reference-app-e2e
+        run: |
+          pip install requests
+          if [ "$DAY" -eq 15 ]; then python3 e2e_day15.py; else python3 e2e_final.py "$DAY"; fi
+
+      - name: Tomcat のログ
+        if: always() && matrix.day >= 15
+        working-directory: .github/reference-app-e2e
+        run: cat tomcat.log || true

@@ -1,695 +1,492 @@
 ---
 layout: default
-title: "Day 15: Controller層の実装 - 解答例"
+title: "Day 15: アプリケーション層（Controller、Form、入力チェック、JSP） - 解答例"
 ---
-# Day 15: Controller層の実装 - 解答例
+# Day 15: アプリケーション層（Controller、Form、入力チェック、JSP） - 解答例
 
-## 課題1: TodoControllerの実装
+このページのコードは、1周目の完成版 [`reference-app/round1`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/round1) から取っています。
+
+`TodoControllerTest` だけは、完成版（Day16 でログインを付けたもの）と違い、ログインしていない状態でリクエストを送る Day15 の時点の版です。[`reference-app/checkpoints/day15`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/checkpoints/day15) から取っています。GitHub Actions で、Day15 の時点の状態を組み立ててビルド・テストし、さらに Tomcat で起動して画面から作成・完了・削除ができることを毎回確かめています。
+
+## 演習1: Form を作る
+
+### `src/main/java/com/example/todo/app/todo/TodoForm.java`
 
 ```java
 package com.example.todo.app.todo;
 
-import java.util.List;
+import java.io.Serializable;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+/**
+ * ToDo一覧画面の入力値（Todoチュートリアルと同じ）。
+ * 作成・完了・削除で同じ Form を使い、入力チェックはグループで切り替える。
+ */
+public class TodoForm implements Serializable {
+
+    /** 作成のときだけチェックするグループ。 */
+    public static interface TodoCreate {
+    }
+
+    /** 完了のときだけチェックするグループ。 */
+    public static interface TodoFinish {
+    }
+
+    /** 削除のときだけチェックするグループ。 */
+    public static interface TodoDelete {
+    }
+
+    private static final long serialVersionUID = 1L;
+
+    @NotEmpty(groups = { TodoFinish.class, TodoDelete.class })
+    private String todoId;
+
+    @NotNull(groups = { TodoCreate.class })
+    @Size(min = 1, max = 30, groups = { TodoCreate.class })
+    private String todoTitle;
+
+    public String getTodoId() {
+        return todoId;
+    }
+
+    public void setTodoId(String todoId) {
+        this.todoId = todoId;
+    }
+
+    public String getTodoTitle() {
+        return todoTitle;
+    }
+
+    public void setTodoTitle(String todoTitle) {
+        this.todoTitle = todoTitle;
+    }
+}
+```
+
+## 演習2: Mapper を作る
+
+### `src/main/java/com/example/todo/app/todo/TodoMapper.java`
+
+```java
+package com.example.todo.app.todo;
+
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+
+import com.example.todo.domain.model.Todo;
+
+/**
+ * TodoForm から Todo への詰め替え（MapStruct が実装クラスを自動で作る）。
+ */
+@Mapper
+public interface TodoMapper {
+
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "finished", ignore = true)
+    Todo map(TodoForm form);
+}
+```
+
+## 演習3: Controller を作る
+
+### `src/main/java/com/example/todo/app/todo/TodoController.java`
+
+```java
+package com.example.todo.app.todo;
+
+import java.util.Collection;
+
+import jakarta.validation.groups.Default;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.message.ResultMessage;
+import org.terasoluna.gfw.common.message.ResultMessages;
 
-import com.example.todo.app.common.BeanMapper;
-import com.example.todo.domain.exception.ResourceNotFoundException;
+import com.example.todo.app.todo.TodoForm.TodoCreate;
+import com.example.todo.app.todo.TodoForm.TodoDelete;
+import com.example.todo.app.todo.TodoForm.TodoFinish;
 import com.example.todo.domain.model.Todo;
 import com.example.todo.domain.service.todo.TodoService;
-import com.example.todo.domain.service.user.UserDetails;
 
 @Controller
-@RequestMapping("/todos")
+@RequestMapping("todo")
 public class TodoController {
-    
-    @Autowired
-    private TodoService todoService;
-    
-    @Autowired
-    private TodoValidator todoValidator;
-    
-    @Autowired
-    private BeanMapper beanMapper;
-    
+
+    private final TodoService todoService;
+
+    private final TodoMapper beanMapper;
+
+    public TodoController(TodoService todoService, TodoMapper beanMapper) {
+        this.todoService = todoService;
+        this.beanMapper = beanMapper;
+    }
+
+    /** 画面の入力欄で使う Form を用意する。 */
     @ModelAttribute
     public TodoForm setUpForm() {
         return new TodoForm();
     }
-    
-    @InitBinder("todoForm")
-    public void initBinder(WebDataBinder binder) {
-        binder.addValidators(todoValidator);
-    }
-    
-    @GetMapping
-    public String list(@AuthenticationPrincipal UserDetails userDetails,
-                      @RequestParam(required = false) Boolean completed,
-                      Model model) {
-        List<Todo> todos;
-        if (completed != null) {
-            todos = todoService.findByUserIdAndCompleted(userDetails.getUserId(), completed);
-        } else {
-            todos = todoService.findByUserId(userDetails.getUserId());
-        }
+
+    @GetMapping("list")
+    public String list(Model model) {
+        Collection<Todo> todos = todoService.findAll();
         model.addAttribute("todos", todos);
         return "todo/list";
     }
-    
-    @GetMapping("/{id}")
-    public String show(@AuthenticationPrincipal UserDetails userDetails,
-                      @PathVariable Long id,
-                      Model model) {
-        Todo todo = todoService.findOne(id);
-        if (todo == null || !todo.getUserId().equals(userDetails.getUserId())) {
-            throw new ResourceNotFoundException("Todo not found");
-        }
-        model.addAttribute("todo", todo);
-        return "todo/show";
-    }
-    
-    @GetMapping("/create")
-    public String createForm() {
-        return "todo/createForm";
-    }
-    
-    @PostMapping("/create")
-    public String create(@AuthenticationPrincipal UserDetails userDetails,
-                        @Validated TodoForm todoForm,
-                        BindingResult bindingResult,
-                        Model model,
-                        RedirectAttributes redirectAttributes) {
+
+    @PostMapping("create")
+    public String create(@Validated({ Default.class, TodoCreate.class }) TodoForm todoForm,
+            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
         if (bindingResult.hasErrors()) {
-            return "todo/createForm";
+            return list(model);
         }
-        
-        Todo todo = beanMapper.map(todoForm, Todo.class);
-        todo.setUserId(userDetails.getUserId());
-        todo.setCompleted(false);
-        
-        todoService.create(todo);
-        
-        redirectAttributes.addFlashAttribute("successMessage", "Todo created successfully");
-        
-        return "redirect:/todos";
-    }
-    
-    @GetMapping("/{id}/edit")
-    public String editForm(@AuthenticationPrincipal UserDetails userDetails,
-                          @PathVariable Long id,
-                          Model model) {
-        Todo todo = todoService.findOne(id);
-        if (todo == null || !todo.getUserId().equals(userDetails.getUserId())) {
-            throw new ResourceNotFoundException("Todo not found");
+
+        Todo todo = beanMapper.map(todoForm);
+        try {
+            todoService.create(todo);
+        } catch (BusinessException e) {
+            model.addAttribute(e.getResultMessages());
+            return list(model);
         }
-        
-        TodoForm todoForm = beanMapper.map(todo, TodoForm.class);
-        model.addAttribute("todoForm", todoForm);
-        model.addAttribute("todoId", id);
-        
-        return "todo/editForm";
+
+        attributes.addFlashAttribute(ResultMessages.success().add(
+                ResultMessage.fromText("Created successfully!")));
+        return "redirect:/todo/list";
     }
-    
-    @PostMapping("/{id}/edit")
-    public String edit(@AuthenticationPrincipal UserDetails userDetails,
-                      @PathVariable Long id,
-                      @Validated TodoForm todoForm,
-                      BindingResult bindingResult,
-                      Model model,
-                      RedirectAttributes redirectAttributes) {
+
+    @PostMapping("finish")
+    public String finish(@Validated({ Default.class, TodoFinish.class }) TodoForm form,
+            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
         if (bindingResult.hasErrors()) {
-            model.addAttribute("todoId", id);
-            return "todo/editForm";
+            return list(model);
         }
-        
-        Todo todo = todoService.findOne(id);
-        if (todo == null || !todo.getUserId().equals(userDetails.getUserId())) {
-            throw new ResourceNotFoundException("Todo not found");
+
+        try {
+            todoService.finish(form.getTodoId());
+        } catch (BusinessException e) {
+            model.addAttribute(e.getResultMessages());
+            return list(model);
         }
-        
-        beanMapper.map(todoForm, todo);
-        
-        todoService.update(todo);
-        
-        redirectAttributes.addFlashAttribute("successMessage", "Todo updated successfully");
-        
-        return "redirect:/todos";
+
+        attributes.addFlashAttribute(ResultMessages.success().add(
+                ResultMessage.fromText("Finished successfully!")));
+        return "redirect:/todo/list";
     }
-    
-    @PostMapping("/{id}/delete")
-    public String delete(@AuthenticationPrincipal UserDetails userDetails,
-                        @PathVariable Long id,
-                        RedirectAttributes redirectAttributes) {
-        Todo todo = todoService.findOne(id);
-        if (todo == null || !todo.getUserId().equals(userDetails.getUserId())) {
-            throw new ResourceNotFoundException("Todo not found");
-        }
-        
-        todoService.delete(id);
-        
-        redirectAttributes.addFlashAttribute("successMessage", "Todo deleted successfully");
-        
-        return "redirect:/todos";
-    }
-    
-    @ExceptionHandler(ResourceNotFoundException.class)
-    public String handleResourceNotFoundException(ResourceNotFoundException e, Model model) {
-        model.addAttribute("errorMessage", e.getMessage());
-        return "error/resourceNotFound";
-    }
-}
-```
 
-**TodoForm.java**
-
-```java
-package com.example.todo.app.todo;
-
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.Size;
-
-import lombok.Data;
-
-@Data
-public class TodoForm {
-    
-    @NotEmpty
-    @Size(max = 256)
-    private String title;
-    
-    private String description;
-    
-    private boolean completed;
-}
-```
-
-**TodoValidator.java**
-
-```java
-package com.example.todo.app.todo;
-
-import org.springframework.stereotype.Component;
-import org.springframework.validation.Errors;
-import org.springframework.validation.Validator;
-
-@Component
-public class TodoValidator implements Validator {
-    
-    @Override
-    public boolean supports(Class<?> clazz) {
-        return TodoForm.class.isAssignableFrom(clazz);
-    }
-    
-    @Override
-    public void validate(Object target, Errors errors) {
-        TodoForm form = (TodoForm) target;
-        
-        // タイトルが空白のみの場合
-        if (form.getTitle() != null && form.getTitle().trim().isEmpty()) {
-            errors.rejectValue("title", "todo.title.empty");
-        }
-    }
-}
-```
-
-## 課題2: UserControllerの実装
-
-```java
-package com.example.todo.app.user;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.validation.BindingResult;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.WebDataBinder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.InitBinder;
-import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-
-import com.example.todo.app.common.BeanMapper;
-import com.example.todo.domain.model.User;
-import com.example.todo.domain.service.user.UserService;
-
-@Controller
-@RequestMapping("/users")
-public class UserController {
-    
-    @Autowired
-    private UserService userService;
-    
-    @Autowired
-    private UserValidator userValidator;
-    
-    @Autowired
-    private BeanMapper beanMapper;
-    
-    @ModelAttribute
-    public UserForm setUpForm() {
-        return new UserForm();
-    }
-    
-    @InitBinder("userForm")
-    public void initBinder(WebDataBinder binder) {
-        binder.addValidators(userValidator);
-    }
-    
-    @GetMapping("/register")
-    public String registerForm() {
-        return "user/registerForm";
-    }
-    
-    @PostMapping("/register")
-    public String register(@Validated UserForm userForm,
-                          BindingResult bindingResult,
-                          Model model,
-                          RedirectAttributes redirectAttributes) {
+    @PostMapping("delete")
+    public String delete(@Validated({ Default.class, TodoDelete.class }) TodoForm form,
+            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
         if (bindingResult.hasErrors()) {
-            return "user/registerForm";
+            return list(model);
         }
-        
-        if (userService.exists(userForm.getUsername())) {
-            bindingResult.rejectValue("username", "user.exists");
-            return "user/registerForm";
+
+        try {
+            todoService.delete(form.getTodoId());
+        } catch (BusinessException e) {
+            model.addAttribute(e.getResultMessages());
+            return list(model);
         }
-        
-        if (!userForm.getPassword().equals(userForm.getConfirmPassword())) {
-            bindingResult.rejectValue("confirmPassword", "user.password.unmatch");
-            return "user/registerForm";
-        }
-        
-        User user = beanMapper.map(userForm, User.class);
-        user.setEnabled(true);
-        
-        userService.create(user);
-        
-        redirectAttributes.addFlashAttribute("successMessage", "User registered successfully");
-        
-        return "redirect:/login";
-    }
-}
-```
 
-**UserForm.java**
-
-```java
-package com.example.todo.app.user;
-
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.Size;
-
-import lombok.Data;
-
-@Data
-public class UserForm {
-    
-    @NotEmpty
-    @Size(min = 4, max = 100)
-    private String username;
-    
-    @NotEmpty
-    @Size(min = 8, max = 100)
-    private String password;
-    
-    @NotEmpty
-    private String confirmPassword;
-}
-```
-
-**UserValidator.java**
-
-```java
-package com.example.todo.app.user;
-
-import org.springframework.stereotype.Component;
-import org.springframework.validation.Errors;
-import org.springframework.validation.Validator;
-
-@Component
-public class UserValidator implements Validator {
-    
-    @Override
-    public boolean supports(Class<?> clazz) {
-        return UserForm.class.isAssignableFrom(clazz);
-    }
-    
-    @Override
-    public void validate(Object target, Errors errors) {
-        UserForm form = (UserForm) target;
-        
-        // ユーザー名が空白のみの場合
-        if (form.getUsername() != null && form.getUsername().trim().isEmpty()) {
-            errors.rejectValue("username", "user.username.empty");
-        }
-        
-        // パスワードが空白のみの場合
-        if (form.getPassword() != null && form.getPassword().trim().isEmpty()) {
-            errors.rejectValue("password", "user.password.empty");
-        }
-        
-        // パスワードが一致しない場合
-        if (form.getPassword() != null && form.getConfirmPassword() != null
-                && !form.getPassword().equals(form.getConfirmPassword())) {
-            errors.rejectValue("confirmPassword", "user.password.unmatch");
-        }
-    }
-}
-```
-
-## 課題3: 例外ハンドリングの実装
-
-```java
-package com.example.todo.app.common;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ControllerAdvice;
-import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.servlet.ModelAndView;
-
-import com.example.todo.domain.exception.ResourceNotFoundException;
-
-@ControllerAdvice
-public class GlobalExceptionHandler {
-    
-    @ExceptionHandler(ResourceNotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ModelAndView handleResourceNotFoundException(ResourceNotFoundException e) {
-        ModelAndView modelAndView = new ModelAndView("error/resourceNotFound");
-        modelAndView.addObject("errorMessage", e.getMessage());
-        return modelAndView;
-    }
-    
-    @ExceptionHandler(Exception.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public ModelAndView handleException(Exception e) {
-        ModelAndView modelAndView = new ModelAndView("error/systemError");
-        modelAndView.addObject("errorMessage", "An error occurred");
-        return modelAndView;
-    }
-}
-```
-
-**ResourceNotFoundException.java**
-
-```java
-package com.example.todo.domain.exception;
-
-public class ResourceNotFoundException extends RuntimeException {
-    
-    private static final long serialVersionUID = 1L;
-    
-    public ResourceNotFoundException(String message) {
-        super(message);
-    }
-}
-```
-
-## 課題4: コントローラのテスト実装
-
-```java
-package com.example.todo.app.todo;
-
-import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-
-import java.util.Arrays;
-import java.util.List;
-
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.junit4.SpringRunner;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
-import com.example.todo.app.common.BeanMapper;
-import com.example.todo.domain.exception.ResourceNotFoundException;
-import com.example.todo.domain.model.Todo;
-import com.example.todo.domain.service.todo.TodoService;
-import com.example.todo.domain.service.user.UserDetails;
-
-@RunWith(SpringRunner.class)
-public class TodoControllerTest {
-    
-    @Mock
-    private TodoService todoService;
-    
-    @Mock
-    private TodoValidator todoValidator;
-    
-    @Mock
-    private BeanMapper beanMapper;
-    
-    @Mock
-    private Authentication authentication;
-    
-    @InjectMocks
-    private TodoController todoController;
-    
-    private MockMvc mockMvc;
-    
-    private UserDetails userDetails;
-    
-    @Before
-    public void setUp() {
-        MockitoAnnotations.initMocks(this);
-        
-        userDetails = new UserDetails();
-        userDetails.setUserId(1L);
-        userDetails.setUsername("user1");
-        
-        when(authentication.getPrincipal()).thenReturn(userDetails);
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-        
-        mockMvc = MockMvcBuilders.standaloneSetup(todoController)
-                .setControllerAdvice(new GlobalExceptionHandler())
-                .build();
-    }
-    
-    @Test
-    public void testList() throws Exception {
-        // 準備
-        Todo todo1 = new Todo();
-        todo1.setId(1L);
-        todo1.setTitle("Todo 1");
-        todo1.setUserId(1L);
-        
-        Todo todo2 = new Todo();
-        todo2.setId(2L);
-        todo2.setTitle("Todo 2");
-        todo2.setUserId(1L);
-        
-        List<Todo> todos = Arrays.asList(todo1, todo2);
-        
-        when(todoService.findByUserId(1L)).thenReturn(todos);
-        
-        // 実行と検証
-        mockMvc.perform(get("/todos"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("todo/list"))
-                .andExpect(model().attribute("todos", todos));
-    }
-    
-    @Test
-    public void testShow() throws Exception {
-        // 準備
-        Todo todo = new Todo();
-        todo.setId(1L);
-        todo.setTitle("Todo 1");
-        todo.setUserId(1L);
-        
-        when(todoService.findOne(1L)).thenReturn(todo);
-        
-        // 実行と検証
-        mockMvc.perform(get("/todos/1"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("todo/show"))
-                .andExpect(model().attribute("todo", todo));
-    }
-    
-    @Test
-    public void testShowNotFound() throws Exception {
-        // 準備
-        when(todoService.findOne(1L)).thenReturn(null);
-        
-        // 実行と検証
-        mockMvc.perform(get("/todos/1"))
-                .andExpect(status().isNotFound())
-                .andExpect(view().name("error/resourceNotFound"));
-    }
-    
-    @Test
-    public void testCreateForm() throws Exception {
-        // 実行と検証
-        mockMvc.perform(get("/todos/create"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("todo/createForm"))
-                .andExpect(model().attributeExists("todoForm"));
-    }
-    
-    @Test
-    public void testCreate() throws Exception {
-        // 準備
-        TodoForm todoForm = new TodoForm();
-        todoForm.setTitle("New Todo");
-        todoForm.setDescription("Description");
-        
-        Todo todo = new Todo();
-        todo.setTitle("New Todo");
-        todo.setDescription("Description");
-        
-        when(beanMapper.map(any(TodoForm.class), eq(Todo.class))).thenReturn(todo);
-        
-        // 実行と検証
-        mockMvc.perform(post("/todos/create")
-                .param("title", "New Todo")
-                .param("description", "Description"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/todos"))
-                .andExpect(flash().attributeExists("successMessage"));
-        
-        verify(todoService).create(todo);
-    }
-    
-    @Test
-    public void testCreateValidationError() throws Exception {
-        // 準備
-        doAnswer(invocation -> {
-            Errors errors = invocation.getArgument(1);
-            errors.rejectValue("title", "todo.title.empty");
-            return null;
-        }).when(todoValidator).validate(any(), any());
-        
-        // 実行と検証
-        mockMvc.perform(post("/todos/create")
-                .param("title", "")
-                .param("description", "Description"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("todo/createForm"))
-                .andExpect(model().attributeHasFieldErrors("todoForm", "title"));
-        
-        verify(todoService, never()).create(any());
-    }
-    
-    @Test
-    public void testEditForm() throws Exception {
-        // 準備
-        Todo todo = new Todo();
-        todo.setId(1L);
-        todo.setTitle("Todo 1");
-        todo.setDescription("Description");
-        todo.setUserId(1L);
-        
-        TodoForm todoForm = new TodoForm();
-        todoForm.setTitle("Todo 1");
-        todoForm.setDescription("Description");
-        
-        when(todoService.findOne(1L)).thenReturn(todo);
-        when(beanMapper.map(todo, TodoForm.class)).thenReturn(todoForm);
-        
-        // 実行と検証
-        mockMvc.perform(get("/todos/1/edit"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("todo/editForm"))
-                .andExpect(model().attribute("todoForm", todoForm))
-                .andExpect(model().attribute("todoId", 1L));
-    }
-    
-    @Test
-    public void testEdit() throws Exception {
-        // 準備
-        Todo todo = new Todo();
-        todo.setId(1L);
-        todo.setTitle("Todo 1");
-        todo.setDescription("Description");
-        todo.setUserId(1L);
-        
-        when(todoService.findOne(1L)).thenReturn(todo);
-        
-        // 実行と検証
-        mockMvc.perform(post("/todos/1/edit")
-                .param("title", "Updated Todo")
-                .param("description", "Updated Description"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/todos"))
-                .andExpect(flash().attributeExists("successMessage"));
-        
-        verify(todoService).update(todo);
-    }
-    
-    @Test
-    public void testDelete() throws Exception {
-        // 準備
-        Todo todo = new Todo();
-        todo.setId(1L);
-        todo.setTitle("Todo 1");
-        todo.setUserId(1L);
-        
-        when(todoService.findOne(1L)).thenReturn(todo);
-        
-        // 実行と検証
-        mockMvc.perform(post("/todos/1/delete"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/todos"))
-                .andExpect(flash().attributeExists("successMessage"));
-        
-        verify(todoService).delete(1L);
+        attributes.addFlashAttribute(ResultMessages.success().add(
+                ResultMessage.fromText("Deleted successfully!")));
+        return "redirect:/todo/list";
     }
 }
 ```
 
 ### 解説
 
-課題1～4の解答例では、TERASOLUNAフレームワークの推奨パターンに基づいて、Controller層の実装を行いました。
+1. **`finish` と `delete` の形は `create` と同じ**です。入力チェック → Service の呼び出し（業務エラーなら一覧に戻す）→ 成功メッセージをフラッシュ属性に入れてリダイレクト、の順です。
+2. **`ResourceNotFoundException` は `catch` しません。** `BusinessException` だけを `catch` しているので、存在しない ID のときの `ResourceNotFoundException` は Controller の外に出ていき、ブランクプロジェクトの `SystemExceptionResolver` が「Resource Not Found Error!」の画面（404）を表示します。
+3. **エラーのとき `return list(model);` とする理由**：一覧画面には ToDo の一覧（`todos`）が必要です。`return "todo/list";` だけだと、`todos` が Model に入っていないので、一覧が空になってしまいます。
 
-1. **TodoControllerの実装**
-   - リソース指向の設計（/todosをベースとしたURL設計）
-   - PRGパターンの適用（フォーム送信後のリダイレクト）
-   - フラッシュスコープの活用（リダイレクト後のメッセージ表示）
-   - 例外ハンドリング（ResourceNotFoundException）
-   - セキュリティの考慮（ユーザーIDによるアクセス制御）
+## 演習4: 一覧画面の JSP を作る
 
-2. **UserControllerの実装**
-   - ユーザー登録機能の実装
-   - バリデーションの適用（@Validated、BindingResult）
-   - カスタムバリデーションの実装（UserValidator）
-   - ビジネスルールの適用（ユーザー名の重複チェック、パスワードの一致チェック）
+### `src/main/webapp/WEB-INF/views/todo/list.jsp`
 
-3. **例外ハンドリングの実装**
-   - グローバルな例外ハンドリング（@ControllerAdvice）
-   - 特定の例外に対する処理（ResourceNotFoundException）
-   - 汎用的な例外処理（Exception）
-   - HTTPステータスコードの設定（@ResponseStatus）
+```jsp
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Todo List</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
+<style type="text/css">
+.strike {
+    text-decoration: line-through;
+}
+.inline {
+    display: inline-block;
+}
+</style>
+</head>
+<body>
+    <h1>Todo List</h1>
+    <div id="todoForm">
+        <%-- 処理結果のメッセージ（成功・業務エラー）を表示する --%>
+        <t:messagesPanel />
 
-4. **コントローラのテスト実装**
-   - MockMvcを使用したテスト
-   - モックオブジェクトの活用（@Mock、@InjectMocks）
-   - セキュリティコンテキストの設定
-   - 正常系・異常系のテスト
-   - バリデーションエラーのテスト
+        <%-- 作成フォーム --%>
+        <form:form action="${pageContext.request.contextPath}/todo/create" method="post" modelAttribute="todoForm">
+            <form:input path="todoTitle" />
+            <form:errors path="todoTitle" cssClass="text-error" />
+            <form:button>Create Todo</form:button>
+        </form:form>
+    </div>
+    <hr />
+    <div id="todoList">
+        <ul>
+            <c:forEach items="${todos}" var="todo">
+                <li>
+                    <c:choose>
+                        <c:when test="${todo.finished}">
+                            <%-- f:h() で HTML エスケープする（XSS対策）。画面に出す値は必ずエスケープする --%>
+                            <span class="strike">${f:h(todo.todoTitle)}</span>
+                        </c:when>
+                        <c:otherwise>
+                            ${f:h(todo.todoTitle)}
+                            <form:form action="${pageContext.request.contextPath}/todo/finish" method="post"
+                                modelAttribute="todoForm" cssClass="inline">
+                                <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                <form:button>Finish</form:button>
+                            </form:form>
+                        </c:otherwise>
+                    </c:choose>
+                    <form:form action="${pageContext.request.contextPath}/todo/delete" method="post"
+                        modelAttribute="todoForm" cssClass="inline" onsubmit="return confirm('Delete this Todo?');">
+                        <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                        <form:button>Delete</form:button>
+                    </form:form>
+                </li>
+            </c:forEach>
+        </ul>
+    </div>
+    <p><a href="${pageContext.request.contextPath}/">Home</a></p>
+</body>
+</html>
+```
 
-これらの実装は、実務でのWebアプリケーション開発において、保守性と拡張性の高いController層を構築するための基礎となります。特に、PRGパターンやフラッシュスコープの活用、適切な例外ハンドリングは、ユーザーエクスペリエンスの向上に寄与します。また、テストの実装により、コードの品質と信頼性を確保することができます。
+### 解説
+
+1. `<t:messagesPanel />` は、Model（またはフラッシュ属性）に `resultMessages` という名前で入っているメッセージを表示します。Controller の `model.addAttribute(e.getResultMessages())` や `attributes.addFlashAttribute(ResultMessages.success()…)` で入れたものです。
+2. 完了・削除のフォームでも `modelAttribute="todoForm"` を指定しています。入力エラーで一覧に戻ったとき、どのフォームも同じ `todoForm` を参照するので、作成フォームに入力した値が残ります。
+3. 削除の `onsubmit="return confirm(…);"` は、ブラウザの確認ダイアログで「キャンセル」を押すと `false` になり、送信が取りやめになります。
+
+## 演習5: Controller をテストする
+
+### `pom.xml`（追加した部分）
+
+```xml
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.hamcrest</groupId>
+            <artifactId>hamcrest</artifactId>
+            <scope>test</scope>
+        </dependency>
+```
+
+### `src/test/java/com/example/todo/app/WebTestSupport.java`（問題ページと同じ）
+
+```java
+package com.example.todo.app;
+
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+
+import com.example.todo.config.app.ApplicationContextConfig;
+import com.example.todo.config.web.SpringMvcConfig;
+import com.example.todo.config.web.SpringSecurityConfig;
+
+/**
+ * Controller のテストの共通部分。
+ * アプリと同じ設定（Spring MVC・Spring Security・DB）で動かし、MockMvc で画面からの操作をまねる。
+ * テストごとにトランザクションをロールバックするので、データベースの中身は変わらない。
+ */
+@SpringJUnitWebConfig(classes = {ApplicationContextConfig.class, SpringSecurityConfig.class,
+        SpringMvcConfig.class})
+@Transactional
+public abstract class WebTestSupport {
+
+    @Autowired
+    protected WebApplicationContext context;
+
+    protected MockMvc mockMvc;
+
+    @BeforeEach
+    void setUpMockMvc() {
+        mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    }
+}
+```
+
+### `src/test/java/com/example/todo/app/todo/TodoControllerTest.java`（Day15 の時点）
+
+```java
+package com.example.todo.app.todo;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MvcResult;
+
+import com.example.todo.app.WebTestSupport;
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.todo.TodoRepository;
+
+/**
+ * TodoController のテスト（Day15 の時点。まだログインはない）。
+ * MockMvc で、ブラウザからのリクエストをまねて Controller を動かす。
+ * Day16 でログインを作ったら、各リクエストに .with(demo()) を付けて「demo でログイン中」にする。
+ */
+class TodoControllerTest extends WebTestSupport {
+
+    @Autowired
+    TodoRepository todoRepository;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void setUp() {
+        jdbcTemplate.update("DELETE FROM todo");
+    }
+
+    @Test
+    void 作成すると一覧に表示される() throws Exception {
+        mockMvc.perform(post("/todo/create").with(csrf()).param("todoTitle", "牛乳を買う"))
+                .andExpect(redirectedUrl("/todo/list"))
+                .andExpect(flash().attributeExists("resultMessages"));
+
+        List<Todo> todos = todosOnList();
+        assertEquals(1, todos.size());
+        assertEquals("牛乳を買う", todos.get(0).getTodoTitle());
+    }
+
+    @Test
+    void タイトルが31文字だと作成できない() throws Exception {
+        mockMvc.perform(post("/todo/create").with(csrf()).param("todoTitle", "a".repeat(31)))
+                .andExpect(view().name("todo/list"))
+                .andExpect(model().attributeHasFieldErrorCode("todoForm", "todoTitle", "Size"));
+    }
+
+    @Test
+    void 未完了が5件あると作成できない_B01() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/todo/create").with(csrf()).param("todoTitle", "ToDo" + i));
+        }
+        mockMvc.perform(post("/todo/create").with(csrf()).param("todoTitle", "6件目"))
+                .andExpect(view().name("todo/list"))
+                .andExpect(model().attributeExists("resultMessages"));
+        assertEquals(5, todosOnList().size());
+    }
+
+    @Test
+    void 完了にできる_完了済みは完了にできない_B02() throws Exception {
+        mockMvc.perform(post("/todo/create").with(csrf()).param("todoTitle", "ToDo"));
+        String todoId = todosOnList().get(0).getTodoId();
+
+        mockMvc.perform(post("/todo/finish").with(csrf()).param("todoId", todoId))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertTrue(todoRepository.findById(todoId).orElseThrow().isFinished());
+
+        mockMvc.perform(post("/todo/finish").with(csrf()).param("todoId", todoId))
+                .andExpect(view().name("todo/list"))
+                .andExpect(model().attributeExists("resultMessages"));
+    }
+
+    @Test
+    void 削除できる() throws Exception {
+        mockMvc.perform(post("/todo/create").with(csrf()).param("todoTitle", "ToDo"));
+        String todoId = todosOnList().get(0).getTodoId();
+
+        mockMvc.perform(post("/todo/delete").with(csrf()).param("todoId", todoId))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertFalse(todoRepository.findById(todoId).isPresent());
+    }
+
+    @Test
+    void 存在しないToDoを削除しようとすると404() throws Exception {
+        mockMvc.perform(post("/todo/delete").with(csrf()).param("todoId", "no-such-id"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void CSRFトークンがないPOSTは受け付けない() throws Exception {
+        mockMvc.perform(post("/todo/create").param("todoTitle", "ToDo"))
+                .andExpect(status().isForbidden());
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Todo> todosOnList() throws Exception {
+        MvcResult result = mockMvc.perform(get("/todo/list"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return new ArrayList<>((Collection<Todo>) result.getModelAndView().getModel().get("todos"));
+    }
+}
+```
+
+### 実行結果
+
+```
+[INFO] Tests run: 19, Failures: 0, Errors: 0, Skipped: 0
+```
+
+### よくあるエラー
+
+| 起きたこと | 原因と対処 |
+|---|---|
+| テストが `403` で失敗する、画面で「Invalid CSRF Token」などのエラー画面が出る | POST に CSRF トークンが付いていない。テストでは `.with(csrf())` を付ける。JSP では普通の `<form>` ではなく `<form:form>` を使う |
+| `No qualifying bean of type 'com.example.todo.app.todo.TodoMapper'` | MapStruct の実装クラスが作られていない。プロジェクトを右クリック →「Maven」→「プロジェクトの更新」。`mvn clean package` でも作り直せる |
+| 入力エラーのはずが、エラー画面（400 など）になる | `BindingResult` が Form のすぐ後ろの引数になっていない |
+| 一覧画面の URL で 404 | URL は `http://localhost:8080/todo/todo/list`（最初の `/todo` はアプリ名、次の `/todo/list` は `@RequestMapping("todo")` と `@GetMapping("list")`） |
+| 入力エラーで一覧に戻ると、一覧が空になる | エラーのときに `return "todo/list";` としている。`return list(model);` にする |
+
+## 演習6: ブラウザで動かす
+
+1. 作成・完了・削除ができ、削除では確認ダイアログが出ます。完了にした ToDo は、取り消し線で表示されます。
+2. 空のタイトルや31文字のタイトルでは、入力欄の横に `size must be between 1 and 30` と表示されます（`@Size` のメッセージ。日本語にするのは Day19）。
+3. 開発者ツールでは、`create`（ステータス 302、レスポンスヘッダに `Location: /todo/todo/list`）のあとに、`list`（200）が送られています。
+4. 作成した直後の画面は `GET /todo/list` の結果なので、F5 で再読み込みしても、もう一度送られるのは GET だけです。ToDo は二重に作成されません。（リダイレクトせずに画面を返していると、再読み込みのときにブラウザが「フォームを再送信しますか」と聞き、OK すると同じ POST がもう一度送られます。）
+5. 一覧には `<b>太字</b>` と、**入力した文字のまま** 表示されます（太字にはなりません）。ページのソースでは `&lt;b&gt;太字&lt;/b&gt;` となっています。`f:h()` が `<` と `>` を `&lt;` と `&gt;` に変えたので、ブラウザはタグではなく文字として表示しています。`f:h()` を付け忘れると、本当に太字で表示されます。これが `<script>` だったら、入力した人が書いたプログラムが、ほかの人のブラウザで動いてしまいます（XSS）。
+6. 未完了が5件ある状態で作成すると、`[E001] The count of un-finished Todo must not be over 5.` と表示されます。

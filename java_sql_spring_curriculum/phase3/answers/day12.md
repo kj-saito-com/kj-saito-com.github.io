@@ -1,487 +1,310 @@
 ---
 layout: default
-title: "Day 12: TERASOLUNAフレームワークの概要とTODOアプリケーションの設計 - 解答例"
+title: "Day 12: TERASOLUNAの全体像とブランクプロジェクトの起動 - 解答例"
 ---
-# Day 12: TERASOLUNAフレームワークの概要とTODOアプリケーションの設計 - 解答例
+# Day 12: TERASOLUNAの全体像とブランクプロジェクトの起動 - 解答例
 
-## コア演習1: TODOアプリケーションの要件定義書作成
+このページのコードは、1周目の完成版 [`reference-app/round1`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/round1) から取っています。
 
-```
-# TODOアプリケーション要件定義書
+## 演習1: ブランクプロジェクトを作る
 
-## 1. 概要
-本アプリケーションは、ユーザーがTODO（タスク）を管理するためのWebアプリケーションである。
-ユーザーは自分のTODOを登録、更新、削除、完了/未完了の管理ができる。
-TERASOLUNAフレームワークを使用し、保守性と拡張性を重視した設計・実装を行う。
-
-## 2. 機能要件
-
-### 2.1 ユーザー管理機能
-#### 2.1.1 ユーザー登録
-- ユーザー名、パスワード、確認用パスワードを入力して登録できる
-- ユーザー名は一意であること
-- パスワードは8文字以上、英数字混在であること
-- 確認用パスワードと一致することを確認する
-
-#### 2.1.2 ログイン/ログアウト
-- ユーザー名とパスワードによる認証を行う
-- 認証失敗時は適切なエラーメッセージを表示する
-- ログイン状態はセッションで管理する
-- ログアウト機能を提供する
-
-### 2.2 TODO管理機能
-#### 2.2.1 TODO一覧表示
-- ログインユーザーのTODOを一覧表示する
-- 完了/未完了でフィルタリングできる
-- 作成日時の降順で表示する
-
-#### 2.2.2 TODO登録
-- TODOのタイトルを入力して登録できる
-- タイトルは1文字以上、100文字以内であること
-- 登録時は未完了状態で作成される
-- 作成日時と作成者（ログインユーザー）が記録される
-
-#### 2.2.3 TODO更新
-- TODOのタイトルを更新できる
-- タイトルは1文字以上、100文字以内であること
-- 更新日時が記録される
-
-#### 2.2.4 TODO削除
-- TODOを削除できる
-- 削除前に確認ダイアログを表示する
-
-#### 2.2.5 TODO完了/未完了の切り替え
-- TODOの完了/未完了状態を切り替えられる
-- 切り替え時に更新日時が記録される
-
-## 3. 非機能要件
-
-### 3.1 セキュリティ
-#### 3.1.1 認証
-- Spring Securityを使用した認証機能を実装する
-- パスワードはBCryptでハッシュ化して保存する
-- セッションタイムアウトは30分とする
-
-#### 3.1.2 認可
-- ユーザーは自分のTODOのみ操作可能とする
-- 他ユーザーのTODOへのアクセスは拒否する
-- 認可エラー時は適切なエラーページを表示する
-
-#### 3.1.3 入力値検証
-- すべての入力値に対してサーバーサイドでのバリデーションを実施する
-- XSS対策としてHTMLエスケープを行う
-- SQLインジェクション対策としてプリペアドステートメントを使用する
-
-### 3.2 保守性
-#### 3.2.1 アーキテクチャ
-- TERASOLUNAフレームワークの推奨アーキテクチャに準拠する
-- アプリケーション層、ドメイン層、インフラストラクチャ層の責務を明確に分離する
-- インターフェースと実装を分離し、依存性の注入を活用する
-
-#### 3.2.2 例外処理
-- 適切な例外ハンドリングを実装する
-- システム例外とビジネス例外を区別する
-- ユーザーに分かりやすいエラーメッセージを表示する
-
-#### 3.2.3 ログ出力
-- 操作ログ、エラーログを適切に出力する
-- ログレベルを適切に設定する
-- センシティブな情報（パスワードなど）はログに出力しない
-
-### 3.3 パフォーマンス
-#### 3.3.1 応答時間
-- 画面表示は3秒以内に完了すること
-- データベースアクセスを最適化すること
-- 必要に応じてインデックスを設定すること
-
-#### 3.3.2 同時アクセス
-- 10ユーザー程度の同時アクセスに対応すること
-- デッドロックが発生しないようにトランザクション設計を行うこと
-
-#### 3.3.3 リソース使用
-- メモリリークが発生しないようにすること
-- コネクションプールを適切に設定すること
-```
-
-## コア演習2: TODOアプリケーションの画面設計
+`mvn archetype:generate` が成功すると、次のような構成の `todo` フォルダができます（主なものだけ）。
 
 ```
-# TODOアプリケーション画面設計書
-
-## 1. 画面遷移図
-
-```
-[ログイン画面] ← → [ユーザー登録画面]
-    ↓ (ログイン成功)
-[TODO一覧画面] → [ログイン画面] (ログアウト)
-```
-
-## 2. 画面レイアウト
-
-### 2.1 ログイン画面
-
-```
-+------------------------------------------+
-|                                          |
-|             TODOアプリケーション          |
-|                                          |
-+------------------------------------------+
-|                                          |
-|  ユーザー名: [                      ]    |
-|                                          |
-|  パスワード: [                      ]    |
-|                                          |
-|  [ログイン]                              |
-|                                          |
-|  アカウントをお持ちでない方は[こちら]    |
-|                                          |
-+------------------------------------------+
+todo
+├── pom.xml
+└── src
+    ├── main
+    │   ├── java/com/example/todo
+    │   │   ├── app/welcome/HelloController.java       ← 「/」の Controller
+    │   │   ├── config/app/                             ← DIコンテナの設定（データベース、MyBatis など）
+    │   │   ├── config/web/                             ← Spring MVC、Spring Security の設定
+    │   │   └── domain/model, repository, service       ← 空（Day13 から作る）
+    │   ├── resources
+    │   │   ├── META-INF/spring/todo-infra.properties   ← データベースの接続先
+    │   │   ├── database/H2-schema.sql, H2-dataload.sql
+    │   │   └── i18n/application-messages.properties    ← メッセージ（Day19 で使う）
+    │   └── webapp/WEB-INF
+    │       ├── views/welcome/home.jsp                  ← 「Hello world!」の画面
+    │       ├── views/common/                           ← エラー画面、共通の設定
+    │       └── web.xml
+    └── test/java                                       ← テスト（Day13 から作る）
 ```
 
-#### 項目説明
-- ユーザー名: テキスト入力欄、必須
-- パスワード: パスワード入力欄、必須
-- ログイン: ボタン、クリックでログイン処理実行
-- こちら: リンク、クリックでユーザー登録画面に遷移
+## 演習2: PostgreSQL につなぐ
 
-### 2.2 ユーザー登録画面
+### ① `pom.xml`
 
-```
-+------------------------------------------+
-|                                          |
-|             TODOアプリケーション          |
-|                                          |
-+------------------------------------------+
-|                                          |
-|  ユーザー名: [                      ]    |
-|                                          |
-|  パスワード: [                      ]    |
-|                                          |
-|  パスワード(確認): [                ]    |
-|                                          |
-|  [登録]                                  |
-|                                          |
-|  ログイン画面に[戻る]                    |
-|                                          |
-+------------------------------------------+
+`<java-version>` を 21 にします。
+
+```xml
+        <java-version>21</java-version>
 ```
 
-#### 項目説明
-- ユーザー名: テキスト入力欄、必須、一意制約あり
-- パスワード: パスワード入力欄、必須、8文字以上、英数字混在
-- パスワード(確認): パスワード入力欄、必須、パスワードと一致
-- 登録: ボタン、クリックでユーザー登録処理実行
-- 戻る: リンク、クリックでログイン画面に遷移
+データベースの部分は次のようになります（PostgreSQL のコメントを外した）。
 
-### 2.3 TODO一覧画面
-
-```
-+------------------------------------------+
-|                                          |
-|  TODOアプリケーション    [ログアウト]    |
-|                                          |
-+------------------------------------------+
-|                                          |
-|  ようこそ、{ユーザー名}さん              |
-|                                          |
-|  新規TODO: [                      ] [追加]|
-|                                          |
-|  表示: [すべて ▼]                        |
-|                                          |
-|  +------------------------------------+  |
-|  | □ 牛乳を買う           [編集][削除]|  |
-|  | ■ 報告書を提出する     [編集][削除]|  |
-|  | □ 会議の準備をする     [編集][削除]|  |
-|  +------------------------------------+  |
-|                                          |
-+------------------------------------------+
+```xml
+        <!-- == Begin Database == -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>${postgresql.version}</version>
+            <scope>runtime</scope>
+        </dependency>
 ```
 
-#### 項目説明
-- ログアウト: リンク、クリックでログアウト処理実行
-- 新規TODO: テキスト入力欄、1文字以上、100文字以内
-- 追加: ボタン、クリックでTODO登録処理実行
-- 表示: ドロップダウンリスト、「すべて」「未完了」「完了」から選択
-- TODOリスト:
-  - チェックボックス: クリックでTODO完了/未完了切り替え
-  - TODO内容: テキスト表示
-  - 編集: リンク、クリックでTODO編集モードに切り替え
-  - 削除: リンク、クリックでTODO削除処理実行（確認ダイアログあり）
+`terasoluna-gfw-mybatis3-dependencies` の下にあった H2 の `<dependency>` は消しています。
+
+### ② `todo-infra.properties`
+
+```properties
+database=POSTGRESQL
+database.url=jdbc:postgresql://localhost:5432/todo
+database.username=todo
+database.password=todo
+database.driverClassName=org.postgresql.Driver
+# connection pool
+cp.maxActive=96
+cp.maxIdle=16
+cp.minIdle=0
+cp.maxWait=60000
 ```
 
-## コア演習3: TODOアプリケーションのデータベース設計
+### ③ `TodoEnvConfig.java`
 
-```
-# TODOアプリケーションデータベース設計書
+`database` フィールドと `dataSourceInitializer` メソッド、使わなくなった import を消したあとのファイル全体です。
 
-## 1. テーブル定義
+```java
+package com.example.todo.config.app;
 
-### 1.1 usersテーブル
-| カラム名 | データ型 | 制約 | 説明 |
-|---------|---------|------|------|
-| username | VARCHAR(50) | PRIMARY KEY | ユーザー名 |
-| password | VARCHAR(100) | NOT NULL | パスワード（BCryptでハッシュ化） |
-| role | VARCHAR(20) | NOT NULL | ロール（ROLE_USER, ROLE_ADMIN） |
-| enabled | BOOLEAN | NOT NULL | 有効フラグ |
+import java.time.Duration;
+import javax.sql.DataSource;
+import org.apache.commons.dbcp2.BasicDataSource;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+/* REMOVE THIS LINE IF YOU USE JPA
+import org.springframework.orm.jpa.JpaTransactionManager;
+REMOVE THIS LINE IF YOU USE JPA */
+import org.springframework.transaction.TransactionManager;
+import org.terasoluna.gfw.common.time.ClockFactory;
+import org.terasoluna.gfw.common.time.DefaultClockFactory;
+/* REMOVE THIS LINE IF YOU USE JPA
+import jakarta.persistence.EntityManagerFactory;
+REMOVE THIS LINE IF YOU USE JPA */
 
-### 1.2 todoテーブル
-| カラム名 | データ型 | 制約 | 説明 |
-|---------|---------|------|------|
-| todo_id | VARCHAR(36) | PRIMARY KEY | TODOのID（UUID） |
-| todo_title | VARCHAR(100) | NOT NULL | TODOのタイトル |
-| finished | BOOLEAN | NOT NULL | 完了フラグ（true: 完了, false: 未完了） |
-| created_at | TIMESTAMP | NOT NULL | 作成日時 |
-| created_by | VARCHAR(50) | NOT NULL, FOREIGN KEY | 作成者（usersテーブルのusernameを参照） |
-| updated_at | TIMESTAMP | | 更新日時 |
+/**
+ * Define settings for the environment.
+ */
+@Configuration
+public class TodoEnvConfig {
 
-## 2. ER図
+    /**
+     * DataSource.driverClassName property.
+     */
+    @Value("${database.driverClassName}")
+    private String driverClassName;
 
-```
-+---------------+       +---------------+
-|    users      |       |     todo      |
-+---------------+       +---------------+
-| PK username   |       | PK todo_id    |
-|    password   |       |    todo_title |
-|    role       |       |    finished   |
-|    enabled    |       |    created_at |
-+---------------+       |    created_by |
-        ^               |    updated_at |
-        |               +---------------+
-        |                      |
-        +----------------------+
-             created_by (FK)
-```
+    /**
+     * DataSource.url property.
+     */
+    @Value("${database.url}")
+    private String url;
 
-## 3. インデックス
+    /**
+     * DataSource.username property.
+     */
+    @Value("${database.username}")
+    private String username;
 
-### 3.1 usersテーブル
-- PRIMARY KEY (username)
+    /**
+     * DataSource.password property.
+     */
+    @Value("${database.password}")
+    private String password;
 
-### 3.2 todoテーブル
-- PRIMARY KEY (todo_id)
-- INDEX idx_todo_created_by (created_by)
-- INDEX idx_todo_finished (finished)
+    /**
+     * DataSource.maxTotal property.
+     */
+    @Value("${cp.maxActive}")
+    private Integer maxActive;
 
-## 4. 制約
+    /**
+     * DataSource.maxIdle property.
+     */
+    @Value("${cp.maxIdle}")
+    private Integer maxIdle;
 
-### 4.1 usersテーブル
-- PRIMARY KEY (username)
+    /**
+     * DataSource.minIdle property.
+     */
+    @Value("${cp.minIdle}")
+    private Integer minIdle;
 
-### 4.2 todoテーブル
-- PRIMARY KEY (todo_id)
-- FOREIGN KEY (created_by) REFERENCES users(username)
-```
+    /**
+     * DataSource.maxWaitMillis property.
+     */
+    @Value("${cp.maxWait}")
+    private Integer maxWait;
 
-## 発展演習: TODOアプリケーションのクラス設計
 
-```
-# TODOアプリケーションクラス設計書
+    /**
+     * Configure {@link ClockFactory}.
+     * @return Bean of configured {@link DefaultClockFactory}
+     */
+    @Bean("dateFactory")
+    public ClockFactory dateFactory() {
+        return new DefaultClockFactory();
+    }
 
-## 1. アプリケーション層
+    /**
+     * Configure {@link DataSource} bean.
+     * @return Bean of configured {@link BasicDataSource}
+     */
+    @Bean(name = "dataSource", destroyMethod = "close")
+    public DataSource dataSource() {
+        BasicDataSource bean = new BasicDataSource();
+        bean.setDriverClassName(driverClassName);
+        bean.setUrl(url);
+        bean.setUsername(username);
+        bean.setPassword(password);
+        bean.setDefaultAutoCommit(false);
+        bean.setMaxTotal(maxActive);
+        bean.setMaxIdle(maxIdle);
+        bean.setMinIdle(minIdle);
+        bean.setMaxWait(Duration.ofMillis(maxWait));
+        return bean;
+    }
 
-### 1.1 Controller
+    // テーブルの作成と初期データの投入は、database/schema.sql と database/data.sql を手で実行して行う。
+    // （ブランクプロジェクトにあった起動時の自動実行 dataSourceInitializer は、データが消えないように削除した）
 
-#### 1.1.1 TodoController
-- パッケージ: com.example.todo.app.todo
-- 責務: TODO管理に関するリクエストを処理する
-- 主なメソッド:
-  - list(): TODO一覧表示
-  - create(TodoForm): TODO登録
-  - finish(String): TODO完了
-  - reopen(String): TODO未完了に戻す
-  - delete(String): TODO削除
+    // @formatter:off
+    /* REMOVE THIS LINE IF YOU USE JPA
+    /**
+     * Configure {@link TransactionManager} bean for use with JPA.
+     * @param entityManagerFactory EntityManager used within a transaction
+     * @return Bean of configured {@link JpaTransactionManager}
+     *REMOVE THIS COMMENT IF YOU USE JPA/
+    @Bean("transactionManager")
+    public TransactionManager transactionManager(EntityManagerFactory entityManagerFactory) {
+        JpaTransactionManager bean = new JpaTransactionManager();
+        bean.setEntityManagerFactory(entityManagerFactory);
+        return bean;
+    }
+    REMOVE THIS LINE IF YOU USE JPA */
 
-#### 1.1.2 AuthController
-- パッケージ: com.example.todo.app.auth
-- 責務: 認証・認可に関するリクエストを処理する
-- 主なメソッド:
-  - showLoginForm(): ログイン画面表示
-  - showRegistrationForm(): ユーザー登録画面表示
-  - register(UserForm): ユーザー登録
-
-### 1.2 Form
-
-#### 1.2.1 TodoForm
-- パッケージ: com.example.todo.app.todo
-- 責務: TODOの入力データを保持する
-- 主なフィールド:
-  - todoTitle: String (バリデーション: NotEmpty, Size(max=100))
-
-#### 1.2.2 UserForm
-- パッケージ: com.example.todo.app.auth
-- 責務: ユーザー登録の入力データを保持する
-- 主なフィールド:
-  - username: String (バリデーション: NotEmpty, Size(max=50))
-  - password: String (バリデーション: NotEmpty, Size(min=8))
-  - confirmPassword: String (バリデーション: NotEmpty, Size(min=8))
-
-## 2. ドメイン層
-
-### 2.1 Model
-
-#### 2.1.1 Todo
-- パッケージ: com.example.todo.domain.model
-- 責務: TODOのドメインモデル
-- 主なフィールド:
-  - todoId: String
-  - todoTitle: String
-  - finished: boolean
-  - createdAt: Date
-  - createdBy: String
-  - updatedAt: Date
-
-#### 2.1.2 User
-- パッケージ: com.example.todo.domain.model
-- 責務: ユーザーのドメインモデル
-- 主なフィールド:
-  - username: String
-  - password: String
-  - role: String
-  - enabled: boolean
-
-### 2.2 Service
-
-#### 2.2.1 TodoService
-- パッケージ: com.example.todo.domain.service
-- 責務: TODOに関するビジネスロジックを提供する
-- 主なメソッド:
-  - findAll(String): List<Todo> - ユーザーのTODO一覧を取得
-  - create(Todo): Todo - TODOを登録
-  - finish(String, String): Todo - TODOを完了状態にする
-  - reopen(String, String): Todo - TODOを未完了状態に戻す
-  - delete(String, String): void - TODOを削除
-
-#### 2.2.2 UserService
-- パッケージ: com.example.todo.domain.service
-- 責務: ユーザーに関するビジネスロジックを提供する
-- 主なメソッド:
-  - register(User): User - ユーザーを登録
-  - loadUserByUsername(String): UserDetails - Spring Securityの認証に使用
-
-### 2.3 Repository
-
-#### 2.3.1 TodoRepository
-- パッケージ: com.example.todo.domain.repository
-- 責務: TODOのデータアクセスを抽象化する
-- 主なメソッド:
-  - findAll(String): List<Todo> - ユーザーのTODO一覧を取得
-  - findOne(String): Optional<Todo> - 指定されたIDのTODOを取得
-  - create(Todo): Todo - TODOを登録
-  - update(Todo): Todo - TODOを更新
-  - delete(String): void - TODOを削除
-  - countByCreatedBy(String): long - ユーザーのTODO数を取得
-
-#### 2.3.2 UserRepository
-- パッケージ: com.example.todo.domain.repository
-- 責務: ユーザーのデータアクセスを抽象化する
-- 主なメソッド:
-  - findOne(String): Optional<User> - 指定されたユーザー名のユーザーを取得
-  - create(User): User - ユーザーを登録
-  - exists(String): boolean - 指定されたユーザー名のユーザーが存在するか確認
-
-## 3. インフラストラクチャ層
-
-### 3.1 RepositoryImpl
-
-#### 3.1.1 TodoRepositoryImpl
-- パッケージ: com.example.todo.domain.repository.mybatis
-- 責務: TodoRepositoryの実装
-- 依存: TodoRepositoryMapper (MyBatisのマッパーインターフェース)
-
-#### 3.1.2 UserRepositoryImpl
-- パッケージ: com.example.todo.domain.repository.mybatis
-- 責務: UserRepositoryの実装
-- 依存: UserRepositoryMapper (MyBatisのマッパーインターフェース)
-
-### 3.2 Mapper
-
-#### 3.2.1 TodoRepositoryMapper
-- パッケージ: com.example.todo.domain.repository.mybatis
-- 責務: MyBatisのマッパーインターフェース
-- 主なメソッド:
-  - findAll(String): List<Todo>
-  - findOne(String): Todo
-  - create(Todo): void
-  - update(Todo): void
-  - delete(String): void
-  - countByCreatedBy(String): long
-
-#### 3.2.2 UserRepositoryMapper
-- パッケージ: com.example.todo.domain.repository.mybatis
-- 責務: MyBatisのマッパーインターフェース
-- 主なメソッド:
-  - findOne(String): User
-  - create(User): void
-  - exists(String): int
-
-## 4. クラス図
-
-```
-+------------------+       +------------------+       +------------------+
-|  TodoController  |------>|   TodoService    |------>| TodoRepository   |
-+------------------+       +------------------+       +------------------+
-        |                          |                          |
-        |                          |                          |
-        v                          v                          v
-+------------------+       +------------------+       +------------------+
-|    TodoForm      |       |      Todo        |       |TodoRepositoryImpl|
-+------------------+       +------------------+       +------------------+
-                                                              |
-                                                              v
-                                                     +------------------+
-                                                     |TodoRepositoryMapper|
-                                                     +------------------+
-
-+------------------+       +------------------+       +------------------+
-|  AuthController  |------>|   UserService    |------>| UserRepository   |
-+------------------+       +------------------+       +------------------+
-        |                          |                          |
-        |                          |                          |
-        v                          v                          v
-+------------------+       +------------------+       +------------------+
-|    UserForm      |       |      User        |       |UserRepositoryImpl|
-+------------------+       +------------------+       +------------------+
-                                                              |
-                                                              v
-                                                     +------------------+
-                                                     |UserRepositoryMapper|
-                                                     +------------------+
+    /**
+     * Configure {@link TransactionManager} bean.
+     * @param dataSource DataSource used for transaction management
+     * @return Bean of configured {@link DataSourceTransactionManager}
+     */
+    @Bean("transactionManager")
+    public TransactionManager transactionManager(DataSource dataSource) {
+        DataSourceTransactionManager bean = new DataSourceTransactionManager();
+        bean.setDataSource(dataSource);
+        bean.setRollbackOnCommitFailure(true);
+        return bean;
+    }
+    // @formatter:on
+}
 ```
 
-## 5. 依存関係
+### ④ 消したファイル
 
-- アプリケーション層はドメイン層に依存する
-- ドメイン層はインフラストラクチャ層に依存しない（依存性逆転の原則）
-- インフラストラクチャ層はドメイン層に依存する
+- `src/main/resources/database/H2-schema.sql`
+- `src/main/resources/database/H2-dataload.sql`
+- `src/main/resources/com/example/todo/domain/repository/sample/SampleRepository.xml`（`sample` フォルダごと）
 
-## 6. トランザクション境界
+## 演習3: `todo` テーブルを作る
 
-- サービス層のメソッドをトランザクション境界とする
-- 読み取り専用のメソッドには@Transactional(readOnly = true)を付与する
-- 更新を伴うメソッドには@Transactionalを付与する
+### `src/main/resources/database/schema.sql`（Day12 の時点。[`reference-app/checkpoints/day15`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/checkpoints/day15) から取得。CI で Day13〜15 の状態のデータベースもこのファイルで作っています）
+
+```sql
+-- Day12：Todoチュートリアルと同じ todo テーブル。何度実行しても同じ状態になる
+DROP TABLE IF EXISTS todo;
+
+CREATE TABLE todo (
+    todo_id    VARCHAR(36) PRIMARY KEY,
+    todo_title VARCHAR(30) NOT NULL,
+    finished   BOOLEAN     NOT NULL,
+    created_at TIMESTAMP   NOT NULL
+);
 ```
 
-### 解説
+> 完成版の `schema.sql` には、Day16 で作る `account` テーブルも入っています。Day16 で、このファイルに足していきます。
 
-この発展演習では、TERASOLUNAフレームワークの推奨アーキテクチャに基づいて、TODOアプリケーションのクラス設計を行いました。
+確認のSQLの結果は、次のようになります。
 
-1. **アプリケーション層**
-   - Controller: Webリクエストを受け付け、適切なServiceを呼び出す役割を担います
-   - Form: ユーザー入力データを保持し、バリデーションを行います
+```
+ column_name |          data_type          | is_nullable
+-------------+-----------------------------+-------------
+ todo_id     | character varying           | NO
+ todo_title  | character varying           | NO
+ finished    | boolean                     | NO
+ created_at  | timestamp without time zone | NO
+```
 
-2. **ドメイン層**
-   - Model: ビジネスデータを表現します
-   - Service: ビジネスロジックを実装し、トランザクション境界となります
-   - Repository: データアクセスを抽象化するインターフェースを提供します
+（`todo_id` は主キーなので、NOT NULL を書かなくても自動で NOT NULL になります）
 
-3. **インフラストラクチャ層**
-   - RepositoryImpl: Repositoryインターフェースの実装を提供します
-   - Mapper: MyBatisのマッパーインターフェースを提供します
+## 演習4: Tomcat で起動する
 
-この階層化アーキテクチャにより、以下のメリットが得られます：
+`http://localhost:8080/todo/` を開くと、次のように表示されます（時刻の書き方は、パソコンの言語設定で変わります）。
 
-- 関心事の分離による保守性の向上
-- 各層を独立してテストできるテスタビリティの向上
-- 技術変更の影響範囲の局所化
+```
+Hello world!
+The time on the server is December 1, 2026, 5:11:06 PM.
+```
 
-特に、ドメイン層がインフラストラクチャ層に依存しない「依存性逆転の原則」を採用することで、データアクセス技術の変更（例えば、MyBatisからJPAへの変更）があっても、ドメイン層のコードを変更する必要がありません。
+### よくあるトラブル
+
+| 起きたこと | よくある原因と対処 |
+|---|---|
+| `archetype:generate` で `Could not resolve` などのエラー | インターネットにつながっていない、プロキシの設定が必要。講師に確認する |
+| Eclipse で `pom.xml` に赤いバツが付く | 「Maven」→「プロジェクトの更新」を実行する。ダウンロードが途中で止まっていることがある |
+| `release version 21 not supported` | Eclipse や Maven が Java 21 より古い Java を使っている。`mvn -v` の `Java version`、Eclipse の「設定」→「Java」→「インストール済みの JRE」を確認する |
+| Tomcat が起動しない（`Address already in use`） | ポート 8080 を別のソフトや、前に起動した Tomcat が使っている。「サーバー」ビューで止める、`shutdown.bat` を実行する |
+| `http://localhost:8080/todo/` で 404 | URL のつづり（`/todo/` の部分）を確認する。Eclipse の場合、サーバーに `todo` を「追加」したか確認する |
+| Tomcat 10 以前で起動して `ClassNotFoundException: jakarta.servlet...` などが出る | TERASOLUNA 5.11 は Tomcat 11 が必要。Tomcat 11 のサーバーを作り直す |
+
+> **データベースの設定を間違えていても、今日は画面が表示されます。** ブランクプロジェクトは、起動のときにはまだデータベースに接続しないためです（PostgreSQL を止めた状態でも `Hello world!` が表示されることを確認しています）。接続先・ユーザー名・パスワードが正しいかは、Day13 で Repository のテストを動かすときに分かります。
+
+## 演習5: 動きを確かめる
+
+### 1. 開発者ツールで見たリクエストとレスポンス
+
+| 確認すること | 結果 |
+|---|---|
+| メソッド | `GET` |
+| ステータスコード | `200` |
+| `Content-Type` | `text/html;charset=UTF-8` |
+
+レスポンスヘッダには、ほかに `X-Frame-Options: DENY`（ほかのサイトの中に、この画面を埋め込ませない）や `Cache-Control: no-cache, no-store, ...`（ブラウザに保存させない）などが付いています。これらは、ブランクプロジェクトに入っている Spring Security が、セキュリティのために自動で付けているヘッダです。
+
+### 2. `HelloController` と Spring MVC の流れ
+
+```java
+@Controller
+public class HelloController {
+    ...
+    @GetMapping(value = "/")
+    public String home(Locale locale, Model model) {
+        ...
+        model.addAttribute("serverTime", formattedDate);
+        return "welcome/home";
+    }
+}
+```
+
+- **受け付ける URL**：`@GetMapping(value = "/")` で、`GET /`（アプリの一番上。ブラウザでは `/todo/`）を受け付けています。`@Controller` があるので、DIコンテナが Bean として登録し、`DispatcherServlet` がリクエストを渡せるようになっています。
+- **画面に渡しているデータ**：`model.addAttribute("serverTime", formattedDate)` で、`serverTime` という名前で現在の日時の文字列を渡しています。
+- **表示する JSP**：`"welcome/home"` を返しています。Spring MVC がこれを `/WEB-INF/views/welcome/home.jsp` に変換して表示します（前に `/WEB-INF/views/`、後ろに `.jsp` を付ける設定が `SpringMvcConfig` に書かれています）。
+
+### 3. `${serverTime}`
+
+`home.jsp` の `${serverTime}` は、Controller が `model.addAttribute("serverTime", …)` で渡した値を表示しています。`${…}` は JSP の **EL式**（Expression Language）で、Model に入れた値を名前で取り出して、HTML に埋め込みます。
+
+### 4. 存在しない URL
+
+`http://localhost:8080/todo/abc` を開くと、`Resource Not Found Error!` という画面が表示され、ステータスコードは `404` になります。ブランクプロジェクトには、エラーのときに表示する画面（`WEB-INF/views/common/error/` の下）があらかじめ用意されていて、`web.xml` の設定で、404 のときにこの画面を出すようになっています。

@@ -1,1515 +1,649 @@
 ---
 layout: default
-title: "Day 17: Repository層の実装"
+title: "Day 17: 2周目の始まり（メッセージ、ToDoの持ち主、更新と楽観ロック）"
 ---
-# Day 17: Repository層の実装
+# Day 17: 2周目の始まり（メッセージ、ToDoの持ち主、更新と楽観ロック）
 
 ## 学習の目的と背景
 
-TERASOLUNAフレームワークにおいて、Repository層はデータアクセスを担当する重要な層です。Service層とデータストア（データベースなど）の間に位置し、データの永続化と取得を担当します。
+Day16 で、公式チュートリアルの範囲（1周目）が完成しました。今日から **2周目** です。1周目のアプリには、業務で使うには足りないところがありました。2周目では、それを1つずつ直していきます。
 
-本日の学習では、TERASOLUNAフレームワークにおけるRepository層の実装方法を学び、MyBatisを使用したToDoアプリケーションのRepository層を実装します。これにより、データアクセスの適切な設計と実装、SQLマッピング、トランザクション管理などの重要な概念を理解することを目指します。
+| Day | 足すもの |
+|---|---|
+| **17（今日）** | メッセージをファイルに移す。ToDo に **持ち主** を付け、自分の ToDo だけを扱う。ToDo の **更新**（説明欄の追加）と、同時に更新したときの **楽観ロック** |
+| 18 | 検索とページ切り替え、未完了に戻す、行ロックで業務ルール B01 を確実に守る |
+| 19 | アカウント登録、パスワードのハッシュ化、入力の相関チェック |
 
-## 学習内容の解説
+2周目では、1つの機能を足すたびに **テーブル → Repository → Service → Controller → 画面** の全部の層を直します。1周目で作った各層の役割を思い出しながら進めてください。今日は直すファイルが多いので、「どの層の、何のための変更か」を意識することが大切です。
 
-### 1. Repository層の役割と責務
+**今日の業務ルール**（[カリキュラム統一仕様](../spec.md)の「5.2 業務ルール」）
 
-#### Repository層とは
+| No | ルール | 違反したとき |
+|---|---|---|
+| B01 | 未完了の ToDo は、**ユーザーごとに** 5件まで（今日から「ユーザーごと」に数える） | 作成できない |
+| B03 | 他人の ToDo は、見る・更新・完了・削除のどれもできない | 「見つからない」（404）と同じ扱いにする |
+| B05 | 画面を開いたあとに、ほかの画面で先に更新されていたら、更新しない（楽観ロック） | 業務エラー |
 
-Repository層は、データアクセスを担当する層です。以下の特徴があります：
+**前提**
 
-1. **データアクセスの抽象化**
-   - データストアへのアクセス方法の隠蔽
-   - データアクセス技術の変更に対する影響の局所化
-   - テスト容易性の向上
+- Day16 の演習が終わっていること（1周目の完成）
+- Day10 のロストアップデート、Day11 の Cookie とセッション
+- 今日の作業用のブランチ（`day17`）を作っておくこと
 
-2. **永続化操作の提供**
-   - データの検索
-   - データの作成
-   - データの更新
-   - データの削除
+---
 
-3. **トランザクション管理のサポート**
-   - Service層のトランザクション境界内での動作
-   - データの一貫性確保
+## 1. メッセージをファイルに移す
 
-4. **データマッピング**
-   - データストアの形式とドメインモデルの形式の変換
-   - 複雑なクエリ結果の変換
-
-#### Repository層の責務
-
-TERASOLUNAフレームワークにおけるRepository層の主な責務は以下の通りです：
-
-1. **データアクセスの実装**
-   - SQLの実行
-   - データの取得
-   - データの永続化
-
-2. **データマッピング**
-   - データベースのレコードとドメインオブジェクトの変換
-   - 複雑なクエリ結果の変換
-
-3. **検索条件の処理**
-   - 動的クエリの構築
-   - 検索条件の適用
-
-4. **ページネーションの処理**
-   - 件数制限
-   - オフセット指定
-   - ソート順指定
-
-5. **例外ハンドリング**
-   - データアクセス例外の処理
-   - 適切な例外への変換
-
-### 2. Repository層の設計指針
-
-#### レイヤ化アーキテクチャにおけるRepository層
-
-TERASOLUNAフレームワークでは、レイヤ化アーキテクチャを採用しており、Repository層は以下の位置づけになります：
-
-1. **Service層からの呼び出し**
-   - Service層はRepository層のメソッドを呼び出す
-   - Repository層はService層に依存しない
-
-2. **データストアへのアクセス**
-   - Repository層はデータストア（データベースなど）にアクセスする
-   - データストアの詳細はRepository層内に隠蔽される
-
-3. **Domain層との連携**
-   - Repository層はDomain層のオブジェクトを操作する
-   - Domain層のオブジェクトはビジネスルールを持つ
-
-#### Repository層の設計指針
-
-TERASOLUNAフレームワークにおけるRepository層の設計指針は以下の通りです：
-
-1. **インターフェースと実装の分離**
-   - リポジトリインターフェースの定義
-   - リポジトリ実装クラスの作成
-   - 依存性の注入（DI）による結合度の低減
-
-2. **ドメインオブジェクト単位での設計**
-   - エンティティごとにリポジトリを作成
-   - 関連するエンティティの操作を集約
-
-3. **メソッド名の命名規則**
-   - 操作の種類を明確に表現
-   - 検索条件を明確に表現
-   - 戻り値の型を考慮
-
-4. **例外ハンドリングの一貫性**
-   - データアクセス例外の適切な処理
-   - 例外の変換と伝播
-
-5. **テスト容易性の確保**
-   - モック化可能な設計
-   - 依存性の明確化
-   - インターフェースの適切な抽象化
-
-### 3. MyBatisを使用したRepository層の実装
-
-#### MyBatisとは
-
-MyBatisは、Javaのデータアクセスフレームワークの一つで、SQLとJavaオブジェクトのマッピングを行います。以下の特徴があります：
-
-1. **SQLとJavaの分離**
-   - SQLをXMLファイルに記述
-   - Javaコードとの分離による保守性の向上
-
-2. **柔軟なマッピング**
-   - 複雑なSQLの記述が可能
-   - 動的SQLの構築が容易
-   - 複雑なオブジェクトグラフのマッピングが可能
-
-3. **シンプルな設定**
-   - 最小限の設定で利用可能
-   - アノテーションベースの設定も可能
-
-4. **パフォーマンスの最適化**
-   - ステートメントのキャッシュ
-   - バッチ処理のサポート
-   - 遅延ロードのサポート
-
-#### MyBatisの基本的な使い方
-
-MyBatisの基本的な使い方は以下の通りです：
-
-**1. Mapperインターフェースの定義**
+1周目では、Todoチュートリアルと同じく、Service の中に英語の文言を直接書いていました。
 
 ```java
-public interface TodoMapper {
-    
-    List<Todo> findAll();
-    
-    Todo findById(Long id);
-    
-    void insert(Todo todo);
-    
-    void update(Todo todo);
-    
-    void delete(Long id);
-}
+messages.add(ResultMessage.fromText("[E002] The requested Todo is already finished."));
 ```
 
-**2. マッピングXMLファイルの作成**
+この書き方には、次の問題があります。
 
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+- 文言を直すたびに Java のコードを直し、ビルドし直す必要がある
+- 同じ文言があちこちに散らばり、言い回しがそろわない
+- テストで文言そのものを比べると、文言を少し直しただけでテストが壊れる
 
-<mapper namespace="com.example.todo.domain.repository.todo.TodoMapper">
+そこで、文言は **メッセージファイル**（`src/main/resources/i18n/application-messages.properties`）に書き、コードでは **メッセージコード**（文言につけた名前）だけを使います。
 
-    <resultMap id="todoResultMap" type="com.example.todo.domain.model.Todo">
-        <id property="id" column="id" />
-        <result property="title" column="title" />
-        <result property="description" column="description" />
-        <result property="completed" column="completed" />
-        <result property="createdAt" column="created_at" />
-        <result property="updatedAt" column="updated_at" />
-        <result property="completedAt" column="completed_at" />
-        <result property="userId" column="user_id" />
-        <result property="version" column="version" />
-    </resultMap>
-
-    <select id="findAll" resultMap="todoResultMap">
-        SELECT
-            id,
-            title,
-            description,
-            completed,
-            created_at,
-            updated_at,
-            completed_at,
-            user_id,
-            version
-        FROM
-            todo
-        ORDER BY
-            id
-    </select>
-
-    <select id="findById" parameterType="long" resultMap="todoResultMap">
-        SELECT
-            id,
-            title,
-            description,
-            completed,
-            created_at,
-            updated_at,
-            completed_at,
-            user_id,
-            version
-        FROM
-            todo
-        WHERE
-            id = #{id}
-    </select>
-
-    <insert id="insert" parameterType="com.example.todo.domain.model.Todo" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO todo (
-            title,
-            description,
-            completed,
-            created_at,
-            updated_at,
-            completed_at,
-            user_id,
-            version
-        ) VALUES (
-            #{title},
-            #{description},
-            #{completed},
-            #{createdAt},
-            #{updatedAt},
-            #{completedAt},
-            #{userId},
-            1
-        )
-    </insert>
-
-    <update id="update" parameterType="com.example.todo.domain.model.Todo">
-        UPDATE
-            todo
-        SET
-            title = #{title},
-            description = #{description},
-            completed = #{completed},
-            updated_at = #{updatedAt},
-            completed_at = #{completedAt},
-            version = version + 1
-        WHERE
-            id = #{id}
-            AND version = #{version}
-    </update>
-
-    <delete id="delete" parameterType="long">
-        DELETE FROM
-            todo
-        WHERE
-            id = #{id}
-    </delete>
-</mapper>
+```properties
+e.td.todo.8002 = このToDoはすでに完了しています。
 ```
-
-**3. MyBatisの設定**
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE configuration PUBLIC "-//mybatis.org//DTD Config 3.0//EN"
-    "http://mybatis.org/dtd/mybatis-3-config.dtd">
-<configuration>
-    <settings>
-        <setting name="mapUnderscoreToCamelCase" value="true" />
-        <setting name="lazyLoadingEnabled" value="true" />
-        <setting name="aggressiveLazyLoading" value="false" />
-        <setting name="defaultExecutorType" value="REUSE" />
-        <setting name="jdbcTypeForNull" value="NULL" />
-    </settings>
-    <typeAliases>
-        <package name="com.example.todo.domain.model" />
-    </typeAliases>
-    <typeHandlers>
-        <package name="com.example.todo.domain.repository.typehandler" />
-    </typeHandlers>
-</configuration>
-```
-
-**4. Spring Bootでの設定**
 
 ```java
-@Configuration
-@MapperScan("com.example.todo.domain.repository")
-public class MyBatisConfig {
-    
-    @Bean
-    public SqlSessionFactory sqlSessionFactory(DataSource dataSource) throws Exception {
-        SqlSessionFactoryBean sessionFactory = new SqlSessionFactoryBean();
-        sessionFactory.setDataSource(dataSource);
-        sessionFactory.setTypeAliasesPackage("com.example.todo.domain.model");
-        sessionFactory.setConfigLocation(new ClassPathResource("mybatis-config.xml"));
-        sessionFactory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath:com/example/todo/domain/repository/**/*.xml"));
-        return sessionFactory.getObject();
-    }
-    
-    @Bean
-    public SqlSessionTemplate sqlSessionTemplate(SqlSessionFactory sqlSessionFactory) {
-        return new SqlSessionTemplate(sqlSessionFactory);
-    }
-}
+throw new BusinessException(ResultMessages.error().add("e.td.todo.8002"));
 ```
 
-#### 動的SQLの構築
+- `ResultMessages.error().add(コード)` は、`ResultMessage.fromText(…)` の代わりに **コード** でメッセージを入れる書き方です。画面の `<t:messagesPanel />` が、表示するときにメッセージファイルから文言を探します。
+- 文言の中に `{0}` と書いておくと、`add("e.td.todo.8001", 5)` のように渡した値が入ります。
 
-MyBatisでは、動的SQLを構築するための様々な要素が提供されています。
+**メッセージコードの付け方**（統一仕様「5.6 メッセージ」）：`種類.システム.機能.番号`
 
-```xml
-<select id="findByCondition" parameterType="com.example.todo.domain.repository.todo.TodoSearchCriteria" resultMap="todoResultMap">
-    SELECT
-        id,
-        title,
-        description,
-        completed,
-        created_at,
-        updated_at,
-        completed_at,
-        user_id,
-        version
-    FROM
-        todo
-    <where>
-        <if test="userId != null">
-            user_id = #{userId}
-        </if>
-        <if test="completed != null">
-            AND completed = #{completed}
-        </if>
-        <if test="title != null and title != ''">
-            AND title LIKE '%' || #{title} || '%'
-        </if>
-    </where>
-    ORDER BY
-        <choose>
-            <when test="orderBy != null and orderBy == 'title'">
-                title
-            </when>
-            <when test="orderBy != null and orderBy == 'createdAt'">
-                created_at
-            </when>
-            <otherwise>
-                id
-            </otherwise>
-        </choose>
-        <if test="ascending != null and ascending == true">
-            ASC
-        </if>
-        <if test="ascending == null or ascending == false">
-            DESC
-        </if>
-</select>
+| 部分 | 例 | 意味 |
+|---|---|---|
+| 種類 | `i`・`e` | `i` は情報（成功など）、`e` はエラー |
+| システム | `td` | このアプリ（ToDo）の略 |
+| 機能 | `todo`・`account` | どの機能のメッセージか |
+| 番号 | `0001`・`5001`・`8001` | `0001`〜：成功、`5001`〜：見つからない、`8001`〜：業務エラー |
+
+**日本語を書くための設定**
+
+`.properties` ファイルは、もともと日本語をそのまま書けない形式です（`こ` のような書き方が必要でした）。ブランクプロジェクトの `ApplicationContextConfig` の `messageSource` に `setDefaultEncoding("UTF-8")` を足すと、UTF-8 で書いた日本語をそのまま読めるようになります。
+
+**入力チェックのメッセージも日本語にする**
+
+Bean Validation のメッセージ（`size must be between 1 and 30` など）も、同じファイルで日本語にできます。
+
+```properties
+NotNull = {0}を入力してください。
+Size.todoForm.todoTitle = {0}は{2}〜{1}文字で入力してください。
+todoTitle = タイトル
 ```
 
-#### ページネーションの実装
+- キーは `アノテーション名`、または `アノテーション名.Form名.項目名`（その項目だけの文言）です。
+- `{0}` には **項目名** が入ります。項目名も同じファイルに `todoTitle = タイトル` のように書きます。
+- `{1}` 以降には、アノテーションの属性の値が **属性名のアルファベット順** に入ります。`@Size(min = 1, max = 30)` なら、`max` → `min` の順なので `{1}` が 30、`{2}` が 1 です。
 
-MyBatisでは、ページネーションを実装するための様々な方法があります。
+## 2. ToDo の持ち主
 
-```xml
-<select id="findPage" parameterType="map" resultMap="todoResultMap">
-    SELECT
-        id,
-        title,
-        description,
-        completed,
-        created_at,
-        updated_at,
-        completed_at,
-        user_id,
-        version
-    FROM
-        todo
-    <where>
-        <if test="criteria.userId != null">
-            user_id = #{criteria.userId}
-        </if>
-        <if test="criteria.completed != null">
-            AND completed = #{criteria.completed}
-        </if>
-        <if test="criteria.title != null and criteria.title != ''">
-            AND title LIKE '%' || #{criteria.title} || '%'
-        </if>
-    </where>
-    ORDER BY
-        <choose>
-            <when test="criteria.orderBy != null and criteria.orderBy == 'title'">
-                title
-            </when>
-            <when test="criteria.orderBy != null and criteria.orderBy == 'createdAt'">
-                created_at
-            </when>
-            <otherwise>
-                id
-            </otherwise>
-        </choose>
-        <if test="criteria.ascending != null and criteria.ascending == true">
-            ASC
-        </if>
-        <if test="criteria.ascending == null or criteria.ascending == false">
-            DESC
-        </if>
-    LIMIT #{pageable.pageSize} OFFSET #{pageable.offset}
-</select>
+### 2.1 テーブルを変える
 
-<select id="count" parameterType="com.example.todo.domain.repository.todo.TodoSearchCriteria" resultType="long">
-    SELECT
-        COUNT(*)
-    FROM
-        todo
-    <where>
-        <if test="userId != null">
-            user_id = #{userId}
-        </if>
-        <if test="completed != null">
-            AND completed = #{completed}
-        </if>
-        <if test="title != null and title != ''">
-            AND title LIKE '%' || #{title} || '%'
-        </if>
-    </where>
-</select>
+`todo` テーブルに、次の3つの列を足します。
+
+| 列 | 型 | 意味 |
+|---|---|---|
+| `username` | `VARCHAR(128) NOT NULL`、`account` への外部キー | 持ち主のユーザー名 |
+| `todo_description` | `VARCHAR(1000)` | 説明（空でもよい） |
+| `version` | `INTEGER NOT NULL DEFAULT 1` | 楽観ロック用のバージョン番号（「3. 更新と楽観ロック」） |
+
+1周目で作った ToDo が入っている `todo` テーブルに、いきなり `NOT NULL` の `username` 列は足せません（既存の行の値が空になるため）。統一仕様の「5.4 データベース」にある手順（`migration-day17.sql`）で、既存の ToDo を `demo` のものにしてから `NOT NULL` と外部キーを付けます。
+
+### 2.2 自分の ToDo だけを扱う（B03）
+
+- **一覧**：ログイン中のユーザーの ToDo だけを取り出します。
+- **作成**：持ち主には、ログイン中のユーザー名を入れます。**画面から送られてきた値は使いません**（書き換えれば、他人の ToDo を作れてしまうため）。
+- **更新・完了・削除**：ID で探した ToDo の持ち主が、ログイン中のユーザーと違ったら、「見つからない」（`ResourceNotFoundException`、404）と同じ扱いにします。
+
+> **なぜ「権限がない」（403）ではなく「見つからない」（404）にするのか**：403 を返すと、「その ID の ToDo は存在する（が、あなたのものではない）」ことを教えてしまいます。他人のデータがあることすら分からないようにするのが安全です。
+
+ログイン中のユーザーは、Controller の引数に `@AuthenticationPrincipal AccountUserDetails userDetails` と書いて受け取ります（Day16）。ユーザー名は `userDetails.getUsername()` です。
+
+## 3. 更新と楽観ロック
+
+### 3.1 ロストアップデート
+
+ToDo の更新画面を、Aさんが2つのタブで開いたとします（同じ ToDo を、別の人が同時に開いた場合も同じです）。
+
+```
+① タブ1 で更新画面を開く（タイトル「牛乳を買う」）
+② タブ2 で更新画面を開く（タイトル「牛乳を買う」）
+③ タブ1 で「牛乳を2本買う」に直して更新 → 保存される
+④ タブ2 で説明に「スーパーで」と書いて更新 → タイトルが「牛乳を買う」に戻ってしまう
 ```
 
-#### バッチ処理の実装
+④の更新で、③の変更が **黙って失われます**。これを **ロストアップデート** といいます（Day10）。
 
-MyBatisでは、バッチ処理を実装するための様々な方法があります。
+### 3.2 楽観ロック（B05）
 
-```xml
-<insert id="batchInsert" parameterType="java.util.List">
-    INSERT INTO todo (
-        title,
-        description,
-        completed,
-        created_at,
-        updated_at,
-        completed_at,
-        user_id,
-        version
-    ) VALUES
-    <foreach collection="list" item="item" separator=",">
-        (
-            #{item.title},
-            #{item.description},
-            #{item.completed},
-            #{item.createdAt},
-            #{item.updatedAt},
-            #{item.completedAt},
-            #{item.userId},
-            1
-        )
-    </foreach>
-</insert>
+**楽観ロック** は、「ほとんどの場合、同時に更新されることはない」と楽観的に考え、更新するときに **「画面を開いたときから変わっていないか」を確かめる** 方法です。
 
-<update id="batchUpdate" parameterType="java.util.List">
-    <foreach collection="list" item="item" separator=";">
-        UPDATE
-            todo
-        SET
-            title = #{item.title},
-            description = #{item.description},
-            completed = #{item.completed},
-            updated_at = #{item.updatedAt},
-            completed_at = #{item.completedAt},
-            version = version + 1
-        WHERE
-            id = #{item.id}
-            AND version = #{item.version}
-    </foreach>
-</update>
+1. `todo` テーブルに `version`（バージョン番号）の列を持たせます。登録したときは 1 です。
+2. 更新画面を開いたときの `version` を、画面の隠し項目（`<form:hidden path="version" />`）に入れておき、更新のときに送り返してもらいます。
+3. 更新の SQL で、`version` が画面を開いたときと同じ行だけを更新し、同時に `version` を1増やします。
+
+```sql
+UPDATE todo
+SET todo_title = #{todoTitle}, todo_description = #{todoDescription}, finished = #{finished},
+    version = version + 1
+WHERE todo_id = #{todoId}
+  AND version = #{version}
 ```
 
-### 4. TERASOLUNAフレームワークにおけるRepository層の実装パターン
+4. 先に誰かが更新していると `version` が増えているので、条件に合う行がなく、**更新件数が 0** になります。Repository の `update` は `false` を返し、Service は業務エラー（`e.td.todo.8004`）にします。
 
-#### 基本的な実装パターン
+さきほどの例では、③で `version` が 1 → 2 になるので、④（`version = 1` で送られてくる）は更新されず、「ほかの画面で先に更新されました」と表示されます。
 
-TERASOLUNAフレームワークにおけるRepository層の基本的な実装パターンは以下の通りです：
+> **悲観ロック** との違い：`SELECT … FOR UPDATE` で行をロックする方法（**悲観ロック**。Day18 で使う）は、ロックしている間ほかの人を待たせます。更新画面を開いてから送信するまでの間（数分かかることもある）ずっとロックし続けるわけにはいかないので、画面をまたぐ更新には楽観ロックを使います。
 
-**1. リポジトリインターフェース**
+### 3.3 更新画面
 
-```java
-package com.example.todo.domain.repository.todo;
+| HTTPメソッド | URL | 処理 |
+|---|---|---|
+| GET | `/todo/updateForm?todoId=…` | 更新画面を表示する。ToDo のタイトル・説明・ID・`version` を Form に入れる |
+| POST | `/todo/update` | 更新する。成功：一覧へリダイレクト。入力エラー・業務エラー：更新画面にメッセージを出す |
 
-import java.util.List;
-import java.util.Optional;
-
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-
-import com.example.todo.domain.model.Todo;
-
-public interface TodoRepository {
-    
-    List<Todo> findAll();
-    
-    List<Todo> findByUserId(Long userId);
-    
-    List<Todo> findByUserIdAndCompleted(Long userId, boolean completed);
-    
-    Optional<Todo> findById(Long id);
-    
-    boolean existsByUserIdAndTitle(Long userId, String title);
-    
-    boolean existsByUserIdAndTitleAndIdNot(Long userId, String title, Long id);
-    
-    Todo save(Todo todo);
-    
-    void deleteById(Long id);
-    
-    Page<Todo> findPage(TodoSearchCriteria criteria, Pageable pageable);
-    
-    long count(TodoSearchCriteria criteria);
-}
-```
-
-**2. リポジトリ実装クラス**
-
-```java
-package com.example.todo.domain.repository.todo;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Repository;
-
-import com.example.todo.domain.model.Todo;
-
-@Repository
-public class TodoRepositoryImpl implements TodoRepository {
-    
-    @Autowired
-    private TodoMapper todoMapper;
-    
-    @Override
-    public List<Todo> findAll() {
-        return todoMapper.findAll();
-    }
-    
-    @Override
-    public List<Todo> findByUserId(Long userId) {
-        return todoMapper.findByUserId(userId);
-    }
-    
-    @Override
-    public List<Todo> findByUserIdAndCompleted(Long userId, boolean completed) {
-        return todoMapper.findByUserIdAndCompleted(userId, completed);
-    }
-    
-    @Override
-    public Optional<Todo> findById(Long id) {
-        Todo todo = todoMapper.findById(id);
-        return Optional.ofNullable(todo);
-    }
-    
-    @Override
-    public boolean existsByUserIdAndTitle(Long userId, String title) {
-        return todoMapper.countByUserIdAndTitle(userId, title) > 0;
-    }
-    
-    @Override
-    public boolean existsByUserIdAndTitleAndIdNot(Long userId, String title, Long id) {
-        return todoMapper.countByUserIdAndTitleAndIdNot(userId, title, id) > 0;
-    }
-    
-    @Override
-    public Todo save(Todo todo) {
-        if (todo.getId() == null) {
-            // 新規作成
-            todo.setCreatedAt(LocalDateTime.now());
-            todo.setUpdatedAt(LocalDateTime.now());
-            todoMapper.insert(todo);
-        } else {
-            // 更新
-            todo.setUpdatedAt(LocalDateTime.now());
-            todoMapper.update(todo);
-        }
-        return todo;
-    }
-    
-    @Override
-    public void deleteById(Long id) {
-        todoMapper.delete(id);
-    }
-    
-    @Override
-    public Page<Todo> findPage(TodoSearchCriteria criteria, Pageable pageable) {
-        List<Todo> content = todoMapper.findPage(criteria, pageable);
-        long total = count(criteria);
-        return new PageImpl<>(content, pageable, total);
-    }
-    
-    @Override
-    public long count(TodoSearchCriteria criteria) {
-        return todoMapper.count(criteria);
-    }
-}
-```
-
-**3. Mapperインターフェース**
-
-```java
-package com.example.todo.domain.repository.todo;
-
-import java.util.List;
-
-import org.apache.ibatis.annotations.Param;
-import org.springframework.data.domain.Pageable;
-
-import com.example.todo.domain.model.Todo;
-
-public interface TodoMapper {
-    
-    List<Todo> findAll();
-    
-    List<Todo> findByUserId(Long userId);
-    
-    List<Todo> findByUserIdAndCompleted(@Param("userId") Long userId, @Param("completed") boolean completed);
-    
-    Todo findById(Long id);
-    
-    long countByUserIdAndTitle(@Param("userId") Long userId, @Param("title") String title);
-    
-    long countByUserIdAndTitleAndIdNot(@Param("userId") Long userId, @Param("title") String title, @Param("id") Long id);
-    
-    void insert(Todo todo);
-    
-    void update(Todo todo);
-    
-    void delete(Long id);
-    
-    List<Todo> findPage(@Param("criteria") TodoSearchCriteria criteria, @Param("pageable") Pageable pageable);
-    
-    long count(TodoSearchCriteria criteria);
-}
-```
-
-**4. 検索条件クラス**
-
-```java
-package com.example.todo.domain.repository.todo;
-
-import java.io.Serializable;
-
-import lombok.Data;
-
-@Data
-public class TodoSearchCriteria implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private Long userId;
-    
-    private Boolean completed;
-    
-    private String title;
-    
-    private String orderBy;
-    
-    private Boolean ascending;
-}
-```
-
-#### 複雑なクエリの実装
-
-複雑なクエリを実装する場合は、SQLを直接記述することができます。
-
-```xml
-<select id="findWithUserInfo" resultMap="todoWithUserResultMap">
-    SELECT
-        t.id,
-        t.title,
-        t.description,
-        t.completed,
-        t.created_at,
-        t.updated_at,
-        t.completed_at,
-        t.user_id,
-        t.version,
-        u.id as user_id,
-        u.username,
-        u.email
-    FROM
-        todo t
-    INNER JOIN
-        app_user u
-    ON
-        t.user_id = u.id
-    WHERE
-        t.id = #{id}
-</select>
-
-<resultMap id="todoWithUserResultMap" type="com.example.todo.domain.model.Todo">
-    <id property="id" column="id" />
-    <result property="title" column="title" />
-    <result property="description" column="description" />
-    <result property="completed" column="completed" />
-    <result property="createdAt" column="created_at" />
-    <result property="updatedAt" column="updated_at" />
-    <result property="completedAt" column="completed_at" />
-    <result property="userId" column="user_id" />
-    <result property="version" column="version" />
-    <association property="user" javaType="com.example.todo.domain.model.User">
-        <id property="id" column="user_id" />
-        <result property="username" column="username" />
-        <result property="email" column="email" />
-    </association>
-</resultMap>
-```
-
-### 5. ToDoアプリケーションのRepository層の実装
-
-#### TodoRepository
-
-ToDoアプリケーションのRepository層の実装例を示します。
-
-**TodoRepository.java**
-
-```java
-package com.example.todo.domain.repository.todo;
-
-import java.util.List;
-import java.util.Optional;
-
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-
-import com.example.todo.domain.model.Todo;
-
-public interface TodoRepository {
-    
-    List<Todo> findAll();
-    
-    List<Todo> findByUserId(Long userId);
-    
-    List<Todo> findByUserIdAndCompleted(Long userId, boolean completed);
-    
-    Optional<Todo> findById(Long id);
-    
-    boolean existsByUserIdAndTitle(Long userId, String title);
-    
-    boolean existsByUserIdAndTitleAndIdNot(Long userId, String title, Long id);
-    
-    Todo save(Todo todo);
-    
-    void deleteById(Long id);
-    
-    Page<Todo> findPage(TodoSearchCriteria criteria, Pageable pageable);
-    
-    long count(TodoSearchCriteria criteria);
-}
-```
-
-**TodoRepositoryImpl.java**
-
-```java
-package com.example.todo.domain.repository.todo;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Repository;
-
-import com.example.todo.domain.model.Todo;
-
-@Repository
-public class TodoRepositoryImpl implements TodoRepository {
-    
-    @Autowired
-    private TodoMapper todoMapper;
-    
-    @Override
-    public List<Todo> findAll() {
-        return todoMapper.findAll();
-    }
-    
-    @Override
-    public List<Todo> findByUserId(Long userId) {
-        return todoMapper.findByUserId(userId);
-    }
-    
-    @Override
-    public List<Todo> findByUserIdAndCompleted(Long userId, boolean completed) {
-        return todoMapper.findByUserIdAndCompleted(userId, completed);
-    }
-    
-    @Override
-    public Optional<Todo> findById(Long id) {
-        Todo todo = todoMapper.findById(id);
-        return Optional.ofNullable(todo);
-    }
-    
-    @Override
-    public boolean existsByUserIdAndTitle(Long userId, String title) {
-        return todoMapper.countByUserIdAndTitle(userId, title) > 0;
-    }
-    
-    @Override
-    public boolean existsByUserIdAndTitleAndIdNot(Long userId, String title, Long id) {
-        return todoMapper.countByUserIdAndTitleAndIdNot(userId, title, id) > 0;
-    }
-    
-    @Override
-    public Todo save(Todo todo) {
-        if (todo.getId() == null) {
-            // 新規作成
-            todo.setCreatedAt(LocalDateTime.now());
-            todo.setUpdatedAt(LocalDateTime.now());
-            todoMapper.insert(todo);
-        } else {
-            // 更新
-            todo.setUpdatedAt(LocalDateTime.now());
-            todoMapper.update(todo);
-        }
-        return todo;
-    }
-    
-    @Override
-    public void deleteById(Long id) {
-        todoMapper.delete(id);
-    }
-    
-    @Override
-    public Page<Todo> findPage(TodoSearchCriteria criteria, Pageable pageable) {
-        List<Todo> content = todoMapper.findPage(criteria, pageable);
-        long total = count(criteria);
-        return new PageImpl<>(content, pageable, total);
-    }
-    
-    @Override
-    public long count(TodoSearchCriteria criteria) {
-        return todoMapper.count(criteria);
-    }
-}
-```
-
-**TodoMapper.java**
-
-```java
-package com.example.todo.domain.repository.todo;
-
-import java.util.List;
-
-import org.apache.ibatis.annotations.Param;
-import org.springframework.data.domain.Pageable;
-
-import com.example.todo.domain.model.Todo;
-
-public interface TodoMapper {
-    
-    List<Todo> findAll();
-    
-    List<Todo> findByUserId(Long userId);
-    
-    List<Todo> findByUserIdAndCompleted(@Param("userId") Long userId, @Param("completed") boolean completed);
-    
-    Todo findById(Long id);
-    
-    long countByUserIdAndTitle(@Param("userId") Long userId, @Param("title") String title);
-    
-    long countByUserIdAndTitleAndIdNot(@Param("userId") Long userId, @Param("title") String title, @Param("id") Long id);
-    
-    void insert(Todo todo);
-    
-    void update(Todo todo);
-    
-    void delete(Long id);
-    
-    List<Todo> findPage(@Param("criteria") TodoSearchCriteria criteria, @Param("pageable") Pageable pageable);
-    
-    long count(TodoSearchCriteria criteria);
-}
-```
-
-**TodoMapper.xml**
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-
-<mapper namespace="com.example.todo.domain.repository.todo.TodoMapper">
-
-    <resultMap id="todoResultMap" type="com.example.todo.domain.model.Todo">
-        <id property="id" column="id" />
-        <result property="title" column="title" />
-        <result property="description" column="description" />
-        <result property="completed" column="completed" />
-        <result property="createdAt" column="created_at" />
-        <result property="updatedAt" column="updated_at" />
-        <result property="completedAt" column="completed_at" />
-        <result property="userId" column="user_id" />
-        <result property="version" column="version" />
-    </resultMap>
-
-    <select id="findAll" resultMap="todoResultMap">
-        SELECT
-            id,
-            title,
-            description,
-            completed,
-            created_at,
-            updated_at,
-            completed_at,
-            user_id,
-            version
-        FROM
-            todo
-        ORDER BY
-            id
-    </select>
-
-    <select id="findByUserId" parameterType="long" resultMap="todoResultMap">
-        SELECT
-            id,
-            title,
-            description,
-            completed,
-            created_at,
-            updated_at,
-            completed_at,
-            user_id,
-            version
-        FROM
-            todo
-        WHERE
-            user_id = #{userId}
-        ORDER BY
-            id
-    </select>
-
-    <select id="findByUserIdAndCompleted" resultMap="todoResultMap">
-        SELECT
-            id,
-            title,
-            description,
-            completed,
-            created_at,
-            updated_at,
-            completed_at,
-            user_id,
-            version
-        FROM
-            todo
-        WHERE
-            user_id = #{userId}
-            AND completed = #{completed}
-        ORDER BY
-            id
-    </select>
-
-    <select id="findById" parameterType="long" resultMap="todoResultMap">
-        SELECT
-            id,
-            title,
-            description,
-            completed,
-            created_at,
-            updated_at,
-            completed_at,
-            user_id,
-            version
-        FROM
-            todo
-        WHERE
-            id = #{id}
-    </select>
-
-    <select id="countByUserIdAndTitle" resultType="long">
-        SELECT
-            COUNT(*)
-        FROM
-            todo
-        WHERE
-            user_id = #{userId}
-            AND title = #{title}
-    </select>
-
-    <select id="countByUserIdAndTitleAndIdNot" resultType="long">
-        SELECT
-            COUNT(*)
-        FROM
-            todo
-        WHERE
-            user_id = #{userId}
-            AND title = #{title}
-            AND id != #{id}
-    </select>
-
-    <insert id="insert" parameterType="com.example.todo.domain.model.Todo" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO todo (
-            title,
-            description,
-            completed,
-            created_at,
-            updated_at,
-            completed_at,
-            user_id,
-            version
-        ) VALUES (
-            #{title},
-            #{description},
-            #{completed},
-            #{createdAt},
-            #{updatedAt},
-            #{completedAt},
-            #{userId},
-            1
-        )
-    </insert>
-
-    <update id="update" parameterType="com.example.todo.domain.model.Todo">
-        UPDATE
-            todo
-        SET
-            title = #{title},
-            description = #{description},
-            completed = #{completed},
-            updated_at = #{updatedAt},
-            completed_at = #{completedAt},
-            version = version + 1
-        WHERE
-            id = #{id}
-            AND version = #{version}
-    </update>
-
-    <delete id="delete" parameterType="long">
-        DELETE FROM
-            todo
-        WHERE
-            id = #{id}
-    </delete>
-
-    <select id="findPage" resultMap="todoResultMap">
-        SELECT
-            id,
-            title,
-            description,
-            completed,
-            created_at,
-            updated_at,
-            completed_at,
-            user_id,
-            version
-        FROM
-            todo
-        <where>
-            <if test="criteria.userId != null">
-                user_id = #{criteria.userId}
-            </if>
-            <if test="criteria.completed != null">
-                AND completed = #{criteria.completed}
-            </if>
-            <if test="criteria.title != null and criteria.title != ''">
-                AND title LIKE '%' || #{criteria.title} || '%'
-            </if>
-        </where>
-        ORDER BY
-            <choose>
-                <when test="criteria.orderBy != null and criteria.orderBy == 'title'">
-                    title
-                </when>
-                <when test="criteria.orderBy != null and criteria.orderBy == 'createdAt'">
-                    created_at
-                </when>
-                <otherwise>
-                    id
-                </otherwise>
-            </choose>
-            <if test="criteria.ascending != null and criteria.ascending == true">
-                ASC
-            </if>
-            <if test="criteria.ascending == null or criteria.ascending == false">
-                DESC
-            </if>
-        LIMIT #{pageable.pageSize} OFFSET #{pageable.offset}
-    </select>
-
-    <select id="count" parameterType="com.example.todo.domain.repository.todo.TodoSearchCriteria" resultType="long">
-        SELECT
-            COUNT(*)
-        FROM
-            todo
-        <where>
-            <if test="userId != null">
-                user_id = #{userId}
-            </if>
-            <if test="completed != null">
-                AND completed = #{completed}
-            </if>
-            <if test="title != null and title != ''">
-                AND title LIKE '%' || #{title} || '%'
-            </if>
-        </where>
-    </select>
-</mapper>
-```
-
-**TodoSearchCriteria.java**
-
-```java
-package com.example.todo.domain.repository.todo;
-
-import java.io.Serializable;
-
-import lombok.Data;
-
-@Data
-public class TodoSearchCriteria implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private Long userId;
-    
-    private Boolean completed;
-    
-    private String title;
-    
-    private String orderBy;
-    
-    private Boolean ascending;
-}
-```
-
-#### UserRepository
-
-ユーザー管理のRepository層の実装例を示します。
-
-**UserRepository.java**
-
-```java
-package com.example.todo.domain.repository.user;
-
-import java.util.List;
-import java.util.Optional;
-
-import com.example.todo.domain.model.User;
-
-public interface UserRepository {
-    
-    List<User> findAll();
-    
-    Optional<User> findById(Long id);
-    
-    Optional<User> findByUsername(String username);
-    
-    boolean existsByUsername(String username);
-    
-    boolean existsByUsernameAndIdNot(String username, Long id);
-    
-    User save(User user);
-    
-    void deleteById(Long id);
-}
-```
-
-**UserRepositoryImpl.java**
-
-```java
-package com.example.todo.domain.repository.user;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Repository;
-
-import com.example.todo.domain.model.User;
-
-@Repository
-public class UserRepositoryImpl implements UserRepository {
-    
-    @Autowired
-    private UserMapper userMapper;
-    
-    @Override
-    public List<User> findAll() {
-        return userMapper.findAll();
-    }
-    
-    @Override
-    public Optional<User> findById(Long id) {
-        User user = userMapper.findById(id);
-        return Optional.ofNullable(user);
-    }
-    
-    @Override
-    public Optional<User> findByUsername(String username) {
-        User user = userMapper.findByUsername(username);
-        return Optional.ofNullable(user);
-    }
-    
-    @Override
-    public boolean existsByUsername(String username) {
-        return userMapper.countByUsername(username) > 0;
-    }
-    
-    @Override
-    public boolean existsByUsernameAndIdNot(String username, Long id) {
-        return userMapper.countByUsernameAndIdNot(username, id) > 0;
-    }
-    
-    @Override
-    public User save(User user) {
-        if (user.getId() == null) {
-            // 新規作成
-            user.setCreatedAt(LocalDateTime.now());
-            user.setUpdatedAt(LocalDateTime.now());
-            userMapper.insert(user);
-        } else {
-            // 更新
-            user.setUpdatedAt(LocalDateTime.now());
-            userMapper.update(user);
-        }
-        return user;
-    }
-    
-    @Override
-    public void deleteById(Long id) {
-        userMapper.delete(id);
-    }
-}
-```
-
-**UserMapper.java**
-
-```java
-package com.example.todo.domain.repository.user;
-
-import java.util.List;
-
-import org.apache.ibatis.annotations.Param;
-
-import com.example.todo.domain.model.User;
-
-public interface UserMapper {
-    
-    List<User> findAll();
-    
-    User findById(Long id);
-    
-    User findByUsername(String username);
-    
-    long countByUsername(String username);
-    
-    long countByUsernameAndIdNot(@Param("username") String username, @Param("id") Long id);
-    
-    void insert(User user);
-    
-    void update(User user);
-    
-    void delete(Long id);
-}
-```
-
-**UserMapper.xml**
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-
-<mapper namespace="com.example.todo.domain.repository.user.UserMapper">
-
-    <resultMap id="userResultMap" type="com.example.todo.domain.model.User">
-        <id property="id" column="id" />
-        <result property="username" column="username" />
-        <result property="password" column="password" />
-        <result property="email" column="email" />
-        <result property="enabled" column="enabled" />
-        <result property="createdAt" column="created_at" />
-        <result property="updatedAt" column="updated_at" />
-        <result property="version" column="version" />
-    </resultMap>
-
-    <select id="findAll" resultMap="userResultMap">
-        SELECT
-            id,
-            username,
-            password,
-            email,
-            enabled,
-            created_at,
-            updated_at,
-            version
-        FROM
-            app_user
-        ORDER BY
-            id
-    </select>
-
-    <select id="findById" parameterType="long" resultMap="userResultMap">
-        SELECT
-            id,
-            username,
-            password,
-            email,
-            enabled,
-            created_at,
-            updated_at,
-            version
-        FROM
-            app_user
-        WHERE
-            id = #{id}
-    </select>
-
-    <select id="findByUsername" parameterType="string" resultMap="userResultMap">
-        SELECT
-            id,
-            username,
-            password,
-            email,
-            enabled,
-            created_at,
-            updated_at,
-            version
-        FROM
-            app_user
-        WHERE
-            username = #{username}
-    </select>
-
-    <select id="countByUsername" parameterType="string" resultType="long">
-        SELECT
-            COUNT(*)
-        FROM
-            app_user
-        WHERE
-            username = #{username}
-    </select>
-
-    <select id="countByUsernameAndIdNot" resultType="long">
-        SELECT
-            COUNT(*)
-        FROM
-            app_user
-        WHERE
-            username = #{username}
-            AND id != #{id}
-    </select>
-
-    <insert id="insert" parameterType="com.example.todo.domain.model.User" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO app_user (
-            username,
-            password,
-            email,
-            enabled,
-            created_at,
-            updated_at,
-            version
-        ) VALUES (
-            #{username},
-            #{password},
-            #{email},
-            #{enabled},
-            #{createdAt},
-            #{updatedAt},
-            1
-        )
-    </insert>
-
-    <update id="update" parameterType="com.example.todo.domain.model.User">
-        UPDATE
-            app_user
-        SET
-            username = #{username},
-            password = #{password},
-            email = #{email},
-            enabled = #{enabled},
-            updated_at = #{updatedAt},
-            version = version + 1
-        WHERE
-            id = #{id}
-            AND version = #{version}
-    </update>
-
-    <delete id="delete" parameterType="long">
-        DELETE FROM
-            app_user
-        WHERE
-            id = #{id}
-    </delete>
-</mapper>
-```
+---
 
 ## 実践課題（演習）
 
-### 課題1: TodoRepositoryの実装
+完成版のコードは、[`reference-app/final`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/final)（Day19 まで終えた形）です。今日の時点の形は、解答ページに載せています。
 
-以下の要件に基づいて、TodoRepositoryを実装してください。
+### 演習1: メッセージをファイルに移す（難易度：基本）
 
-**要件:**
-1. ToDoの一覧取得機能
-2. ToDoの詳細取得機能
-3. ToDoの新規作成機能
-4. ToDoの更新機能
-5. ToDoの削除機能
-6. ユーザーIDによるフィルタリング機能
-7. 完了状態によるフィルタリング機能
-8. タイトルの重複チェック機能
-9. ページネーション機能
-10. 検索機能
+#### 課題
 
-### 課題2: UserRepositoryの実装
+**① `ApplicationContextConfig.java`（`src/main/java/com/example/todo/config/app/`）**
 
-以下の要件に基づいて、UserRepositoryを実装してください。
+`messageSource` メソッドに、メッセージファイルを UTF-8 で読む設定を足します（Day16 までに足してある場合は、そのままで構いません）。
 
-**要件:**
-1. ユーザーの一覧取得機能
-2. ユーザーの詳細取得機能
-3. ユーザーの新規作成機能
-4. ユーザーの更新機能
-5. ユーザーの削除機能
-6. ユーザー名による検索機能
-7. ユーザー名の重複チェック機能
-8. ページネーション機能
-9. 検索機能
+```java
+    @Bean
+    public MessageSource messageSource() {
+        ResourceBundleMessageSource bean = new ResourceBundleMessageSource();
+        bean.setBasenames("i18n/application-messages");
+        // TODO: メッセージファイルを UTF-8 で読む設定を足す（setDefaultEncoding）
+        return bean;
+    }
+```
 
-### 課題3: Repository層のテスト
+**② `src/main/resources/i18n/application-messages.properties`**
 
-以下の要件に基づいて、TodoRepositoryのテストを実装してください。
+ファイルの最後に、次を足します。`// TODO:` の部分は、統一仕様の「5.6 メッセージ」の表を見て埋めてください（今日使うのは、`i.td.todo.0001`〜`0004`、`e.td.todo.5001`・`8001`・`8002`・`8004` の8つです）。
 
-**要件:**
-1. 一覧取得機能のテスト
-2. 詳細取得機能のテスト
-3. 新規作成機能のテスト
-4. 更新機能のテスト
-5. 削除機能のテスト
-6. フィルタリング機能のテスト
-7. 重複チェック機能のテスト
-8. ページネーション機能のテスト
-9. 検索機能のテスト
-10. 楽観的ロックのテスト
+```properties
+# ---------------------------------------------------------------------------
+# ToDoアプリのメッセージ（Day17。アカウントのものは Day19。コードの付け方は統一仕様の 5.6 を参照）
+# ---------------------------------------------------------------------------
+i.td.todo.0001 = ToDoを作成しました。
+# TODO: i.td.todo.0002（完了）、0003（削除）、0004（更新）
+e.td.todo.5001 = ToDoが見つかりません。（ID：{0}）
+# TODO: e.td.todo.8001（未完了の上限。{0} に上限の件数が入る）、8002（完了済み）、8004（楽観ロック）
 
-### 課題4: 複雑なクエリの実装
+# ---------------------------------------------------------------------------
+# 入力チェックのメッセージ
+# {0} には項目名が入る（下の「項目名」で定義）。{1}以降にはアノテーションの属性値が
+# 属性名のアルファベット順に入る（@Size なら {1}=max、{2}=min）。
+# ---------------------------------------------------------------------------
+NotNull = {0}を入力してください。
+NotEmpty = {0}を入力してください。
+NotBlank = {0}を入力してください。
+Size.todoForm.todoTitle = {0}は{2}〜{1}文字で入力してください。
+# TODO: Size.todoForm.todoDescription（説明は1000文字以内。「{0}は{1}文字以内で入力してください。」）
 
-以下の要件に基づいて、複雑なクエリを実装してください。
+# 項目名（エラーメッセージの {0} に入る）
+todoTitle = タイトル
+# TODO: todoDescription の項目名「説明」
+```
 
-**要件:**
-1. ToDoとユーザー情報を結合して取得する機能
-2. 期限切れのToDoを取得する機能
-3. 特定の期間内に作成されたToDoを取得する機能
-4. 特定のユーザーの完了率を計算する機能
-5. 特定のユーザーの未完了のToDoを期限順に取得する機能
+> 演習5・6で、Service と Controller の `ResultMessage.fromText(…)` を、すべてコードを使う `add(コード)` に書き換えます。
 
-## 実務での活用シーン
+### 演習2: テーブルを変える（難易度：基本）
 
-### 1. 業務アプリケーション開発
+#### 課題
 
-Repository層の実装は、業務アプリケーション開発の中核となります。以下のような場面で活用されます：
+1. **移行の前に、引き継がれたことを確かめるための ToDo を1件作ります。** Day16 の演習1で `schema.sql` を実行したので、今は ToDo が1件もないかもしれません。アプリを起動して `demo` でログインし、タイトル「移行前のToDo」の ToDo を作成してください（演習1でメッセージファイルを変えただけなので、アプリは Day16 と同じように動きます）。アプリを起動できないときは、次の SQL で入れても構いません。
 
-- **企業の基幹システム開発**
-  - 複雑なデータアクセスの抽象化
-  - 複数のデータソースの連携
-  - パフォーマンスの最適化
+```sql
+INSERT INTO todo (todo_id, todo_title, finished, created_at)
+VALUES ('before-day17', '移行前のToDo', false, CURRENT_TIMESTAMP);
+```
 
-- **金融システム開発**
-  - 大量データの効率的な処理
-  - 複雑な検索条件の処理
-  - 監査証跡の記録
+   作ったら、アプリを止めておきます。
+2. 統一仕様の「5.4 データベース」にある「Day17 のテーブル変更」の SQL を、`src/main/resources/database/migration-day17.sql` として保存します。
+3. Day12 と同じ方法で、`todo` ユーザーで実行します。
 
-- **ECサイトの開発**
-  - 商品検索機能の実装
-  - 注文履歴の管理
-  - 在庫管理
+```
+psql -h localhost -U todo -d todo -f src/main/resources/database/migration-day17.sql
+```
 
-### 2. データ連携
+4. `schema.sql` も、統一仕様の「5.4 データベース」の完成形の `todo` テーブル（`username`・`todo_description`・`version` と外部キー、インデックス入り）に書き換えます。これからテーブルを作り直すときは、`schema.sql` → `data.sql` を実行すれば、今日の形になります。
+5. 次の SQL で、手順1で作った「移行前のToDo」が残っていて、`username` が `demo`、`version` が 1、`todo_description` が空（`NULL`）になっていることを確かめます。
 
-Repository層の実装は、データ連携においても重要です：
+```sql
+SELECT todo_title, username, version, todo_description FROM todo WHERE todo_title = '移行前のToDo';
+```
 
-- **外部システムとのデータ連携**
-  - データの取得と変換
-  - データの送信と受信
-  - エラーハンドリング
+   1行も出てこないときは、移行の前に ToDo がなかったか、移行の SQL がエラーで取り消されています。ここで原因を確かめておくと、後の演習でうまく動かないときに、データの問題かコードの問題かを切り分けやすくなります。
 
-- **バッチ処理**
-  - 大量データの一括処理
-  - 定期的なデータ更新
-  - データの集計と分析
+#### 実装ヒント
 
-- **データ移行**
-  - 旧システムからのデータ移行
-  - データの変換と検証
-  - 整合性の確保
+1. 移行の SQL は、`BEGIN` 〜 `COMMIT` の1つのトランザクションです。途中でエラーになったら何も変わらないので、原因を直してからもう一度実行できます。
+2. `schema.sql` で作り直すと、それまでの ToDo は消えます。1周目のデータを残したいときは、`migration-day17.sql` を使います。
 
-### 3. API開発
+### 演習3: Model と Repository（難易度：基本）
 
-Repository層の実装は、API開発においても重要です：
+#### 課題
 
-- **RESTful API**
-  - リソース指向のデータアクセス
-  - ページネーションの実装
-  - フィルタリングの実装
+**① `Todo.java`**：次のフィールド・メソッドを足します（ゲッター・セッターも作る）。
 
-- **GraphQL API**
-  - 柔軟なデータ取得
-  - 関連データの効率的な取得
-  - データローダの実装
+```java
+    /** 画面では <spring:eval> で表示すると、この形式になる。 */
+    @DateTimeFormat(pattern = "yyyy/MM/dd HH:mm")      // TODO: createdAt に、このアノテーションを付ける
+    private LocalDateTime createdAt;
 
-- **マイクロサービス**
-  - サービス間のデータ連携
-  - データの整合性確保
-  - 分散トランザクション
+    // TODO: 持ち主のユーザー名 username（String）、説明 todoDescription（String）、
+    //       楽観ロック用のバージョン番号 version（int）を足し、ゲッターとセッターを作る
+
+    /** この ToDo の持ち主が username かどうか（B03 のチェックに使う）。 */
+    public boolean isOwnedBy(String username) {
+        // TODO: 持ち主が null でなく、引数の username と同じなら true
+        return false;
+    }
+```
+
+`@DateTimeFormat` は `org.springframework.format.annotation.DateTimeFormat` です。
+
+**② `TodoRepository.java`**：次のように変えます。
+
+```java
+    // TODO: findAll() を消して、代わりに「自分のToDoを新しい順に全件取得する」メソッドを宣言する
+    List<Todo> findAllByUsername(String username);
+
+    // TODO: countByFinished(boolean) を消して、代わりに「ユーザーごとに数える」メソッドを宣言する。
+    //       引数が2つあるので、XML で名前で参照できるよう @Param を付ける（org.apache.ibatis.annotations.Param）
+    long countByUsernameAndFinished(@Param("username") String username,
+            @Param("finished") boolean finished);
+```
+
+`findById`・`create`・`update`・`delete` はそのままです（中の SQL は XML で直します）。
+
+**③ `TodoRepository.xml`**：次のように変えます。
+
+- `resultMap` に、`username`・`todo_description`・`version` の3つの対応を足す
+- `SELECT` する列が何か所にも出てくるので、`<sql id="selectColumns">` に7つの列をまとめ、`<include refid="selectColumns" />` で使う
+- `findAll` を消し、`findAllByUsername`（`WHERE username = #{username}`、並び順は今までと同じ）を作る
+- `create`：`username`・`todo_description` も登録し、`version` は `1` を入れる
+- `update`：「3.2 楽観ロック」の SQL にする
+- `countByFinished` を消し、`countByUsernameAndFinished`（`WHERE username = #{username} AND finished = #{finished}`）を作る
+
+**④ `AccountRepository.java` と XML**：アカウントを登録する `create(Account account)` を足します（`INSERT INTO account …`）。今日はテストで「2人目のユーザー」を作るのに使い、Day19 ではアカウント登録画面から使います。
+
+`src/test/java` の `com.example.todo.domain.repository.account` パッケージに、`AccountRepositoryTest`（初期データの `demo` を取得できる、登録したアカウントを取得できる、同じユーザー名は登録できない＝`DuplicateKeyException`、の3つ）も作ります（解答ページに完成形があります）。
+
+### 演習4: テスト用のデータを作る部品（難易度：基本）
+
+#### 課題
+
+「他人の ToDo は扱えない」ことを確かめるには、テストの中で別のユーザーと、そのユーザーの ToDo を作る必要があります。何度も書くことになるので、テスト用のデータを作るクラスを用意します。`src/test/java` の `com.example.todo.domain.repository` パッケージに作ってください（完成版です）。
+
+```java
+package com.example.todo.domain.repository;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.account.AccountRepository;
+import com.example.todo.domain.repository.todo.TodoRepository;
+
+/**
+ * テスト用のデータを登録する。テストは @Transactional でロールバックするので、データベースには残らない。
+ */
+public final class TestData {
+
+    private TestData() {
+    }
+
+    public static Account account(AccountRepository repository, String username) {
+        Account account = new Account();
+        account.setUsername(username);
+        account.setPassword("{pbkdf2}dummy");
+        account.setFirstName("First");
+        account.setLastName("Last");
+        repository.create(account);
+        return account;
+    }
+
+    public static Todo todo(TodoRepository repository, String username, String title, boolean finished,
+            LocalDateTime createdAt) {
+        Todo todo = new Todo();
+        todo.setTodoId(UUID.randomUUID().toString());
+        todo.setUsername(username);
+        todo.setTodoTitle(title);
+        todo.setFinished(finished);
+        todo.setCreatedAt(createdAt);
+        todo.setVersion(1); // create は version=1 で登録する
+        repository.create(todo);
+        return todo;
+    }
+}
+```
+
+`TodoRepositoryTest` を、`TestData` を使う形に書き換えてください。`@BeforeEach` で `repo_me` と `repo_other` の2つのアカウントを作り、次の6つのテストにします（解答ページに完成形があります）。
+
+| テスト | 確かめること |
+|---|---|
+| `createしたToDoをfindByIdで取得できる` | 登録した値（持ち主、`version` = 1 を含む）が取り出せる |
+| `自分のToDoだけを新しい順に取得できる` | `findAllByUsername` が、他人の ToDo を含まず、新しい順に返す |
+| `ユーザーごとに未完了の件数を数えられる` | 他人の ToDo を数えない |
+| `バージョンが一致すれば更新でき_バージョンが1増える` | 更新後の `version` が 2 |
+| `バージョンが古ければ更新されない_楽観ロック` | 同じ ToDo を2回読み、1回目で更新したあと、2回目（古い `version`）の更新が `false` になり、内容が変わらない |
+| `削除できる` | 削除後は見つからない |
+
+> 1周目の `@BeforeEach` の `DELETE FROM todo` は要らなくなります。テストのデータは、テストの中で作ったユーザー（`repo_me`）のものだけを見るからです。
+
+### 演習5: Service（難易度：応用）
+
+#### 課題
+
+`TodoService` と `TodoServiceImpl` を、次のように変えてください。
+
+```java
+public interface TodoService {
+
+    /** Day17：自分のToDoを新しい順に全件取得する（チュートリアルの findAll を置き換え）。 */
+    List<Todo> findAll(String username);
+
+    /** Day17：自分のものでなければ ResourceNotFoundException（B03）。 */
+    Todo findOne(String todoId, String username);
+
+    /** Todoチュートリアル：B01。 */
+    Todo create(Todo todo);
+
+    /** Day17：B03、B05。 */
+    Todo update(Todo todo);
+
+    /** Todoチュートリアル：B02（Day17 から B03 も）。 */
+    Todo finish(String todoId, String username);
+
+    /** Todoチュートリアル（Day17 から B03 も）。 */
+    void delete(String todoId, String username);
+}
+```
+
+```java
+@Service
+@Transactional
+public class TodoServiceImpl implements TodoService {
+
+    /** 業務ルール B01：未完了のToDoの上限。 */
+    static final long MAX_UNFINISHED_COUNT = 5;
+
+    private final TodoRepository todoRepository;
+
+    public TodoServiceImpl(TodoRepository todoRepository) {
+        this.todoRepository = todoRepository;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Todo> findAll(String username) {
+        // TODO: Repository の findAllByUsername の結果を返す
+        return null;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Todo findOne(String todoId, String username) {
+        // TODO: ID で探し、持ち主が username でなければ「見つからない」と同じ扱いにする（B03）。
+        //       Optional の filter と orElseThrow を使い、ResourceNotFoundException を投げる。
+        //       メッセージは ResultMessages.error().add("e.td.todo.5001", todoId)
+        return null;
+    }
+
+    @Override
+    public Todo create(Todo todo) {
+        checkUnfinishedCount(todo.getUsername());
+
+        todo.setTodoId(UUID.randomUUID().toString());
+        todo.setCreatedAt(LocalDateTime.now());
+        todo.setFinished(false);
+        // TODO: version を 1 にする
+        todoRepository.create(todo);
+        return todo;
+    }
+
+    @Override
+    public Todo update(Todo todo) {
+        // TODO: findOne で今の ToDo を取り出し（B03）、タイトルと説明を画面の値に変える。
+        //       version は「画面を開いたときの値」（todo.getVersion()）を入れる。最後に save で更新して返す
+        return null;
+    }
+
+    @Override
+    public Todo finish(String todoId, String username) {
+        Todo todo = findOne(todoId, username);
+        if (todo.isFinished()) {
+            // TODO: メッセージをコード（e.td.todo.8002）に変える
+            throw new BusinessException(ResultMessages.error().add(
+                    ResultMessage.fromText("[E002] The requested Todo is already finished. (id=" + todoId + ")")));
+        }
+        todo.setFinished(true);
+        return save(todo);
+    }
+
+    @Override
+    public void delete(String todoId, String username) {
+        Todo todo = findOne(todoId, username);
+        todoRepository.delete(todo);
+    }
+
+    /** 業務ルール B01 のチェック。Day17 から、ユーザーごとに数える。 */
+    private void checkUnfinishedCount(String username) {
+        // TODO: countByUsernameAndFinished で数え、上限以上なら BusinessException（e.td.todo.8001、引数は MAX_UNFINISHED_COUNT）
+    }
+
+    /** 更新して、楽観ロックに失敗したら業務エラーにする（B05）。 */
+    private Todo save(Todo todo) {
+        // TODO: Repository の update が false なら BusinessException（e.td.todo.8004）を投げる。
+        //       成功したら、todo の version を1増やして返す（データベースの version と同じ値にそろえる）
+        return null;
+    }
+}
+```
+
+#### 実装ヒント
+
+1. 1周目の `finish` は、`todo.setFinished(true)` のあと `todoRepository.update(todo)` を呼んでいました。今日からは `save(todo)` を通すので、完了するときも `WHERE version = …` で確かめます。ただし、**更新画面とは、比べる `version` が違います。**
+   - 更新（`update`）：更新画面を **開いたとき** の `version`（画面の隠し項目から送られてくる）と比べる。画面を開いてから送信するまでに、ほかの画面で更新されていれば失敗する。
+   - 完了（`finish`）：一覧の Finish ボタンは `version` を送らないので、Service が `findOne` で **読み込んだとき** の `version` と比べる。失敗するのは、読み込んでから `UPDATE` するまでの短い間に、ほかのリクエストが同じ ToDo を更新した場合だけで、一覧を開いたあとにほかの画面で更新されていても、完了にはできる。
+
+   完了は「完了にする」だけの操作で、`UPDATE` するタイトルや説明は直前に読み込んだ最新の値なので、ほかの画面の変更を消してしまうことはありません。そのため、画面を開いた時点の `version` までは比べていません。
+2. `findOne` を `public` にしたのは、Controller の更新画面（`updateForm`）でも、持ち主のチェック付きで ToDo を取り出すためです。
+
+**テスト：`TodoServiceImplTest`**
+
+1周目のテストを、次の9個のテストにします（解答ページに完成形があります）。モックの `todo` を作る `private` メソッドには、`username` と `version` も設定します。
+
+| テスト | 確かめること |
+|---|---|
+| `findOne_自分のToDoなら取得できる` | 自分の ToDo が返る |
+| `findOne_他人のToDoは見つからない扱いになる_B03` | `ResourceNotFoundException` |
+| `create_未完了が4件なら作成できる` | ID・作成日時・未完了・`version` = 1・持ち主が入り、`create` が呼ばれる |
+| `create_未完了が5件なら作成できない_B01` | 業務エラーのコードが `e.td.todo.8001`、`create` は呼ばれない |
+| `update_成功するとバージョンが1増える` | 画面の `version` が 3 なら、戻り値の `version` が 4 |
+| `update_バージョンが合わなければ業務エラー_B05` | `update` が `false` を返すと、コード `e.td.todo.8004` |
+| `finish_未完了なら完了にできる` | 完了になる |
+| `finish_完了済みなら業務エラー_B02` | コード `e.td.todo.8002` |
+| `delete_他人のToDoは削除できない_B03` | `ResourceNotFoundException`、`delete` は呼ばれない |
+
+メッセージのコードは、`e.getResultMessages().getList().get(0).getCode()` で取り出せます。**文言ではなくコードで比べる** ので、メッセージファイルの文言を直してもテストは壊れません。
+
+### 演習6: Controller と画面（難易度：応用）
+
+#### 課題
+
+**① `TodoForm.java`**
+
+- 更新のときだけチェックするグループ `TodoUpdate` を足し、`todoId`（空でない）・`todoTitle`（`@NotNull`、1〜30文字）のチェックを、更新のときにも行うようにする
+- 説明 `todoDescription`（作成・更新のとき、1000文字以内）と、`version`（`Integer`。更新のとき `@NotNull`）を足す
+
+**② `TodoMapper.java`**：`Todo` に増えた `username` は画面から受け取らないので、`@Mapping(target = "username", ignore = true)` を足します。
+
+**③ `TodoController.java`**
+
+```java
+    /** Day17：ログイン中のユーザーのToDoだけを表示する。 */
+    @GetMapping("list")
+    public String list(@AuthenticationPrincipal AccountUserDetails userDetails, Model model) {
+        // TODO: todoService.findAll(ログイン中のユーザー名) を Model に "todos" で入れ、一覧を表示する
+        return "todo/list";
+    }
+
+    /** 作成・完了・削除でエラーになったときに、一覧を表示し直す。 */
+    private String showListAgain(AccountUserDetails userDetails, Model model) {
+        return list(userDetails, model);
+    }
+```
+
+- `create`・`finish`・`delete` の引数に `@AuthenticationPrincipal AccountUserDetails userDetails` を足します。
+  - `create`：`beanMapper.map(todoForm)` で作った `Todo` に、`todo.setUsername(userDetails.getUsername())` で持ち主を入れる
+  - `finish`・`delete`：Service に `userDetails.getUsername()` も渡す
+  - エラーのときは `return showListAgain(userDetails, model);`
+  - 成功メッセージは `ResultMessages.success().add("i.td.todo.0001")` のように **コード** に変える
+- 更新画面を表示する `updateForm` と、更新する `update` を足します。
+
+```java
+    /** Day17：更新画面を表示する。 */
+    @GetMapping("updateForm")
+    public String updateForm(@AuthenticationPrincipal AccountUserDetails userDetails,
+            @RequestParam("todoId") String todoId, Model model) {
+        // TODO: todoService.findOne で ToDo を取り出し（他人のものなら 404 になる）、
+        //       新しい TodoForm に ID・タイトル・説明・version を入れて Model に入れ、todo/updateForm を表示する
+        return "todo/updateForm";
+    }
+
+    /** Day17：ToDoを更新する。 */
+    @PostMapping("update")
+    public String update(@AuthenticationPrincipal AccountUserDetails userDetails,
+            @Validated({ Default.class, TodoUpdate.class }) TodoForm todoForm,
+            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
+        // TODO: 入力エラーなら更新画面をもう一度表示する（"todo/updateForm"）
+        // TODO: Form を Todo に詰め替えて持ち主を入れ、todoService.update を呼ぶ。
+        //       業務エラー（楽観ロック）なら、メッセージを Model に入れて更新画面を表示する
+        // TODO: 成功したら i.td.todo.0004 をフラッシュ属性に入れて、一覧へリダイレクトする
+        return "redirect:/todo/list";
+    }
+```
+
+**④ `todo/list.jsp`**
+
+- 作成フォームを `<table>` にして、タイトルの下に説明の入力欄（`<form:textarea path="todoDescription" rows="2" cols="40" />`）とエラーメッセージを置く
+- 一覧を `<table class="todo-list">` にして、タイトル・説明・作成日時・操作（Edit のリンク、Finish、Delete）の列を表示する
+  - 作成日時は `<spring:eval expression="todo.createdAt" />` で表示する（`Todo` の `@DateTimeFormat` の形式で表示され、HTML エスケープもされる）
+  - Edit のリンクは `${pageContext.request.contextPath}/todo/updateForm?todoId=${f:u(todo.todoId)}`（`f:u()` は URL に入れる値をエンコードする）
+- ToDo が1件もないときは「ToDoはありません。」と表示する（`<c:when test="${empty todos}">`）
+
+**⑤ `todo/updateForm.jsp`（新しく作る）**
+
+```jsp
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Update Todo</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
+</head>
+<body>
+    <div id="wrapper">
+        <h1>Update Todo</h1>
+
+        <%-- 業務エラー（ほかの画面で更新済み）のメッセージ --%>
+        <t:messagesPanel />
+
+        <form:form action="${pageContext.request.contextPath}/todo/update" method="post" modelAttribute="todoForm">
+            <%-- TODO: タイトルの入力欄と説明の入力欄（textarea）、それぞれのエラーメッセージを置く --%>
+
+            <%-- TODO: どのToDoを更新するか（todoId）と、楽観ロック用のバージョン番号（version）を hidden で送り返す --%>
+            <form:button>Update</form:button>
+        </form:form>
+
+        <p><a href="${pageContext.request.contextPath}/todo/list">一覧に戻る</a></p>
+    </div>
+</body>
+</html>
+```
+
+**⑥ テスト：`TodoControllerTest`**
+
+`TestData` で `web_me` と `web_other` のアカウントを作り、`loginAs(アカウント)` でログインした状態にする形に書き換えます。1周目のテストに加えて、次を確かめます（解答ページに完成形があります）。
+
+- 更新できること、同じ画面（`version` = 1）からもう一度送ると楽観ロックでエラーになること（B05）
+- 一覧に自分の ToDo だけが表示されること（B03）
+- 他人の ToDo の更新画面・削除が 404 になること（B03）
+- タイトルが空なら、`NotNull` の入力エラーになること
+
+#### 動かし方
+
+`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 33, Failures: 0, Errors: 0` になれば成功です。
+
+### 演習7: ブラウザで動かす（難易度：基本）
+
+#### 課題
+
+1. `demo` でログインし、演習2で作った「移行前のToDo」が一覧に残っていることを確かめる（移行で `demo` のものとして引き継いだ）。
+2. 説明付きで ToDo を作成し、メッセージが日本語（「ToDoを作成しました。」）で表示されることを確かめる。空のタイトルで作成すると「タイトルを入力してください。」と表示される。
+3. 「Edit」で更新画面を開き、タイトルと説明を変えて更新できることを確かめる。
+4. **楽観ロック**：同じ ToDo の更新画面を2つのタブで開き、タブ1で更新したあと、タブ2で更新する。タブ2で「ほかの画面で先に更新されました。」と表示され、タブ1の内容が残っていることを確かめる。
+5. **持ち主**：2人目のアカウントを作り（アカウント登録画面は Day19 で作るので、今日は SQL で入れる）、`demo` の ToDo が見えないことを確かめる。
+
+```sql
+-- パスワードは demo と同じ「demo」にする
+INSERT INTO account SELECT 'hanako', password, 'Hanako', 'Sato' FROM account WHERE username = 'demo';
+```
+
+   `hanako` / `demo` でログインし、ToDo が1件も表示されないことを確かめる。さらに、`demo` の ToDo の更新画面の URL（`demo` でログインしているときに Edit のリンクからコピーしておく）を開くと、404 の画面になることを確かめる。
+
+---
+
+## 解説と補足
+
+### 今日変えたところ（層ごと）
+
+| 層 | ファイル | 変更 |
+|---|---|---|
+| テーブル | `migration-day17.sql`、`schema.sql` | `username`・`todo_description`・`version` |
+| 設定・メッセージ | `ApplicationContextConfig`、`application-messages.properties` | 日本語のメッセージ、メッセージコード |
+| Model | `Todo` | 持ち主・説明・バージョン、`isOwnedBy` |
+| Repository | `TodoRepository`（XML）、`AccountRepository`（XML） | ユーザーごとの一覧・件数、楽観ロックの更新、アカウントの登録 |
+| Service | `TodoService`、`TodoServiceImpl` | 持ち主のチェック（B03）、更新（B05）、メッセージコード |
+| アプリケーション層 | `TodoForm`、`TodoMapper`、`TodoController` | ログイン中のユーザー、更新画面 |
+| 画面 | `todo/list.jsp`、`todo/updateForm.jsp` | 説明・作成日時、更新画面 |
+| テスト | `TestData`、各テスト | 2人目のユーザー、B03・B05 |
+
+1つの機能（持ち主、更新）を足すために、全部の層を直したことを確かめてください。
+
+### 楽観ロックと悲観ロック
+
+| | 楽観ロック（今日） | 悲観ロック（Day18） |
+|---|---|---|
+| 考え方 | 同時に更新されることはめったにない。更新するときに確かめる | 同時に更新されるかもしれない。先にロックして、ほかを待たせる |
+| 方法 | `version` 列。`UPDATE … WHERE version = ?` | `SELECT … FOR UPDATE` |
+| ぶつかったとき | あとの人がエラー（やり直してもらう） | あとの人が待つ |
+| 向いている場面 | 画面を開いてから送信するまで時間がかかる更新 | 1回のリクエストの中で、数えてから登録するような処理 |
 
 ## 解答例
 
