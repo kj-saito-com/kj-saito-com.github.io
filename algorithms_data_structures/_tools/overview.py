@@ -73,4 +73,52 @@ def bookshelf():
     return s
 
 
-FIGURES = {'roadmap': roadmap, 'bookshelf': bookshelf}
+def choose():
+    """何をしたいかから、データ構造を選ぶ"""
+    s = Svg(720, 490, '何をしたいかから、データ構造を選ぶ',
+            '1：全部を順番に見る、i件目を読むなら List（ArrayList）。'
+            '2：キーで探すなら Map。並び順が要らなければ HashMap、入れた順なら LinkedHashMap、キーの順なら TreeMap。'
+            '3：あるかどうかだけ調べるなら Set（HashSet）。中身はエンティティより ID のことが多い。'
+            '4：取り出す順番が決まっているなら、受け付けた順は ArrayDeque、優先度の順は PriorityQueue。')
+    qx, qw, ax = 20, 270, 330
+    rows = [
+        (20, '全部を順番に見る・i件目を読む', None, [('List', 'ArrayList', '例：DB の検索結果を画面に一覧表示')]),
+        (100, 'キー（ID など）で探す', None, [('HashMap', '並び順は要らない', '例：会員IDから会員を引く'),
+                                         ('LinkedHashMap', '入れた順も要る', '例：ORDER BY の順のまま IDでも引く'),
+                                         ('TreeMap', 'キーの順に並べたい', '例：日付順の集計、料金の区分表')]),
+        (300, 'あるかどうかだけ調べる', None, [('HashSet', '中身は ID のことが多い', '例：重複チェック、処理済みID')]),
+        (384, '取り出す順番が決まっている', None, [('ArrayDeque', '受け付けた順（キュー）', '例：メール送信の待ち行列'),
+                                              ('PriorityQueue', '優先度の順', '例：期限の近い順に処理')]),
+    ]
+    for y, q, _, answers in rows:
+        h = 56 if len(answers) == 1 else (len(answers) * 56 + (len(answers) - 1) * 8 if len(answers) > 1 else 56)
+        if len(answers) == 2:
+            h = 2 * 40 + 8
+        s.box(qx, y, qw, 56 if len(answers) == 1 else h if len(answers) == 2 else 3 * 52 + 16, q, cls='gray')
+        if len(answers) == 1:
+            name, sub, ex = answers[0]
+            s.rect(ax, y, 370, 56, cls='purple', rx=8)
+            s.text(ax + 16, y + 20, name, cls='t tb purple mono')
+            s.text(ax + 150, y + 20, sub, cls='ts purple')
+            s.text(ax + 16, y + 42, ex, cls='ts')
+            s.line(qx + qw + 4, y + 28, ax - 6, y + 28, cls='ln', arrow=True, sw=1.5)
+        else:
+            bh = 40 if len(answers) == 2 else 52
+            for i, (name, sub, ex) in enumerate(answers):
+                yy = y + i * (bh + 8)
+                s.rect(ax, yy, 370, bh, cls='purple', rx=8)
+                if bh == 52:
+                    s.text(ax + 16, yy + 18, name, cls='t tb purple mono')
+                    s.text(ax + 150, yy + 18, sub, cls='ts purple')
+                    s.text(ax + 16, yy + 38, ex, cls='ts')
+                else:
+                    s.text(ax + 16, yy + 20, name, cls='t tb purple mono')
+                    s.text(ax + 150, yy + 13, sub, cls='ts purple')
+                    s.text(ax + 150, yy + 29, ex, cls='ts')
+                qh = 56 if len(answers) == 1 else (2 * 40 + 8 if len(answers) == 2 else 3 * 52 + 16)
+                s.path(f'M{qx + qw + 4} {y + qh / 2} L{qx + qw + 20} {y + qh / 2} L{qx + qw + 20} {yy + bh / 2} L{ax - 6} {yy + bh / 2}',
+                       cls='ln', arrow=True, sw=1.5)
+    return s
+
+
+FIGURES = {'roadmap': roadmap, 'bookshelf': bookshelf, 'choose': choose}
