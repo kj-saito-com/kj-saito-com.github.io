@@ -1,0 +1,14 @@
+title: アルゴリズムとデータ構造
+description: 業務で「速くて壊れにくいコード」を選べるようになるための、アルゴリズムとデータ構造の教材
+baseurl: "/algorithms_data_structures"
+# ヘッダーとフッターの「GitHub」リンク先
+repository_url: "https://github.com/kj-saito-com/kj-saito-com.github.io"
+# 演習の Java プロジェクトのリンク先（GitHub 上のフォルダ）
+exercises_url: "https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/algorithms_data_structures/exercises"
+# テーマは使わず、_layouts/default.html と assets/css/style.scss で見た目を決める。
+# 演習の Java プロジェクト（exercises）と完成版（solutions）はサイトに出さない（GitHub で見る）。
+# 図を作るスクリプトは _tools に置く（先頭が _ のフォルダは Jekyll が出力しない）
+exclude:
+  - exercises
+  - solutions
+  - README.md

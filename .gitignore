@@ -1,3 +1,9 @@
 # Python のキャッシュ（スクリプトを実行・コンパイルすると作られる）
 __pycache__/
 *.pyc
+
+# アルゴリズムとデータ構造の演習プロジェクト：Maven のビルド結果と、Eclipse が取り込み時に作るファイル
+algorithms_data_structures/**/target/
+algorithms_data_structures/**/.project
+algorithms_data_structures/**/.classpath
+algorithms_data_structures/**/.settings/
