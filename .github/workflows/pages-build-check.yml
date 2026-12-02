@@ -61,6 +61,8 @@ jobs:
           python3 - "$f" <<'PY'
           import re, sys
           html = open(sys.argv[1], encoding='utf-8').read()
+          # サイドバーにも details があるので、本文（id="article"）より後ろだけを見る
+          html = html[html.index('id="article"'):]
           m = re.search(r'<details.*?</details>', html, re.S)
           assert m and '<ol>' in m.group(0), '答えの中が番号付きリスト（<ol>）になっていません'
           print('OK  答えの中は番号付きリストになっている')
