@@ -208,6 +208,44 @@ def reference():
     return s
 
 
+def linked_basic():
+    """連結リストのしくみ（基本の形）：先頭への追加はつなぎ替えるだけ。i 番目へは先頭からたどる"""
+    s = Svg(720, 360, '連結リストのしくみ',
+            '上：連結リストは、値と「次の要素への矢印」を持つ箱（ノード）を、矢印でつないだもの。先頭のノードを first で覚えておく。'
+            '先頭に x を足すときは、新しいノードを作って矢印をつなぎ替えるだけなので O(1)。'
+            '下：3番目の要素を読むには、先頭から矢印を3回たどる。i 番目まで i 回たどるので O(n)。')
+    nw, gap = 98, 38
+
+    def chain(y, vals, x0, colors):
+        for i, v in enumerate(vals):
+            x = x0 + i * (nw + gap)
+            s.rect(x, y, nw, 44, cls=colors[i], rx=6, sw=1.5 if colors[i] != 'teal' else 1.2,
+                   dashed=(colors[i] == 'amber'))
+            s.text(x + 32, y + 22, v, cls=f't tb {colors[i]}', anchor='middle')
+            s.line(x + 62, y + 4, x + 62, y + 40, cls=f'ln ln-{colors[i]}', sw=1)
+            if i < len(vals) - 1:
+                s.line(x + 80, y + 22, x + nw + gap - 4, y + 22, cls='ln', arrow=True, sw=1.5)
+            else:
+                s.text(x + 80, y + 22, 'null', cls='ts mono', anchor='middle')
+
+    s.text(40, 24, '先頭に x を足す：新しいノードを作り、矢印をつなぎ替えるだけ', cls='t tb')
+    s.text(40, 66, 'first', cls='ts mono')
+    s.line(80, 66, 96, 66, cls='ln', arrow=True)
+    chain(44, ['x', 'a', 'b', 'c'], 100, ['amber', 'teal', 'teal', 'teal'])
+    s.rich(100, 122, [('動かす要素は0個', 'tb teal'), ('（配列なら全部ずらす）  →  ', ''), ('O(1)', 'tb teal')])
+
+    s.text(40, 184, 'get(3)：先頭から矢印をたどる', cls='t tb')
+    s.text(40, 226, 'first', cls='ts mono')
+    s.line(80, 226, 96, 226, cls='ln', arrow=True)
+    chain(204, ['x', 'a', 'b', 'c'], 100, ['teal', 'teal', 'teal', 'amber'])
+    for k in range(3):
+        x = 100 + k * (nw + gap) + 80
+        s.path(f'M{x} 262 Q{x + (nw + gap) / 2 - 6} 288 {x + nw + gap - 12} 262', cls='ln ln-coral', arrow=True, sw=1.5)
+        s.text(x + (nw + gap) / 2 - 6, 296, f'{k + 1}回', cls='ts coral', anchor='middle')
+    s.rich(100, 330, [('i 番目まで i 回たどる', 'tb coral'), ('（配列なら計算1回）  →  ', ''), ('O(n)', 'tb coral')])
+    return s
+
+
 def linkedlist_structure():
     """LinkedList の中身：first・last・size と、前後の参照を持つノード"""
     s = Svg(720, 330, 'LinkedList の中身',
@@ -311,6 +349,7 @@ FIGURES = {
     'arraylist-grow': arraylist_grow,
     'grow-cost': grow_cost,
     'reference': reference,
+    'linked-basic': linked_basic,
     'linkedlist-structure': linkedlist_structure,
     'linked-list': linked_list,
     'summary': summary,
