@@ -6,13 +6,21 @@ name: Pages ビルド確認
 
 on:
   pull_request:
+    # draft の間はジョブを動かさない（各ジョブの if）。「Ready for review」にしたとき（ready_for_review）と、そのあとの push で動かす
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# 同じ PR に続けて push したら、古い実行を止めて最後の1回だけにする（main への反映・定期実行・手動実行は止めない）
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build-check:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
