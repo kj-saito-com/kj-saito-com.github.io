@@ -261,9 +261,9 @@ n = 4,000,000   時間 =      7.75 ms   前の件数との比 = ×2.5
 
 `List.of(…)` で作ったリストは、要素を足すことも消すこともできません（呼ぶと `UnsupportedOperationException`）。`Arrays.asList(…)` で作ったリストは、要素の書き換えはできますが、長さは変えられません。中身が配列そのものだからです。取り除く処理を書くときは、渡されるリストが変更できるものかも確かめます。
 
-## 7. エンティティを入れるときの落とし穴 <span class="sec-core">★重点</span>
+## トピック：エンティティを入れるときの落とし穴 <span class="sec-core">★重点</span> {#entity-pitfalls}
 
-Day 1 の7章の `OrderEntity`（注文1件を表すクラス。`equals` は書いていない）を `List` に入れると、`String` や `Integer` のときには気づきにくい問題が2つあります。
+[Day 1 のトピック「エンティティを入れるときの落とし穴」](day1#entity-pitfalls)の `OrderEntity`（注文1件を表すクラス。`equals` は書いていない）を `List` に入れると、`String` や `Integer` のときには気づきにくい問題が2つあります。
 
 ### 取り出して書き換えると、リストの中も変わる
 
@@ -334,7 +334,7 @@ orders.removeIf(o -> cancelledIds.contains(o.getOrderId()));
 **もっと知りたい人へ**：参照のしくみや、エンティティを複製する方法の詳しい話は、別の教材「オブジェクトとメモリ」（準備中）で扱います。
 </div>
 
-## 8. 他の言語では
+## 7. 他の言語では
 
 | やりたいこと | Java | JavaScript | Python |
 |---|---|---|---|
@@ -351,7 +351,7 @@ orders.removeIf(o -> cancelledIds.contains(o.getOrderId()));
 - Python で `for x in a:` の中で `a.remove(x)` すると、同じように要素を飛ばします。内包表記で新しいリストを作ります
 </div>
 
-## 9. 演習
+## 8. 演習
 
 演習は4つで、すべて<span class="sec-core">★重点</span>です。演習1と演習3には<span class="sec-adv">発展</span>の追加問題があります。答えや計測の結果は、記録ファイル `notes/day2.md` に書きます。
 
@@ -452,7 +452,7 @@ for (int i = 0; i < list.size(); i++) {
    - 同じくらいの時間がかかるのは、それぞれ何件のときか
    - 予想と実測を比べた考察：合っていたか。ずれていたら、コードの処理の回数と結びつけて、何が原因だと考えるか
 
-## 10. Day 2 の完了チェック
+## 9. Day 2 の完了チェック
 
 次の★の4つがそろえば、Day 2 は完了です。演習2・3は JUnit で、演習1・4は講師が `notes/day2.md` を読んで確認します。
 
@@ -469,7 +469,7 @@ for (int i = 0; i < list.size(); i++) {
 - **演習4は、倍率が目安（×2 や ×4）からずれても完了にできます。** 測った結果をそのまま記録し、ずれも含めて、コードの処理の回数と結びつけて説明できていれば完了です。
 - **短縮して実施するときも、JUnit で確かめる完了条件は、演習2の `MyArrayListTest` と演習3の `OrderCleanerTest` が全件通ることです。**
 
-## 11. まとめ
+## 10. まとめ
 
 {% include figure.html src="day2/summary.svg" alt="Day2のまとめ。1：配列（ArrayList）は、番号で読むのがO(1)、末尾に足すのがならしてO(1)、途中に足す・消すのがO(n)。2：連結リスト（LinkedList）は、先頭・末尾に足す・消すのがO(1)、番号で読むのがO(n)、全件を順に読むのがO(n)。3：落とし穴。番号で回してremoveすると飛ばし、O(n²)。容量を一定数ずつ増やすとO(n²)。LinkedListをget(i)で回すとO(n²)。removeIf、約1.5倍、拡張forで直す。4：迷ったら、ほとんどはArrayList。両端の出し入れはArrayDeque（Day3）。件数が分かっていれば容量を指定する。" caption="図2-10　Day 2 のまとめ" %}
 

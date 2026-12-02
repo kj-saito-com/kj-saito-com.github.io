@@ -155,10 +155,12 @@ jobs:
           grep -q 'Day 1 の前に読むのは、前半の' $d/basics.html
           grep -q 'id="business"' $d/basics.html
           grep -q 'overview/shared-refs.svg' $d/basics.html
-          # 各 Day に「エンティティを入れるときの落とし穴」の★の節があること。Day2 から参照の図へのリンク先と、Day3 の図があること
+          # 各 Day に「エンティティを入れるときの落とし穴」の★のトピック（番号なし）があり、直後が「7. 他の言語では」であること。Day2 から参照の図へのリンク先と、Day3 の図があること
           for n in 1 2 3; do
-            grep -q '<h2[^>]*>7\. エンティティを入れるときの落とし穴 <span class="sec-core">' $d/day$n.html || { echo "NG: day$n.html に落とし穴の節がない"; exit 1; }
+            grep '<h2' $d/day$n.html | grep -A1 '<h2 id="entity-pitfalls">トピック：エンティティを入れるときの落とし穴 <span class="sec-core">' | grep -q '>7\. 他の言語では' || { echo "NG: day$n.html の「他の言語では」の直前に、落とし穴のトピックがない"; exit 1; }
           done
+          grep -q 'href="day1#entity-pitfalls"' $d/day2.html
+          grep -q 'href="day1#entity-pitfalls"' $d/day3.html
           grep -q 'href="basics#shared-refs"' $d/day2.html
           grep -q 'id="shared-refs"' $d/basics.html
           grep -q 'day3/undo-copy.svg' $d/day3.html
