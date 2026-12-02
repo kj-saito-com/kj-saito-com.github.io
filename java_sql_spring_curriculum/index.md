@@ -70,9 +70,9 @@ TERASOLUNAフレームワークを使用したWebアプリケーション開発�
 - **Day 14**: <a href="phase3/day14">Service層（業務ルール、例外、トランザクション、Mockitoによるテスト）</a>
 - **Day 15**: <a href="phase3/day15">アプリケーション層（Controller、Form、入力チェック、JSP）</a>
 - **Day 16**: <a href="phase3/day16">ログイン（Spring Security）</a>
-- **Day 17**: <a href="phase3/day17">Repository層の実装</a>
-- **Day 18**: <a href="phase3/day18">Domain層の実装</a>
-- **Day 19**: <a href="phase3/day19">Form/DTOの実装</a>
+- **Day 17**: <a href="phase3/day17">ToDoの持ち主と更新（楽観ロック）</a>
+- **Day 18**: <a href="phase3/day18">検索とページ切り替え、行ロック</a>
+- **Day 19**: <a href="phase3/day19">アカウント登録</a>
 - **Day 20**: <a href="phase3/day20">View（JSP）層の実装と総合演習</a>
 
 ## 学習の進め方
@@ -131,11 +131,11 @@ TERASOLUNAフレームワークを使用したWebアプリケーション開発�
 <li>Day 15: <a href="phase3/answers/day15">解答例</a></li>
 <li>Day 16: <a href="phase3/day16">ログイン（Spring Security）</a></li>
 <li>Day 16: <a href="phase3/answers/day16">解答例</a></li>
-<li>Day 17: <a href="phase3/day17">Repository層の実装</a></li>
+<li>Day 17: <a href="phase3/day17">ToDoの持ち主と更新（楽観ロック）</a></li>
 <li>Day 17: <a href="phase3/answers/day17">解答例</a></li>
-<li>Day 18: <a href="phase3/day18">Domain層の実装</a></li>
+<li>Day 18: <a href="phase3/day18">検索とページ切り替え、行ロック</a></li>
 <li>Day 18: <a href="phase3/answers/day18">解答例</a></li>
-<li>Day 19: <a href="phase3/day19">Form/DTOの実装</a></li>
+<li>Day 19: <a href="phase3/day19">アカウント登録</a></li>
 <li>Day 19: <a href="phase3/answers/day19">解答例</a></li>
 <li>Day 20: <a href="phase3/day20">View（JSP）層の実装と総合演習</a></li>
 <li>Day 20: <a href="phase3/answers/day20">解答例</a></li>

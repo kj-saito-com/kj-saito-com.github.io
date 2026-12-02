@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- namespace は Repository インタフェースの完全修飾名と同じにする -->
+<mapper namespace="com.example.todo.domain.repository.todo.TodoRepository">
+
+    <!-- 列（todo_id）と Todo のフィールド（todoId）の対応 -->
+    <resultMap id="todoResultMap" type="Todo">
+        <id property="todoId" column="todo_id" />
+        <result property="todoTitle" column="todo_title" />
+        <result property="finished" column="finished" />
+        <result property="createdAt" column="created_at" />
+        <result property="username" column="username" />
+        <result property="todoDescription" column="todo_description" />
+        <result property="version" column="version" />
+    </resultMap>
+
+    <sql id="selectColumns">
+        todo_id,
+        todo_title,
+        finished,
+        created_at,
+        username,
+        todo_description,
+        version
+    </sql>
+
+    <select id="findById" parameterType="String" resultMap="todoResultMap">
+        SELECT
+            <include refid="selectColumns" />
+        FROM
+            todo
+        WHERE
+            todo_id = #{todoId}
+    </select>
+
+    <!-- 自分のToDoを新しい順に全件取得する（Day17。Day18 でページ単位の検索に置き換える） -->
+    <select id="findAllByUsername" parameterType="String" resultMap="todoResultMap">
+        SELECT
+            <include refid="selectColumns" />
+        FROM
+            todo
+        WHERE
+            username = #{username}
+        ORDER BY
+            created_at DESC, todo_id
+    </select>
+
+    <insert id="create" parameterType="Todo">
+        INSERT INTO todo (
+            todo_id,
+            todo_title,
+            finished,
+            created_at,
+            username,
+            todo_description,
+            version
+        ) VALUES (
+            #{todoId},
+            #{todoTitle},
+            #{finished},
+            #{createdAt},
+            #{username},
+            #{todoDescription},
+            1
+        )
+    </insert>
+
+    <!-- 楽観ロック（Day17）：画面を開いたときの version と一致したときだけ更新し、version を1増やす。
+         ほかの画面で先に更新されていると、0件更新になる（戻り値は false） -->
+    <update id="update" parameterType="Todo">
+        UPDATE
+            todo
+        SET
+            todo_title = #{todoTitle},
+            todo_description = #{todoDescription},
+            finished = #{finished},
+            version = version + 1
+        WHERE
+            todo_id = #{todoId}
+            AND version = #{version}
+    </update>
+
+    <delete id="delete" parameterType="Todo">
+        DELETE FROM
+            todo
+        WHERE
+            todo_id = #{todoId}
+    </delete>
+
+    <select id="countByUsernameAndFinished" resultType="_long">
+        SELECT
+            COUNT(*)
+        FROM
+            todo
+        WHERE
+            username = #{username}
+            AND finished = #{finished}
+    </select>
+</mapper>

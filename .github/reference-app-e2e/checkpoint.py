@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""reference-app/round1 から、Day13〜15 の時点のプロジェクトを組み立てる。
+"""reference-app から、途中の Day の時点のプロジェクトを組み立てる。
 
-使い方: python3 checkpoint.py <Day の番号（13〜15）> <出力先のディレクトリ>
-round1 をコピーし、その Day より後で作るファイルを消して、checkpoints/dayNN/ のファイルで上書きする。
+使い方: python3 checkpoint.py <Day の番号（13〜15、17〜18）> <出力先のディレクトリ>
+- Day13〜15：round1（Day16 の完成形）をコピーし、その Day より後で作るファイルを消して、checkpoints/day15/ で上書きする
+- Day17〜18：final（Day19 の完成形）をコピーし、その Day より後で作るファイルを消して、
+  checkpoints/day18/ →（Day17 なら）checkpoints/day17/ の順に上書きする
 出力先はまだ存在しないパスを指定する（既にあるとエラーにする。作業中のフォルダを消してしまわないため）。
 データベースは、出力先の src/main/resources/database/schema.sql（Day15 以前は Day12 の todo テーブルだけ）で作る。
 """
@@ -12,6 +14,7 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'java_sql_spring_curriculum', 'reference-app')
 ROUND1 = os.path.join(ROOT, 'round1')
+FINAL = os.path.join(ROOT, 'final')
 
 J = 'src/main/java/com/example/todo/'
 T = 'src/test/java/com/example/todo/'
@@ -29,14 +32,53 @@ CREATED_ON = {
     14: [J + 'domain/service/todo', T + 'domain/service/todo'],
 }
 
+# 2周目（final から組み立てる）
+CREATED_ON_ROUND2 = {
+    19: [J + 'app/account/AccountCreateForm.java', J + 'app/account/AccountCreateFormValidator.java',
+         J + 'domain/service/account/AccountService.java', J + 'domain/service/account/AccountServiceImpl.java',
+         V + 'account/createForm.jsp', T + 'domain/service/account'],
+    18: [J + 'domain/repository/todo/TodoCriteria.java', J + 'app/todo/TodoSearchForm.java'],
+}
+
+
+def copy_tree_over(src_root, dest):
+    for base, _, files in os.walk(src_root):
+        for f in files:
+            src = os.path.join(base, f)
+            target = os.path.join(dest, os.path.relpath(src, src_root))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copy(src, target)
+
+
+def remove_paths(dest, paths):
+    for p in paths:
+        full = os.path.join(dest, p)
+        if not os.path.exists(full):
+            sys.exit(f'消す予定のファイルがありません: {p}')
+        shutil.rmtree(full) if os.path.isdir(full) else os.remove(full)
+
+
+def build_round2(day, dest):
+    shutil.copytree(FINAL, dest, ignore=shutil.ignore_patterns('target', 'log'))
+    for d, paths in CREATED_ON_ROUND2.items():
+        if d > day:
+            remove_paths(dest, paths)
+    copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day18'), dest)
+    if day == 17:
+        copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day17'), dest)
+
 
 def main():
     day = int(sys.argv[1])
     dest = sys.argv[2]
-    if day not in (13, 14, 15):
-        sys.exit('Day は 13〜15 を指定してください')
+    if day not in (13, 14, 15, 17, 18):
+        sys.exit('Day は 13〜15、17〜18 を指定してください')
     if os.path.exists(dest):
         sys.exit(f'出力先 {dest} は既にあります。まだ存在しないパスを指定してください')
+    if day >= 17:
+        build_round2(day, dest)
+        print(f'Day{day} の状態を {dest} に作りました')
+        return
     shutil.copytree(ROUND1, dest, ignore=shutil.ignore_patterns('target', 'log'))
     for d, paths in CREATED_ON.items():
         if d > day:

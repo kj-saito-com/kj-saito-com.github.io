@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
-"""CI 用：起動した reference-app/final に HTTP でアクセスし、JSP の表示まで含めて各画面の動きを確認する。"""
+"""CI 用：起動した reference-app/final に HTTP でアクセスし、JSP の表示まで含めて各画面の動きを確認する。
+
+引数に Day（17・18）を渡すと、その Day の時点のアプリ（checkpoint.py で組み立てたもの）として確認する。
+- Day17：未完了に戻す・検索・ページ切り替え・アカウント登録はまだない
+- Day18：アカウント登録はまだない
+Day19 より前は画面からアカウントを登録できないので、B03 の確認に使う2人目のアカウントは psql で入れる。
+"""
+import os
 import re
+import subprocess
 import sys
 
 import requests
 
 BASE = 'http://localhost:8080/todo'
+DAY = int(sys.argv[1]) if len(sys.argv) > 1 else 19
 s = requests.Session()
 s.trust_env = False
 fails = []
@@ -78,20 +87,25 @@ check('ほかの画面で先に更新されました' in r.text, '古い version
 # 完了・未完了に戻す（B01・B02・B04）
 lst = get('/todo/list')
 r = post('/todo/finish', {'todoId': tid}, lst.text)
-check('ToDoを完了にしました' in r.text and 'Unfinish' in r.text, '完了にできる')
+check('ToDoを完了にしました' in r.text and (('Unfinish' in r.text) == (DAY >= 18)), '完了にできる（Day18 からは「Unfinish」ボタンが出る）')
 r = post('/todo/finish', {'todoId': tid}, lst.text)
 check('すでに完了しています' in r.text, '完了済みは完了にできない(B02)')
 lst = post('/todo/create', {'todoTitle': '5件目に戻す'}, lst.text)
-r = post('/todo/unfinish', {'todoId': tid}, lst.text)
-check('未完了のToDoは5件までです' in r.text, '未完了5件のとき未完了に戻せない(B01)')
-r = post('/todo/unfinish', {'todoId': todo_ids(lst.text)[0]}, lst.text)
-check('まだ完了していません' in r.text, '未完了のToDoは未完了に戻せない(B04)')
+if DAY >= 18:
+    r = post('/todo/unfinish', {'todoId': tid}, lst.text)
+    check('未完了のToDoは5件までです' in r.text, '未完了5件のとき未完了に戻せない(B01)')
+    r = post('/todo/unfinish', {'todoId': todo_ids(lst.text)[0]}, lst.text)
+    check('まだ完了していません' in r.text, '未完了のToDoは未完了に戻せない(B04)')
 
-# 検索
-r = get('/todo/list?todoTitle=100%25&finished=false')
-check(len(todo_ids(r.text)) == 4, '検索（タイトルに % を含む・未完了）')
-r = get('/todo/list?finished=true')
-check(len(todo_ids(r.text)) == 1, '完了で絞り込み')
+    # 検索
+    r = get('/todo/list?todoTitle=100%25&finished=false')
+    check(len(todo_ids(r.text)) == 4, '検索（タイトルに % を含む・未完了）')
+    r = get('/todo/list?finished=true')
+    check(len(todo_ids(r.text)) == 1, '完了で絞り込み')
+else:
+    r = get('/todo/list?finished=true')
+    check(len(todo_ids(r.text)) == 6 and 'Unfinish' not in r.text and 'pagination' not in r.text,
+          'Day17：検索条件は無視され、自分のToDoを全件表示する（検索・未完了に戻すは Day18）')
 
 # 削除
 lst = get('/todo/list')
@@ -104,43 +118,58 @@ home = get('/')
 r = post('/logout', {}, home.text)
 check('/login/loginForm' in r.url, 'ログアウトするとログイン画面に戻る')
 
-# アカウント登録（B06）
-f = get('/account/createForm')
-check('Create Account' in f.text, '登録画面はログインしなくても表示できる')
-base = {'firstName': 'Hanako', 'lastName': 'Sato'}
-r = post('/account/create', dict(base, username='demo', password='password123', confirmPassword='password123'), f.text)
-check('このユーザー名はすでに使われています' in r.text, 'ユーザー名の重複(B06)')
-r = post('/account/create', dict(base, username='ab', password='a' * 129, confirmPassword='x'), f.text)
-check('4文字以上128文字以内' in r.text and '8文字以上128文字以内' in r.text, '入力チェックのメッセージ')
-r = post('/account/create', dict(base, username='e2e_user', password='password123', confirmPassword='password999'), f.text)
-check('一致しません' in r.text, '確認用パスワードの不一致')
-r = post('/account/create', dict(base, username='e2e_user', password='password123', confirmPassword='password123'), f.text)
-check('/login/loginForm' in r.url and 'アカウントを登録しました' in r.text, '登録してログイン画面へ')
-r = login('e2e_user', 'password123')
-check('Hello Hanako Sato!' in r.text, '登録したユーザーでログインできる')
-r = get('/todo/list')
-check('ToDoはありません' in r.text, '他人（demo）のToDoは見えない(B03)')
-r = get(f'/todo/updateForm?todoId={ids[1]}')
-check(r.status_code == 404, '他人のToDoの更新画面は404(B03)')
+if DAY < 19:
+    # Day19 より前は画面から登録できないので、2人目のアカウントを psql で入れる（パスワードは demo と同じ「demo」）
+    subprocess.run(['psql', '-v', 'ON_ERROR_STOP=1', '-c',
+                    "INSERT INTO account SELECT 'e2e_user', password, 'Hanako', 'Sato' FROM account WHERE username = 'demo'"],
+                   check=True, env=dict(os.environ))
+    r = get('/account/createForm')
+    check(r.url.endswith('/login/loginForm'), 'Day19 より前はアカウント登録画面がない（ログイン画面へ）')
+    r = login('e2e_user', 'demo')
+    check('Hello Hanako Sato!' in get('/').text, '2人目のアカウントでログインできる')
+    r = get('/todo/list')
+    check('ToDoはありません' in r.text, '他人（demo）のToDoは見えない(B03)')
+    r = get(f'/todo/updateForm?todoId={ids[1]}')
+    check(r.status_code == 404, '他人のToDoの更新画面は404(B03)')
+else:
+    # アカウント登録（B06）
+    f = get('/account/createForm')
+    check('Create Account' in f.text, '登録画面はログインしなくても表示できる')
+    base = {'firstName': 'Hanako', 'lastName': 'Sato'}
+    r = post('/account/create', dict(base, username='demo', password='password123', confirmPassword='password123'), f.text)
+    check('このユーザー名はすでに使われています' in r.text, 'ユーザー名の重複(B06)')
+    r = post('/account/create', dict(base, username='ab', password='a' * 129, confirmPassword='x'), f.text)
+    check('4文字以上128文字以内' in r.text and '8文字以上128文字以内' in r.text, '入力チェックのメッセージ')
+    r = post('/account/create', dict(base, username='e2e_user', password='password123', confirmPassword='password999'), f.text)
+    check('一致しません' in r.text, '確認用パスワードの不一致')
+    r = post('/account/create', dict(base, username='e2e_user', password='password123', confirmPassword='password123'), f.text)
+    check('/login/loginForm' in r.url and 'アカウントを登録しました' in r.text, '登録してログイン画面へ')
+    r = login('e2e_user', 'password123')
+    check('Hello Hanako Sato!' in r.text, '登録したユーザーでログインできる')
+    r = get('/todo/list')
+    check('ToDoはありません' in r.text, '他人（demo）のToDoは見えない(B03)')
+    r = get(f'/todo/updateForm?todoId={ids[1]}')
+    check(r.status_code == 404, '他人のToDoの更新画面は404(B03)')
 
-# ページ切り替え
-lst = get('/todo/list')
-for i in range(5):
-    lst = post('/todo/create', {'todoTitle': f'p{i}'}, lst.text)
+# ページ切り替え（Day18）
+if DAY >= 18:
+    lst = get('/todo/list')
+    for i in range(5):
+        lst = post('/todo/create', {'todoTitle': f'p{i}'}, lst.text)
+        lst = post('/todo/finish', {'todoId': todo_ids(lst.text)[0]}, lst.text)
+    for i in range(5):
+        lst = post('/todo/create', {'todoTitle': f'q{i}'}, lst.text)
     lst = post('/todo/finish', {'todoId': todo_ids(lst.text)[0]}, lst.text)
-for i in range(5):
-    lst = post('/todo/create', {'todoTitle': f'q{i}'}, lst.text)
-lst = post('/todo/finish', {'todoId': todo_ids(lst.text)[0]}, lst.text)
-lst = post('/todo/create', {'todoTitle': 'r0'}, lst.text)
-lst = get('/todo/list')
-check('11件中 1〜10件' in lst.text and 'pagination' in lst.text, '1ページ目の件数表示とページ切り替えリンク')
-check('href="?page=1&size=10' in lst.text, '2ページ目へのリンクがある')
-r = get('/todo/list?page=1&size=10')
-check('11件中 11〜11件' in r.text and len(todo_ids(r.text)) == 1, '2ページ目に進むと残りの1件を表示')
-r = get('/todo/list?page=1&size=10&finished=false')
-check('このページにはToDoがありません（全5件）' in r.text and '11〜' not in r.text, '最後のページより後ろは件数を逆転させずにメッセージを出す')
-r = get('/todo/list?page=5&size=10')
-check('1ページ目に戻る' in r.text, '1ページ目に戻るリンク')
+    lst = post('/todo/create', {'todoTitle': 'r0'}, lst.text)
+    lst = get('/todo/list')
+    check('11件中 1〜10件' in lst.text and 'pagination' in lst.text, '1ページ目の件数表示とページ切り替えリンク')
+    check('href="?page=1&size=10' in lst.text, '2ページ目へのリンクがある')
+    r = get('/todo/list?page=1&size=10')
+    check('11件中 11〜11件' in r.text and len(todo_ids(r.text)) == 1, '2ページ目に進むと残りの1件を表示')
+    r = get('/todo/list?page=1&size=10&finished=false')
+    check('このページにはToDoがありません（全5件）' in r.text and '11〜' not in r.text, '最後のページより後ろは件数を逆転させずにメッセージを出す')
+    r = get('/todo/list?page=5&size=10')
+    check('1ページ目に戻る' in r.text, '1ページ目に戻るリンク')
 
 print('\nFAILS:', len(fails))
 for f_ in fails:

@@ -8,7 +8,7 @@ Java・SQL・Spring カリキュラムの Phase3 で作る ToDo アプリの完�
 | [`round1/`](round1) | 1周目の完成形。TERASOLUNA公式の「Todoアプリ チュートリアル」と「セキュリティチュートリアル」の範囲 | Day12〜16 |
 | [`final/`](final) | 2周目まで終えた完成形。ToDoの持ち主、更新、楽観ロック、検索とページ切り替え、未完了に戻す、アカウント登録を追加 | Day17〜20 |
 | [`day11-spring-basics/`](day11-spring-basics) | Day11 の演習（Spring の DI と AOP）の完成形。Webアプリではなく、`main` メソッドから動かす小さなプログラム。データベースは使わない | Day11 |
-| [`checkpoints/`](checkpoints) | Day13〜15 の時点の状態を `round1` から組み立てるときに使う差分（Day15 の `TodoControllerTest` など）。CI で各 Day の状態をビルド・テストする | Day13〜15 |
+| [`checkpoints/`](checkpoints) | 途中の Day の状態を組み立てるときに使う差分。Day13〜15 は `round1` から、Day17〜18 は `final` から組み立てる。CI で各 Day の状態をビルド・テストする | Day13〜15、17〜18 |
 
 - 仕様：[カリキュラム統一仕様](../spec.md)
 - 土台：TERASOLUNA Server Framework for Java 5.11.0 のブランクプロジェクト（`terasoluna-gfw-web-blank-jsp-mybatis3-archetype`）
