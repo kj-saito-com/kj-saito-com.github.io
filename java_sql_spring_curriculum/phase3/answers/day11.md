@@ -190,6 +190,8 @@ public class Main {
 
 DIコンテナが正しく組み立てられているかを確かめるテストも書けます（`spring-test` の `@SpringJUnitConfig`）。完成版のプロジェクトには、次のテストも入れています。
 
+#### `src/test/java/com/example/basics/AppConfigTest.java`
+
 ```java
 package com.example.basics;
 

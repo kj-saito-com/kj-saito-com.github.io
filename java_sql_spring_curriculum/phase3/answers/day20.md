@@ -405,7 +405,7 @@ public class Todo implements Serializable {
 </mapper>
 ```
 
-### Service（`update` メソッド）
+### Service（`TodoServiceImpl.java` の `update` メソッド）
 
 ```java
     @Override
