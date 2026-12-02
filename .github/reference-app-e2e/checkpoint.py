@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """reference-app から、途中の Day の時点のプロジェクトを組み立てる。
 
-使い方: python3 checkpoint.py <Day の番号（13〜15、17〜18）> <出力先のディレクトリ>
+使い方: python3 checkpoint.py <Day の番号（13〜15、17〜18、20）> <出力先のディレクトリ>
 - Day13〜15：round1（Day16 の完成形）をコピーし、その Day より後で作るファイルを消して、checkpoints/day15/ で上書きする
 - Day17〜18：final（Day19 の完成形）をコピーし、その Day より後で作るファイルを消して、
   checkpoints/day18/ →（Day17 なら）checkpoints/day17/ の順に上書きする
+- Day20：final（Day19 の完成形）をコピーし、追加課題（期限日）の解答例 checkpoints/day20/ で上書きする
 出力先はまだ存在しないパスを指定する（既にあるとエラーにする。作業中のフォルダを消してしまわないため）。
 データベースは、出力先の src/main/resources/database/schema.sql（Day15 以前は Day12 の todo テーブルだけ）で作る。
 """
@@ -60,6 +61,9 @@ def remove_paths(dest, paths):
 
 def build_round2(day, dest):
     shutil.copytree(FINAL, dest, ignore=shutil.ignore_patterns('target', 'log'))
+    if day == 20:
+        copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day20'), dest)
+        return
     for d, paths in CREATED_ON_ROUND2.items():
         if d > day:
             remove_paths(dest, paths)
@@ -71,8 +75,8 @@ def build_round2(day, dest):
 def main():
     day = int(sys.argv[1])
     dest = sys.argv[2]
-    if day not in (13, 14, 15, 17, 18):
-        sys.exit('Day は 13〜15、17〜18 を指定してください')
+    if day not in (13, 14, 15, 17, 18, 20):
+        sys.exit('Day は 13〜15、17〜18、20 を指定してください')
     if os.path.exists(dest):
         sys.exit(f'出力先 {dest} は既にあります。まだ存在しないパスを指定してください')
     if day >= 17:

@@ -73,7 +73,7 @@ TERASOLUNAフレームワークを使用したWebアプリケーション開発�
 - **Day 17**: <a href="phase3/day17">ToDoの持ち主と更新（楽観ロック）</a>
 - **Day 18**: <a href="phase3/day18">検索とページ切り替え、行ロック</a>
 - **Day 19**: <a href="phase3/day19">アカウント登録</a>
-- **Day 20**: <a href="phase3/day20">View（JSP）層の実装と総合演習</a>
+- **Day 20**: <a href="phase3/day20">総合演習（動作確認、例外処理、テストとレビュー、追加課題）</a>
 
 ## 学習の進め方
 1. 各日のトピックに関する解説を読む
@@ -137,7 +137,7 @@ TERASOLUNAフレームワークを使用したWebアプリケーション開発�
 <li>Day 18: <a href="phase3/answers/day18">解答例</a></li>
 <li>Day 19: <a href="phase3/day19">アカウント登録</a></li>
 <li>Day 19: <a href="phase3/answers/day19">解答例</a></li>
-<li>Day 20: <a href="phase3/day20">View（JSP）層の実装と総合演習</a></li>
+<li>Day 20: <a href="phase3/day20">総合演習（動作確認、例外処理、テストとレビュー、追加課題）</a></li>
 <li>Day 20: <a href="phase3/answers/day20">解答例</a></li>
 </ul>
 </details>
