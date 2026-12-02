@@ -1,318 +1,794 @@
 ---
 layout: default
-title: "Day 19: Form/DTOの実装 - 解答例"
+title: "Day 19: アカウント登録（パスワードのハッシュ化、相関チェック） - 解答例"
 ---
-# Day 19: Form/DTOの実装 - 解答例
+# Day 19: アカウント登録（パスワードのハッシュ化、相関チェック） - 解答例
 
-## 課題1: TodoFormの実装
+このページのコードは、[`reference-app/final`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/final)（Day19 の完成形）から取っています。GitHub Actions で、ビルド・テストと、Tomcat で起動して画面からアカウント登録・ログイン・ToDo の操作ができることを毎回確かめています。
 
-**TodoForm.java**
+## 演習1: メッセージを足す
 
-```java
-package com.example.todo.app.todo;
-
-import java.io.Serializable;
-
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
-
-import com.example.todo.domain.model.Todo;
-
-import lombok.Data;
-
-@Data
-public class TodoForm implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    @NotBlank(message = "Title is required.")
-    @Size(max = 100, message = "Title must be less than or equal to {max} characters.")
-    private String title;
-    
-    @Size(max = 1000, message = "Description must be less than or equal to {max} characters.")
-    private String description;
-    
-    private boolean completed;
-    
-    /**
-     * TodoFormからTodoエンティティを作成します。
-     * 
-     * @param userId ユーザーID
-     * @return Todoエンティティ
-     */
-    public Todo toEntity(Long userId) {
-        Todo todo = new Todo();
-        todo.setTitle(title);
-        todo.setDescription(description);
-        todo.setCompleted(completed);
-        todo.setUserId(userId);
-        return todo;
-    }
-    
-    /**
-     * TodoFormからTodoエンティティを更新します。
-     * 
-     * @param todo 更新対象のTodoエンティティ
-     * @return 更新されたTodoエンティティ
-     */
-    public Todo updateEntity(Todo todo) {
-        todo.setTitle(title);
-        todo.setDescription(description);
-        if (completed && !todo.isCompleted()) {
-            todo.complete();
-        } else if (!completed && todo.isCompleted()) {
-            todo.incomplete();
-        }
-        return todo;
-    }
-    
-    /**
-     * Todoエンティティの値をTodoFormに設定します。
-     * 
-     * @param todo Todoエンティティ
-     * @return TodoForm
-     */
-    public static TodoForm fromEntity(Todo todo) {
-        TodoForm form = new TodoForm();
-        form.setTitle(todo.getTitle());
-        form.setDescription(todo.getDescription());
-        form.setCompleted(todo.isCompleted());
-        return form;
-    }
-}
-```
-
-## 課題2: TodoSearchFormの実装
-
-**TodoSearchForm.java**
-
-```java
-package com.example.todo.app.todo;
-
-import java.io.Serializable;
-
-import com.example.todo.domain.repository.todo.TodoSearchCriteria;
-
-import lombok.Data;
-
-@Data
-public class TodoSearchForm implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private String title;
-    
-    private Boolean completed;
-    
-    private String orderBy;
-    
-    private Boolean ascending;
-    
-    /**
-     * TodoSearchFormからTodoSearchCriteriaを作成します。
-     * 
-     * @param userId ユーザーID
-     * @return TodoSearchCriteria
-     */
-    public TodoSearchCriteria toSearchCriteria(Long userId) {
-        TodoSearchCriteria criteria = new TodoSearchCriteria();
-        criteria.setUserId(userId);
-        criteria.setTitle(title);
-        criteria.setCompleted(completed);
-        criteria.setOrderBy(orderBy);
-        criteria.setAscending(ascending);
-        return criteria;
-    }
-}
-```
-
-## 課題3: TodoDtoの実装
-
-**TodoDto.java**
-
-```java
-package com.example.todo.app.todo;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-
-import com.example.todo.domain.model.Todo;
-
-import lombok.Data;
-
-@Data
-public class TodoDto implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private Long id;
-    
-    private String title;
-    
-    private String description;
-    
-    private boolean completed;
-    
-    private String createdAt;
-    
-    private String updatedAt;
-    
-    private String completedAt;
-    
-    /**
-     * Todoエンティティの値をTodoDtoに設定します。
-     * 
-     * @param todo Todoエンティティ
-     * @return TodoDto
-     */
-    public static TodoDto fromEntity(Todo todo) {
-        TodoDto dto = new TodoDto();
-        dto.setId(todo.getId());
-        dto.setTitle(todo.getTitle());
-        dto.setDescription(todo.getDescription());
-        dto.setCompleted(todo.isCompleted());
-        
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        
-        if (todo.getCreatedAt() != null) {
-            dto.setCreatedAt(todo.getCreatedAt().format(formatter));
-        }
-        
-        if (todo.getUpdatedAt() != null) {
-            dto.setUpdatedAt(todo.getUpdatedAt().format(formatter));
-        }
-        
-        if (todo.getCompletedAt() != null) {
-            dto.setCompletedAt(todo.getCompletedAt().format(formatter));
-        }
-        
-        return dto;
-    }
-}
-```
-
-## 課題4: カスタム検証の実装
-
-**UniqueTodoTitle.java**
-
-```java
-package com.example.todo.app.common.validation;
-
-import static java.lang.annotation.ElementType.ANNOTATION_TYPE;
-import static java.lang.annotation.ElementType.CONSTRUCTOR;
-import static java.lang.annotation.ElementType.FIELD;
-import static java.lang.annotation.ElementType.METHOD;
-import static java.lang.annotation.ElementType.PARAMETER;
-import static java.lang.annotation.ElementType.TYPE_USE;
-import static java.lang.annotation.RetentionPolicy.RUNTIME;
-
-import java.lang.annotation.Documented;
-import java.lang.annotation.Retention;
-import java.lang.annotation.Target;
-
-import javax.validation.Constraint;
-import javax.validation.Payload;
-
-@Target({ METHOD, FIELD, ANNOTATION_TYPE, CONSTRUCTOR, PARAMETER, TYPE_USE })
-@Retention(RUNTIME)
-@Documented
-@Constraint(validatedBy = { UniqueTodoTitleValidator.class })
-public @interface UniqueTodoTitle {
-    
-    String message() default "{com.example.todo.app.common.validation.UniqueTodoTitle.message}";
-    
-    Class<?>[] groups() default {};
-    
-    Class<? extends Payload>[] payload() default {};
-    
-    long userId() default 0;
-    
-    long todoId() default 0;
-    
-    @Target({ METHOD, FIELD, ANNOTATION_TYPE, CONSTRUCTOR, PARAMETER, TYPE_USE })
-    @Retention(RUNTIME)
-    @Documented
-    @interface List {
-        UniqueTodoTitle[] value();
-    }
-}
-```
-
-**UniqueTodoTitleValidator.java**
-
-```java
-package com.example.todo.app.common.validation;
-
-import javax.validation.ConstraintValidator;
-import javax.validation.ConstraintValidatorContext;
-
-import org.springframework.beans.factory.annotation.Autowired;
-
-import com.example.todo.domain.service.TodoDomainService;
-
-public class UniqueTodoTitleValidator implements ConstraintValidator<UniqueTodoTitle, String> {
-    
-    @Autowired
-    private TodoDomainService todoDomainService;
-    
-    private long userId;
-    
-    private long todoId;
-    
-    @Override
-    public void initialize(UniqueTodoTitle constraintAnnotation) {
-        this.userId = constraintAnnotation.userId();
-        this.todoId = constraintAnnotation.todoId();
-    }
-    
-    @Override
-    public boolean isValid(String value, ConstraintValidatorContext context) {
-        if (value == null) {
-            return true;
-        }
-        
-        if (todoId == 0) {
-            // 新規作成の場合
-            return !todoDomainService.existsByUserIdAndTitle(userId, value);
-        } else {
-            // 更新の場合
-            return !todoDomainService.existsByUserIdAndTitleAndIdNot(userId, value, todoId);
-        }
-    }
-}
-```
-
-**ValidationMessages.properties**
+### `src/main/resources/i18n/application-messages.properties`
 
 ```properties
-com.example.todo.app.common.validation.UniqueTodoTitle.message=Todo with the same title already exists.
+e.xx.fw.5001 = Resource not found.
+
+e.xx.fw.7001 = Illegal screen flow detected!
+e.xx.fw.7002 = CSRF attack detected!
+e.xx.fw.7003 = Access Denied detected!
+e.xx.fw.7004 = Missing CSRF detected!
+
+e.xx.fw.8001 = Business error occurred!
+
+e.xx.fw.9001 = System error occurred!
+e.xx.fw.9002 = Data Access error!
+
+# typemismatch
+typeMismatch="{0}" is invalid.
+typeMismatch.int="{0}" must be an integer.
+typeMismatch.double="{0}" must be a double.
+typeMismatch.float="{0}" must be a float.
+typeMismatch.long="{0}" must be a long.
+typeMismatch.short="{0}" must be a short.
+typeMismatch.boolean="{0}" must be a boolean.
+typeMismatch.java.lang.Integer="{0}" must be an integer.
+typeMismatch.java.lang.Double="{0}" must be a double.
+typeMismatch.java.lang.Float="{0}" must be a float.
+typeMismatch.java.lang.Long="{0}" must be a long.
+typeMismatch.java.lang.Short="{0}" must be a short.
+typeMismatch.java.lang.Boolean="{0}" is not a boolean.
+typeMismatch.java.time.LocalDateTime="{0}" is not a date.
+typeMismatch.java.lang.Enum="{0}" is not a valid value.
+# ---------------------------------------------------------------------------
+# ToDoアプリのメッセージ（Day17。アカウントのものは Day19。コードの付け方は統一仕様の 5.6 を参照）
+# ---------------------------------------------------------------------------
+i.td.todo.0001 = ToDoを作成しました。
+i.td.todo.0002 = ToDoを完了にしました。
+i.td.todo.0003 = ToDoを削除しました。
+i.td.todo.0004 = ToDoを更新しました。
+i.td.todo.0005 = ToDoを未完了に戻しました。
+e.td.todo.5001 = ToDoが見つかりません。（ID：{0}）
+e.td.todo.8001 = 未完了のToDoは{0}件までです。どれかを完了にしてから操作してください。
+e.td.todo.8002 = このToDoはすでに完了しています。
+e.td.todo.8003 = このToDoはまだ完了していません。
+e.td.todo.8004 = ほかの画面で先に更新されました。一覧からやり直してください。
+i.td.account.0001 = アカウントを登録しました。ログインしてください。
+e.td.account.8001 = このユーザー名はすでに使われています。
+e.td.account.8002 = パスワードと確認用パスワードが一致しません。
+
+# ---------------------------------------------------------------------------
+# 入力チェックのメッセージ
+# {0} には項目名が入る（下の「項目名」で定義）。{1}以降にはアノテーションの属性値が
+# 属性名のアルファベット順に入る（@Size なら {1}=max、{2}=min）。
+# ---------------------------------------------------------------------------
+NotNull = {0}を入力してください。
+NotEmpty = {0}を入力してください。
+NotBlank = {0}を入力してください。
+Size.todoForm.todoTitle = {0}は{2}〜{1}文字で入力してください。
+Size.todoForm.todoDescription = {0}は{1}文字以内で入力してください。
+Size.accountCreateForm.username = {0}は{2}文字以上{1}文字以内で入力してください。
+Size.accountCreateForm.password = {0}は{2}文字以上{1}文字以内で入力してください。
+Size.accountCreateForm.firstName = {0}は{1}文字以内で入力してください。
+Size.accountCreateForm.lastName = {0}は{1}文字以内で入力してください。
+Pattern.accountCreateForm.username = {0}は半角英数字と「_」だけで入力してください。
+
+# 項目名（エラーメッセージの {0} に入る）
+todoTitle = タイトル
+todoDescription = 説明
+username = ユーザー名
+password = パスワード
+confirmPassword = 確認用パスワード
+firstName = 名
+lastName = 姓
 ```
 
-### 解説
+## 演習2: Service
 
-課題1～4の解答例では、TERASOLUNAフレームワークの推奨パターンに基づいて、Form/DTOの実装を行いました。
+### `src/main/java/com/example/todo/domain/service/account/AccountService.java`
 
-1. **TodoFormの実装**
-   - Bean Validationによる入力検証
-   - ドメインオブジェクトとの変換メソッドの実装
-   - 完了状態の変更処理の実装
+```java
+package com.example.todo.domain.service.account;
 
-2. **TodoSearchFormの実装**
-   - 検索条件の保持
-   - 検索条件の変換メソッドの実装
-   - シリアライズ可能な設計
+import com.example.todo.domain.model.Account;
 
-3. **TodoDtoの実装**
-   - 画面表示用のデータ構造の提供
-   - 日時の文字列変換
-   - ドメインオブジェクトからの変換メソッドの実装
+/**
+ * アカウントの登録（Day19）。
+ */
+public interface AccountService {
 
-4. **カスタム検証の実装**
-   - カスタムアノテーションの定義
-   - 検証ロジックの実装
-   - エラーメッセージの定義
+    /** B06：ユーザー名が使われていれば BusinessException。B07：パスワードはハッシュ化して保存する。 */
+    Account create(Account account, String rawPassword);
+}
+```
 
-これらの実装により、ユーザーインターフェース層とドメイン層の適切な分離、入力検証の実装、データ変換の手法などを実現しています。特に、ドメインオブジェクトとの変換メソッドを実装することで、レイヤー間のデータ受け渡しを容易にし、各層の責務を明確に分離しています。また、カスタム検証を実装することで、ビジネスルールに基づく検証を宣言的に行うことができます。
+### `src/main/java/com/example/todo/domain/service/account/AccountServiceImpl.java`
 
-TodoFormの実装では、完了状態の変更処理を適切に実装することで、ドメインオブジェクトの振る舞いを活用しています。TodoDtoの実装では、日時の文字列変換を行うことで、画面表示用のデータ構造を提供しています。これらの実装は、実務でのアプリケーション開発において、ユーザーインターフェース層とドメイン層の適切な分離を実現するための重要な要素となります。
+```java
+package com.example.todo.domain.service.account;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.message.ResultMessages;
+
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.repository.account.AccountRepository;
+
+@Service
+@Transactional
+public class AccountServiceImpl implements AccountService {
+
+    private final AccountRepository accountRepository;
+
+    private final PasswordEncoder passwordEncoder;
+
+    // PasswordEncoder は3つあるので、ログイン時（SpringSecurityConfig）と同じ passwordEncoder を名前で指定する
+    public AccountServiceImpl(AccountRepository accountRepository,
+            @Qualifier("passwordEncoder") PasswordEncoder passwordEncoder) {
+        this.accountRepository = accountRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    @Override
+    public Account create(Account account, String rawPassword) {
+        // B06：ユーザー名は重複できない
+        if (accountRepository.findById(account.getUsername()).isPresent()) {
+            throw new BusinessException(ResultMessages.error().add("e.td.account.8001"));
+        }
+        // B07：パスワードはハッシュ化して保存する
+        account.setPassword(passwordEncoder.encode(rawPassword));
+        try {
+            accountRepository.create(account);
+        } catch (DuplicateKeyException e) {
+            // 存在チェックのあとに、別の人が同じユーザー名で登録した場合（主キー制約で検出）
+            throw new BusinessException(ResultMessages.error().add("e.td.account.8001"), e);
+        }
+        return account;
+    }
+}
+```
+
+### `src/test/java/com/example/todo/domain/service/account/AccountServiceImplTest.java`
+
+```java
+package com.example.todo.domain.service.account;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.terasoluna.gfw.common.exception.BusinessException;
+
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.repository.account.AccountRepository;
+
+@ExtendWith(MockitoExtension.class)
+class AccountServiceImplTest {
+
+    @Mock
+    AccountRepository accountRepository;
+
+    @Mock
+    PasswordEncoder passwordEncoder;
+
+    @InjectMocks
+    AccountServiceImpl accountService;
+
+    @Test
+    void 登録するとパスワードはハッシュ化して保存される_B07() {
+        when(accountRepository.findById("taro")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("password123")).thenReturn("{pbkdf2}hashed");
+        Account account = new Account();
+        account.setUsername("taro");
+
+        Account created = accountService.create(account, "password123");
+
+        assertEquals("{pbkdf2}hashed", created.getPassword());
+        verify(accountRepository).create(account);
+    }
+
+    @Test
+    void ユーザー名が使われていたら登録できない_B06() {
+        when(accountRepository.findById("demo")).thenReturn(Optional.of(new Account()));
+        Account account = new Account();
+        account.setUsername("demo");
+
+        BusinessException e = assertThrows(BusinessException.class,
+                () -> accountService.create(account, "password123"));
+
+        assertEquals("e.td.account.8001", e.getResultMessages().getList().get(0).getCode());
+        verify(accountRepository, never()).create(any());
+    }
+}
+```
+
+## 演習3: Form と Validator
+
+### `src/main/java/com/example/todo/app/account/AccountCreateForm.java`
+
+```java
+package com.example.todo.app.account;
+
+import java.io.Serializable;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/**
+ * アカウント登録画面の入力値（Day19）。
+ * 入力チェックは、ハッシュ化する前の平文のパスワードに対して行う。
+ */
+public class AccountCreateForm implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    @NotBlank
+    @Size(min = 4, max = 128)
+    @Pattern(regexp = "^[a-zA-Z0-9_]*$")
+    private String username;
+
+    /** 上限の128文字は、極端に長い入力でハッシュ化に時間がかかるのを防ぐため。 */
+    @NotBlank
+    @Size(min = 8, max = 128)
+    private String password;
+
+    @NotBlank
+    private String confirmPassword;
+
+    @NotBlank
+    @Size(max = 128)
+    private String firstName;
+
+    @NotBlank
+    @Size(max = 128)
+    private String lastName;
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public String getConfirmPassword() {
+        return confirmPassword;
+    }
+
+    public void setConfirmPassword(String confirmPassword) {
+        this.confirmPassword = confirmPassword;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public void setLastName(String lastName) {
+        this.lastName = lastName;
+    }
+}
+```
+
+### `src/main/java/com/example/todo/app/account/AccountCreateFormValidator.java`
+
+```java
+package com.example.todo.app.account;
+
+import org.springframework.stereotype.Component;
+import org.springframework.validation.Errors;
+import org.springframework.validation.Validator;
+
+/**
+ * 相関チェック（Day19）：パスワードと確認用パスワードが一致すること。
+ * 1つの項目だけでは判断できないチェックなので、Bean Validation ではなく Spring の Validator で書く。
+ */
+@Component
+public class AccountCreateFormValidator implements Validator {
+
+    @Override
+    public boolean supports(Class<?> clazz) {
+        return AccountCreateForm.class.isAssignableFrom(clazz);
+    }
+
+    @Override
+    public void validate(Object target, Errors errors) {
+        // 単項目チェックでエラーになっている項目は、相関チェックをしない
+        if (errors.hasFieldErrors("password") || errors.hasFieldErrors("confirmPassword")) {
+            return;
+        }
+        AccountCreateForm form = (AccountCreateForm) target;
+        if (!form.getPassword().equals(form.getConfirmPassword())) {
+            errors.rejectValue("confirmPassword", "e.td.account.8002");
+        }
+    }
+}
+```
+
+## 演習4: Controller と画面
+
+### `src/main/java/com/example/todo/app/account/AccountController.java`
+
+```java
+package com.example.todo.app.account;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.message.ResultMessages;
+
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.service.account.AccountService;
+import com.example.todo.domain.service.userdetails.AccountUserDetails;
+
+@Controller
+@RequestMapping("account")
+public class AccountController {
+
+    private final AccountService accountService;
+
+    private final AccountCreateFormValidator accountCreateFormValidator;
+
+    public AccountController(AccountService accountService,
+            AccountCreateFormValidator accountCreateFormValidator) {
+        this.accountService = accountService;
+        this.accountCreateFormValidator = accountCreateFormValidator;
+    }
+
+    /** accountCreateForm の入力チェックに、相関チェックの Validator を追加する（Day19）。 */
+    @InitBinder("accountCreateForm")
+    public void initBinder(WebDataBinder binder) {
+        binder.addValidators(accountCreateFormValidator);
+    }
+
+    /** ログイン中のアカウントの情報を表示する（セキュリティチュートリアルと同じ）。 */
+    @GetMapping
+    public String view(@AuthenticationPrincipal AccountUserDetails userDetails, Model model) {
+        Account account = userDetails.getAccount();
+        model.addAttribute(account);
+        return "account/view";
+    }
+
+    /** Day19：アカウント登録画面を表示する。 */
+    @GetMapping("createForm")
+    public String createForm(AccountCreateForm accountCreateForm) {
+        return "account/createForm";
+    }
+
+    /** Day19：アカウントを登録する。 */
+    @PostMapping("create")
+    public String create(@Validated AccountCreateForm accountCreateForm, BindingResult bindingResult,
+            Model model, RedirectAttributes attributes) {
+        if (bindingResult.hasErrors()) {
+            return "account/createForm";
+        }
+
+        Account account = new Account();
+        account.setUsername(accountCreateForm.getUsername());
+        account.setFirstName(accountCreateForm.getFirstName());
+        account.setLastName(accountCreateForm.getLastName());
+        try {
+            accountService.create(account, accountCreateForm.getPassword());
+        } catch (BusinessException e) {
+            model.addAttribute(e.getResultMessages());
+            return "account/createForm";
+        }
+
+        attributes.addFlashAttribute(ResultMessages.success().add("i.td.account.0001"));
+        return "redirect:/login/loginForm";
+    }
+}
+```
+
+### `src/main/java/com/example/todo/config/web/SpringSecurityConfig.java`
+
+```java
+package com.example.todo.config.web;
+
+import java.util.LinkedHashMap;
+
+import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.access.DelegatingAccessDeniedHandler;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.csrf.InvalidCsrfTokenException;
+import org.springframework.security.web.csrf.MissingCsrfTokenException;
+import org.terasoluna.gfw.security.web.logging.UserIdMDCPutFilter;
+
+/**
+ * Bean definition to configure SpringSecurity.
+ */
+@Configuration
+@EnableWebSecurity
+public class SpringSecurityConfig {
+
+    /**
+     * Configure ignore security pattern.
+     * @return Bean of configured {@link WebSecurityCustomizer}
+     */
+    @Bean
+    public WebSecurityCustomizer webSecurityCustomizer() {
+        return web -> web.ignoring().requestMatchers("/resources/**");
+    }
+
+    /**
+     * Configure {@link SecurityFilterChain} bean.
+     * @param http Builder class for setting up authentication and authorization
+     * @return Bean of configured {@link SecurityFilterChain}
+     * @throws Exception Exception that occurs when setting HttpSecurity
+     */
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        // ログイン画面は /login/loginForm、ログイン処理は /login（セキュリティチュートリアルと同じ）
+        http.formLogin(login -> login
+                .loginPage("/login/loginForm")
+                .loginProcessingUrl("/login")
+                .failureUrl("/login/loginForm?error=true"));
+        // ログアウトしたら / に戻り、セッションIDのCookieを削除する
+        http.logout(logout -> logout
+                .logoutSuccessUrl("/")
+                .deleteCookies("JSESSIONID"));
+        http.exceptionHandling(ex -> ex.accessDeniedHandler(accessDeniedHandler()));
+        http.addFilterAfter(userIdMDCPutFilter(), AnonymousAuthenticationFilter.class);
+        http.sessionManagement(Customizer.withDefaults());
+        http.authorizeHttpRequests(authz -> authz
+                // Controller が JSP を表示するときの内部的な転送（FORWARD）と、エラー画面への転送（ERROR）は許可する。
+                // 許可しないと、ログイン前にログイン画面を表示しようとしてもログイン画面へのリダイレクトが繰り返される
+                .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
+                // ログイン画面は、ログインしなくても見られるようにする
+                .requestMatchers("/login/**").permitAll()
+                // アカウント登録も、ログインしなくても使えるようにする（Day19）
+                .requestMatchers("/account/createForm", "/account/create").permitAll()
+                // それ以外はログインが必要
+                .requestMatchers("/**").authenticated());
+
+        return http.build();
+    }
+
+    /**
+     * Configure {@link AccessDeniedHandler} bean.
+     * @return Bean of configured {@link AccessDeniedHandler}
+     */
+    @Bean("accessDeniedHandler")
+    public AccessDeniedHandler accessDeniedHandler() {
+        LinkedHashMap<Class<? extends AccessDeniedException>, AccessDeniedHandler> errorHandlers =
+                new LinkedHashMap<>();
+
+        // Invalid CSRF authenticator error handler
+        AccessDeniedHandlerImpl invalidCsrfTokenErrorHandler = new AccessDeniedHandlerImpl();
+        invalidCsrfTokenErrorHandler
+                .setErrorPage("/WEB-INF/views/common/error/invalidCsrfTokenError.jsp");
+        errorHandlers.put(InvalidCsrfTokenException.class, invalidCsrfTokenErrorHandler);
+
+        // Missing CSRF authenticator error handler
+        AccessDeniedHandlerImpl missingCsrfTokenErrorHandler = new AccessDeniedHandlerImpl();
+        missingCsrfTokenErrorHandler
+                .setErrorPage("/WEB-INF/views/common/error/missingCsrfTokenError.jsp");
+        errorHandlers.put(MissingCsrfTokenException.class, missingCsrfTokenErrorHandler);
+
+        // Default error handler
+        AccessDeniedHandlerImpl defaultErrorHandler = new AccessDeniedHandlerImpl();
+        defaultErrorHandler.setErrorPage("/WEB-INF/views/common/error/accessDeniedError.jsp");
+
+        return new DelegatingAccessDeniedHandler(errorHandlers, defaultErrorHandler);
+    }
+
+    /**
+     * Configure {@link UserIdMDCPutFilter} bean.
+     * @return Bean of configured {@link UserIdMDCPutFilter}
+     */
+    @Bean("userIdMDCPutFilter")
+    public UserIdMDCPutFilter userIdMDCPutFilter() {
+        return new UserIdMDCPutFilter();
+    }
+
+    /**
+     * ログインの照合方法を設定する（セキュリティチュートリアルと同じ）。
+     * <p>
+     * ApplicationContextConfig には PasswordEncoder が3つ（passwordEncoder、pbkdf2PasswordEncoder、
+     * bCryptPasswordEncoder）あるため、どれを使うかを Spring Security が自動では決められない。
+     * ここで passwordEncoder を使うよう、はっきり指定する。指定しないと正しいパスワードでもログインできない。
+     * </p>
+     * @param userDetailsService ユーザー名からアカウントを探す処理（AccountUserDetailsService）
+     * @param passwordEncoder パスワードの照合に使う passwordEncoder
+     * @return 認証プロバイダ
+     */
+    @Bean
+    public AuthenticationProvider authenticationProvider(UserDetailsService userDetailsService,
+            @Qualifier("passwordEncoder") PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        return provider;
+    }
+}
+```
+
+### `src/main/webapp/WEB-INF/views/account/createForm.jsp`
+
+```jsp
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Create Account</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
+</head>
+<body>
+    <div id="wrapper">
+        <h1>Create Account</h1>
+
+        <%-- 業務エラー（ユーザー名の重複）のメッセージ --%>
+        <t:messagesPanel />
+
+        <form:form action="${pageContext.request.contextPath}/account/create" method="post"
+            modelAttribute="accountCreateForm">
+            <table>
+                <tr>
+                    <th><form:label path="username">ユーザー名</form:label></th>
+                    <td>
+                        <form:input path="username" />
+                        <div class="note">4〜128文字。半角英数字と「_」が使えます</div>
+                        <form:errors path="username" cssClass="text-error" element="div" />
+                    </td>
+                </tr>
+                <tr>
+                    <th><form:label path="password">パスワード</form:label></th>
+                    <td>
+                        <%-- form:password は、エラーで画面に戻ったとき入力値を表示しない（安全のため） --%>
+                        <form:password path="password" />
+                        <div class="note">8〜128文字</div>
+                        <form:errors path="password" cssClass="text-error" element="div" />
+                    </td>
+                </tr>
+                <tr>
+                    <th><form:label path="confirmPassword">確認用パスワード</form:label></th>
+                    <td>
+                        <form:password path="confirmPassword" />
+                        <form:errors path="confirmPassword" cssClass="text-error" element="div" />
+                    </td>
+                </tr>
+                <tr>
+                    <th><form:label path="lastName">姓</form:label></th>
+                    <td>
+                        <form:input path="lastName" />
+                        <form:errors path="lastName" cssClass="text-error" element="div" />
+                    </td>
+                </tr>
+                <tr>
+                    <th><form:label path="firstName">名</form:label></th>
+                    <td>
+                        <form:input path="firstName" />
+                        <form:errors path="firstName" cssClass="text-error" element="div" />
+                    </td>
+                </tr>
+            </table>
+            <form:button>Create</form:button>
+        </form:form>
+
+        <p><a href="${pageContext.request.contextPath}/login/loginForm">ログイン画面に戻る</a></p>
+    </div>
+</body>
+</html>
+```
+
+### `src/main/webapp/WEB-INF/views/login/loginForm.jsp`
+
+```jsp
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Login Page</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
+</head>
+<body>
+    <div id="wrapper">
+        <h3>Login with Username and Password</h3>
+
+        <%-- ログインに失敗すると ?error=true が付いて戻ってくる。失敗の理由はセッションの
+             SPRING_SECURITY_LAST_EXCEPTION に入っているので、それを表示する --%>
+        <c:if test="${param.containsKey('error')}">
+            <t:messagesPanel messagesType="error"
+                messagesAttributeName="SPRING_SECURITY_LAST_EXCEPTION" />
+        </c:if>
+
+        <%-- アカウント登録後のメッセージ（リダイレクト前に設定したもの）を表示する（Day19） --%>
+        <t:messagesPanel />
+
+        <%-- action の /login には Spring Security が処理を用意している。項目名は username と password にする --%>
+        <form:form action="${pageContext.request.contextPath}/login" method="post">
+            <table>
+                <tr>
+                    <td><label for="username">User:</label></td>
+                    <td><input type="text" id="username" name="username" value="demo" /> (demo)</td>
+                </tr>
+                <tr>
+                    <td><label for="password">Password:</label></td>
+                    <td><input type="password" id="password" name="password" value="demo" /> (demo)</td>
+                </tr>
+                <tr>
+                    <td>&nbsp;</td>
+                    <td><input name="submit" type="submit" value="Login" /></td>
+                </tr>
+            </table>
+        </form:form>
+
+        <p><a href="${pageContext.request.contextPath}/account/createForm">アカウントを登録する</a></p>
+    </div>
+</body>
+</html>
+```
+
+### `src/test/java/com/example/todo/app/account/AccountControllerTest.java`
+
+```java
+package com.example.todo.app.account;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import com.example.todo.app.WebTestSupport;
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.service.account.AccountSharedService;
+import com.example.todo.domain.service.userdetails.AccountUserDetails;
+
+class AccountControllerTest extends WebTestSupport {
+
+    @Autowired
+    AccountSharedService accountSharedService;
+
+    @Test
+    void ログイン中のアカウント情報を表示できる() throws Exception {
+        AccountUserDetails demo = new AccountUserDetails(accountSharedService.findOne("demo"));
+
+        MvcResult result = mockMvc.perform(get("/account").with(user(demo)))
+                .andExpect(view().name("account/view"))
+                .andReturn();
+
+        Account account = (Account) result.getModelAndView().getModel().get("account");
+        assertEquals("Yamada", account.getLastName());
+    }
+
+    @Test
+    void 登録画面はログインしなくても表示できる() throws Exception {
+        mockMvc.perform(get("/account/createForm"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/createForm"));
+    }
+
+    @Test
+    void 登録したアカウントでログインできる() throws Exception {
+        mockMvc.perform(create("new_user", "password123", "password123"))
+                .andExpect(redirectedUrl("/login/loginForm"));
+
+        mockMvc.perform(formLogin("/login").user("new_user").password("password123"))
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void 日本語や長いパスワードでも登録してログインできる() throws Exception {
+        for (String[] c : new String[][] { { "ja_user", "あいうえおかきくけこ" }, { "long_user", "a".repeat(128) } }) {
+            mockMvc.perform(create(c[0], c[1], c[1])).andExpect(redirectedUrl("/login/loginForm"));
+            mockMvc.perform(formLogin("/login").user(c[0]).password(c[1])).andExpect(redirectedUrl("/"));
+        }
+    }
+
+    @Test
+    void 確認用パスワードが違うとエラーになる() throws Exception {
+        mockMvc.perform(create("new_user", "password123", "password999"))
+                .andExpect(view().name("account/createForm"))
+                .andExpect(model().attributeHasFieldErrorCode("accountCreateForm", "confirmPassword",
+                        "e.td.account.8002"));
+    }
+
+    @Test
+    void パスワードが短すぎたり長すぎたりするとエラーになる() throws Exception {
+        for (String password : new String[] { "a".repeat(7), "a".repeat(129) }) {
+            mockMvc.perform(create("new_user", password, password))
+                    .andExpect(view().name("account/createForm"))
+                    .andExpect(model().attributeHasFieldErrorCode("accountCreateForm", "password", "Size"));
+        }
+    }
+
+    @Test
+    void 使われているユーザー名は登録できない_B06() throws Exception {
+        mockMvc.perform(create("demo", "password123", "password123"))
+                .andExpect(view().name("account/createForm"))
+                .andExpect(model().attributeExists("resultMessages"));
+    }
+
+    private MockHttpServletRequestBuilder create(String username, String password, String confirmPassword) {
+        return post("/account/create").with(csrf())
+                .param("username", username)
+                .param("password", password)
+                .param("confirmPassword", confirmPassword)
+                .param("firstName", "Hanako")
+                .param("lastName", "Sato");
+    }
+}
+```
+
+## 演習5: ブラウザで動かす
+
+- 2. 何も入力しないと、5つの項目すべてに「〇〇を入力してください。」が出ます。このとき、パスワードと確認用パスワードはどちらも空なので、Validator は相関チェックをせず、「一致しません」は出ません。
+- 5. 同じパスワードで登録しても、`{pbkdf2}` のあとのハッシュ値は毎回違います。`encode` がランダムなソルトを混ぜているからです。
+
+## 演習6: 考えてみよう
+
+**1. ハッシュ化せずに保存すると**
+
+`password123` のように `{…}` の付かない値が保存されます。ログインのとき、`DelegatingPasswordEncoder` は先頭の `{…}` から方式を決めようとしますが、方式の名前がないので比べられず、例外になってログインできません（`There is no PasswordEncoder mapped for the id "null"`）。ログインできないだけでなく、データベースが漏れたときにパスワードがそのまま見えてしまいます。
+
+**2. 「すでに使われています」の危険**
+
+このメッセージを手がかりに、どのユーザー名が存在するかを調べられてしまいます（存在するユーザー名が分かれば、パスワードの総当たりの対象を絞れます）。それでも多くのサービスが出すのは、利用者が別のユーザー名を選ぶには、使えない理由を伝える必要があるからです。代わりに、同じところから短い時間に何度も登録を試せないようにする、ログインの失敗メッセージでは「ユーザー名とパスワードのどちらが違うか」を区別しない（Day16）、などで危険を小さくします。
+
+**3. 相関チェックを Service で書くと**
+
+確認用パスワードは、入力ミスを防ぐための **画面の項目** で、アカウントのデータ（`Account`）にはありません。Service で確かめるには、Service の引数に画面の都合の値を増やすことになり、ドメイン層が画面のことを知ってしまいます。また、Validator ならエラーを `confirmPassword` の項目に付けて、その入力欄の横に表示できますが、Service の業務エラー（`BusinessException`）では画面の上にまとめて出すことになります。画面の入力の正しさはアプリケーション層、データの正しさ（重複しない、ハッシュ化する）はドメイン層、と分けるのが基本です。

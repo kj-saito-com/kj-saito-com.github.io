@@ -1,0 +1,105 @@
+package com.example.todo.domain.service.todo;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.exception.ResourceNotFoundException;
+import org.terasoluna.gfw.common.message.ResultMessages;
+
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.todo.TodoRepository;
+
+@Service
+@Transactional
+public class TodoServiceImpl implements TodoService {
+
+    /** 業務ルール B01：未完了のToDoの上限。 */
+    static final long MAX_UNFINISHED_COUNT = 5;
+
+    private final TodoRepository todoRepository;
+
+    public TodoServiceImpl(TodoRepository todoRepository) {
+        this.todoRepository = todoRepository;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Todo> findAll(String username) {
+        return todoRepository.findAllByUsername(username);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Todo findOne(String todoId, String username) {
+        // B03：他人のToDoのときも「見つからない」と同じ扱いにする（他人のToDoがあることを教えない）
+        return todoRepository.findById(todoId)
+                .filter(todo -> todo.isOwnedBy(username))
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ResultMessages.error().add("e.td.todo.5001", todoId)));
+    }
+
+    @Override
+    public Todo create(Todo todo) {
+        checkUnfinishedCount(todo.getUsername());
+
+        // IDと作成日時は、画面から受け取らずにここで決める
+        todo.setTodoId(UUID.randomUUID().toString());
+        todo.setCreatedAt(LocalDateTime.now());
+        todo.setFinished(false);
+        todo.setVersion(1);
+        todoRepository.create(todo);
+        return todo;
+    }
+
+    @Override
+    public Todo update(Todo todo) {
+        Todo current = findOne(todo.getTodoId(), todo.getUsername());
+        current.setTodoTitle(todo.getTodoTitle());
+        current.setTodoDescription(todo.getTodoDescription());
+        // version は画面から受け取った値を使う（画面を開いたあとに誰かが更新していたら、ここで食い違う）
+        current.setVersion(todo.getVersion());
+        return save(current);
+    }
+
+    @Override
+    public Todo finish(String todoId, String username) {
+        Todo todo = findOne(todoId, username);
+        // B02：完了済みのToDoは完了にできない
+        if (todo.isFinished()) {
+            throw new BusinessException(ResultMessages.error().add("e.td.todo.8002"));
+        }
+        todo.setFinished(true);
+        return save(todo);
+    }
+
+    @Override
+    public void delete(String todoId, String username) {
+        Todo todo = findOne(todoId, username);
+        todoRepository.delete(todo);
+    }
+
+    /**
+     * 業務ルール B01 のチェック。Day17 から、ユーザーごとに数える。
+     * （同時に作成されたときに破れることがある。Day18 で、数える前にアカウント行をロックする）
+     */
+    private void checkUnfinishedCount(String username) {
+        long unfinishedCount = todoRepository.countByUsernameAndFinished(username, false);
+        if (unfinishedCount >= MAX_UNFINISHED_COUNT) {
+            throw new BusinessException(
+                    ResultMessages.error().add("e.td.todo.8001", MAX_UNFINISHED_COUNT));
+        }
+    }
+
+    /** 更新して、楽観ロックに失敗したら業務エラーにする（B05）。 */
+    private Todo save(Todo todo) {
+        if (!todoRepository.update(todo)) {
+            throw new BusinessException(ResultMessages.error().add("e.td.todo.8004"));
+        }
+        todo.setVersion(todo.getVersion() + 1);
+        return todo;
+    }
+}
