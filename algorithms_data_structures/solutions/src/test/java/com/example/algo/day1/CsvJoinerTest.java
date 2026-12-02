@@ -55,6 +55,6 @@ class CsvJoinerTest {
     void fastEnoughWithLinkedList() {
         List<String> words = new LinkedList<>(SampleData.words(100_000));
         assertTimeoutPreemptively(Duration.ofSeconds(1), () -> joiner.join(words),
-                "1秒以内に終わりませんでした。LinkedList の get(i) は、毎回先頭からたどります。拡張 for 文で回してください");
+                "1秒以内に終わりませんでした。LinkedList の get(i) は、毎回近いほうの端からたどり直します。拡張 for 文で回してください");
     }
 }
