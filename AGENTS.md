@@ -47,7 +47,7 @@
 - 別々に増える量は別の文字にする（注文 m 件・会員 n 件なら O(m × n)）
 - 計算量を問う問題では、コレクションの実装型（`ArrayList` / `LinkedList` など）を明記する
 - 計算量はデータ構造の実装ごとに書き分ける（例：`Iterator.remove` は `LinkedList` では O(1)、`ArrayList` では後ろがずれる）
-- 配列を大きくする追加は「ならして O(1)」、取り出しは O(1) と書き分ける
+- 「ならして O(1)」と書くのは、容量がいっぱいになったら一定の倍率で大きくする配列への、末尾・両端への追加だけ（`ArrayList` の `add(x)`（約1.5倍）、`ArrayDeque` の `push`・`offer`）。容量を一定の個数ずつ増やす作りなら、ならしても O(n)。途中への挿入（`add(i, x)`）は後ろの要素をずらすので O(n)。取り出し（`ArrayDeque` の `pop`・`poll`、`ArrayList` の末尾の削除）は O(1)
 - 添字と「先頭から何個目」を区別する（添字3＝先頭から4つ目）
 - 業務の例はエンティティ（`OrderEntity` など）を入れた形で書く。`Map` の作例では、キーが一意かどうかの前提を書く
 - 参照のしくみ・シャローコピー／ディープコピーの詳しい説明はこの教材では扱わない（「オブジェクトのライフサイクル」へ回す）。要点を一言書くだけにする
@@ -71,13 +71,17 @@
 
 ## 手元で確かめるコマンド
 
+どれもリポジトリ直下で、上から順に実行できます。bash 用の書き方です（Windows では Git Bash で実行します。`|| true` と行末の `\` はコマンドプロンプトでは使えません）。
+
 ```
 # 完成版のテスト
-cd algorithms_data_structures/solutions && mvn -B verify
+mvn -B -f algorithms_data_structures/solutions/pom.xml verify
 
-# 雛形：想定したテストだけが失敗するか
-cd algorithms_data_structures/exercises && (mvn -B test || true)
-python3 .github/algorithms-check/check_exercise_results.py   # 引数は algorithms-check.yml を参照
+# 雛形：想定したテストだけが失敗するか（雛形の mvn test は失敗するので、結果は Surefire の XML で確かめる）
+mvn -B -f algorithms_data_structures/exercises/pom.xml test || true
+python3 .github/algorithms-check/check_exercise_results.py \
+  algorithms_data_structures/exercises/target/surefire-reports \
+  .github/algorithms-check/expected-exercise-failures.txt
 
 # 共通ファイル・解答例のコードの一致
 python3 .github/algorithms-check/check.py
