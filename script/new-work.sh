@@ -31,32 +31,35 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 list=$(git -C "$here" worktree list --porcelain)
 first=${list%%$'\n'*}
 main_dir=${first#worktree }
-[ "$(basename "$main_dir")" = main ] || fail "本体のフォルダの名前が main ではありません：${main_dir}（入れ物のフォルダの下の main/ に移してください）"
+[ "$(basename "$main_dir")" = main ] || fail "本体のフォルダの名前が main ではありません：${main_dir}（入れ物のフォルダの下の main/ に移してください。ほかに worktree があれば、使っている人に確かめてから移し、移したあとに main/ で git worktree repair を実行します）"
 
 name="${issue}-${branch}"
 dir="$(dirname "$main_dir")/${name}"
 
-# 取得に失敗したら、古い origin/main から作らないように、ここで止まる。
-# --prune は、GitHub で消したブランチの記録を手元からも消す（同じ名前があると間違えないように）
-git -C "$main_dir" fetch --prune origin || fail "git fetch に失敗したので、worktree を作りませんでした"
+# 取得に失敗したら、古い origin/main から作らないように、ここで止まる
+git -C "$main_dir" fetch origin || fail "git fetch に失敗したので、worktree を作りませんでした"
 
 if [ -e "$dir" ] || [ -L "$dir" ]; then
   fail "同じ名前のフォルダがあります：${dir}"
 fi
-for ref in "refs/heads/${branch}" "refs/remotes/origin/${branch}"; do
-  if git -C "$main_dir" show-ref --verify --quiet "$ref"; then
-    fail "同じ名前のブランチがあります：${ref}"
-  fi
-done
+if git -C "$main_dir" show-ref --verify --quiet "refs/heads/${branch}"; then
+  fail "同じ名前のブランチが手元にあります：${branch}"
+fi
+# GitHub のブランチは、手元の記録（refs/remotes）ではなく GitHub に直接たずねる
+# （main だけを取得したクローンや、消したブランチの記録が残っているときも、正しく分かるように）
+remote=$(git -C "$main_dir" ls-remote origin "refs/heads/${branch}") || fail "GitHub のブランチを確かめられなかったので、worktree を作りませんでした"
+[ -z "$remote" ] || fail "同じ名前のブランチが GitHub にあります：${branch}"
 
 # --no-track：origin/main を push・pull の相手にしない（最初の push は git push -u origin ブランチ名）
 git -C "$main_dir" worktree add --no-track -b "$branch" "$dir" origin/main
 
+# 空白や $ などがあっても、そのまま貼り付けて動く形にする
+quoted=$(printf '%q' "$dir")
 cat <<MSG
 
 OK  作りました：${dir}
 
 次のどちらかで、作ったフォルダに移動して起動します。
-  cd "${dir}" && claude
-  cd "${dir}" && codex
+  cd ${quoted} && claude
+  cd ${quoted} && codex
 MSG
