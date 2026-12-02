@@ -750,7 +750,9 @@ public class FileUtils {
 ### 発展演習1: 例外フィルタリング（難易度：発展）
 
 #### 課題
-Java 7で導入された例外フィルタリング機能を使用して、特定の例外だけをキャッチするプログラムを作成してください。以下の要件を満たす必要があります：
+受け取った例外の種類を調べて、特定の例外だけを処理し、それ以外は呼び出し元に投げ直す（このページでは「例外フィルタリング」と呼びます）プログラムを作成してください。Java 7で導入されたマルチキャッチ構文（`catch (A | B e)`）と、例外の再スローを使います。以下の要件を満たす必要があります：
+
+> **補足：** C# などには `catch ... when (条件)` のような「例外フィルタ」専用の構文がありますが、Javaにはありません。Javaでは、`catch` で受け取ったあとに `instanceof` などで種類を調べ、処理しないものは `throw` で投げ直します。
 
 1. 複数の例外をキャッチし、特定の条件に一致する例外だけを処理する
 2. マルチキャッチ構文を使用して、複数の例外タイプを1つの`catch`ブロックで処理する
@@ -802,7 +804,7 @@ public class ExceptionFilteringDemo {
         try {
             // ランダムに例外をスロー
             throwRandomException();
-        } catch (/* TODO: ここにマルチキャッチの例外リストを追加 */) {
+        } catch (FileNotFoundException e) { // TODO: FileNotFoundException と SQLException を | でつないだマルチキャッチに書き換える
             // TODO: ここにマルチキャッチのコードを実装
             // ヒント1: FileNotFoundExceptionとSQLExceptionを1つのcatchブロックで処理
             // ヒント2: 例外の型と内容を表示

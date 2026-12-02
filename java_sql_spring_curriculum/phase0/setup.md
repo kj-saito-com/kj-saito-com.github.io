@@ -112,6 +112,16 @@ PostgreSQLは、データを保存・検索するためのソフト（データ�
 
 「Postgres.app」で検索して公式サイトを開き、**PostgreSQL 18 を含む版** をダウンロードします。アプリケーションフォルダに入れて起動し、「Initialize」を押すとPostgreSQLが起動します。
 
+続けて、ターミナルで `psql` や `pg_dump`（Phase3で使うコマンド）を使えるようにします。Postgres.app を入れただけでは、ターミナルからこれらのコマンドが見つかりません（`command not found` になります）。2章の `JAVA_HOME` と同じやり方で、コマンドのあるフォルダを `PATH` に足します。
+
+```
+echo 'export PATH="/Applications/Postgres.app/Contents/Versions/latest/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+psql --version
+```
+
+`psql (PostgreSQL) 18.…` と表示されればOKです。
+
 **確認**：WindowsはスタートメニューのSQL Shell（psql）、MacはPostgres.appの画面で `postgres` をダブルクリックして、次のSQLを実行します。
 
 ```sql
@@ -188,9 +198,12 @@ Tomcatは、作ったWebアプリを動かすサーバです。Spring 7（TERASO
 | `java -version` | `21` を含むバージョン |
 | `git --version` | Gitのバージョン |
 | `mvn -v` | `3.9` と `Java version: 21` |
-| `psql --version`（Macは不要） | `18` を含むバージョン |
+| `psql --version` | `18` を含むバージョン |
 
-`psql` が見つからないと言われる場合（Windows）は、PostgreSQLのインストール先の `bin` フォルダ（例：`C:\Program Files\PostgreSQL\18\bin`）を `Path` に追加します。
+`psql` が見つからないと言われる場合は、次のようにします。
+
+- **Windows**：PostgreSQLのインストール先の `bin` フォルダ（例：`C:\Program Files\PostgreSQL\18\bin`）を `Path` に追加します。
+- **Mac**：4章のMacの手順の最後にある、`PATH` に Postgres.app のフォルダを足す設定をしたか確認します。設定したあとは、新しいターミナルを開き直します。
 
 表示されないものがあれば、その章の手順をもう一度確認してください。それでも解決しないときは、**表示されたメッセージをそのままコピーして** 講師に相談してください。エラーメッセージは、問題を解決するための一番の手がかりです。
 
