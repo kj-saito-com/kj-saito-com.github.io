@@ -78,12 +78,13 @@
 mvn -B -f algorithms_data_structures/solutions/pom.xml verify
 
 # 雛形：想定したテストだけが失敗するか（雛形の mvn test は失敗するので、結果は Surefire の XML で確かめる）
-# clean で前回の XML を消してから動かす。コンパイルに失敗したら XML ができず、判定スクリプトが NG になる
-mvn -B -f algorithms_data_structures/exercises/pom.xml clean test-compile
-mvn -B -f algorithms_data_structures/exercises/pom.xml test || true
-python3 .github/algorithms-check/check_exercise_results.py \
-  algorithms_data_structures/exercises/target/surefire-reports \
-  .github/algorithms-check/expected-exercise-failures.txt
+# clean で前回の XML を消し、コンパイルまで成功したときだけ、テストと判定に進む（&& でつなぐ）。
+# Maven が起動できない・コンパイルに失敗したなど準備の段階で失敗したら、ここで止まる（前回の XML で OK にならない）
+mvn -B -f algorithms_data_structures/exercises/pom.xml clean test-compile \
+  && { mvn -B -f algorithms_data_structures/exercises/pom.xml test || true; } \
+  && python3 .github/algorithms-check/check_exercise_results.py \
+       algorithms_data_structures/exercises/target/surefire-reports \
+       .github/algorithms-check/expected-exercise-failures.txt
 
 # 共通ファイル・解答例のコードの一致
 python3 .github/algorithms-check/check.py
