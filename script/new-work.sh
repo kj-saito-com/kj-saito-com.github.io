@@ -26,7 +26,7 @@ branch=$2
 git check-ref-format "refs/heads/${branch}" || fail "Git のブランチ名として使えません：${branch}"
 
 # 今いるフォルダではなく、このスクリプトがあるリポジトリを使う
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+here=$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # git worktree list の1行目は、どの worktree で実行しても本体のフォルダ
 list=$(git -C "$here" worktree list --porcelain)
 first=${list%%$'\n'*}
@@ -36,8 +36,9 @@ main_dir=${first#worktree }
 name="${issue}-${branch}"
 dir="$(dirname "$main_dir")/${name}"
 
-# 取得に失敗したら、古い origin/main から作らないように、ここで止まる
-git -C "$main_dir" fetch origin || fail "git fetch に失敗したので、worktree を作りませんでした"
+# 取得に失敗したら、古い origin/main から作らないように、ここで止まる。
+# main は取得先まで書く（クローンの取得の設定によらず、origin/main が必ず新しくなるように）
+git -C "$main_dir" fetch origin "+refs/heads/main:refs/remotes/origin/main" || fail "git fetch に失敗したので、worktree を作りませんでした"
 
 if [ -e "$dir" ] || [ -L "$dir" ]; then
   fail "同じ名前のフォルダがあります：${dir}"
@@ -46,9 +47,10 @@ if git -C "$main_dir" show-ref --verify --quiet "refs/heads/${branch}"; then
   fail "同じ名前のブランチが手元にあります：${branch}"
 fi
 # GitHub のブランチは、手元の記録（refs/remotes）ではなく GitHub に直接たずねる
-# （main だけを取得したクローンや、消したブランチの記録が残っているときも、正しく分かるように）
-remote=$(git -C "$main_dir" ls-remote origin "refs/heads/${branch}") || fail "GitHub のブランチを確かめられなかったので、worktree を作りませんでした"
-[ -z "$remote" ] || fail "同じ名前のブランチが GitHub にあります：${branch}"
+# （main だけを取得したクローンや、消したブランチの記録が残っているときも、正しく分かるように）。
+# 「ブランチ名/…」というブランチがあるときも、Git の決まりで push できないので止まる
+remote=$(git -C "$main_dir" ls-remote origin "refs/heads/${branch}" "refs/heads/${branch}/*") || fail "GitHub のブランチを確かめられなかったので、worktree を作りませんでした"
+[ -z "$remote" ] || fail "同じ名前か、「${branch}/」で始まる名前のブランチが GitHub にあります：${branch}"
 
 # --no-track：origin/main を push・pull の相手にしない（最初の push は git push -u origin ブランチ名）
 git -C "$main_dir" worktree add --no-track -b "$branch" "$dir" origin/main
