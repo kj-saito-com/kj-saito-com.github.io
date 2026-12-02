@@ -134,6 +134,7 @@ jobs:
           grep -q '演習2（PrintQueueTest が全件通る）' $d/guide.html
           grep -q '使う知識：' $d/guide.html
           grep -q 'id="short-route"' $d/guide.html
+          grep -q '完了チェックの <strong>すべての項目</strong>' $d/guide.html
           # ★の演習が、Day の冒頭にも出ていること
           grep -q '演習2（PrintQueueTest が全件通る）' $d/day3.html
           # 「アルゴリズムとデータ構造とは」「進め方」のページを、TOP と Day1 から案内していること

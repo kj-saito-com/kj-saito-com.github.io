@@ -105,17 +105,33 @@ public class OrderEntity {
 次の2つを確かめて選びます。
 
 1. **i 件目が要るか**（何件目かで読む、ページを分けて表示する、など）→ 要るなら `List` が必要
-2. **キーが重なることがあるか**（1人の会員に注文が何件もある、など）→ 重なるなら、そのキーの `Map` には入れられない
+2. **キーが重なることがあるか**（1人の会員に注文が何件もある、など）→ 重なるなら、`Map<キー, エンティティ>` には1件ずつしか入らない（`Map<キー, List<エンティティ>>` にする）
 
-迷ったら、**`List` で持ち、引くための `Map` を別に作る** のが安全です。
+迷ったら、**`List` で持ち、引くための `Map` を別に作る** のが安全です。引く用の `Map` は、キーが一意かどうかで形を変えます。
+
+**キーが一意のとき**（注文番号が主キーで、重なることがない）は、`Map<String, OrderEntity>` にします。
 
 ```java
 List<OrderEntity> orders = orderRepository.findAllOrderByDate();   // 表示用（順番どおり）
+// 注文番号は主キーなので重ならない。重なったら put が上書きして1件が消えるので、例外にして気づけるようにする
 Map<String, OrderEntity> byId = new HashMap<>();                    // 引く用（注文番号 → 注文）
 for (OrderEntity order : orders) {
-    byId.put(order.getOrderId(), order);
+    if (byId.putIfAbsent(order.getOrderId(), order) != null) {
+        throw new IllegalStateException("注文番号が重なっています: " + order.getOrderId());
+    }
 }
 ```
+
+**キーが重なることがあるとき**（会員番号で、その会員の注文をすべて引きたい）は、`Map<String, List<OrderEntity>>` にします。1つのキーに、注文の `List` をぶら下げます。
+
+```java
+Map<String, List<OrderEntity>> byMember = new HashMap<>();          // 引く用（会員番号 → その会員の注文すべて）
+for (OrderEntity order : orders) {
+    byMember.computeIfAbsent(order.getMemberId(), k -> new ArrayList<>()).add(order);
+}
+```
+
+`Map<String, OrderEntity>` に重なるキーを `put` すると、エラーにならずに後の1件で上書きされます。一覧には2件あるのに、引くと1件しか返らない、という食い違いになります。キーが一意だと言い切れないときは、`Map<String, List<OrderEntity>>` を選びます。
 
 2つのデータ構造が持つのは、同じエンティティへの参照です（[Day 2](day2) の「参照」）。エンティティが2つに複製されるわけではありません。キーが重ならず、i 件目も要らないことが分かっているなら、`LinkedHashMap` 1つで済ませてもかまいません。
 
