@@ -3,19 +3,13 @@
 #   - 演習（exercises）の雛形がコンパイルでき、一覧ファイルで想定したテストだけが失敗し、エラーとスキップがない
 #   - exercises と solutions で同じでなければならないファイルが同じで、解答例のページのコードが完成版と一致する
 #   - 図（SVG）が、図を作るスクリプトから作った結果と同じ
-# PR のときに加えて、main に入ったときと毎月1回も動かす（Actions のランナーや JDK が変わって動かなくなったことに気づくため）
+# PR のときに加えて、毎月1回も動かす（Actions のランナーや JDK が変わって動かなくなったことに気づくため）
 name: アルゴリズムとデータ構造の確認
 
 on:
   pull_request:
     # draft の間はジョブを動かさない（各ジョブの if）。「Ready for review」にしたとき（ready_for_review）と、そのあとの push で動かす
     types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'algorithms_data_structures/**'
-      - '.github/algorithms-check/**'
-      - '.github/workflows/algorithms-check.yml'
-  push:
-    branches: [main]
     paths:
       - 'algorithms_data_structures/**'
       - '.github/algorithms-check/**'
@@ -28,7 +22,7 @@ on:
 permissions:
   contents: read
 
-# 同じ PR に続けて push したら、古い実行を止めて最後の1回だけにする（main への反映・定期実行・手動実行は止めない）
+# 同じ PR に続けて push したら、古い実行を止めて最後の1回だけにする（定期実行・手動実行は止めない）
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
