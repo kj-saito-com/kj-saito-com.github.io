@@ -61,7 +61,29 @@ jobs:
           python3 - "$f" <<'PY'
           import re, sys
           html = open(sys.argv[1], encoding='utf-8').read()
+          # サイドバーにも details があるので、本文（id="article"）より後ろだけを見る
+          html = html[html.index('id="article"'):]
           m = re.search(r'<details.*?</details>', html, re.S)
           assert m and '<ol>' in m.group(0), '答えの中が番号付きリスト（<ol>）になっていません'
           print('OK  答えの中は番号付きリストになっている')
           PY
+
+      - name: 共通レイアウトのナビゲーションが出ていることを確認する
+        run: |
+          d=_site/java_sql_spring_curriculum
+          # どのページからもカリキュラムTOPに戻れること（ヘッダー）と、問題⇔解答の切り替え・前後リンクがあること
+          for f in $d/index.html $d/spec.html $d/phase0/setup.html $d/phase1/day1.html $d/phase3/answers/day20.html; do
+            grep -q 'class="site-title" href="/java_sql_spring_curriculum/"' "$f" || { echo "NG: $f にTOPへのリンクがない"; exit 1; }
+          done
+          grep -q 'href="/java_sql_spring_curriculum/phase1/answers/day1"' $d/phase1/day1.html
+          grep -q 'class="pager-link pager-next" href="/java_sql_spring_curriculum/phase1/day2"' $d/phase1/day1.html
+          grep -q 'pager-dir">← 問題に戻る' $d/phase3/answers/day20.html
+          echo "OK  ヘッダーのTOPリンク、問題⇔解答の切り替え、前後リンクがある"
+
+      # レビュー用に、ビルドしたサイトをダウンロードできるようにする（Actions の実行結果の Artifacts）
+      - name: ビルドしたサイトを保存する（プレビュー用）
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-preview
+          path: _site
+          retention-days: 7

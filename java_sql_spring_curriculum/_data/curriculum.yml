@@ -1,0 +1,135 @@
+# サイト全体のナビゲーション（サイドバー、パンくず、前へ・次へ、トップページの一覧）の元データ。
+# ページを増やしたり、タイトルを変えたりしたときは、ここも直す。
+# url / answer はサイト内のパス（baseurl を除き、拡張子 .html なし）。
+# short はサイドバーに出す短い名前。title はトップページの一覧に出す名前（各ページの見出しと合わせる）。
+
+phases:
+  - id: phase0
+    name: "Phase 0"
+    title: "事前準備"
+    summary: "Day1 の前に、開発環境と Git の準備をします。"
+    items:
+      - url: /phase0/setup
+        short: "開発環境の準備"
+        title: "開発環境の準備"
+      - url: /phase0/git
+        short: "Gitによる資産管理"
+        title: "Gitによる資産管理"
+
+  - id: phase1
+    name: "Phase 1"
+    title: "Java理解度確認（Day 1〜5）"
+    summary: "Java 言語の基本から応用まで、実践的な演習で理解度を確認・強化します。"
+    items:
+      - day: 1
+        url: /phase1/day1
+        answer: /phase1/answers/day1
+        short: "入出力処理"
+        title: "入出力処理の基本と応用"
+      - day: 2
+        url: /phase1/day2
+        answer: /phase1/answers/day2
+        short: "コレクション"
+        title: "コレクションフレームワークの効果的な活用"
+      - day: 3
+        url: /phase1/day3
+        answer: /phase1/answers/day3
+        short: "ラムダ式と匿名クラス"
+        title: "ラムダ式と匿名クラスの適切な使い分け"
+      - day: 4
+        url: /phase1/day4
+        answer: /phase1/answers/day4
+        short: "例外処理"
+        title: "例外処理の設計と実装"
+      - day: 5
+        url: /phase1/day5
+        answer: /phase1/answers/day5
+        short: "Stream APIとループ"
+        title: "Stream APIとループ処理の比較と選択"
+
+  - id: phase2
+    name: "Phase 2"
+    title: "SQL応用（Day 6〜10）"
+    summary: "PostgreSQL を使い、JOIN・集計・チューニング・トラブルシュートを学びます。"
+    items:
+      - day: 6
+        url: /phase2/day6
+        answer: /phase2/answers/day6
+        short: "PostgreSQLの基本操作"
+        title: "PostgreSQL環境構築と基本操作"
+      - day: 7
+        url: /phase2/day7
+        answer: /phase2/answers/day7
+        short: "JOINとサブクエリ"
+        title: "複雑なJOINとサブクエリの活用"
+      - day: 8
+        url: /phase2/day8
+        answer: /phase2/answers/day8
+        short: "集計関数と分析関数"
+        title: "集計関数と分析関数の実践的活用"
+      - day: 9
+        url: /phase2/day9
+        answer: /phase2/answers/day9
+        short: "SQLチューニング"
+        title: "SQLパフォーマンスチューニングの実践"
+      - day: 10
+        url: /phase2/day10
+        answer: /phase2/answers/day10
+        short: "トラブルシュートとトランザクション"
+        title: "SQLトラブルシューティングとトランザクション管理"
+
+  - id: phase3
+    name: "Phase 3"
+    title: "Spring（TERASOLUNA）でのWebアプリ開発実践（Day 11〜20）"
+    summary: "TERASOLUNA で ToDo アプリを作りながら、Web アプリ開発の全工程を学びます。"
+    items:
+      - day: 11
+        url: /phase3/day11
+        answer: /phase3/answers/day11
+        short: "Webの仕組みとSpring"
+        title: "Webアプリの仕組みとSpringの基本（DI・AOP）"
+      - day: 12
+        url: /phase3/day12
+        answer: /phase3/answers/day12
+        short: "TERASOLUNAの全体像"
+        title: "TERASOLUNAの全体像とブランクプロジェクトの起動"
+      - day: 13
+        url: /phase3/day13
+        answer: /phase3/answers/day13
+        short: "ドメイン層とRepository"
+        title: "ドメイン層とRepository（MyBatis）"
+      - day: 14
+        url: /phase3/day14
+        answer: /phase3/answers/day14
+        short: "Service層"
+        title: "Service層（業務ルール、例外、トランザクション、Mockitoによるテスト）"
+      - day: 15
+        url: /phase3/day15
+        answer: /phase3/answers/day15
+        short: "アプリケーション層"
+        title: "アプリケーション層（Controller、Form、入力チェック、JSP）"
+      - day: 16
+        url: /phase3/day16
+        answer: /phase3/answers/day16
+        short: "ログイン"
+        title: "ログイン（Spring Security）"
+      - day: 17
+        url: /phase3/day17
+        answer: /phase3/answers/day17
+        short: "持ち主と更新（楽観ロック）"
+        title: "2周目の始まり（メッセージ、ToDoの持ち主、更新と楽観ロック）"
+      - day: 18
+        url: /phase3/day18
+        answer: /phase3/answers/day18
+        short: "検索とページ切り替え"
+        title: "検索とページ切り替え、未完了に戻す、行ロック"
+      - day: 19
+        url: /phase3/day19
+        answer: /phase3/answers/day19
+        short: "アカウント登録"
+        title: "アカウント登録（パスワードのハッシュ化、相関チェック）"
+      - day: 20
+        url: /phase3/day20
+        answer: /phase3/answers/day20
+        short: "総合演習"
+        title: "総合演習（動作確認、例外処理、テストとレビュー、追加課題）"

@@ -2,7 +2,7 @@
 layout: default
 title: "Day 18: 検索とページ切り替え、未完了に戻す、行ロック"
 ---
-# Day 18: 検索とページ切り替え、未完了に戻す、行ロック
+# Day 18: 検索と<span class="nowrap-phrase">ページ切り替え、</span>未完了に戻す、行ロック
 
 ## 学習の目的と背景
 

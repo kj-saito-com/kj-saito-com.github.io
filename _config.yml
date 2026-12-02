@@ -1,5 +1,7 @@
 # Root config (can be empty or shared settings)
 
-# 完成版アプリのソースは Web サイトに出さない（GitHub で見る）
+# カリキュラムは、ワークフローの2つ目のビルド（source: ./java_sql_spring_curriculum）で
+# 独自のレイアウトを使って作るので、ここ（トップページのビルド）では扱わない。
+# 完成版アプリのソースも Web サイトに出さない（GitHub で見る）
 exclude:
-  - java_sql_spring_curriculum/reference-app
+  - java_sql_spring_curriculum
