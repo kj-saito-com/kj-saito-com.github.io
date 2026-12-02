@@ -2,13 +2,13 @@
 
 社内エンジニア教育の教材を公開している GitHub Pages のリポジトリです。
 
-> このファイルは、サイトのトップページ（https://kj-saito-com.github.io/）にもそのまま表示されます。
+> このファイルは、サイトのトップページ（<https://kj-saito-com.github.io/>）にもそのまま表示されます。
 
 ## 公開している教材
 
 | 教材 | URL | 内容 |
 |---|---|---|
-| Java・SQL・Spring（TERASOLUNA）学習カリキュラム | https://kj-saito-com.github.io/java_sql_spring_curriculum/ | Java の基礎研修を終えた新人〜若手向けの20日間の教材。Java（Day1〜5）、SQL（Day6〜10）、TERASOLUNA での Web アプリ開発（Day11〜20） |
+| [Java・SQL・Spring（TERASOLUNA）学習カリキュラム](https://kj-saito-com.github.io/java_sql_spring_curriculum/) | <https://kj-saito-com.github.io/java_sql_spring_curriculum/> | Java の基礎研修を終えた新人〜若手向けの20日間の教材。Java（Day1〜5）、SQL（Day6〜10）、TERASOLUNA での Web アプリ開発（Day11〜20） |
 
 カリキュラムの決まりごと（使う技術とバージョン、作る ToDo アプリの仕様）は、[カリキュラム統一仕様](https://kj-saito-com.github.io/java_sql_spring_curriculum/spec) にまとめています。
 
@@ -75,7 +75,9 @@ Phase3 の解答例のコードは、`java_sql_spring_curriculum/reference-app/`
    baseurl: "/spring_boot_guide"
    ```
 
-2. `.github/workflows/jekyll-gh-pages.yml` の `build` ジョブの、`Upload artifact` の前に、ビルドの手順を足す
+2. 次の2つのワークフローに、同じビルドの手順を足す
+   - `.github/workflows/jekyll-gh-pages.yml`（公開用）：`build` ジョブの、`Upload artifact` の前
+   - `.github/workflows/pages-build-check.yml`（PR での確認用）：`Build java_sql_spring_curriculum` の後ろ。こちらにも足しておくと、マージする前の PR の段階で、公開と同じ条件でビルドできるか確かめられる
 
    ```yaml
          - name: Build spring_boot_guide
