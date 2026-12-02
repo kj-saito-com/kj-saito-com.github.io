@@ -704,10 +704,9 @@ html.sidebar-closed .sidebar { display: none; }
 }
 
 /* コード言語ラベルとコピー */
+/* 言語ラベルとコピーボタンは、コードの上に空けた余白（.has-tools の padding-top）に置き、1行目と重ねない */
+.markdown-body .highlighter-rouge.has-tools div.highlight pre { padding-top: 38px; }
 .code-tools {
-  padding: 2px 2px 2px 6px;
-  border-radius: 6px;
-  background: var(--code-bg);
   position: absolute;
   top: 6px;
   right: 8px;
@@ -974,11 +973,16 @@ html.sidebar-closed .sidebar { display: none; }
     height: calc(100vh - var(--header-h));
     height: calc(100dvh - var(--header-h));
     transform: translateX(-100%);
-    transition: transform 0.2s ease;
+    visibility: hidden;  /* 閉じている間は、中のリンクに Tab で移らないようにする */
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
   }
   html.sidebar-closed .sidebar { display: block; }
-  html.sidebar-open .sidebar { transform: none; }
+  html.sidebar-open .sidebar {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.2s ease, visibility 0s;
+  }
   html.sidebar-open { overflow: hidden; }
   .main { padding: 24px 28px 32px; }
 }

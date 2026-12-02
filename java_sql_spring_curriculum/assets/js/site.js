@@ -14,8 +14,11 @@
     return mobileQuery.matches ? root.classList.contains('sidebar-open') : !root.classList.contains('sidebar-closed');
   }
   function syncToggle() {
-    toggle.setAttribute('aria-expanded', String(isSidebarVisible()));
+    var visible = isSidebarVisible();
+    toggle.setAttribute('aria-expanded', String(visible));
     backdrop.hidden = !(mobileQuery.matches && root.classList.contains('sidebar-open'));
+    /* 閉じている（画面外にある）メニューは、Tab や読み上げの対象から外す */
+    if (!visible) sidebar.setAttribute('inert', ''); else sidebar.removeAttribute('inert');
   }
   function closeMobile() {
     root.classList.remove('sidebar-open');
@@ -25,7 +28,13 @@
   if (toggle && sidebar) {
     toggle.addEventListener('click', function () {
       if (mobileQuery.matches) {
-        root.classList.toggle('sidebar-open');
+        var opened = root.classList.toggle('sidebar-open');
+        if (opened) {
+          syncToggle();
+          var first = sidebar.querySelector('.is-active') || sidebar.querySelector('a');
+          if (first) first.focus({ preventScroll: true });
+          return;
+        }
       } else {
         var closed = root.classList.toggle('sidebar-closed');
         try { localStorage.setItem('sidebar', closed ? 'closed' : 'open'); } catch (e) {}
@@ -87,8 +96,22 @@
       main.classList.add('has-toc');
 
       /* 広い画面では目次を右に常に開いて出す */
+      /* 広い画面では目次を右に常に開いて出す。この幅では開閉の操作そのものを無効にする
+         （summary を Tab 順から外し、クリック・Enter・Space で閉じても開き直す） */
       var wideQuery = window.matchMedia('(min-width: 1360px)');
-      var syncWide = function () { if (wideQuery.matches) toc.open = true; };
+      var summary = toc.querySelector('summary');
+      var syncWide = function () {
+        if (wideQuery.matches) {
+          toc.open = true;
+          summary.setAttribute('tabindex', '-1');
+          summary.setAttribute('aria-disabled', 'true');
+        } else {
+          summary.removeAttribute('tabindex');
+          summary.removeAttribute('aria-disabled');
+        }
+      };
+      summary.addEventListener('click', function (e) { if (wideQuery.matches) e.preventDefault(); });
+      toc.addEventListener('toggle', function () { if (wideQuery.matches && !toc.open) toc.open = true; });
       syncWide();
       if (wideQuery.addEventListener) wideQuery.addEventListener('change', syncWide);
 
@@ -141,7 +164,10 @@
         });
         tools.appendChild(btn);
       }
-      block.appendChild(tools);
+      if (tools.childNodes.length) {
+        block.classList.add('has-tools');
+        block.appendChild(tools);
+      }
     });
   }
 
