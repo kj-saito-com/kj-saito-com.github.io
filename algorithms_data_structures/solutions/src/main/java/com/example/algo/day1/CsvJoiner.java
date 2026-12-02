@@ -29,7 +29,7 @@ public class CsvJoiner {
     public String join(List<String> values) {
         // StringBuilder は中の配列に書き足していくので、毎回全体をコピーしない
         StringBuilder line = new StringBuilder();
-        // get(i) ではなく拡張 for 文で回す（LinkedList が渡されても、先頭からたどり直さない）
+        // get(i) ではなく拡張 for 文で回す（LinkedList が渡されても、端からたどり直さない）
         boolean first = true;
         for (String value : values) {
             if (!first) {

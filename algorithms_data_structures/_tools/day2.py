@@ -61,7 +61,7 @@ def skip_bug():
     """番号で回しながら remove すると、次の要素を飛ばしてしまう"""
     s = Svg(720, 320, '番号で回しながら取り除くと、1つ飛ばす',
             'A, ×1, ×2, B のリストを、i を0から増やしながら見て、キャンセル（×）なら remove(i) する。'
-            'i=1 で ×1 を取り除くと、×2 が1番目に詰まってくる。次は i=2 を見るので、×2 は一度も見られずに残る。')
+            'i=1 で ×1 を取り除くと、×2 が添字1の位置に詰まってくる。次は i=2 を見るので、×2 は一度も見られずに残る。')
     x0, cw = 150, 70
 
     def row(y, vals, label, look=None, sub=None):
@@ -209,11 +209,11 @@ def reference():
 
 
 def linked_basic():
-    """連結リストのしくみ（基本の形）：先頭への追加はつなぎ替えるだけ。i 番目へは先頭からたどる"""
+    """連結リストのしくみ（基本の形）：先頭への追加はつなぎ替えるだけ。添字 i へは先頭からたどる"""
     s = Svg(720, 360, '連結リストのしくみ',
             '上：連結リストは、値と「次の要素への矢印」を持つ箱（ノード）を、矢印でつないだもの。先頭のノードを first で覚えておく。'
             '先頭に x を足すときは、新しいノードを作って矢印をつなぎ替えるだけなので O(1)。'
-            '下：3番目の要素を読むには、先頭から矢印を3回たどる。i 番目まで i 回たどるので O(n)。')
+            '下：添字3（先頭から4つ目）の c を読むには、先頭から矢印を3回たどる。添字 i まで i 回たどるので O(n)。')
     nw, gap = 98, 38
 
     def chain(y, vals, x0, colors):
@@ -234,7 +234,7 @@ def linked_basic():
     chain(44, ['x', 'a', 'b', 'c'], 100, ['amber', 'teal', 'teal', 'teal'])
     s.rich(100, 122, [('動かす要素は0個', 'tb teal'), ('（配列なら全部ずらす）  →  ', ''), ('O(1)', 'tb teal')])
 
-    s.text(40, 184, 'get(3)：先頭から矢印をたどる', cls='t tb')
+    s.text(40, 184, 'get(3)：添字3（先頭から4つ目）へ、先頭から矢印をたどる', cls='t tb')
     s.text(40, 226, 'first', cls='ts mono')
     s.line(80, 226, 96, 226, cls='ln', arrow=True)
     chain(204, ['x', 'a', 'b', 'c'], 100, ['teal', 'teal', 'teal', 'amber'])
@@ -242,7 +242,7 @@ def linked_basic():
         x = 100 + k * (nw + gap) + 80
         s.path(f'M{x} 262 Q{x + (nw + gap) / 2 - 6} 288 {x + nw + gap - 12} 262', cls='ln ln-coral', arrow=True, sw=1.5)
         s.text(x + (nw + gap) / 2 - 6, 296, f'{k + 1}回', cls='ts coral', anchor='middle')
-    s.rich(100, 330, [('i 番目まで i 回たどる', 'tb coral'), ('（配列なら計算1回）  →  ', ''), ('O(n)', 'tb coral')])
+    s.rich(100, 330, [('添字 i まで i 回たどる', 'tb coral'), ('（配列なら計算1回）  →  ', ''), ('O(n)', 'tb coral')])
     return s
 
 
@@ -284,7 +284,7 @@ def linked_list():
             '上：addFirst(x) は、新しいノード x を作り、x の next を a に、a の prev を x に、first を x に付け替えるだけなので O(1)。'
             'ほかのノードは動かさない。'
             '下：get(1) は、場所を計算で求められないので、端からたどる。LinkedList は、番号が件数の半分（切り捨て）より小さければ first から、'
-            'そうでなければ last からたどる。x, a, b の3件で1番目なら、last が指す b から prev を1回たどる。近いほうの端から最大 n/2 回たどるので O(n)。')
+            'そうでなければ last からたどる。x, a, b の3件で添字1（先頭から2つ目）の a なら、last が指す b から prev を1回たどる。近いほうの端から最大 n/2 回たどるので O(n)。')
     xs = [110, 290, 470]
     s.text(20, 22, 'addFirst(x)：新しいノードを作り、参照を3つ付け替えるだけ', cls='t tb')
     s.text(20, 72, 'first', cls='t mono amber')
@@ -296,7 +296,7 @@ def linked_list():
     s.text(xs[2] + 150, 66, '…', cls='t')
     s.rich(20, 126, [('付け替えるのは x.next・a.prev・first の3つ。ほかのノードは動かさない  →  ', ''), ('O(1)', 'tb teal')])
 
-    s.text(20, 196, 'get(1)：近い端からたどる（3件で1番目なら、last からたどる）', cls='t tb')
+    s.text(20, 196, 'get(1)：添字1（先頭から2つ目）へ、近い端からたどる（3件なら last から）', cls='t tb')
     s.text(20, 246, 'first', cls='t mono amber')
     s.line(66, 240, xs[0] - 6, 240, cls='ln ln-amber', arrow=True, sw=2)
     _node(s, xs[0], 218, 'x', prev_null=True)
