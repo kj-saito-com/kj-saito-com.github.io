@@ -922,8 +922,9 @@ html.sidebar-closed .sidebar { display: none; }
   font-size: 17px !important;
   display: flex;
   align-items: center;
-  gap: 10px;
 }
+/* バッジと Phase の名前の間。h3 は Safari などで <budoux-ja> に包まれ gap が効かないので、バッジ自体に余白を付ける */
+.phase-card-head h3 .phase-badge { margin-right: 10px; }
 .phase-card-head p {
   margin: 0;
   color: var(--text-muted);
