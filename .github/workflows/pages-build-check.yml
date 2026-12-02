@@ -98,7 +98,7 @@ jobs:
             echo "$found"
             exit 1
           fi
-          for f in index.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html assets/figures/overview/roadmap.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg assets/figures/day3/summary.svg; do
+          for f in index.html basics.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html assets/figures/overview/roadmap.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg assets/figures/day3/summary.svg; do
             test -f "$d/$f" || { echo "NG: $f がない"; exit 1; }
           done
           # ページから参照している図が、すべて成果物にあること
@@ -128,16 +128,22 @@ jobs:
               assert linked == it['ready'], f'Day {it["day"]}: ready={it["ready"]} なのに、リンクが{"ある" if linked else "ない"}'
           print('OK  ページのある Day だけにリンクしている')
           PY
-          # 短縮ルートの表に、通常 Day の★の節（Day6 の二分探索）と、Day10 で使う知識が出ていること
-          grep -q 'class="short-route"' $d/index.html
-          grep -q '二分探索（並んだデータを半分ずつ絞る）' $d/index.html
-          # 通常 Day の★の節とあわせてやる★の演習が、トップページの表と Day の冒頭に出ていること
-          grep -q '演習2（PrintQueueTest が全件通る）' $d/index.html
+          # 短縮ルートの表（進め方のページ）に、通常 Day の★の節（Day6 の二分探索）と、★の演習、Day10 で使う知識が出ていること
+          grep -q 'class="short-route"' $d/guide.html
+          grep -q '二分探索（並んだデータを半分ずつ絞る）' $d/guide.html
+          grep -q '演習2（PrintQueueTest が全件通る）' $d/guide.html
+          grep -q '使う知識：' $d/guide.html
+          grep -q 'id="short-route"' $d/guide.html
+          grep -q '完了チェックの <strong>すべての項目</strong>' $d/guide.html
+          # ★の演習が、Day の冒頭にも出ていること
           grep -q '演習2（PrintQueueTest が全件通る）' $d/day3.html
-          grep -q '使う知識：' $d/index.html
-          # 前提の節「アルゴリズムとデータ構造とは」が TOP にあり、Day1 から案内していること
-          grep -q 'id="basics"' $d/index.html
-          grep -q 'href="./#basics"' $d/day1.html
+          # 「アルゴリズムとデータ構造とは」「進め方」のページを、TOP と Day1 から案内していること
+          grep -q 'href="/algorithms_data_structures/basics"' $d/index.html
+          grep -q 'href="/algorithms_data_structures/guide"' $d/index.html
+          grep -q 'href="basics"' $d/day1.html
+          grep -q '業務での選び方' $d/basics.html
+          grep -q 'Day 1 の前に読むのは、前半の' $d/basics.html
+          grep -q 'id="business"' $d/basics.html
           # 囲み（markdown="1"）の中が HTML になっていること
           python3 - "$d/day1.html" <<'PY'
           import re, sys

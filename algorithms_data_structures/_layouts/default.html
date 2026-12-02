@@ -47,6 +47,8 @@
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
         <span>カリキュラムTOP</span>
       </a>
+      <a href="{{ '/basics' | relative_url }}"{% if cur_path == "/basics" %} aria-current="page"{% endif %}><span>データ構造とは</span></a>
+      <a href="{{ '/guide' | relative_url }}"{% if cur_path == "/guide" %} aria-current="page"{% endif %}><span>進め方</span></a>
       <a href="{{ '/setup' | relative_url }}"{% if cur_path == "/setup" %} aria-current="page"{% endif %}><span>演習の準備</span></a>
       <a class="header-nav-ext" href="{{ site.repository_url }}"><span>GitHub</span></a>
     </nav>
@@ -56,6 +58,8 @@
     <nav class="sidebar" id="sidebar" aria-label="カリキュラムの目次">
       <div class="sidebar-inner">
         <a class="sidebar-top{% if cur_path == '/' %} is-current{% endif %}" href="{{ '/' | relative_url }}">カリキュラムTOP（概要）</a>
+        <a class="sidebar-top{% if cur_path == '/basics' %} is-current{% endif %}" href="{{ '/basics' | relative_url }}">アルゴリズムとデータ構造とは</a>
+        <a class="sidebar-top{% if cur_path == '/guide' %} is-current{% endif %}" href="{{ '/guide' | relative_url }}">進め方</a>
         <a class="sidebar-top{% if cur_path == '/setup' %} is-current{% endif %}" href="{{ '/setup' | relative_url }}">演習の準備</a>
         <p class="sidebar-legend"><span class="core-star" aria-hidden="true">★</span>は重点 Day（短縮するときもやる）</p>
         {%- for ph in site.data.curriculum.phases %}
