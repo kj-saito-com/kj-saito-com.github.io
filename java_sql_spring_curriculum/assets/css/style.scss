@@ -1,0 +1,23 @@
+---
+---
+
+@import "{{ site.theme }}";
+
+/* 折りたたみ（<details>）を、開けるものだと分かるようにする。
+   テーマの設定で三角の印が消えないよう list-item にし、枠と「クリックできる」カーソルを付ける */
+details {
+  border: 1px solid #555;
+  border-radius: 4px;
+  padding: 0.5em 1em;
+  margin: 1em 0;
+}
+
+summary {
+  display: list-item;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+details[open] > summary {
+  margin-bottom: 0.5em;
+}
