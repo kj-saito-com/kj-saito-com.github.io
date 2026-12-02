@@ -20,6 +20,7 @@ title: "Day 2: 配列と連結リスト：ArrayList を自分で作る"
 - `ArrayList` の `add(index, x)`・`remove(index)` を自分で実装できる
 - 番号で回しながら `remove` する書き方の2つの問題（飛ばす・遅い）に気づき、直せる
 - `ArrayList` と `LinkedList` の違いを説明し、場面に合わせて選べる
+- `List` の中のエンティティを書き換える・取り除くときの落とし穴を説明できる
 
 **準備**：Day 1 の演習で使った `algorithms-exercises` プロジェクトを使います。Day 2 の演習は `com.example.algo.day2` パッケージにあります。演習4では、Day 1 で使った `DoublingRunner`（`com.example.algo.day1` パッケージ）をそのまま使います。
 
@@ -259,6 +260,79 @@ n = 4,000,000   時間 =      7.75 ms   前の件数との比 = ×2.5
 ### 長さを変えられないリスト
 
 `List.of(…)` で作ったリストは、要素を足すことも消すこともできません（呼ぶと `UnsupportedOperationException`）。`Arrays.asList(…)` で作ったリストは、要素の書き換えはできますが、長さは変えられません。中身が配列そのものだからです。取り除く処理を書くときは、渡されるリストが変更できるものかも確かめます。
+
+## トピック：エンティティを入れるときの落とし穴 <span class="sec-core">★重点</span> {#entity-pitfalls}
+
+[Day 1 のトピック「エンティティを入れるときの落とし穴」](day1#entity-pitfalls)の `OrderEntity`（注文1件を表すクラス。`equals` は書いていない）を `List` に入れると、`String` や `Integer` のときには気づきにくい問題が2つあります。
+
+### 取り出して書き換えると、リストの中も変わる
+
+`List` に入っているのは、注文そのものではなく、注文を指す **参照** です（1章・4章）。`get(i)` で返ってくるのも参照のコピーで、注文は複製されません。取り出した注文を書き換えると、リストの中の注文も変わります。
+
+```java
+List<OrderEntity> orders = new ArrayList<>();
+orders.add(new OrderEntity("A001", "M-00001", 1000));
+
+// 悪い例：100円引きの金額を表示したいだけなのに、注文を書き換えている
+OrderEntity order = orders.get(0);
+order.setAmount(order.getAmount() - 100);
+System.out.println(order.getAmount());           // 900
+
+System.out.println(orders.get(0).getAmount());   // 900（リストの中の注文も変わっている）
+```
+
+このあとで `orders` の金額を合計すると、割引後の金額で計算されてしまいます。計算した値を使いたいだけなら、エンティティを書き換えず、別の変数に入れます。
+
+```java
+// 良い例：計算した値は別の変数に入れる（悪い例の続きではなく、最初からやり直す）
+List<OrderEntity> orders = new ArrayList<>();
+orders.add(new OrderEntity("A001", "M-00001", 1000));
+
+int discounted = orders.get(0).getAmount() - 100;
+System.out.println(discounted);                  // 900
+System.out.println(orders.get(0).getAmount());   // 1000（リストの中の注文は変わらない）
+```
+
+同じ注文を別の入れ物にも入れているときは、そちらから見ても変わります。「アルゴリズムとデータ構造とは」の[「List と Map は、同じ注文を指す別々の入れ物」の図](basics#shared-refs)を見てください（`Map` は Day 4 で学ぶので、ここでは「2つの入れ物の矢印が、同じ注文を指している」ことが分かれば十分です）。`new ArrayList<>(orders)` で別のリストを作っても、中の注文は同じものです。
+
+### remove(Object) も equals で探す
+
+`List` の `remove` には、番号を渡す `remove(int index)` と、取り除きたい要素を渡す `remove(Object o)` があります。`remove(Object o)` は、先頭から `equals` で比べ、最初に見つかった1件を取り除きます。そのため、Day 1 の `contains` と同じ問題が起きます。
+
+```java
+// orders には、上の良い例の注文 A001 が1件入っている
+// target は、同じ注文番号の別のインスタンス（DB から取り直したものなど）
+OrderEntity target = new OrderEntity("A001", "M-00001", 1000);
+
+boolean removed = orders.remove(target);
+System.out.println(removed);          // false（見つからなかった）
+System.out.println(orders.size());    // 1（取り除かれていない）
+```
+
+見つからなくても例外は出ず、`false` が返るだけです。ID で取り除くなら、条件に ID の比較を書いた `removeIf` を使います。`remove(Object o)` が取り除くのは最初の1件だけですが、`removeIf` は **条件に合うものをすべて** 取り除きます。注文番号は重ならない前提なので、ここで取り除かれるのは1件です。
+
+```java
+// 注文番号が同じ注文を取り除く。取り除けたので true が返る
+boolean removedById = orders.removeIf(o -> o.getOrderId().equals(target.getOrderId()));
+```
+
+`ArrayList` では、`remove(Object o)` も `removeIf` も1回 O(n) です。取り除きたい注文が何件もあるときは、ループの中で1件ずつ呼ばず、取り除く ID を `Set<String>` に入れておき、`removeIf` を1回だけ呼びます。
+
+```java
+// cancelledIds は、取り除く注文番号を入れた HashSet<String>
+orders.removeIf(o -> cancelledIds.contains(o.getOrderId()));
+```
+
+<div class="callout pitfall" markdown="1">
+<span class="box-title">よくある間違い</span>
+
+- **`get(i)` で取り出したものを、自分専用のコピーだと思って書き換える**：リストの中の注文も、同じ注文を指しているほかの入れ物から見た注文も変わる
+- **`remove(Object)` の戻り値を見ない**：`equals` を書いていないエンティティでは、同じ ID でも取り除けないことがあり、例外も出ないので気づけない
+</div>
+
+<div class="callout" markdown="1">
+**もっと知りたい人へ**：参照のしくみや、エンティティを複製する方法の詳しい話は、別の教材「オブジェクトとメモリ」（準備中）で扱います。
+</div>
 
 ## 7. 他の言語では
 

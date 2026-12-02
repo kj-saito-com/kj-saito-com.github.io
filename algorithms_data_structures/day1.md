@@ -18,6 +18,7 @@ title: "Day 1: 計算量：件数が増えると何倍遅くなるか"
 - コードを読んで、ループの形から計算量を見積もれる
 - ループの中に隠れたループ（`contains` など）を見つけ、速い書き方に直せる
 - 件数を2倍ずつ増やして時間を測り、見積もった計算量と合っているかを確かめられる
+- エンティティ（1件のデータを表すクラス）を `List.contains` で探すときの落とし穴を説明でき、ID の `Set` で判定できる
 
 **はじめに**：まだ読んでいなければ、先に「[アルゴリズムとデータ構造とは](basics)」の前半「手順としまい方」を読んでください。この教材全体の前提になる話です。
 
@@ -255,6 +256,75 @@ O(log n) は「半分ずつ絞り込む」処理の計算量です。小さい�
 ### 時間だけでなく、メモリも
 
 速くするために、データを `HashSet` に入れ直すと、そのぶんメモリを使います。使うメモリの量も、件数に対してどう増えるかで表します（**空間計算量**）。演習2の速い版は、会員の件数 n に比例するメモリ（O(n)）を使う代わりに、時間を O(m × n) から O(m + n) にしています。業務のデータ量なら、たいていはこの交換が得です。
+
+## トピック：エンティティを入れるときの落とし穴 <span class="sec-core">★重点</span> {#entity-pitfalls}
+
+ここまでの例では、`List` に会員 ID（`String`）を入れていました。業務のコードでは、注文や会員など、**1件のデータを表す自分たちのクラス** のオブジェクトもよく入れます。このようなクラスを、この教材では **エンティティ** と呼びます。
+
+```java
+// 注文1件を表すエンティティ（例）。equals は書いていない
+public class OrderEntity {
+    private String orderId;    // 注文番号
+    private String memberId;   // 注文した会員の ID
+    private int amount;        // 金額
+
+    public OrderEntity(String orderId, String memberId, int amount) {
+        this.orderId = orderId;
+        this.memberId = memberId;
+        this.amount = amount;
+    }
+
+    public String getOrderId() { return orderId; }
+    public String getMemberId() { return memberId; }
+    public int getAmount() { return amount; }
+    public void setAmount(int amount) { this.amount = amount; }
+}
+```
+
+`ArrayList` の `contains` は、先頭から1件ずつ **`equals` で** 比べます。見つからないときは全件と比べるので、最悪 O(n) です（4章）。エンティティを入れたときは、速さに加えて、「`equals` が何を同じとみなすか」も問題になります。
+
+`equals` を自分のクラスにも親クラスにも書いていないと、すべてのクラスの親である `Object` の `equals` が使われます。これは「同じインスタンス（`new` で作った1つのオブジェクト）か」だけを調べ、中身は比べません。この教材で「`equals` を書いていない」というときは、この場合を指します。
+
+```java
+List<OrderEntity> orders = new ArrayList<>();
+OrderEntity order = new OrderEntity("A001", "M-00001", 1000);
+orders.add(order);
+
+// 同じ注文を DB から取り直した、などで、同じ注文番号の別のインスタンスができた
+OrderEntity again = new OrderEntity("A001", "M-00001", 1000);
+
+System.out.println(orders.contains(order));   // true （リストに入れたのと同じインスタンス）
+System.out.println(orders.contains(again));   // false（注文番号は同じでも、別のインスタンス）
+```
+
+例外は出ず、「ない」という結果が返るだけなので、気づきにくいバグです。テストでは入れたのと同じインスタンスで探していて通り、本番では取り直したもので探して見つからない、ということも起きます。
+
+業務で「同じ注文」といえば、ふつうは **注文番号（ID）が同じ** という意味です。ID で判定するなら、**ID の `Set`** を作って調べます。
+
+```java
+Set<String> orderIds = new HashSet<>();
+for (OrderEntity o : orders) {              // 作るのに O(n)
+    orderIds.add(o.getOrderId());
+}
+System.out.println(orderIds.contains(again.getOrderId()));   // true。1回の判定は平均 O(1)
+```
+
+`String` の `equals` は文字の並びを比べるので、別のインスタンスの ID でも正しく見つかります。「ID が同じなら同じ注文」という決まりも、コードにはっきり表れます。
+
+速くなるのは、**同じ `Set` で何度も調べるとき** です。`Set` を作るのに O(n) かかるので、1回調べるだけなら、一覧を先頭から見て ID を比べるのと、計算量は変わりません。何度も調べるなら、探すたびに作り直さず、ループの前に1回だけ作ります。ただし、作ったあとで `orders` に注文を足したり消したりしても、`orderIds` は自動では変わりません。一覧が変わったら、変わったあとの一覧から `Set` を作り直します。
+
+<div class="callout pitfall" markdown="1">
+<span class="box-title">よくある間違い</span>
+
+- **`equals` を書いていないエンティティを、`List.contains`・`indexOf` で探す**：同じ ID の別のインスタンスは見つからない
+- **`equals` を書けば速くもなると思う**：ID で比べる `equals` を書けば見つかるようになるが、先頭から比べるのは変わらないので O(n) のまま
+- **`Set<OrderEntity>` に変えるだけで済ませる**：`HashSet` も `equals`（と `hashCode`）で判定するので、どちらも書いていなければ、同じ ID の別のインスタンスはやはり見つからない。`equals` と `hashCode` の書き方は Day 4 で学ぶ
+</div>
+
+<div class="callout important" markdown="1">
+<span class="box-title">重要</span>
+「含まれているか」を調べるコードを書くときは、**探す速さ** と **何を同じとみなすか** の2つを確かめます。
+</div>
 
 ## 7. 他の言語では
 
