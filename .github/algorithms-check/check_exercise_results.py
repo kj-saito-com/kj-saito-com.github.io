@@ -51,7 +51,7 @@ def main(report_dir, expected_file):
         for p in problems:
             print('  ' + p)
         return 1
-    print('OK  失敗したのは想定した速さのテストだけ:')
+    print('OK  失敗したのは、一覧ファイルで想定したテストだけ:')
     for n in sorted(failed):
         print('  ' + n)
     return 0
