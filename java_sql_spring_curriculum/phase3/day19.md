@@ -1,946 +1,520 @@
 ---
 layout: default
-title: "Day 19: Form/DTOの実装"
+title: "Day 19: アカウント登録（パスワードのハッシュ化、相関チェック）"
 ---
-# Day 19: Form/DTOの実装
+# Day 19: アカウント登録（パスワードのハッシュ化、相関チェック）
 
 ## 学習の目的と背景
 
-TERASOLUNAフレームワークにおいて、Form/DTOはユーザーインターフェース層とドメイン層の間でデータを受け渡すための重要な役割を担います。これらのクラスは、ユーザー入力の検証やデータの変換、画面表示用のデータ構造の提供などの責務を持ちます。
+1周目のアプリでは、ユーザーは初期データの `demo` だけで、ほかのユーザーは SQL で入れるしかありませんでした。今日は、ログイン画面から **自分でアカウントを登録できる** ようにします。今日で、統一仕様の機能（F01〜F09）がすべてそろい、`reference-app/final` と同じ形になります。
 
-本日の学習では、TERASOLUNAフレームワークにおけるForm/DTOの実装方法を学び、ToDoアプリケーションのForm/DTOを実装します。これにより、ユーザーインターフェース層とドメイン層の適切な分離、入力検証の実装方法、データ変換の手法などを理解することを目指します。
+アカウント登録では、次の3つを学びます。
 
-## 学習内容の解説
+| 学ぶこと | 内容 |
+|---|---|
+| パスワードのハッシュ化（B07） | パスワードはそのまま保存せず、元に戻せない形（ハッシュ値）にして保存する |
+| 相関チェック | 「パスワードと確認用パスワードが同じ」のような、**2つ以上の項目を比べる** 入力チェック |
+| 重複のチェック（B06） | ユーザー名は、すでに使われていたら登録できない。同時に登録された場合も、データベースの主キー制約で防ぐ |
 
-### 1. Form/DTOの役割と責務
+**今日の業務ルール**
 
-#### Form/DTOとは
+| No | ルール | 違反したとき |
+|---|---|---|
+| B06 | ユーザー名は重複できない | 登録できない（業務エラー） |
+| B07 | パスワードはハッシュ化して保存する（ブランクプロジェクトの初期設定の PBKDF2）。平文では保存しない | ― |
 
-Form/DTOは、ユーザーインターフェース層とドメイン層の間でデータを受け渡すためのオブジェクトです。以下の特徴があります：
+**前提**
 
-1. **Formの役割**
-   - ユーザー入力の受け取り
-   - 入力値の検証
-   - ドメインオブジェクトへの変換
-   - 画面表示用のデータ保持
+- Day18 の演習が終わっていること
+- Day16（Spring Security、`PasswordEncoder`、`permitAll`）、Day15（入力チェック、Form）
+- 今日の作業用のブランチ（`day19`）を作っておくこと
 
-2. **DTOの役割**
-   - レイヤー間のデータ転送
-   - 複数のドメインオブジェクトの集約
-   - 画面表示用のデータ構造の提供
-   - ドメインオブジェクトの詳細の隠蔽
+---
 
-3. **Form/DTOの共通の特徴**
-   - シンプルなデータ構造
-   - 基本的にはロジックを持たない
-   - シリアライズ可能
-   - 画面の要件に合わせた設計
+## 1. パスワードのハッシュ化（B07）
 
-#### Form/DTOの責務
+### 1.1 なぜハッシュ化するのか
 
-TERASOLUNAフレームワークにおけるForm/DTOの主な責務は以下の通りです：
+データベースのデータが漏れてしまったときに、パスワードがそのまま保存されていると、すぐに不正ログインされます。多くの人は同じパスワードを別のサービスでも使っているので、被害はこのアプリだけで済みません。
 
-1. **ユーザー入力の受け取り**
-   - リクエストパラメータのバインド
-   - ファイルアップロードの処理
-   - 複雑なフォーム構造の処理
+そこで、パスワードは **ハッシュ関数** で変換した値（ハッシュ値）だけを保存します。
 
-2. **入力値の検証**
-   - 単項目チェック
-   - 相関チェック
-   - ビジネスルールに基づく検証
+- ハッシュ値から、元のパスワードには戻せません。
+- ログインのときは、入力されたパスワードを同じ方法でハッシュ化し、保存しているハッシュ値と同じかどうかを比べます。
 
-3. **データ変換**
-   - 文字列からドメインオブジェクトへの変換
-   - 日付や数値の型変換
-   - コード値の変換
+### 1.2 PasswordEncoder
 
-4. **画面表示用のデータ保持**
-   - 選択リストの項目
-   - エラーメッセージ
-   - 画面表示用の整形データ
+Spring Security の `PasswordEncoder` が、ハッシュ化と比較をしてくれます。
 
-5. **レイヤー間のデータ転送**
-   - Controllerからサービス層へのデータ転送
-   - サービス層からControllerへのデータ転送
-   - 複数のドメインオブジェクトの集約
+| メソッド | 意味 |
+|---|---|
+| `encode(平文)` | ハッシュ化する。登録のときに使う |
+| `matches(平文, ハッシュ値)` | 同じパスワードかどうかを比べる。ログインのときに Spring Security が使う |
 
-### 2. Bean Validationによる入力検証
+ブランクプロジェクトの `ApplicationContextConfig` には、`passwordEncoder` という名前の `DelegatingPasswordEncoder` が定義されています（Day16）。ハッシュ値の先頭に `{pbkdf2}` のような **方式の名前** が付き、その方式でハッシュ化・比較します。初期データの `demo` のパスワードも `{pbkdf2}…` の形です。
 
-#### Bean Validationとは
-
-Bean Validationは、Javaのオブジェクトに対する検証を宣言的に行うためのAPI仕様です。以下の特徴があります：
-
-1. **アノテーションベースの検証**
-   - クラスのフィールドにアノテーションを付与
-   - メソッドの引数や戻り値に対する検証
-   - クラスレベルの検証
-
-2. **標準的な検証アノテーション**
-   - `@NotNull`: nullでないことを検証
-   - `@Size`: 文字列や配列のサイズを検証
-   - `@Min`/`@Max`: 数値の最小値/最大値を検証
-   - `@Pattern`: 正規表現によるパターン検証
-   - `@Email`: メールアドレス形式の検証
-
-3. **カスタム検証の作成**
-   - カスタムアノテーションの定義
-   - 検証ロジックの実装
-   - メッセージの国際化
-
-4. **グループ検証**
-   - 検証グループの定義
-   - 状況に応じた検証の適用
-   - 検証の順序制御
-
-#### 基本的な検証アノテーション
-
-Bean Validationの基本的な検証アノテーションは以下の通りです：
-
-1. **`@NotNull`**
-   - nullでないことを検証
-   - 例: `@NotNull private String title;`
-
-2. **`@NotEmpty`**
-   - 空でないことを検証（文字列、コレクション、配列、マップ）
-   - 例: `@NotEmpty private String title;`
-
-3. **`@NotBlank`**
-   - 空白でないことを検証（文字列）
-   - 例: `@NotBlank private String title;`
-
-4. **`@Size`**
-   - 文字列の長さ、コレクションのサイズを検証
-   - 例: `@Size(min = 1, max = 100) private String title;`
-
-5. **`@Min`/`@Max`**
-   - 数値の最小値/最大値を検証
-   - 例: `@Min(0) @Max(100) private Integer age;`
-
-6. **`@Pattern`**
-   - 正規表現によるパターン検証
-   - 例: `@Pattern(regexp = "^[A-Za-z0-9]+$") private String username;`
-
-7. **`@Email`**
-   - メールアドレス形式の検証
-   - 例: `@Email private String email;`
-
-8. **`@Past`/`@Future`**
-   - 日付が過去/未来であることを検証
-   - 例: `@Past private LocalDate birthDate;`
-
-9. **`@Valid`**
-   - ネストしたオブジェクトの検証
-   - 例: `@Valid private Address address;`
-
-#### カスタム検証の作成
-
-カスタム検証を作成する手順は以下の通りです：
-
-**1. カスタムアノテーションの定義**
-
-```java
-package com.example.todo.app.common.validation;
-
-import static java.lang.annotation.ElementType.ANNOTATION_TYPE;
-import static java.lang.annotation.ElementType.CONSTRUCTOR;
-import static java.lang.annotation.ElementType.FIELD;
-import static java.lang.annotation.ElementType.METHOD;
-import static java.lang.annotation.ElementType.PARAMETER;
-import static java.lang.annotation.ElementType.TYPE_USE;
-import static java.lang.annotation.RetentionPolicy.RUNTIME;
-
-import java.lang.annotation.Documented;
-import java.lang.annotation.Retention;
-import java.lang.annotation.Target;
-
-import javax.validation.Constraint;
-import javax.validation.Payload;
-
-@Target({ METHOD, FIELD, ANNOTATION_TYPE, CONSTRUCTOR, PARAMETER, TYPE_USE })
-@Retention(RUNTIME)
-@Documented
-@Constraint(validatedBy = { UniqueUsernameValidator.class })
-public @interface UniqueUsername {
-    
-    String message() default "{com.example.todo.app.common.validation.UniqueUsername.message}";
-    
-    Class<?>[] groups() default {};
-    
-    Class<? extends Payload>[] payload() default {};
-    
-    @Target({ METHOD, FIELD, ANNOTATION_TYPE, CONSTRUCTOR, PARAMETER, TYPE_USE })
-    @Retention(RUNTIME)
-    @Documented
-    @interface List {
-        UniqueUsername[] value();
-    }
-}
+```
+{pbkdf2}6d9b8764c4873286f2334f50814c2aa8e396b46d85afaeb12d4120dfae7c28…
 ```
 
-**2. 検証ロジックの実装**
+- PBKDF2 は、わざと計算に時間がかかるようにしたハッシュ化の方式です。漏れたハッシュ値から、総当たりでパスワードを探すのに時間がかかるようにしています。
+- `encode` は、毎回ちがう **ソルト**（ランダムな値）を混ぜるので、同じパスワードでも毎回ちがうハッシュ値になります。そのため、「ハッシュ値が同じユーザーは、パスワードも同じ」ということが分かりません。
+
+> ブランクプロジェクトには、`passwordEncoder` のほかに、`pbkdf2PasswordEncoder` と `bCryptPasswordEncoder` の Bean もあります。`PasswordEncoder` 型の Bean が3つあるので、型だけでは1つに決まりません。`@Qualifier("passwordEncoder")` で名前を指定して、ログインのとき（`SpringSecurityConfig`）と同じものを使います。
+
+### 1.3 パスワードの長さ
+
+統一仕様では、パスワードは **8〜128文字** です。
+
+- 下限の8文字は、短すぎて推測されやすいパスワードを防ぐためです。
+- 上限の128文字は、極端に長い入力でハッシュ化に時間がかかり、サーバーが重くなるのを防ぐためです。
+
+## 2. 相関チェック
+
+### 2.1 単項目チェックと相関チェック
+
+| | 単項目チェック | 相関チェック |
+|---|---|---|
+| 確かめること | 1つの項目だけで判断できること（必須、文字数、使える文字） | 2つ以上の項目を比べないと判断できないこと（パスワードと確認用パスワードが同じ） |
+| 書き方 | Form のフィールドに Bean Validation のアノテーション（`@NotBlank`、`@Size`、`@Pattern`） | Spring の `Validator` を実装したクラス |
+
+### 2.2 Validator
 
 ```java
-package com.example.todo.app.common.validation;
+@Component
+public class AccountCreateFormValidator implements Validator {
 
-import javax.validation.ConstraintValidator;
-import javax.validation.ConstraintValidatorContext;
-
-import org.springframework.beans.factory.annotation.Autowired;
-
-import com.example.todo.domain.service.UserDomainService;
-
-public class UniqueUsernameValidator implements ConstraintValidator<UniqueUsername, String> {
-    
-    @Autowired
-    private UserDomainService userDomainService;
-    
     @Override
-    public void initialize(UniqueUsername constraintAnnotation) {
+    public boolean supports(Class<?> clazz) {
+        return AccountCreateForm.class.isAssignableFrom(clazz);   // どの Form をチェックするか
     }
-    
+
     @Override
-    public boolean isValid(String value, ConstraintValidatorContext context) {
-        if (value == null) {
-            return true;
+    public void validate(Object target, Errors errors) {
+        AccountCreateForm form = (AccountCreateForm) target;
+        if (!form.getPassword().equals(form.getConfirmPassword())) {
+            errors.rejectValue("confirmPassword", "e.td.account.8002");   // 項目名、メッセージコード
         }
-        
-        return !userDomainService.existsByUsername(value);
     }
 }
 ```
 
-**3. メッセージの定義**
-
-```properties
-# src/main/resources/ValidationMessages.properties
-com.example.todo.app.common.validation.UniqueUsername.message=Username is already used.
-```
-
-#### グループ検証
-
-グループ検証を使用すると、状況に応じて異なる検証を適用することができます。
-
-**1. グループの定義**
+- `errors.rejectValue(項目名, メッセージコード)` で、その項目のエラーにします。画面では `<form:errors path="confirmPassword" />` に表示されます。
+- **単項目チェックでエラーになっている項目は、相関チェックをしない** ようにします。たとえばパスワードが空のときに「一致しません」まで表示されると、利用者はどちらを直せばよいか迷います。また、空（`null`）のまま `equals` を呼ぶと `NullPointerException` になります。
 
 ```java
-package com.example.todo.app.common.validation;
-
-public interface Create {
-}
-
-public interface Update {
-}
-```
-
-**2. グループの適用**
-
-```java
-package com.example.todo.app.todo;
-
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
-
-import com.example.todo.app.common.validation.Create;
-import com.example.todo.app.common.validation.Update;
-
-import lombok.Data;
-
-@Data
-public class TodoForm {
-    
-    @NotBlank(groups = { Create.class, Update.class })
-    @Size(max = 100, groups = { Create.class, Update.class })
-    private String title;
-    
-    @Size(max = 1000, groups = { Create.class, Update.class })
-    private String description;
-    
-    @NotNull(groups = { Update.class })
-    private Long id;
-}
-```
-
-**3. グループの指定**
-
-```java
-@RequestMapping(value = "create", method = RequestMethod.POST)
-public String create(@Validated({ Create.class }) TodoForm todoForm, BindingResult bindingResult, Model model) {
-    // ...
-}
-
-@RequestMapping(value = "update", method = RequestMethod.POST)
-public String update(@Validated({ Update.class }) TodoForm todoForm, BindingResult bindingResult, Model model) {
-    // ...
-}
-```
-
-### 3. TERASOLUNAフレームワークにおけるForm/DTOの実装パターン
-
-#### 基本的な実装パターン
-
-TERASOLUNAフレームワークにおけるForm/DTOの基本的な実装パターンは以下の通りです：
-
-**1. 入力フォーム**
-
-```java
-package com.example.todo.app.todo;
-
-import java.io.Serializable;
-
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
-
-import lombok.Data;
-
-@Data
-public class TodoForm implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    @NotBlank
-    @Size(max = 100)
-    private String title;
-    
-    @Size(max = 1000)
-    private String description;
-    
-    private boolean completed;
-}
-```
-
-**2. 検索条件フォーム**
-
-```java
-package com.example.todo.app.todo;
-
-import java.io.Serializable;
-
-import lombok.Data;
-
-@Data
-public class TodoSearchForm implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private String title;
-    
-    private Boolean completed;
-    
-    private String orderBy;
-    
-    private Boolean ascending;
-}
-```
-
-**3. DTO**
-
-```java
-package com.example.todo.app.todo;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
-
-import lombok.Data;
-
-@Data
-public class TodoDto implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private Long id;
-    
-    private String title;
-    
-    private String description;
-    
-    private boolean completed;
-    
-    private LocalDateTime createdAt;
-    
-    private LocalDateTime updatedAt;
-    
-    private LocalDateTime completedAt;
-    
-    private Long userId;
-}
-```
-
-#### 複雑なフォーム構造の実装
-
-複雑なフォーム構造を実装する場合は、ネストしたクラスを使用します。
-
-```java
-package com.example.todo.app.todo;
-
-import java.io.Serializable;
-import java.util.List;
-
-import javax.validation.Valid;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
-import javax.validation.constraints.Size;
-
-import lombok.Data;
-
-@Data
-public class TodoListForm implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    @Valid
-    @NotNull
-    @Size(min = 1, max = 10)
-    private List<TodoForm> todos;
-    
-    @Data
-    public static class TodoForm implements Serializable {
-        
-        private static final long serialVersionUID = 1L;
-        
-        @NotBlank
-        @Size(max = 100)
-        private String title;
-        
-        @Size(max = 1000)
-        private String description;
-        
-        private boolean completed;
-    }
-}
-```
-
-#### ドメインオブジェクトとの変換
-
-ドメインオブジェクトとの変換を行うためのメソッドを実装します。
-
-```java
-package com.example.todo.app.todo;
-
-import java.io.Serializable;
-
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
-
-import com.example.todo.domain.model.Todo;
-
-import lombok.Data;
-
-@Data
-public class TodoForm implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    @NotBlank
-    @Size(max = 100)
-    private String title;
-    
-    @Size(max = 1000)
-    private String description;
-    
-    private boolean completed;
-    
-    /**
-     * TodoFormからTodoエンティティを作成します。
-     * 
-     * @param userId ユーザーID
-     * @return Todoエンティティ
-     */
-    public Todo toEntity(Long userId) {
-        Todo todo = new Todo();
-        todo.setTitle(title);
-        todo.setDescription(description);
-        todo.setCompleted(completed);
-        todo.setUserId(userId);
-        return todo;
-    }
-    
-    /**
-     * Todoエンティティの値をTodoFormに設定します。
-     * 
-     * @param todo Todoエンティティ
-     * @return TodoForm
-     */
-    public static TodoForm fromEntity(Todo todo) {
-        TodoForm form = new TodoForm();
-        form.setTitle(todo.getTitle());
-        form.setDescription(todo.getDescription());
-        form.setCompleted(todo.isCompleted());
-        return form;
-    }
-}
-```
-
-#### ページネーションの実装
-
-ページネーションを実装する場合は、ページ情報を保持するクラスを使用します。
-
-```java
-package com.example.todo.app.common.pagination;
-
-import java.io.Serializable;
-
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-
-import lombok.Data;
-
-@Data
-public class PageInfo implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private int page;
-    
-    private int size;
-    
-    private int totalPages;
-    
-    private long totalElements;
-    
-    private boolean first;
-    
-    private boolean last;
-    
-    private boolean hasPrevious;
-    
-    private boolean hasNext;
-    
-    /**
-     * PageオブジェクトからPageInfoを作成します。
-     * 
-     * @param page Pageオブジェクト
-     * @return PageInfo
-     */
-    public static <T> PageInfo fromPage(Page<T> page) {
-        PageInfo pageInfo = new PageInfo();
-        pageInfo.setPage(page.getNumber());
-        pageInfo.setSize(page.getSize());
-        pageInfo.setTotalPages(page.getTotalPages());
-        pageInfo.setTotalElements(page.getTotalElements());
-        pageInfo.setFirst(page.isFirst());
-        pageInfo.setLast(page.isLast());
-        pageInfo.setHasPrevious(page.hasPrevious());
-        pageInfo.setHasNext(page.hasNext());
-        return pageInfo;
-    }
-    
-    /**
-     * 前のページのページ番号を取得します。
-     * 
-     * @return 前のページのページ番号
-     */
-    public int getPreviousPage() {
-        return hasPrevious ? page - 1 : page;
-    }
-    
-    /**
-     * 次のページのページ番号を取得します。
-     * 
-     * @return 次のページのページ番号
-     */
-    public int getNextPage() {
-        return hasNext ? page + 1 : page;
-    }
-}
-```
-
-### 4. ToDoアプリケーションのForm/DTOの実装
-
-#### TodoForm
-
-ToDoアプリケーションのTodoFormの実装例を示します：
-
-```java
-package com.example.todo.app.todo;
-
-import java.io.Serializable;
-
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
-
-import com.example.todo.domain.model.Todo;
-
-import lombok.Data;
-
-@Data
-public class TodoForm implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    @NotBlank(message = "Title is required.")
-    @Size(max = 100, message = "Title must be less than or equal to {max} characters.")
-    private String title;
-    
-    @Size(max = 1000, message = "Description must be less than or equal to {max} characters.")
-    private String description;
-    
-    private boolean completed;
-    
-    /**
-     * TodoFormからTodoエンティティを作成します。
-     * 
-     * @param userId ユーザーID
-     * @return Todoエンティティ
-     */
-    public Todo toEntity(Long userId) {
-        Todo todo = new Todo();
-        todo.setTitle(title);
-        todo.setDescription(description);
-        todo.setCompleted(completed);
-        todo.setUserId(userId);
-        return todo;
-    }
-    
-    /**
-     * TodoFormからTodoエンティティを更新します。
-     * 
-     * @param todo 更新対象のTodoエンティティ
-     * @return 更新されたTodoエンティティ
-     */
-    public Todo updateEntity(Todo todo) {
-        todo.setTitle(title);
-        todo.setDescription(description);
-        if (completed && !todo.isCompleted()) {
-            todo.complete();
-        } else if (!completed && todo.isCompleted()) {
-            todo.incomplete();
+        if (errors.hasFieldErrors("password") || errors.hasFieldErrors("confirmPassword")) {
+            return;
         }
-        return todo;
-    }
-    
-    /**
-     * Todoエンティティの値をTodoFormに設定します。
-     * 
-     * @param todo Todoエンティティ
-     * @return TodoForm
-     */
-    public static TodoForm fromEntity(Todo todo) {
-        TodoForm form = new TodoForm();
-        form.setTitle(todo.getTitle());
-        form.setDescription(todo.getDescription());
-        form.setCompleted(todo.isCompleted());
-        return form;
-    }
-}
 ```
 
-#### TodoSearchForm
+### 2.3 Controller に Validator を登録する
 
-ToDoアプリケーションのTodoSearchFormの実装例を示します：
+Controller に `@InitBinder` を付けたメソッドを作り、Validator を足します。
 
 ```java
-package com.example.todo.app.todo;
-
-import java.io.Serializable;
-
-import com.example.todo.domain.repository.todo.TodoSearchCriteria;
-
-import lombok.Data;
-
-@Data
-public class TodoSearchForm implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private String title;
-    
-    private Boolean completed;
-    
-    private String orderBy;
-    
-    private Boolean ascending;
-    
-    /**
-     * TodoSearchFormからTodoSearchCriteriaを作成します。
-     * 
-     * @param userId ユーザーID
-     * @return TodoSearchCriteria
-     */
-    public TodoSearchCriteria toSearchCriteria(Long userId) {
-        TodoSearchCriteria criteria = new TodoSearchCriteria();
-        criteria.setUserId(userId);
-        criteria.setTitle(title);
-        criteria.setCompleted(completed);
-        criteria.setOrderBy(orderBy);
-        criteria.setAscending(ascending);
-        return criteria;
+    @InitBinder("accountCreateForm")
+    public void initBinder(WebDataBinder binder) {
+        binder.addValidators(accountCreateFormValidator);
     }
-}
 ```
 
-#### TodoDto
+- `@InitBinder("accountCreateForm")` の名前は、Model に入る Form の名前（クラス名の先頭を小文字にしたもの）です。名前を書かないと、この Controller のすべての Form（ログイン中のアカウントの表示など）にも Validator が使われ、`supports` で対象外の Form にも呼ばれてエラーになることがあります。
+- こうしておくと、`@Validated AccountCreateForm accountCreateForm` の入力チェックで、Bean Validation（単項目チェック）のあとに、Validator（相関チェック）も実行されます。結果はどちらも `BindingResult` に入ります。
 
-ToDoアプリケーションのTodoDtoの実装例を示します：
+## 3. 重複のチェック（B06）
+
+Service で、登録する前にユーザー名が使われていないかを `findById` で確かめ、使われていれば業務エラー（`e.td.account.8001`）にします。
+
+ただし、これだけでは十分ではありません。2人がほぼ同時に同じユーザー名で登録すると、どちらの `findById` も「まだない」と判断し、両方が `INSERT` に進みます（Day18 の B01 と同じ問題です）。
+
+このときは、`account` テーブルの **主キー制約** が、あとの `INSERT` をエラーにします。MyBatis と Spring は、このエラーを `DuplicateKeyException` という例外にして投げるので、Service でこれを受け取り、同じ業務エラーにします。
 
 ```java
-package com.example.todo.app.todo;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-
-import com.example.todo.domain.model.Todo;
-
-import lombok.Data;
-
-@Data
-public class TodoDto implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private Long id;
-    
-    private String title;
-    
-    private String description;
-    
-    private boolean completed;
-    
-    private String createdAt;
-    
-    private String updatedAt;
-    
-    private String completedAt;
-    
-    /**
-     * Todoエンティティの値をTodoDtoに設定します。
-     * 
-     * @param todo Todoエンティティ
-     * @return TodoDto
-     */
-    public static TodoDto fromEntity(Todo todo) {
-        TodoDto dto = new TodoDto();
-        dto.setId(todo.getId());
-        dto.setTitle(todo.getTitle());
-        dto.setDescription(todo.getDescription());
-        dto.setCompleted(todo.isCompleted());
-        
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        
-        if (todo.getCreatedAt() != null) {
-            dto.setCreatedAt(todo.getCreatedAt().format(formatter));
+        try {
+            accountRepository.create(account);
+        } catch (DuplicateKeyException e) {
+            // 存在チェックのあとに、別の人が同じユーザー名で登録した場合（主キー制約で検出）
+            throw new BusinessException(ResultMessages.error().add("e.td.account.8001"), e);
         }
-        
-        if (todo.getUpdatedAt() != null) {
-            dto.setUpdatedAt(todo.getUpdatedAt().format(formatter));
-        }
-        
-        if (todo.getCompletedAt() != null) {
-            dto.setCompletedAt(todo.getCompletedAt().format(formatter));
-        }
-        
-        return dto;
-    }
-}
 ```
 
-#### UserForm
+> 「先に確かめる」のは、ほとんどの場合に分かりやすいメッセージを出すため、「主キー制約」は、同時に登録されたときにも **データを確実に正しく保つため** です。データベースの制約は最後の守りです。
 
-ToDoアプリケーションのUserFormの実装例を示します：
+## 4. 画面の流れ
 
-```java
-package com.example.todo.app.user;
+| HTTPメソッド | URL | 処理 |
+|---|---|---|
+| GET | `/account/createForm` | 登録画面を表示する（ログインしなくても使える） |
+| POST | `/account/create` | 登録する。成功：「アカウントを登録しました。ログインしてください。」をフラッシュ属性に入れて、ログイン画面へリダイレクト。入力エラー・業務エラー：登録画面にメッセージを出す |
 
-import java.io.Serializable;
+ログインしていない人が使う画面なので、`SpringSecurityConfig` で `permitAll()` にします（Day16 のログイン画面と同じ）。
 
-import javax.validation.constraints.Email;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Pattern;
-import javax.validation.constraints.Size;
+> 登録したあと、自動でログインした状態にはしません。ログイン画面で、登録したユーザー名とパスワードでログインしてもらうことで、登録した内容が正しいことを確かめられます。
 
-import com.example.todo.app.common.validation.UniqueUsername;
-import com.example.todo.domain.model.User;
-
-import lombok.Data;
-
-@Data
-public class UserForm implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    @NotBlank(message = "Username is required.")
-    @Size(min = 3, max = 20, message = "Username must be between {min} and {max} characters.")
-    @Pattern(regexp = "^[A-Za-z0-9_]+$", message = "Username must contain only letters, numbers, and underscores.")
-    @UniqueUsername(message = "Username is already used.")
-    private String username;
-    
-    @NotBlank(message = "Password is required.")
-    @Size(min = 8, max = 100, message = "Password must be between {min} and {max} characters.")
-    private String password;
-    
-    @NotBlank(message = "Email is required.")
-    @Email(message = "Email must be a valid email address.")
-    private String email;
-    
-    /**
-     * UserFormからUserエンティティを作成します。
-     * 
-     * @return Userエンティティ
-     */
-    public User toEntity() {
-        User user = new User();
-        user.setUsername(username);
-        user.setPassword(password);
-        user.setEmail(email);
-        user.setEnabled(true);
-        return user;
-    }
-    
-    /**
-     * UserFormからUserエンティティを更新します。
-     * 
-     * @param user 更新対象のUserエンティティ
-     * @return 更新されたUserエンティティ
-     */
-    public User updateEntity(User user) {
-        user.setUsername(username);
-        user.setPassword(password);
-        user.setEmail(email);
-        return user;
-    }
-    
-    /**
-     * Userエンティティの値をUserFormに設定します。
-     * 
-     * @param user Userエンティティ
-     * @return UserForm
-     */
-    public static UserForm fromEntity(User user) {
-        UserForm form = new UserForm();
-        form.setUsername(user.getUsername());
-        form.setPassword(user.getPassword());
-        form.setEmail(user.getEmail());
-        return form;
-    }
-}
-```
+---
 
 ## 実践課題（演習）
 
-### 課題1: TodoFormの実装
+完成版のコードは、[`reference-app/final`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/final) です。今日の演習が終わると、同じ形になります。
 
-以下の要件に基づいて、TodoFormを実装してください。
+### 演習1: メッセージを足す（難易度：基本）
 
-**要件:**
-1. タイトル（必須、100文字以内）
-2. 説明（任意、1000文字以内）
-3. 完了フラグ
-4. Todoエンティティへの変換メソッド
-5. TodoエンティティからTodoFormへの変換メソッド
-6. 入力検証のためのアノテーション
+#### 課題
 
-### 課題2: TodoSearchFormの実装
+`application-messages.properties` に、アカウント登録のメッセージを足します。
 
-以下の要件に基づいて、TodoSearchFormを実装してください。
+1. ToDo のメッセージの下に、次の3つを足します（文言は統一仕様の「5.6 メッセージ」）。
 
-**要件:**
-1. タイトル（部分一致検索用）
-2. 完了フラグ（完了/未完了のフィルタリング用）
-3. 並び順（タイトル、作成日時など）
-4. 昇順/降順
-5. TodoSearchCriteriaへの変換メソッド
+```properties
+i.td.account.0001 = アカウントを登録しました。ログインしてください。
+e.td.account.8001 = このユーザー名はすでに使われています。
+e.td.account.8002 = パスワードと確認用パスワードが一致しません。
+```
 
-### 課題3: TodoDtoの実装
+2. 入力チェックのメッセージに、次を足します。`// TODO:` の部分を埋めてください。
 
-以下の要件に基づいて、TodoDtoを実装してください。
+```properties
+Size.accountCreateForm.username = {0}は{2}文字以上{1}文字以内で入力してください。
+# TODO: Size.accountCreateForm.password（ユーザー名と同じ文言）
+# TODO: Size.accountCreateForm.firstName と lastName（「{0}は{1}文字以内で入力してください。」）
+Pattern.accountCreateForm.username = {0}は半角英数字と「_」だけで入力してください。
 
-**要件:**
-1. ID
-2. タイトル
-3. 説明
-4. 完了フラグ
-5. 作成日時（文字列形式）
-6. 更新日時（文字列形式）
-7. 完了日時（文字列形式）
-8. TodoエンティティからTodoDtoへの変換メソッド
+# 項目名
+username = ユーザー名
+# TODO: password（パスワード）、confirmPassword（確認用パスワード）、firstName（名）、lastName（姓）
+```
 
-### 課題4: カスタム検証の実装
+> `@Pattern` のメッセージは、正規表現をそのまま見せても利用者には分からないので、何を入力すればよいかを日本語で書きます。
 
-以下の要件に基づいて、カスタム検証を実装してください。
+### 演習2: Service（難易度：応用）
 
-**要件:**
-1. タイトルの重複チェック用のカスタムアノテーション
-2. 検証ロジックの実装
-3. エラーメッセージの定義
+#### 課題
 
-## 実務での活用シーン
+`com.example.todo.domain.service.account` パッケージに、次の2つを作ってください。
 
-### 1. 業務アプリケーション開発
+```java
+package com.example.todo.domain.service.account;
 
-Form/DTOの実装は、業務アプリケーション開発において重要です。以下のような場面で活用されます：
+import com.example.todo.domain.model.Account;
 
-- **ユーザー入力の受け取りと検証**
-  - 入力フォームの実装
-  - 入力値の検証
-  - エラーメッセージの表示
+/**
+ * アカウントの登録（Day19）。
+ */
+public interface AccountService {
 
-- **データの変換と転送**
-  - ユーザーインターフェース層とドメイン層の間のデータ変換
-  - レイヤー間のデータ転送
-  - 複数のドメインオブジェクトの集約
+    /** B06：ユーザー名が使われていれば BusinessException。B07：パスワードはハッシュ化して保存する。 */
+    Account create(Account account, String rawPassword);
+}
+```
 
-- **画面表示用のデータ構造の提供**
-  - 画面表示用のデータ構造の定義
-  - データの整形
-  - 表示用の変換
+```java
+package com.example.todo.domain.service.account;
 
-### 2. RESTful API開発
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.message.ResultMessages;
 
-Form/DTOの実装は、RESTful API開発においても重要です：
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.repository.account.AccountRepository;
 
-- **リクエストボディのバインド**
-  - JSONリクエストのバインド
-  - リクエストパラメータのバインド
-  - 入力値の検証
+@Service
+@Transactional
+public class AccountServiceImpl implements AccountService {
 
-- **レスポンスの構造化**
-  - JSONレスポンスの構造の定義
-  - データの整形
-  - エラーレスポンスの定義
+    private final AccountRepository accountRepository;
 
-- **APIバージョニング**
-  - APIバージョンごとのDTOの定義
-  - 後方互換性の確保
-  - 新機能の追加
+    private final PasswordEncoder passwordEncoder;
 
-### 3. バッチ処理
+    // PasswordEncoder は3つあるので、ログイン時（SpringSecurityConfig）と同じ passwordEncoder を名前で指定する
+    public AccountServiceImpl(AccountRepository accountRepository,
+            @Qualifier("passwordEncoder") PasswordEncoder passwordEncoder) {
+        this.accountRepository = accountRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
 
-Form/DTOの実装は、バッチ処理においても活用されます：
+    @Override
+    public Account create(Account account, String rawPassword) {
+        // TODO: B06：findById でユーザー名が使われていれば BusinessException（e.td.account.8001）
+        // TODO: B07：passwordEncoder でハッシュ化したパスワードを account に入れる
+        // TODO: accountRepository.create で登録する。DuplicateKeyException になったら、
+        //       同じ業務エラー（e.td.account.8001）にする（「3. 重複のチェック」）
+        return account;
+    }
+}
+```
 
-- **データの入力と検証**
-  - CSVファイルからのデータ読み込み
-  - データの検証
-  - エラーデータの処理
+**テスト：`AccountServiceImplTest`**（`src/test/java` の同じパッケージ）
 
-- **データの変換と転送**
-  - 入力データからドメインオブジェクトへの変換
-  - バッチ処理間のデータ転送
-  - 処理結果の集約
+```java
+@ExtendWith(MockitoExtension.class)
+class AccountServiceImplTest {
 
-- **レポート生成**
-  - レポートデータの構造の定義
-  - データの整形
-  - レポートの出力
+    @Mock
+    AccountRepository accountRepository;
 
-### 4. テスト駆動開発（TDD）
+    @Mock
+    PasswordEncoder passwordEncoder;
 
-Form/DTOの実装は、テスト駆動開発においても重要です：
+    @InjectMocks
+    AccountServiceImpl accountService;
 
-- **ユーザーインターフェース層のテスト**
-  - 入力検証のテスト
-  - データ変換のテスト
-  - エラーハンドリングのテスト
+    @Test
+    void 登録するとパスワードはハッシュ化して保存される_B07() {
+        when(accountRepository.findById("taro")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("password123")).thenReturn("{pbkdf2}hashed");
+        Account account = new Account();
+        account.setUsername("taro");
 
-- **モックオブジェクトの作成**
-  - サービス層のモック化
-  - リポジトリ層のモック化
-  - 外部システムのモック化
+        Account created = accountService.create(account, "password123");
 
-- **テストデータの作成**
-  - テストデータの構造の定義
-  - テストデータの生成
-  - テスト結果の検証
+        // TODO: 戻り値のパスワードが "{pbkdf2}hashed"（ハッシュ化した値）であることと、
+        //       accountRepository.create が呼ばれたことを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void ユーザー名が使われていたら登録できない_B06() {
+        // TODO: findById("demo") がアカウントを返すようにし、create で BusinessException になること、
+        //       メッセージのコードが e.td.account.8001 であること、accountRepository.create が呼ばれないことを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+}
+```
+
+#### 実装ヒント
+
+1. テストでは、`PasswordEncoder` もモックにします。本物のハッシュ化は時間がかかり、毎回ちがう値になるので、「`encode` の戻り値がそのまま保存される」ことを確かめれば十分です。本物の `PasswordEncoder` で正しくログインできることは、演習4の Controller のテストで確かめます。
+2. 必要な `import static` は、`org.junit.jupiter.api.Assertions.*`（`assertEquals`、`assertThrows`、`fail`）と `org.mockito.Mockito.*`（`when`、`verify`、`never`）、`org.mockito.ArgumentMatchers.any` です。
+
+### 演習3: Form と Validator（難易度：基本）
+
+#### 課題
+
+`com.example.todo.app.account` パッケージに、次の2つを作ってください。
+
+**① `AccountCreateForm`**：統一仕様の「5.5」の `AccountCreateForm` の表のとおりに、5つの項目と入力チェックを書きます。
+
+```java
+public class AccountCreateForm implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    @NotBlank
+    @Size(min = 4, max = 128)
+    @Pattern(regexp = "^[a-zA-Z0-9_]*$")
+    private String username;
+
+    /** 上限の128文字は、極端に長い入力でハッシュ化に時間がかかるのを防ぐため。 */
+    // TODO: password（必須、8〜128文字）
+
+    // TODO: confirmPassword（必須）
+
+    // TODO: firstName、lastName（どちらも必須、128文字以内）
+
+    // TODO: ゲッターとセッター
+}
+```
+
+> 入力チェックは、ハッシュ化する **前の** 平文のパスワードに対して行います。`Account` の `password`（ハッシュ値が入る）とは、意味がちがう値です。そのため、Form を `Account` に詰め替えるとき、パスワードは詰め替えずに、Service に別の引数で渡します。
+
+**② `AccountCreateFormValidator`**：「2.2 Validator」のコードに、「単項目チェックでエラーになっている項目は、相関チェックをしない」処理を入れて作ります。`@Component` を付けて、Controller に注入できるようにします。
+
+### 演習4: Controller と画面（難易度：応用）
+
+#### 課題
+
+**① `AccountController`**
+
+```java
+@Controller
+@RequestMapping("account")
+public class AccountController {
+
+    private final AccountService accountService;
+
+    private final AccountCreateFormValidator accountCreateFormValidator;
+
+    public AccountController(AccountService accountService,
+            AccountCreateFormValidator accountCreateFormValidator) {
+        this.accountService = accountService;
+        this.accountCreateFormValidator = accountCreateFormValidator;
+    }
+
+    // TODO: accountCreateForm の入力チェックに、相関チェックの Validator を追加する（@InitBinder）
+
+    /** ログイン中のアカウントの情報を表示する（セキュリティチュートリアルと同じ）。 */
+    @GetMapping
+    public String view(@AuthenticationPrincipal AccountUserDetails userDetails, Model model) {
+        ...（1周目のまま）...
+    }
+
+    /** Day19：アカウント登録画面を表示する。 */
+    @GetMapping("createForm")
+    public String createForm(AccountCreateForm accountCreateForm) {
+        return "account/createForm";
+    }
+
+    /** Day19：アカウントを登録する。 */
+    @PostMapping("create")
+    public String create(@Validated AccountCreateForm accountCreateForm, BindingResult bindingResult,
+            Model model, RedirectAttributes attributes) {
+        // TODO: 入力エラーなら登録画面をもう一度表示する
+        // TODO: Form のユーザー名・名・姓を新しい Account に入れ、accountService.create(account, 平文のパスワード) を呼ぶ。
+        //       業務エラー（B06）なら、メッセージを Model に入れて登録画面を表示する
+        // TODO: 成功したら i.td.account.0001 をフラッシュ属性に入れて、ログイン画面（/login/loginForm）へリダイレクトする
+        return "redirect:/login/loginForm";
+    }
+}
+```
+
+> `createForm` の引数に `AccountCreateForm accountCreateForm` と書くと、空の Form が Model に入ります。画面の `<form:form modelAttribute="accountCreateForm">` が、この Form を使います。
+
+**② `SpringSecurityConfig`**：`authorizeHttpRequests` に、`/account/createForm` と `/account/create` をログインしなくても使えるようにする設定を足します。
+
+```java
+                // アカウント登録も、ログインしなくても使えるようにする（Day19）
+                // TODO: .requestMatchers(…).permitAll()
+```
+
+> `.anyRequest().authenticated()` より **前** に書いてください。上から順に見て、最初に当てはまった設定が使われます。
+
+**③ `account/createForm.jsp`（新しく作る）**
+
+ToDo の更新画面（Day17）と同じ形で、次を作ります。
+
+- タイトル「Create Account」、`<t:messagesPanel />`（業務エラーのメッセージ）
+- `/account/create` に POST する `<form:form modelAttribute="accountCreateForm">`
+- ユーザー名・パスワード・確認用パスワード・姓・名の入力欄と、それぞれの `<form:errors>`
+  - パスワードの2つは `<form:password>` にします。`<form:password>` は、エラーで画面に戻ったとき、入力したパスワードを表示しません（ページの HTML にパスワードが残らないようにするため）。
+  - ユーザー名の下に「4〜128文字。半角英数字と「_」が使えます」、パスワードの下に「8〜128文字」と説明を書きます。
+- 「Create」ボタンと、ログイン画面に戻るリンク
+
+**④ `login/loginForm.jsp`**
+
+- 登録が終わったあとのメッセージを表示するため、`<t:messagesPanel />` を足します（ログインに失敗したときのメッセージとは別のものです）。
+- 「アカウントを登録する」リンク（`${pageContext.request.contextPath}/account/createForm`）を足します。
+
+**⑤ テスト：`AccountControllerTest`**
+
+1周目のテスト（ログイン中のアカウント情報を表示できる）に、次のテストを足します（雛形のままだと `fail` で失敗します）。
+
+```java
+    @Test
+    void 登録画面はログインしなくても表示できる() throws Exception {
+        mockMvc.perform(get("/account/createForm"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/createForm"));
+    }
+
+    @Test
+    void 登録したアカウントでログインできる() throws Exception {
+        mockMvc.perform(create("new_user", "password123", "password123"))
+                .andExpect(redirectedUrl("/login/loginForm"));
+
+        // 本物の PasswordEncoder でハッシュ化して保存し、ログインのときに同じパスワードと判定できること
+        mockMvc.perform(formLogin("/login").user("new_user").password("password123"))
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void 日本語や長いパスワードでも登録してログインできる() throws Exception {
+        // TODO: 「あいうえおかきくけこ」と、128文字の「a」のパスワードで、それぞれ別のユーザーを登録し、ログインできることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void 確認用パスワードが違うとエラーになる() throws Exception {
+        mockMvc.perform(create("new_user", "password123", "password999"))
+                .andExpect(view().name("account/createForm"))
+                .andExpect(model().attributeHasFieldErrorCode("accountCreateForm", "confirmPassword",
+                        "e.td.account.8002"));
+    }
+
+    @Test
+    void パスワードが短すぎたり長すぎたりするとエラーになる() throws Exception {
+        // TODO: 7文字と129文字のパスワードで、password 項目に Size のエラーになることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void 使われているユーザー名は登録できない_B06() throws Exception {
+        mockMvc.perform(create("demo", "password123", "password123"))
+                .andExpect(view().name("account/createForm"))
+                .andExpect(model().attributeExists("resultMessages"));
+    }
+
+    private MockHttpServletRequestBuilder create(String username, String password, String confirmPassword) {
+        return post("/account/create").with(csrf())
+                .param("username", username)
+                .param("password", password)
+                .param("confirmPassword", confirmPassword)
+                .param("firstName", "Hanako")
+                .param("lastName", "Sato");
+    }
+```
+
+- `formLogin` は `org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin` です。ログイン画面からユーザー名とパスワードを送るのと同じリクエストを作ります。
+- テストは `@Transactional` でロールバックされるので、登録したアカウントはデータベースに残りません。
+
+#### 動かし方
+
+`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 44, Failures: 0, Errors: 0` になれば成功です。
+
+### 演習5: ブラウザで動かす（難易度：基本）
+
+#### 課題
+
+1. ログアウトした状態で、ログイン画面の「アカウントを登録する」から登録画面を開けることを確かめる。
+2. 次の入力で、それぞれのメッセージが出ることを確かめる。
+   - 何も入力しない
+   - ユーザー名に「ab」（短い）、「taro!」（使えない文字）
+   - パスワードに7文字
+   - パスワードと確認用パスワードを違う値にする
+   - ユーザー名に「demo」（使われている）
+3. エラーで画面に戻ったとき、パスワードの欄が空になっていることを確かめる。
+4. 正しく入力して登録し、ログイン画面に「アカウントを登録しました。ログインしてください。」と表示されることを確かめる。そのユーザーでログインし、ToDo が1件もないこと（`demo` の ToDo が見えないこと）を確かめる。
+5. A5:SQL Mk-2 で `SELECT username, password FROM account;` を実行し、登録したユーザーのパスワードが `{pbkdf2}…` の形で保存されていて、入力したパスワードがどこにも見えないことを確かめる。同じパスワードでもう1人登録し、ハッシュ値が違うことも確かめる。
+
+### 演習6: 考えてみよう（難易度：発展）
+
+#### 課題
+
+次の問いに、それぞれ3〜5行で答えてください。
+
+1. パスワードを `encode` せずにそのまま保存すると、ログインはどうなりますか。（ヒント：`DelegatingPasswordEncoder` は、ハッシュ値の先頭の `{pbkdf2}` を見て方式を決めます）
+2. 「このユーザー名はすでに使われています」というメッセージには、どんな危険がありますか。それでも多くのサービスがこのメッセージを出すのはなぜですか。
+3. 相関チェックを、Controller ではなく Service（`AccountServiceImpl`）で書くと、どんな違いがありますか。
+
+---
+
+## 解説と補足
+
+### 今日変えたところ（層ごと）
+
+| 層 | ファイル | 変更 |
+|---|---|---|
+| Service | `AccountService`、`AccountServiceImpl` | 重複のチェック（B06）、ハッシュ化（B07） |
+| アプリケーション層 | `AccountCreateForm`、`AccountCreateFormValidator`、`AccountController` | 単項目チェック、相関チェック、登録の流れ |
+| 設定 | `SpringSecurityConfig` | 登録画面を `permitAll()` |
+| 画面 | `account/createForm.jsp`、`login/loginForm.jsp` | 登録画面、登録後のメッセージとリンク |
+| メッセージ | `application-messages.properties` | アカウントのメッセージ、入力チェックのメッセージ |
+
+Repository（`AccountRepository.create`）は Day17 で作ってあるので、今日は変えません。
+
+### 2周目のまとめ
+
+| Day | 1周目の問題 | 直したこと |
+|---|---|---|
+| 17 | ToDo が全員で共有、文言がコードの中 | 持ち主（B03）、更新と楽観ロック（B05）、メッセージファイル |
+| 18 | 一覧が長い、同時に作成すると B01 が破れる | 検索・ページ切り替え、未完了に戻す（B04）、行ロック |
+| 19 | ユーザーを増やせない | アカウント登録（B06・B07）、相関チェック |
+
+明日の Day20 は、ここまでのアプリに新しい機能を、自分で設計から足す総合演習です。
 
 ## 解答例
 

@@ -15,6 +15,6 @@ public interface AccountRepository {
     /** Day18：SELECT … FOR UPDATE でアカウント行をロックする（業務ルール B01 用）。 */
     Optional<Account> findByIdForUpdate(String username);
 
-    /** Day19：アカウントを登録する。 */
+    /** Day17：アカウントを登録する（テストで別のユーザーを作るのに使う。Day19 でアカウント登録画面からも使う）。 */
     void create(Account account);
 }

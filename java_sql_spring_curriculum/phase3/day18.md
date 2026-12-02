@@ -1,851 +1,507 @@
 ---
 layout: default
-title: "Day 18: Domain層の実装"
+title: "Day 18: 検索とページ切り替え、未完了に戻す、行ロック"
 ---
-# Day 18: Domain層の実装
+# Day 18: 検索とページ切り替え、未完了に戻す、行ロック
 
 ## 学習の目的と背景
 
-TERASOLUNAフレームワークにおいて、Domain層はビジネスロジックを担当する中核的な層です。アプリケーションのビジネスルールやドメインモデルを表現し、アプリケーションの本質的な機能を提供します。
+ToDo が増えてくると、一覧が長くなり、目的の ToDo を探しにくくなります。今日は、一覧に **検索** と **ページ切り替え** を付けます。あわせて、完了にした ToDo を **未完了に戻す** 機能を足し、Day14 の演習4で考えた「同時に作成されると B01 が破れる」問題を **行ロック** で解決します。
 
-本日の学習では、TERASOLUNAフレームワークにおけるDomain層の実装方法を学び、ToDoアプリケーションのDomain層を実装します。これにより、ドメイン駆動設計（DDD）の考え方や、ビジネスロジックの適切な設計と実装方法を理解することを目指します。
+| 足すもの | 層 | 内容 |
+|---|---|---|
+| 検索 | 全部 | タイトル（部分一致）と完了状態で絞り込む |
+| ページ切り替え | 全部 | 10件ずつ表示し、ページを切り替えるリンクを出す |
+| 未完了に戻す（F08） | 全部 | 完了済みの ToDo を未完了に戻す |
+| 行ロック | Repository・Service | 未完了の件数を数える前に、自分のアカウントの行をロックする |
 
-## 学習内容の解説
+**今日の業務ルール**
 
-### 1. Domain層の役割と責務
+| No | ルール | 違反したとき |
+|---|---|---|
+| B01 | 未完了の ToDo はユーザーごとに5件まで。**作成のときと、未完了に戻すときの両方** で確かめる。数える前にアカウントの行をロックし、同時に処理されても破れないようにする | 業務エラー |
+| B04 | 未完了の ToDo は、未完了に戻せない | 業務エラー |
 
-#### Domain層とは
+**前提**
 
-Domain層は、アプリケーションのビジネスロジックを担当する層です。以下の特徴があります：
+- Day17 の演習が終わっていること
+- Day6〜9 の SQL（`LIKE`、`LIMIT`・`OFFSET`、`COUNT`、インデックス）、Day10 のロック
+- 今日の作業用のブランチ（`day18`）を作っておくこと
 
-1. **ビジネスルールの表現**
-   - ドメインモデルの定義
-   - ビジネスルールの実装
-   - ドメイン固有の振る舞いの実装
+---
 
-2. **ドメインオブジェクトの提供**
-   - エンティティ
-   - 値オブジェクト
-   - ドメインサービス
-   - リポジトリインターフェース
+## 1. 検索
 
-3. **ビジネスロジックの集約**
-   - ビジネスルールの一元管理
-   - ドメイン知識の表現
-   - ビジネスプロセスの実装
+### 1.1 検索フォームと検索条件
 
-4. **技術的な詳細からの独立**
-   - フレームワークに依存しない設計
-   - データアクセス技術に依存しない設計
-   - UI技術に依存しない設計
+| クラス | 層 | 役割 |
+|---|---|---|
+| `TodoSearchForm` | アプリケーション層 | 画面から送られた検索条件（タイトル、完了状態）を受け取る |
+| `TodoCriteria` | ドメイン層（`domain.repository.todo`） | Repository に渡す検索条件。画面の項目に加えて、**持ち主**（ログイン中のユーザー）を持つ |
 
-#### Domain層の責務
+画面の Form をそのまま Repository に渡さず、ドメイン層の `TodoCriteria` に詰め替えるのは、Day15 の `TodoForm` → `Todo` と同じ理由です。ドメイン層は画面のことを知らないようにします。持ち主は、画面からは受け取らず、Controller でログイン中のユーザー名を入れます。
 
-TERASOLUNAフレームワークにおけるDomain層の主な責務は以下の通りです：
+**検索フォームは GET で送ります。** 検索はデータを変えない操作なので、GET でよく（Day11）、検索条件が URL のクエリ文字列に残るので、ブックマークしたり、ページ切り替えのリンクに条件を付けたりできます。
 
-1. **ドメインモデルの定義**
-   - エンティティの定義
-   - 値オブジェクトの定義
-   - ドメインサービスの定義
-   - リポジトリインターフェースの定義
+### 1.2 動的 SQL
 
-2. **ビジネスルールの実装**
-   - ドメイン固有のロジックの実装
-   - バリデーションルールの実装
-   - ビジネス制約の実装
+「タイトルが入力されていればタイトルで絞り込む」「完了状態が選ばれていれば完了状態で絞り込む」のように、条件によって SQL を変えることを **動的 SQL** といいます。MyBatis では、XML のタグで書きます。
 
-3. **ドメイン間の関連の管理**
-   - エンティティ間の関連の定義
-   - 集約の定義
-   - 集約間の関連の定義
-
-4. **ドメインイベントの管理**
-   - ドメインイベントの定義
-   - ドメインイベントの発行
-   - ドメインイベントのハンドリング
-
-5. **ドメイン固有の例外の定義**
-   - ビジネスルール違反の例外
-   - ドメイン固有のエラー状態の表現
-   - 例外の階層化
-
-### 2. ドメイン駆動設計（DDD）の基本概念
-
-#### ドメイン駆動設計とは
-
-ドメイン駆動設計（Domain-Driven Design, DDD）は、複雑なビジネスドメインを扱うソフトウェア開発のためのアプローチです。以下の特徴があります：
-
-1. **ドメインモデルの重視**
-   - ビジネスドメインの理解を深める
-   - ドメインの言語（ユビキタス言語）を使用する
-   - ドメインの概念をコードに反映する
-
-2. **戦略的設計と戦術的設計**
-   - 戦略的設計：境界づけられたコンテキスト、コンテキストマップ
-   - 戦術的設計：エンティティ、値オブジェクト、集約、リポジトリなど
-
-3. **ドメインエキスパートとの協業**
-   - ドメインエキスパートの知識を活用
-   - ユビキタス言語の構築
-   - ドメインモデルの共同開発
-
-4. **モデル駆動設計**
-   - モデルとコードの一致
-   - モデルの継続的な改善
-   - モデルの表現力の向上
-
-#### DDDの主要な概念
-
-DDDの主要な概念は以下の通りです：
-
-1. **エンティティ（Entity）**
-   - 同一性（ID）を持つオブジェクト
-   - ライフサイクルを持つ
-   - 状態が変化しても同じエンティティとして識別される
-
-2. **値オブジェクト（Value Object）**
-   - 属性のみで構成されるオブジェクト
-   - 同一性を持たない
-   - 不変（イミュータブル）である
-   - 等価性で比較される
-
-3. **集約（Aggregate）**
-   - 関連するエンティティと値オブジェクトのクラスタ
-   - 集約ルート（Aggregate Root）を通じてのみアクセスされる
-   - トランザクションの一貫性の境界を定義する
-
-4. **リポジトリ（Repository）**
-   - 集約の永続化と取得を担当
-   - コレクションのようなインターフェースを提供
-   - 永続化の詳細を隠蔽する
-
-5. **ドメインサービス（Domain Service）**
-   - 特定のエンティティに属さないドメインロジック
-   - 複数のエンティティにまたがる操作
-   - ステートレスな操作
-
-6. **ドメインイベント（Domain Event）**
-   - ドメイン内で発生した重要な出来事
-   - 過去形で表現される
-   - イベント駆動アーキテクチャの基盤
-
-7. **境界づけられたコンテキスト（Bounded Context）**
-   - 特定のドメインモデルが適用される範囲
-   - 異なるコンテキスト間の関係を明確にする
-   - モデルの整合性を保つ
-
-### 3. TERASOLUNAフレームワークにおけるDomain層の実装
-
-#### エンティティの実装
-
-TERASOLUNAフレームワークにおけるエンティティの実装例を示します：
-
-```java
-package com.example.todo.domain.model;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
-
-import lombok.Data;
-
-@Data
-public class Todo implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private Long id;
-    
-    private String title;
-    
-    private String description;
-    
-    private boolean completed;
-    
-    private LocalDateTime createdAt;
-    
-    private LocalDateTime updatedAt;
-    
-    private LocalDateTime completedAt;
-    
-    private Long userId;
-    
-    private Integer version;
-    
-    /**
-     * ToDoを完了状態に変更します。
-     */
-    public void complete() {
-        this.completed = true;
-        this.completedAt = LocalDateTime.now();
-    }
-    
-    /**
-     * ToDoを未完了状態に変更します。
-     */
-    public void incomplete() {
-        this.completed = false;
-        this.completedAt = null;
-    }
-    
-    /**
-     * ToDoが指定されたユーザーに所有されているかどうかを判定します。
-     * 
-     * @param userId ユーザーID
-     * @return 指定されたユーザーに所有されている場合はtrue、そうでない場合はfalse
-     */
-    public boolean isOwnedBy(Long userId) {
-        return this.userId != null && this.userId.equals(userId);
-    }
-}
+```xml
+<sql id="whereByCriteria">
+    <where>
+        username = #{criteria.username}
+        <if test="criteria.todoTitle != null and criteria.todoTitle != ''">
+            AND todo_title LIKE #{todoTitleContaining} ESCAPE '~'
+        </if>
+        <if test="criteria.finished != null">
+            AND finished = #{criteria.finished}
+        </if>
+    </where>
+</sql>
 ```
 
-#### 値オブジェクトの実装
+| タグ | 意味 |
+|---|---|
+| `<if test="条件">` | 条件が正しいときだけ、中の SQL を入れる |
+| `<where>` | 中に条件があれば `WHERE` を付ける。先頭の余分な `AND`・`OR` は取り除く |
+| `<sql id="…">` と `<include refid="…" />` | SQL の一部に名前を付けて、何か所かで使い回す。件数を数える SQL と、1ページ分を取り出す SQL で、**同じ条件** を使うために使う |
 
-TERASOLUNAフレームワークにおける値オブジェクトの実装例を示します：
+### 1.3 LIKE のエスケープ
 
-```java
-package com.example.todo.domain.model;
+部分一致は `todo_title LIKE '%牛乳%'` のように書きますが、`%` と `_` は `LIKE` の特別な文字です（`%` は「何文字でも」、`_` は「どれか1文字」）。利用者が「100%」と入力したときに、`%` をそのまま `LIKE` に入れると、「100 で始まるすべて」に一致してしまいます。
 
-import java.io.Serializable;
-import java.util.Objects;
+TERASOLUNA の `QueryEscapeUtils.toContainingCondition(値)` は、値の中の `%`・`_` の前にエスケープ文字 `~` を付け、前後に `%` を付けてくれます（`100%` → `%100~%%`）。SQL には `ESCAPE '~'` を付けて、「`~` の次の文字は普通の文字」と指定します。
 
-import lombok.Value;
-
-@Value
-public class UserId implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private final Long value;
-    
-    public UserId(Long value) {
-        if (value == null) {
-            throw new IllegalArgumentException("value must not be null");
-        }
-        this.value = value;
-    }
-    
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        UserId userId = (UserId) o;
-        return Objects.equals(value, userId.value);
-    }
-    
-    @Override
-    public int hashCode() {
-        return Objects.hash(value);
-    }
-    
-    @Override
-    public String toString() {
-        return value.toString();
-    }
-}
+```xml
+<bind name="todoTitleContaining"
+    value="@org.terasoluna.gfw.common.query.QueryEscapeUtils@toContainingCondition(criteria.todoTitle)" />
+AND todo_title LIKE #{todoTitleContaining} ESCAPE '~'
 ```
 
-#### ドメインサービスの実装
+`<bind>` は、式の結果に名前を付けて、SQL の中で `#{名前}` として使えるようにするタグです。値は `#{…}` で渡すので、SQL インジェクションの心配はありません。
 
-TERASOLUNAフレームワークにおけるドメインサービスの実装例を示します：
+## 2. ページ切り替え
 
-```java
-package com.example.todo.domain.service;
+### 2.1 Pageable と Page
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+Spring Data の部品（TERASOLUNA に入っています）を使います。
 
-import com.example.todo.domain.model.Todo;
-import com.example.todo.domain.repository.todo.TodoRepository;
+| クラス | 意味 |
+|---|---|
+| `Pageable` | 「何ページ目（0から数える）を、何件ずつ」という指定。`getPageSize()`・`getOffset()`（何件飛ばすか） |
+| `Page<T>` | 1ページ分のデータと、全体の件数などを持つ。`getContent()`（そのページのデータ）、`getTotalElements()`（全件数）、`getNumber()`（ページ番号） |
+| `PageImpl` | `Page` の実装。`new PageImpl<>(1ページ分のリスト, pageable, 全件数)` で作る |
 
-@Service
-@Transactional
-public class TodoDomainService {
-    
-    @Autowired
-    private TodoRepository todoRepository;
-    
-    /**
-     * 指定されたユーザーIDとタイトルのToDoが既に存在するかどうかを判定します。
-     * 
-     * @param userId ユーザーID
-     * @param title タイトル
-     * @return 既に存在する場合はtrue、そうでない場合はfalse
-     */
-    public boolean existsByUserIdAndTitle(Long userId, String title) {
-        return todoRepository.existsByUserIdAndTitle(userId, title);
-    }
-    
-    /**
-     * 指定されたユーザーIDとタイトルのToDoが、指定されたID以外で既に存在するかどうかを判定します。
-     * 
-     * @param userId ユーザーID
-     * @param title タイトル
-     * @param id ID
-     * @return 既に存在する場合はtrue、そうでない場合はfalse
-     */
-    public boolean existsByUserIdAndTitleAndIdNot(Long userId, String title, Long id) {
-        return todoRepository.existsByUserIdAndTitleAndIdNot(userId, title, id);
-    }
-    
-    /**
-     * 指定されたToDoが指定されたユーザーに所有されているかどうかを判定します。
-     * 
-     * @param todo ToDo
-     * @param userId ユーザーID
-     * @return 指定されたユーザーに所有されている場合はtrue、そうでない場合はfalse
-     */
-    public boolean isOwnedBy(Todo todo, Long userId) {
-        return todo.isOwnedBy(userId);
-    }
-}
+Controller の引数に `Pageable` を書くと、リクエストの `page`（ページ番号）と `size`（1ページの件数）から作って渡してくれます（ブランクプロジェクトの `SpringMvcConfig` に設定があります）。`@PageableDefault(size = 10)` で、指定がないときの件数を決めます。
+
+### 2.2 SQL
+
+1ページ分を取り出す SQL と、全件数を数える SQL の **2つ** を実行します。
+
+```sql
+-- 1ページ分（例：2ページ目 = 10件飛ばして10件）
+SELECT … FROM todo WHERE … ORDER BY created_at DESC, todo_id LIMIT 10 OFFSET 10;
+-- 全件数（ページ切り替えのリンクと「N件中」の表示に使う）
+SELECT COUNT(*) FROM todo WHERE …;
 ```
 
-#### リポジトリインターフェースの定義
+- `ORDER BY` を必ず付けます。並び順が決まっていないと、ページごとに同じ行が出たり、出ない行があったりします。`created_at` が同じ行のために、2番目の条件に `todo_id` を入れます（Day13 と同じ理由）。
+- Repository のメソッドの引数が2つ（検索条件と `Pageable`）あるので、`@Param("criteria")`・`@Param("pageable")` で名前を付け、XML では `#{criteria.username}`・`#{pageable.pageSize}`・`#{pageable.offset}` と書きます。
 
-TERASOLUNAフレームワークにおけるリポジトリインターフェースの定義例を示します：
+### 2.3 画面：`t:pagination`
+
+TERASOLUNA の `<t:pagination>` タグに `Page` を渡すと、ページ切り替えのリンク（« ‹ 1 2 3 › »）を作ってくれます。`criteriaQuery="${f:query(todoSearchForm)}"` を付けると、検索条件（`todoTitle=…&finished=…`）もリンクに付くので、ページを切り替えても検索条件が保たれます。
+
+**最後のページより後ろを開いたとき**：10件しかないのに URL で `page=1`（2ページ目）を開くと、データが0件のページになります。件数を「10件中 11〜10件」のように表示すると数字が逆転するので、統一仕様の F01 のとおり、「このページにはToDoがありません」と1ページ目へのリンクを表示します。
+
+## 3. 未完了に戻すと、行ロック
+
+### 3.1 未完了に戻す（F08）
+
+完了済みの ToDo を未完了に戻すと、未完了の件数が1つ増えます。そのため、**作成と同じく B01（5件まで）を確かめる** 必要があります。また、未完了の ToDo を「未完了に戻す」ことはできません（B04）。
+
+### 3.2 B01 を確実に守る：行ロック
+
+Day14 の演習4で考えたとおり、同じユーザーが2つのタブでほぼ同時に作成すると、どちらも「4件」と数えて、6件になることがあります。
+
+これを防ぐため、未完了の件数を数える **前に**、自分の `account` の行を `SELECT … FOR UPDATE` でロックします（**悲観ロック**、Day10）。
+
+```xml
+<select id="findByIdForUpdate" parameterType="String" resultMap="accountResultMap">
+    SELECT username, password, first_name, last_name
+    FROM account
+    WHERE username = #{username}
+    FOR UPDATE
+</select>
+```
+
+```
+タブ1：account(demo) をロック → 4件と数える → 作成 → コミット（ロックが外れる）
+タブ2：account(demo) をロック…（タブ1が終わるまで待つ）→ 5件と数える → 業務エラー
+```
+
+- 同じユーザーの処理は、ロックで1つずつ順番に進むので、必ず相手の作成を数えたうえで判定できます。
+- 別のユーザーは別の行をロックするので、お互いを待たせません。
+- ロックは、トランザクション（Service のメソッド）が終わるとき（コミットかロールバック）に外れます。`@Transactional` が付いていないと、`SELECT` が終わった瞬間にロックが外れてしまい、意味がありません。
+
+> なぜ `todo` ではなく `account` の行をロックするのか：「未完了の件数」は複数の `todo` の行にまたがる値で、まだ存在しない行（これから作る ToDo）はロックできません。「このユーザーの ToDo を変える処理は、このユーザーの `account` の行を先にロックする」と決めておくと、同じユーザーの処理を1つずつにできます。
+
+---
+
+## 実践課題（演習）
+
+### 演習1: 検索条件（難易度：基本）
+
+#### 課題
+
+次の2つのクラスを作ってください。どちらも、フィールドとゲッター・セッターだけのクラスです。
+
+**`com.example.todo.domain.repository.todo.TodoCriteria`**
 
 ```java
 package com.example.todo.domain.repository.todo;
 
-import java.util.List;
-import java.util.Optional;
+import java.io.Serializable;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+/**
+ * ToDo一覧の検索条件（Day18）。
+ */
+public class TodoCriteria implements Serializable {
 
-import com.example.todo.domain.model.Todo;
-
-public interface TodoRepository {
-    
-    List<Todo> findAll();
-    
-    List<Todo> findByUserId(Long userId);
-    
-    List<Todo> findByUserIdAndCompleted(Long userId, boolean completed);
-    
-    Optional<Todo> findById(Long id);
-    
-    boolean existsByUserIdAndTitle(Long userId, String title);
-    
-    boolean existsByUserIdAndTitleAndIdNot(Long userId, String title, Long id);
-    
-    Todo save(Todo todo);
-    
-    void deleteById(Long id);
-    
-    Page<Todo> findPage(TodoSearchCriteria criteria, Pageable pageable);
-    
-    long count(TodoSearchCriteria criteria);
-}
-```
-
-#### ドメイン例外の定義
-
-TERASOLUNAフレームワークにおけるドメイン例外の定義例を示します：
-
-```java
-package com.example.todo.domain.exception;
-
-public class BusinessException extends RuntimeException {
-    
     private static final long serialVersionUID = 1L;
-    
-    private final String code;
-    
-    public BusinessException(String code) {
-        super();
-        this.code = code;
-    }
-    
-    public BusinessException(String code, String message) {
-        super(message);
-        this.code = code;
-    }
-    
-    public BusinessException(String code, String message, Throwable cause) {
-        super(message, cause);
-        this.code = code;
-    }
-    
-    public String getCode() {
-        return code;
-    }
+
+    // TODO: 次の3つのフィールドと、ゲッター・セッターを作る
+    //   username  （String）必須。自分のToDoだけを探すため
+    //   todoTitle （String）部分一致。空なら条件にしない
+    //   finished  （Boolean）null なら条件にしない（boolean ではなく Boolean にするのは、null＝「指定なし」を表すため）
 }
 ```
 
-```java
-package com.example.todo.domain.exception;
-
-public class ResourceNotFoundException extends BusinessException {
-    
-    private static final long serialVersionUID = 1L;
-    
-    public ResourceNotFoundException(String code) {
-        super(code);
-    }
-    
-    public ResourceNotFoundException(String code, String message) {
-        super(code, message);
-    }
-    
-    public ResourceNotFoundException(String code, String message, Throwable cause) {
-        super(code, message, cause);
-    }
-}
-```
-
-### 4. ToDoアプリケーションのDomain層の実装
-
-#### Todoエンティティ
-
-ToDoアプリケーションのTodoエンティティの実装例を示します：
+**`com.example.todo.app.todo.TodoSearchForm`**
 
 ```java
-package com.example.todo.domain.model;
+package com.example.todo.app.todo;
 
 import java.io.Serializable;
-import java.time.LocalDateTime;
 
-import lombok.Data;
+/**
+ * ToDo一覧の検索フォーム（Day18）。GET で送られてくる。
+ */
+public class TodoSearchForm implements Serializable {
 
-@Data
-public class Todo implements Serializable {
-    
     private static final long serialVersionUID = 1L;
-    
-    private Long id;
-    
-    private String title;
-    
-    private String description;
-    
-    private boolean completed;
-    
-    private LocalDateTime createdAt;
-    
-    private LocalDateTime updatedAt;
-    
-    private LocalDateTime completedAt;
-    
-    private Long userId;
-    
-    private Integer version;
-    
-    /**
-     * ToDoを完了状態に変更します。
-     */
-    public void complete() {
-        this.completed = true;
-        this.completedAt = LocalDateTime.now();
-    }
-    
-    /**
-     * ToDoを未完了状態に変更します。
-     */
-    public void incomplete() {
-        this.completed = false;
-        this.completedAt = null;
-    }
-    
-    /**
-     * ToDoが指定されたユーザーに所有されているかどうかを判定します。
-     * 
-     * @param userId ユーザーID
-     * @return 指定されたユーザーに所有されている場合はtrue、そうでない場合はfalse
-     */
-    public boolean isOwnedBy(Long userId) {
-        return this.userId != null && this.userId.equals(userId);
-    }
+
+    // TODO: todoTitle（String、タイトルの部分一致）と finished（Boolean、未選択なら null）のフィールドと、
+    //       ゲッター・セッターを作る（持ち主は画面から受け取らないので、ここには作らない）
 }
 ```
 
-#### Userエンティティ
-
-ToDoアプリケーションのUserエンティティの実装例を示します：
+**`TodoMapper.java`** に、`TodoSearchForm` を `TodoCriteria` に詰め替えるメソッドを足します。
 
 ```java
-package com.example.todo.domain.model;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
-
-import lombok.Data;
-
-@Data
-public class User implements Serializable {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private Long id;
-    
-    private String username;
-    
-    private String password;
-    
-    private String email;
-    
-    private boolean enabled;
-    
-    private LocalDateTime createdAt;
-    
-    private LocalDateTime updatedAt;
-    
-    private Integer version;
-}
+    /** 検索条件の詰め替え（Day18）。持ち主は Controller でログイン中のユーザーを入れる。 */
+    // TODO: TodoCriteria にあって TodoSearchForm にない username は、詰め替えない（ignore）と指定する
+    TodoCriteria map(TodoSearchForm form);
 ```
 
-#### TodoDomainService
+### 演習2: Repository（難易度：応用）
 
-ToDoアプリケーションのTodoDomainServiceの実装例を示します：
+#### 課題
+
+**① `TodoRepository.java`**：Day17 の `findAllByUsername` を消して、次の2つに置き換えます。
 
 ```java
-package com.example.todo.domain.service;
+    /** Day18：検索条件に合うToDoを1ページ分取得する（チュートリアルの findAll を置き換え）。 */
+    List<Todo> findPageByCriteria(@Param("criteria") TodoCriteria criteria,
+            @Param("pageable") Pageable pageable);
 
-import java.util.Optional;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import com.example.todo.domain.exception.BusinessException;
-import com.example.todo.domain.exception.ResourceNotFoundException;
-import com.example.todo.domain.model.Todo;
-import com.example.todo.domain.repository.todo.TodoRepository;
-
-@Service
-@Transactional
-public class TodoDomainService {
-    
-    @Autowired
-    private TodoRepository todoRepository;
-    
-    /**
-     * 指定されたIDのToDoを取得します。
-     * 
-     * @param id ID
-     * @return ToDo
-     * @throws ResourceNotFoundException 指定されたIDのToDoが存在しない場合
-     */
-    public Todo findOne(Long id) {
-        Optional<Todo> todo = todoRepository.findById(id);
-        return todo.orElseThrow(() -> new ResourceNotFoundException("E404", "Todo is not found. [id=" + id + "]"));
-    }
-    
-    /**
-     * 指定されたユーザーIDとタイトルのToDoが既に存在するかどうかを判定します。
-     * 
-     * @param userId ユーザーID
-     * @param title タイトル
-     * @return 既に存在する場合はtrue、そうでない場合はfalse
-     */
-    public boolean existsByUserIdAndTitle(Long userId, String title) {
-        return todoRepository.existsByUserIdAndTitle(userId, title);
-    }
-    
-    /**
-     * 指定されたユーザーIDとタイトルのToDoが、指定されたID以外で既に存在するかどうかを判定します。
-     * 
-     * @param userId ユーザーID
-     * @param title タイトル
-     * @param id ID
-     * @return 既に存在する場合はtrue、そうでない場合はfalse
-     */
-    public boolean existsByUserIdAndTitleAndIdNot(Long userId, String title, Long id) {
-        return todoRepository.existsByUserIdAndTitleAndIdNot(userId, title, id);
-    }
-    
-    /**
-     * 指定されたToDoが指定されたユーザーに所有されているかどうかを判定します。
-     * 
-     * @param todo ToDo
-     * @param userId ユーザーID
-     * @return 指定されたユーザーに所有されている場合はtrue、そうでない場合はfalse
-     * @throws BusinessException 指定されたユーザーに所有されていない場合
-     */
-    public boolean isOwnedBy(Todo todo, Long userId) {
-        if (!todo.isOwnedBy(userId)) {
-            throw new BusinessException("E403", "Todo is not owned by the user. [id=" + todo.getId() + ", userId=" + userId + "]");
-        }
-        return true;
-    }
-    
-    /**
-     * 指定されたToDoを作成します。
-     * 
-     * @param todo ToDo
-     * @return 作成されたToDo
-     * @throws BusinessException 同じユーザーIDとタイトルのToDoが既に存在する場合
-     */
-    public Todo create(Todo todo) {
-        if (existsByUserIdAndTitle(todo.getUserId(), todo.getTitle())) {
-            throw new BusinessException("E400", "Todo with the same title already exists. [title=" + todo.getTitle() + "]");
-        }
-        return todoRepository.save(todo);
-    }
-    
-    /**
-     * 指定されたToDoを更新します。
-     * 
-     * @param todo ToDo
-     * @return 更新されたToDo
-     * @throws BusinessException 同じユーザーIDとタイトルのToDoが、指定されたID以外で既に存在する場合
-     */
-    public Todo update(Todo todo) {
-        if (existsByUserIdAndTitleAndIdNot(todo.getUserId(), todo.getTitle(), todo.getId())) {
-            throw new BusinessException("E400", "Todo with the same title already exists. [title=" + todo.getTitle() + "]");
-        }
-        return todoRepository.save(todo);
-    }
-    
-    /**
-     * 指定されたIDのToDoを削除します。
-     * 
-     * @param id ID
-     */
-    public void delete(Long id) {
-        todoRepository.deleteById(id);
-    }
-}
+    /** Day18：検索条件に合うToDoの件数。 */
+    long countByCriteria(@Param("criteria") TodoCriteria criteria);
 ```
 
-#### UserDomainService
+`Pageable` は `org.springframework.data.domain.Pageable` です。
 
-ToDoアプリケーションのUserDomainServiceの実装例を示します：
+**② `TodoRepository.xml`**：`findAllByUsername` を消して、次を足します。
+
+```xml
+    <!-- 検索条件。件数取得と一覧取得で同じ条件を使うので、共通にしておく（Day18） -->
+    <sql id="whereByCriteria">
+        <where>
+            username = #{criteria.username}
+            <!-- TODO: タイトルが null でも空文字でもなければ、QueryEscapeUtils.toContainingCondition でエスケープした値で
+                       部分一致の条件を足す（「1.3 LIKE のエスケープ」） -->
+            <!-- TODO: 完了状態が null でなければ、完了状態の条件を足す -->
+        </where>
+    </sql>
+
+    <select id="findPageByCriteria" resultMap="todoResultMap">
+        SELECT
+            <include refid="selectColumns" />
+        FROM
+            todo
+        <include refid="whereByCriteria" />
+        <!-- TODO: 新しい順（同じ作成日時なら todo_id 順）に並べ、pageable の件数（pageSize）だけ、
+                   pageable の offset 件を飛ばして取り出す -->
+    </select>
+
+    <select id="countByCriteria" resultType="_long">
+        <!-- TODO: whereByCriteria の条件に合う件数を数える -->
+    </select>
+```
+
+**③ `AccountRepository.java` と XML**：`findByIdForUpdate(String username)`（`Optional<Account>` を返す）を足し、XML に「3.2 B01 を確実に守る：行ロック」の SQL を書きます。
+
+**④ テスト：`TodoRepositoryTest`**
+
+Day17 の「自分のToDoだけを新しい順に取得できる」を消して、次の2つのテストを足します（雛形のままだと `fail` で失敗します）。
 
 ```java
-package com.example.todo.domain.service;
+    @Test
+    void 検索条件で自分のToDoだけを絞り込める() {
+        todo(todoRepository, "repo_me", "牛乳を買う", false, NOW);
+        todo(todoRepository, "repo_me", "報告書を書く", true, NOW);
+        todo(todoRepository, "repo_me", "100%の確認", false, NOW);
+        todo(todoRepository, "repo_other", "牛乳を買う（他人）", false, NOW);
 
-import java.util.Optional;
+        TodoCriteria criteria = new TodoCriteria();
+        criteria.setUsername("repo_me");
+        assertEquals(3, todoRepository.countByCriteria(criteria));
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+        // TODO: タイトルを「牛乳」にすると 1件（他人の「牛乳を買う（他人）」は数えない）
+        // TODO: タイトルを「%」にすると 1件（% を文字として検索できている。エスケープしていなければ3件になる）
+        // TODO: タイトルを null、完了状態を true にして findPageByCriteria で1ページ目（PageRequest.of(0, 10)）を取り出すと、
+        //       「報告書を書く」の1件だけ
+        fail("未実装：テストを書いたら、この行を消す");
+    }
 
-import com.example.todo.domain.exception.BusinessException;
-import com.example.todo.domain.exception.ResourceNotFoundException;
-import com.example.todo.domain.model.User;
-import com.example.todo.domain.repository.user.UserRepository;
-
-@Service
-@Transactional
-public class UserDomainService {
-    
-    @Autowired
-    private UserRepository userRepository;
-    
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-    
-    /**
-     * 指定されたIDのユーザーを取得します。
-     * 
-     * @param id ID
-     * @return ユーザー
-     * @throws ResourceNotFoundException 指定されたIDのユーザーが存在しない場合
-     */
-    public User findOne(Long id) {
-        Optional<User> user = userRepository.findById(id);
-        return user.orElseThrow(() -> new ResourceNotFoundException("E404", "User is not found. [id=" + id + "]"));
-    }
-    
-    /**
-     * 指定されたユーザー名のユーザーを取得します。
-     * 
-     * @param username ユーザー名
-     * @return ユーザー
-     * @throws ResourceNotFoundException 指定されたユーザー名のユーザーが存在しない場合
-     */
-    public User findByUsername(String username) {
-        Optional<User> user = userRepository.findByUsername(username);
-        return user.orElseThrow(() -> new ResourceNotFoundException("E404", "User is not found. [username=" + username + "]"));
-    }
-    
-    /**
-     * 指定されたユーザー名のユーザーが既に存在するかどうかを判定します。
-     * 
-     * @param username ユーザー名
-     * @return 既に存在する場合はtrue、そうでない場合はfalse
-     */
-    public boolean existsByUsername(String username) {
-        return userRepository.existsByUsername(username);
-    }
-    
-    /**
-     * 指定されたユーザー名のユーザーが、指定されたID以外で既に存在するかどうかを判定します。
-     * 
-     * @param username ユーザー名
-     * @param id ID
-     * @return 既に存在する場合はtrue、そうでない場合はfalse
-     */
-    public boolean existsByUsernameAndIdNot(String username, Long id) {
-        return userRepository.existsByUsernameAndIdNot(username, id);
-    }
-    
-    /**
-     * 指定されたユーザーを作成します。
-     * 
-     * @param user ユーザー
-     * @return 作成されたユーザー
-     * @throws BusinessException 同じユーザー名のユーザーが既に存在する場合
-     */
-    public User create(User user) {
-        if (existsByUsername(user.getUsername())) {
-            throw new BusinessException("E400", "User with the same username already exists. [username=" + user.getUsername() + "]");
+    @Test
+    void ページ単位で新しい順に取得できる() {
+        for (int i = 1; i <= 12; i++) {
+            todo(todoRepository, "repo_me", "ToDo" + i, false, NOW.plusMinutes(i));
         }
-        
-        // パスワードをハッシュ化
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
-        
-        return userRepository.save(user);
+        TodoCriteria criteria = new TodoCriteria();
+        criteria.setUsername("repo_me");
+
+        // TODO: 1ページ目（10件ずつ）は10件で、先頭が「ToDo12」（いちばん新しい）
+        // TODO: 2ページ目は2件で、2件目（最後）が「ToDo1」（いちばん古い）
+        fail("未実装：テストを書いたら、この行を消す");
     }
-    
-    /**
-     * 指定されたユーザーを更新します。
-     * 
-     * @param user ユーザー
-     * @return 更新されたユーザー
-     * @throws BusinessException 同じユーザー名のユーザーが、指定されたID以外で既に存在する場合
-     */
-    public User update(User user) {
-        if (existsByUsernameAndIdNot(user.getUsername(), user.getId())) {
-            throw new BusinessException("E400", "User with the same username already exists. [username=" + user.getUsername() + "]");
-        }
-        
-        // 現在のユーザー情報を取得
-        User currentUser = findOne(user.getId());
-        
-        // パスワードが変更されている場合のみハッシュ化
-        if (!currentUser.getPassword().equals(user.getPassword())) {
-            user.setPassword(passwordEncoder.encode(user.getPassword()));
-        }
-        
-        return userRepository.save(user);
-    }
-    
-    /**
-     * 指定されたIDのユーザーを削除します。
-     * 
-     * @param id ID
-     */
-    public void delete(Long id) {
-        userRepository.deleteById(id);
-    }
-}
 ```
 
-## 実践課題（演習）
+`AccountRepositoryTest` の「登録したアカウントを取得できる」にも、`findByIdForUpdate` で取得できることの確認（`assertTrue(accountRepository.findByIdForUpdate("new_user").isPresent());`）を足します。
 
-### 課題1: Todoエンティティの実装
+### 演習3: Service（難易度：応用）
 
-以下の要件に基づいて、Todoエンティティを実装してください。
+#### 課題
 
-**要件:**
-1. ID、タイトル、説明、完了フラグ、作成日時、更新日時、完了日時、ユーザーID、バージョンの属性を持つ
-2. 完了状態に変更するメソッドを持つ
-3. 未完了状態に変更するメソッドを持つ
-4. 指定されたユーザーに所有されているかどうかを判定するメソッドを持つ
-5. シリアライズ可能であること
+**① `TodoService`**：`findAll(String username)` を消して、次の2つを足します。
 
-### 課題2: TodoDomainServiceの実装
+```java
+    /** Day18：検索条件に合うToDoを1ページ分取得する（チュートリアルの findAll を置き換え）。 */
+    Page<Todo> findPage(TodoCriteria criteria, Pageable pageable);
 
-以下の要件に基づいて、TodoDomainServiceを実装してください。
+    /** Day18：B01、B03、B04。 */
+    Todo unfinish(String todoId, String username);
+```
 
-**要件:**
-1. TodoRepositoryを使用してToDoの永続化と取得を行う
-2. 指定されたIDのToDoを取得するメソッドを持つ
-3. 指定されたユーザーIDとタイトルのToDoが既に存在するかどうかを判定するメソッドを持つ
-4. 指定されたユーザーIDとタイトルのToDoが、指定されたID以外で既に存在するかどうかを判定するメソッドを持つ
-5. 指定されたToDoが指定されたユーザーに所有されているかどうかを判定するメソッドを持つ
-6. 指定されたToDoを作成するメソッドを持つ
-7. 指定されたToDoを更新するメソッドを持つ
-8. 指定されたIDのToDoを削除するメソッドを持つ
-9. トランザクション管理を行う
+**② `TodoServiceImpl`**
 
-### 課題3: TodoDomainServiceのテスト
+```java
+    private final TodoRepository todoRepository;
 
-以下の要件に基づいて、TodoDomainServiceのテストを実装してください。
+    // TODO: AccountRepository もコンストラクタで受け取る（行ロックに使う）
+    private final AccountRepository accountRepository;
 
-**要件:**
-1. findOneメソッドのテスト（成功ケースと失敗ケース）
-2. existsByUserIdAndTitleメソッドのテスト
-3. existsByUserIdAndTitleAndIdNotメソッドのテスト
-4. isOwnedByメソッドのテスト
-5. createメソッドのテスト（成功ケースと失敗ケース）
-6. updateメソッドのテスト（成功ケースと失敗ケース）
-7. deleteメソッドのテスト
-8. Mockitoを使用してTodoRepositoryをモック化する
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Todo> findPage(TodoCriteria criteria, Pageable pageable) {
+        // TODO: 件数を数え、0件なら空のリスト、そうでなければ1ページ分を取り出して、PageImpl にして返す
+        //       （0件のときに一覧の SQL を実行しないのは、むだな SQL を減らすため）
+        return null;
+    }
 
-### 課題4: ドメイン例外の実装
+    @Override
+    public Todo unfinish(String todoId, String username) {
+        // TODO: findOne で取り出す（B03）
+        // TODO: B04：未完了なら BusinessException（e.td.todo.8003）
+        // TODO: B01：checkUnfinishedCount で未完了の件数を確かめる
+        // TODO: 未完了にして save で更新し、返す
+        return null;
+    }
 
-以下の要件に基づいて、ドメイン例外を実装してください。
+    /**
+     * 業務ルール B01 のチェック。
+     * 件数を数える前にアカウント行をロックして、同じアカウントの処理が同時に進まないようにする。
+     */
+    private void checkUnfinishedCount(String username) {
+        // TODO: accountRepository.findByIdForUpdate(username) でアカウント行をロックする
+        //       （見つからないのはプログラムの誤りなので、IllegalStateException を投げる）
+        long unfinishedCount = todoRepository.countByUsernameAndFinished(username, false);
+        if (unfinishedCount >= MAX_UNFINISHED_COUNT) {
+            throw new BusinessException(
+                    ResultMessages.error().add("e.td.todo.8001", MAX_UNFINISHED_COUNT));
+        }
+    }
+```
 
-**要件:**
-1. BusinessExceptionクラスの実装
-2. ResourceNotFoundExceptionクラスの実装（BusinessExceptionを継承）
-3. 例外コードと例外メッセージを持つ
-4. シリアライズ可能であること
+**③ `application-messages.properties`** に、未完了に戻すときのメッセージを足します（`i.td.todo.0005`、`e.td.todo.8003`。文言は統一仕様の「5.6 メッセージ」）。
 
-## 実務での活用シーン
+**④ テスト：`TodoServiceImplTest`**
 
-### 1. 業務アプリケーション開発
+- `@Mock AccountRepository accountRepository;` を足し、`findByIdForUpdate(ME)` がアカウントを返すように設定する `lockAccount()` メソッドを作って、作成・未完了に戻すのテストの最初で呼びます。
+- 作成のテストで、**件数を数える前にロックしている** ことを、Mockito の `InOrder` で確かめます。
 
-Domain層の実装は、業務アプリケーション開発の中核となります。以下のような場面で活用されます：
+```java
+        // 件数を数える前にアカウント行をロックしていること（B01 を確実に守るため）
+        InOrder order = inOrder(accountRepository, todoRepository);
+        order.verify(accountRepository).findByIdForUpdate(ME);
+        order.verify(todoRepository).countByUsernameAndFinished(ME, false);
+        order.verify(todoRepository).create(todo);
+```
 
-- **企業の基幹システム開発**
-  - 複雑なビジネスルールの実装
-  - ドメインモデルの設計
-  - ビジネスプロセスの実装
+- 未完了に戻すテストを3つ足します：戻せる／未完了が5件なら戻せない（B01、`update` は呼ばれない）／未完了の ToDo は戻せない（B04）。
 
-- **金融システム開発**
-  - 取引ルールの実装
-  - リスク管理ロジックの実装
-  - 規制対応の実装
+### 演習4: Controller と画面（難易度：応用）
 
-- **ECサイトの開発**
-  - 商品管理ロジックの実装
-  - 注文処理ロジックの実装
-  - 在庫管理ロジックの実装
+#### 課題
 
-### 2. マイクロサービスアーキテクチャ
+**① `TodoForm.java`**：未完了に戻すときだけチェックするグループ `TodoUnfinish` を足し、`todoId` の `@NotEmpty` のグループに加えます。
 
-Domain層の実装は、マイクロサービスアーキテクチャにおいても重要です：
+**② `TodoController.java`**
 
-- **サービス境界の定義**
-  - 境界づけられたコンテキストの設計
-  - サービス間の関係の定義
-  - ドメインモデルの分割
+```java
+    /** 一覧の1ページの件数。 */
+    private static final int PAGE_SIZE = 10;
 
-- **サービス間の連携**
-  - ドメインイベントの発行と購読
-  - サービス間のデータ整合性の確保
-  - 分散トランザクションの管理
+    @ModelAttribute
+    public TodoSearchForm setUpSearchForm() {
+        return new TodoSearchForm();
+    }
 
-- **サービスの自律性の確保**
-  - ビジネスロジックの独立性
-  - 外部依存の最小化
-  - 変更の局所化
+    @GetMapping("list")
+    public String list(@AuthenticationPrincipal AccountUserDetails userDetails,
+            TodoSearchForm todoSearchForm, @PageableDefault(size = PAGE_SIZE) Pageable pageable,
+            Model model) {
+        // TODO: 検索フォームを TodoCriteria に詰め替え、持ち主にログイン中のユーザー名を入れる
+        // TODO: todoService.findPage で1ページ分を取り出し、Model に "page" で入れる
+        return "todo/list";
+    }
 
-### 3. レガシーシステムのリファクタリング
+    /** 作成・完了・削除でエラーになったときに、検索条件なしの1ページ目で一覧を表示し直す。 */
+    private String showListAgain(AccountUserDetails userDetails, Model model) {
+        return list(userDetails, new TodoSearchForm(), PageRequest.of(0, PAGE_SIZE), model);
+    }
 
-Domain層の実装は、レガシーシステムのリファクタリングにおいても重要です：
+    // TODO: POST /todo/unfinish を受け付ける unfinish メソッドを作る（finish と同じ形。グループは TodoUnfinish、
+    //       Service は unfinish、成功メッセージは i.td.todo.0005）
+```
 
-- **ビジネスロジックの抽出**
-  - 散在したビジネスロジックの集約
-  - ドメインモデルの再構築
-  - ビジネスルールの明確化
+**③ `todo/list.jsp`**
 
-- **アーキテクチャの改善**
-  - レイヤ化アーキテクチャの導入
-  - 関心の分離
-  - テスト容易性の向上
+1. 作成フォームと一覧の間に、検索フォームを置きます。
 
-- **段階的なリファクタリング**
-  - 境界づけられたコンテキストの特定
-  - ドメインモデルの段階的な導入
-  - 既存システムとの共存
+```jsp
+        <%-- 検索フォーム（Day18）。検索条件を URL に残すため GET で送る --%>
+        <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
+            modelAttribute="todoSearchForm" cssClass="search">
+            <form:label path="todoTitle">タイトル</form:label>
+            <form:input path="todoTitle" />
+            <form:label path="finished">状態</form:label>
+            <%-- TODO: finished を選ぶ <form:select>。「すべて」（value=""）・「未完了」（false）・「完了」（true）の3つ --%>
+            <form:button>検索</form:button>
+        </form:form>
+```
+
+2. 一覧の部分を、`todos` ではなく `page` を使う形に変えます。
+
+```jsp
+            <c:choose>
+                <c:when test="${page.totalElements == 0}">
+                    <p>ToDoはありません。</p>
+                </c:when>
+                <%-- TODO: 最後のページより後ろ（page.numberOfElements が 0）を開いたときは、
+                     「このページにはToDoがありません（全N件）。」と、1ページ目に戻るリンクを表示する。
+                     リンクの URL：${pageContext.request.contextPath}/todo/list?page=0&amp;size=${f:h(page.size)}&amp;${f:query(todoSearchForm)} --%>
+                <c:otherwise>
+                    <%-- TODO: 「N件中 A〜B件」を表示する（A = page.number * page.size + 1、B = page.number * page.size + page.numberOfElements） --%>
+                    <table class="todo-list">
+                        ...（Day17 と同じ。c:forEach の items を ${page.content} にする）...
+                    </table>
+
+                    <%-- ページ切り替えのリンク（Day18）。criteriaQuery で検索条件もリンクに付ける --%>
+                    <t:pagination page="${page}" outerElementClass="pagination"
+                        criteriaQuery="${f:query(todoSearchForm)}" />
+                </c:otherwise>
+            </c:choose>
+```
+
+3. 完了済みの ToDo には、「Finish」の代わりに「Unfinish」ボタン（`/todo/unfinish` に `todoId` を送るフォーム）を表示します（`<c:choose>` で切り替える）。
+
+**④ テスト：`TodoControllerTest`**
+
+- 「作成すると一覧に表示される」：一覧の Model の `todos` の代わりに `page`（`Page<?>`）を取り出し、`getTotalElements()` と `getContent()` で確かめる形に変えます。
+- 「完了にできる」を「完了と未完了に戻すができる」にして、完了にしたあと `/todo/unfinish` で未完了に戻せることも確かめます。
+- Day17 の「一覧には自分のToDoだけが表示される_B03」は、Repository のテスト（検索条件で自分のToDoだけ）で確かめているので、消して構いません。
+
+#### 動かし方
+
+`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 36, Failures: 0, Errors: 0` になれば成功です。
+
+### 演習5: ブラウザで動かす（難易度：基本）
+
+#### 課題
+
+1. ToDo を12件以上作り（未完了は5件までなので、作っては完了にする）、一覧が10件ずつ表示され、ページ切り替えのリンクで2ページ目に進めることを確かめる。
+2. タイトルで検索し、検索条件を付けたまま2ページ目に進めることを確かめる（URL に `todoTitle=…` が付いている）。
+3. タイトルに「%」を含む ToDo を作り、「%」で検索して、その ToDo だけが表示されることを確かめる。
+4. URL を直接書き換えて `page=99` を開き、「このページにはToDoがありません」と1ページ目に戻るリンクが出ることを確かめる。
+5. 完了済みの ToDo を「Unfinish」で未完了に戻せること、未完了が5件あるときは戻せないことを確かめる。
+
+### 演習6: 行ロックの動きを確かめる（難易度：発展）
+
+#### 課題
+
+`psql`（または A5:SQL Mk-2 の SQL エディタ）を **2つ** 開き、`todo` ユーザーで `todo` データベースにつないで、A・B と呼びます。上から順に交互に実行してください。
+
+```sql
+-- ① A：トランザクションを始めて、demo の行をロックする
+BEGIN;
+SELECT username FROM account WHERE username = 'demo' FOR UPDATE;
+
+-- ② B：同じ行をロックしようとする → 結果が返ってこない（A のロックが外れるのを待っている）
+BEGIN;
+SELECT username FROM account WHERE username = 'demo' FOR UPDATE;
+
+-- ③ A：確定する → その瞬間に B の SELECT の結果が返ってくる
+COMMIT;
+
+-- ④ B：確定する
+COMMIT;
+```
+
+1. ②で B が待たされることを確かめてください。
+2. ②の代わりに、B で `FOR UPDATE` を付けない `SELECT username FROM account WHERE username = 'demo';` を実行すると、どうなりますか。
+3. ①のあと、A を `COMMIT` しないままブラウザで `demo` として ToDo を作成すると、どうなりますか。A を `COMMIT` するとどうなりますか。
+4. B で `'demo'` ではなく別のユーザー名の行を `FOR UPDATE` でロックすると、待たされますか。
+
+---
+
+## 解説と補足
+
+### 今日変えたところ（層ごと）
+
+| 層 | ファイル | 変更 |
+|---|---|---|
+| Repository | `TodoCriteria`、`TodoRepository`（XML）、`AccountRepository`（XML） | 動的 SQL、ページ単位の取得と件数、行ロック |
+| Service | `TodoService`、`TodoServiceImpl` | `findPage`、`unfinish`（B01・B04）、B01 の前の行ロック |
+| アプリケーション層 | `TodoSearchForm`、`TodoForm`、`TodoMapper`、`TodoController` | 検索フォーム、`Pageable`、未完了に戻す |
+| 画面 | `todo/list.jsp` | 検索フォーム、件数表示、`t:pagination`、Unfinish ボタン |
+| メッセージ | `application-messages.properties` | `i.td.todo.0005`、`e.td.todo.8003` |
+
+### インデックス
+
+統一仕様の `todo` テーブルには、`(username, finished)` のインデックスがあります（Day17 の `migration-day17.sql` で作りました）。今日の一覧の検索と、B01 の件数の数え方は、どちらも `WHERE username = ? AND finished = ?` の形です。ToDo が何万件にもなったときに、自分の ToDo だけを素早く探せるようにしています（Day9）。
 
 ## 解答例
 
