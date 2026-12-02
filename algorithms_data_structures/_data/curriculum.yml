@@ -27,7 +27,6 @@ phases:
         short: "配列とリスト"
         title: "配列と連結リスト：ArrayList を自分で作る"
         core: true
-        ready: false
       - day: 3
         url: /day3
         answer: /answers/day3

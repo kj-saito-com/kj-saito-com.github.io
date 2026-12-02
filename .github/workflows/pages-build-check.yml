@@ -98,7 +98,7 @@ jobs:
             echo "$found"
             exit 1
           fi
-          for f in index.html setup.html day1.html answers/day1.html assets/figures/overview/roadmap.svg assets/figures/day1/summary.svg; do
+          for f in index.html setup.html day1.html answers/day1.html day2.html answers/day2.html assets/figures/overview/roadmap.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg; do
             test -f "$d/$f" || { echo "NG: $f がない"; exit 1; }
           done
           # ページから参照している図が、すべて成果物にあること
@@ -109,7 +109,25 @@ jobs:
           grep -q 'class="site-title" href="/algorithms_data_structures/"' $d/day1.html
           grep -q 'href="/algorithms_data_structures/answers/day1"' $d/day1.html
           grep -q 'class="core-badge"' $d/day1.html
-          if grep -q 'href="/algorithms_data_structures/day2"' $d/index.html; then echo "NG: 準備中の Day2 にリンクしている"; exit 1; fi
+          # まだページがない Day（curriculum.yml で ready: false）にはリンクしない。ページがある Day にはリンクする
+          python3 - "$d/index.html" algorithms_data_structures/_data/curriculum.yml <<'PY'
+          import re, sys
+          html = open(sys.argv[1], encoding='utf-8').read()
+          # curriculum.yml を行ごとに読む（PyYAML がない環境でも動くように）。「- day:」で Day が始まる
+          items = []
+          for line in open(sys.argv[2], encoding='utf-8'):
+              if re.match(r'\s*- day:', line):
+                  items.append({'day': line.split(':')[1].strip(), 'ready': True})
+              elif items and re.match(r'\s*url:', line):
+                  items[-1]['url'] = line.split(':', 1)[1].strip()
+              elif items and re.match(r'\s*ready:\s*false', line):
+                  items[-1]['ready'] = False
+          assert len(items) == 10, f'Day の数が {len(items)}'
+          for it in items:
+              linked = f'href="/algorithms_data_structures{it["url"]}"' in html
+              assert linked == it['ready'], f'Day {it["day"]}: ready={it["ready"]} なのに、リンクが{"ある" if linked else "ない"}'
+          print('OK  ページのある Day だけにリンクしている')
+          PY
           # 短縮ルートの表に、通常 Day の★の節（Day6 の二分探索）と、Day10 で使う知識が出ていること
           grep -q 'class="short-route"' $d/index.html
           grep -q '二分探索（並んだデータを半分ずつ絞る）' $d/index.html

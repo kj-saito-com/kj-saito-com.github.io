@@ -1,6 +1,18 @@
 # 演習の雛形（exercises）で失敗するはずのテスト（クラス名.メソッド名）。
-# 雛形は「結果は正しいが遅い」状態なので、速さのテストだけが失敗する。
+# 雛形では、演習で書く・直す部分のテストだけが失敗する（Day1 は「結果は正しいが遅い」ので速さのテスト、
+# Day2 は書いていないメソッドのテストと、壊れた実装のテストも失敗する）。
 # 演習を増やしたら、ここにも足す。
 com.example.algo.day1.CsvJoinerTest.fastEnough
 com.example.algo.day1.CsvJoinerTest.fastEnoughWithLinkedList
 com.example.algo.day1.OrderMatcherTest.fastEnough
+com.example.algo.day2.MyArrayListTest.addAtIndex
+com.example.algo.day2.MyArrayListTest.addAtIndexWhenFull
+com.example.algo.day2.MyArrayListTest.addAtIndexOutOfRange
+com.example.algo.day2.MyArrayListTest.remove
+com.example.algo.day2.MyArrayListTest.removeOutOfRange
+com.example.algo.day2.MyArrayListTest.sameAsArrayList
+com.example.algo.day2.MyArrayListTest.fastEnough
+com.example.algo.day2.MyArrayListTest.growsByHalf
+com.example.algo.day2.OrderCleanerTest.consecutiveCancelled
+com.example.algo.day2.OrderCleanerTest.allCancelled
+com.example.algo.day2.OrderCleanerTest.fastEnough
