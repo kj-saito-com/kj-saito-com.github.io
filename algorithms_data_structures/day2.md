@@ -309,7 +309,7 @@ System.out.println(removed);          // false（見つからなかった）
 System.out.println(orders.size());    // 1（取り除かれていない）
 ```
 
-見つからなくても例外は出ず、`false` が返るだけです。ID で取り除くなら、条件に ID の比較を書いた `removeIf` を使います。
+見つからなくても例外は出ず、`false` が返るだけです。ID で取り除くなら、条件に ID の比較を書いた `removeIf` を使います。`remove(Object o)` が取り除くのは最初の1件だけですが、`removeIf` は **条件に合うものをすべて** 取り除きます。注文番号は重ならない前提なので、ここで取り除かれるのは1件です。
 
 ```java
 // 注文番号が同じ注文を取り除く。取り除けたので true が返る
