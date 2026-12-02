@@ -98,7 +98,7 @@ jobs:
             echo "$found"
             exit 1
           fi
-          for f in index.html setup.html day1.html answers/day1.html day2.html answers/day2.html assets/figures/overview/roadmap.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg; do
+          for f in index.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html assets/figures/overview/roadmap.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg assets/figures/day3/summary.svg; do
             test -f "$d/$f" || { echo "NG: $f がない"; exit 1; }
           done
           # ページから参照している図が、すべて成果物にあること
@@ -131,6 +131,9 @@ jobs:
           # 短縮ルートの表に、通常 Day の★の節（Day6 の二分探索）と、Day10 で使う知識が出ていること
           grep -q 'class="short-route"' $d/index.html
           grep -q '二分探索（並んだデータを半分ずつ絞る）' $d/index.html
+          # 通常 Day の★の節とあわせてやる★の演習が、トップページの表と Day の冒頭に出ていること
+          grep -q '演習2（PrintQueueTest が全件通る）' $d/index.html
+          grep -q '演習2（PrintQueueTest が全件通る）' $d/day3.html
           grep -q '使う知識：' $d/index.html
           # 前提の節「アルゴリズムとデータ構造とは」が TOP にあり、Day1 から案内していること
           grep -q 'id="basics"' $d/index.html

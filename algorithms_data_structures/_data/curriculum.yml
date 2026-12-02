@@ -7,6 +7,7 @@
 # core_sections は、通常 Day の中で★重点にする節。短縮して実施するときも、重点 Day の前提として必ずやる。
 #   各 Day のページの節の見出しにも、同じ名前で <span class="sec-core">★重点</span> を付ける。
 #   why には、どの重点 Day で使うかを書く（トップページの「短縮ルート」の表に出す）。
+#   exercise には、その★の節とあわせて短縮時もやる演習と、JUnit の完了条件を書く（トップページの表と、Day の冒頭に出す）。
 # uses は、その Day で使う前の Day の知識（総合演習など）。トップページの「短縮ルート」の表に出す。
 
 phases:
@@ -32,10 +33,10 @@ phases:
         answer: /answers/day3
         short: "スタックとキュー"
         title: "スタック・キュー・両端キュー"
-        ready: false
         core_sections:
           - name: "キューは ArrayDeque で作る"
             why: "Day 10 で、先頭から取り出す処理（remove(0)）を直すときに使う"
+            exercise: "演習2（PrintQueueTest が全件通る）"
       - day: 4
         url: /day4
         answer: /answers/day4

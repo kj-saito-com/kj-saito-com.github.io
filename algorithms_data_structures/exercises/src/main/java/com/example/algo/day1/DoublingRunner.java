@@ -17,6 +17,8 @@ import java.util.function.IntFunction;
  *     return () -&gt; 測りたい処理(orders);   // 返した処理の時間だけを測る
  * });
  * </pre>
+ * 1回動かすと入力が変わってしまう処理（全部取り出すとキューが空になる、など）は、
+ * 測るたびに入力を作り直す runFresh を使う。
  */
 public final class DoublingRunner {
 
@@ -33,6 +35,24 @@ public final class DoublingRunner {
      * @param task   件数を受け取り、測りたい処理を返す関数
      */
     public static void run(String label, int startN, int steps, IntFunction<Runnable> task) {
+        measure(label, startN, steps, task, false);
+    }
+
+    /**
+     * run と同じように測るが、1回測るたびに task.apply(n) を呼び、入力を作り直す。
+     * 取り出すとキューが空になるなど、1回動かすと入力が変わってしまう処理を測るときに使う。
+     * 入力を作る時間（task.apply の中）は、時間に入らない。
+     *
+     * @param label  表示する処理の名前
+     * @param startN 最初の件数
+     * @param steps  何段階測るか（2以上。件数は startN, 2×startN, 4×startN, … と増える）
+     * @param task   件数を受け取り、n 件の入力を作って、測りたい処理を返す関数。測るたびに呼ばれる
+     */
+    public static void runFresh(String label, int startN, int steps, IntFunction<Runnable> task) {
+        measure(label, startN, steps, task, true);
+    }
+
+    private static void measure(String label, int startN, int steps, IntFunction<Runnable> task, boolean fresh) {
         if (steps < 2) {
             throw new IllegalArgumentException("steps は2以上にしてください（比を出すには2段階以上が必要です）");
         }
@@ -43,6 +63,9 @@ public final class DoublingRunner {
         long warmUpEnd = System.nanoTime() + 300_000_000L;
         do {
             warmUp.run();
+            if (fresh) {
+                warmUp = task.apply(startN);
+            }
         } while (System.nanoTime() < warmUpEnd);
 
         double previous = 0;
@@ -52,6 +75,10 @@ public final class DoublingRunner {
             Runnable r = task.apply(n);
             long best = Long.MAX_VALUE;
             for (int k = 0; k < REPEAT; k++) {
+                if (fresh && k > 0) {
+                    // 入力を作り直す（この時間は測らない）
+                    r = task.apply(n);
+                }
                 long start = System.nanoTime();
                 r.run();
                 best = Math.min(best, System.nanoTime() - start);

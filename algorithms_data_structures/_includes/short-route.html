@@ -9,8 +9,8 @@
         {%- if it.core -%}
           <strong>★の節と★の演習までやる</strong>（{{ it.short }}。発展の節・演習は任意）
         {%- elsif it.core_sections -%}
-          要点と、次の★の節だけ：
-          {%- for sec in it.core_sections %}<br>「{{ sec.name }}」<span class="route-why">… {{ sec.why }}</span>{% endfor -%}
+          要点と、次の★の節（と★の演習）だけ：
+          {%- for sec in it.core_sections %}<br>「{{ sec.name }}」{% if sec.exercise %}＋ <strong>{{ sec.exercise }}</strong>{% endif %}<span class="route-why">… {{ sec.why }}</span>{% endfor -%}
         {%- else -%}
           要点だけ読む（{{ it.short }}）
         {%- endif -%}

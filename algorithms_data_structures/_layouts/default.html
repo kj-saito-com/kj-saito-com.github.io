@@ -124,7 +124,7 @@
         <p class="day-meta is-core"><span class="core-badge">★ 重点 Day</span>短縮して実施するときも、この Day の★の節と★の演習は必ずやります（発展は任意）。</p>
         {%- else %}
         {%- if cur.core_sections %}
-        <p class="day-meta"><span class="normal-badge">通常 Day</span>短縮して実施するときは「この日の要点」と、<span class="core-star">★</span>の付いた節（{% for sec in cur.core_sections %}「{{ sec.name }}」{% endfor %}）だけやります。</p>
+        <p class="day-meta"><span class="normal-badge">通常 Day</span>短縮して実施するときは「この日の要点」と、<span class="core-star">★</span>の付いた節（{% for sec in cur.core_sections %}「{{ sec.name }}」{% endfor %}）{% for sec in cur.core_sections %}{% if sec.exercise %}、<strong>{{ sec.exercise }}</strong>{% endif %}{% endfor %}だけやります。</p>
         {%- else %}
         <p class="day-meta"><span class="normal-badge">通常 Day</span>短縮して実施するときは「この日の要点」だけ読みます。</p>
         {%- endif %}
