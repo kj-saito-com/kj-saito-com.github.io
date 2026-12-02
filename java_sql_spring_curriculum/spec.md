@@ -72,9 +72,9 @@ Phase3 で作るToDoアプリのテーブル・クラス・URL・メッセージ
 | | 14 | Service層（業務ルール B01・B02、`BusinessException`、トランザクション、Mockitoによるテスト） |
 | | 15 | アプリケーション層（Controller、Form、入力チェック、PRGパターン、MapStruct）とView（JSP、`t:messagesPanel`）。**Todoチュートリアルのアプリが完成** |
 | | 16 | ログイン（`account` テーブル、`UserDetailsService`、`SpringSecurityConfig`、ログイン画面、ログアウト、CSRF対策）。**セキュリティチュートリアルの範囲が完成** |
-| Phase3 **2周目** | 17 | ToDoの持ち主（自分のToDoだけを扱う）、ToDoの更新（説明欄の追加）、楽観ロック |
+| Phase3 **2周目** | 17 | メッセージのプロパティファイル化、ToDoの持ち主（自分のToDoだけを扱う）、ToDoの更新（説明欄の追加）、楽観ロック |
 | （教材で追加する機能） | 18 | 検索とページ切り替え（動的SQL、LIKEのエスケープ、`Pageable`、`t:pagination`）、未完了に戻す（B01と行ロック） |
-| | 19 | アカウント登録（相関チェック、パスワードのハッシュ化）、メッセージのプロパティファイル化、例外処理の整理 |
+| | 19 | アカウント登録（相関チェック、パスワードのハッシュ化）、例外処理の整理 |
 | | 20 | 総合演習（全体の動作確認、テスト、レビューの観点、振り返り、追加課題） |
 
 **2周する理由**
@@ -103,7 +103,7 @@ Phase3 で作るToDoアプリのテーブル・クラス・URL・メッセージ
 | データベース | H2（メモリ上。起動時にテーブルを作る） | PostgreSQL。テーブルは自分でSQLを実行して作る | 業務と同じ形で学ぶため。再起動してもデータが消えない |
 | `Todo.createdAt` の型 | `LocalDate`（日付だけ） | `LocalDateTime`（日時） | 一覧を作成日時の新しい順に並べるため |
 | UserDetailsのクラス名 | `SampleUserDetails` | `AccountUserDetails` | 開発ガイドライン本文（認証の章）の名前に合わせる |
-| エラーメッセージ | Serviceの中に英語の文言を直接書く | 1周目はチュートリアルどおり。Day19でプロパティファイルに移す | チュートリアルで「学習課題」とされている部分を、2周目の演習にする |
+| エラーメッセージ | Serviceの中に英語の文言を直接書く | 1周目はチュートリアルどおり。Day17（2周目の最初）でプロパティファイルに移す | チュートリアルで「学習課題」とされている部分を、2周目の演習にする |
 | ブランクプロジェクト | Todo：`terasoluna-gfw-web-blank-jsp-archetype`（Repositoryの実装を選ぶ形） | `terasoluna-gfw-web-blank-jsp-mybatis3-archetype`（セキュリティチュートリアルと同じ） | 最初からMyBatis3の構成で始めるため |
 
 ---
@@ -386,13 +386,15 @@ public interface TodoRepository {
 }
 ```
 
+Day17 の時点では、チュートリアルの `findAll` を `List<Todo> findAllByUsername(String username)`（自分のToDoを新しい順に全件）に置き換え、Day18 で `findPageByCriteria`・`countByCriteria` に置き換えます。
+
 **`domain.repository.account.AccountRepository`**（完成形）
 
 ```java
 public interface AccountRepository {
     Optional<Account> findById(String username);           // セキュリティチュートリアル
     Optional<Account> findByIdForUpdate(String username);  // Day18：SELECT … FOR UPDATE で行をロックする（B01用）
-    void create(Account account);                          // Day19
+    void create(Account account);                          // Day17（テストで2人目のユーザーを作る）。Day19 で登録画面からも使う
 }
 ```
 
@@ -409,6 +411,8 @@ public interface TodoService {
     void delete(String todoId, String username);                     // チュートリアル（Day17 から B03 も）
 }
 ```
+
+Day17 の時点では、`findAll()` を `List<Todo> findAll(String username)` に変え、Day18 で `findPage` に置き換えます。
 
 チュートリアルでは `finish(String todoId)` のようにToDoIDだけを受け取ります。Day17で「自分のToDoだけ」を扱うために、ユーザー名も受け取るように変えます。
 
@@ -474,7 +478,7 @@ public interface AccountService {           // Day19
 ### 5.6 メッセージ
 
 1周目（Day14〜16）は、チュートリアルと同じく Service の中に文言を直接書きます（例：`[E001] The count of un-finished Todo must not be over 5.`）。
-Day19 で、次のコードを使って `src/main/resources/i18n/application-messages.properties` に移します。
+Day17（2周目の最初）で、次のコードを使って `src/main/resources/i18n/application-messages.properties` に移します（アカウント登録のメッセージ `*.td.account.*` は Day19 で足します。未完了に戻すときのメッセージ `i.td.todo.0005`・`e.td.todo.8003` は Day18 で足します）。
 コードの付け方は「種類.システム.機能.番号」です（TERASOLUNAガイドラインの考え方に合わせています）。
 
 | コード | 種類 | 文言 | チュートリアルでの番号 |
@@ -507,9 +511,9 @@ Day19 で、次のコードを使って `src/main/resources/i18n/application-mes
 | 14 | ― | `TodoService`（`findAll`、`create`、`finish`、`delete`）。B01・B02 | ― |
 | 15 | ― | ― | `TodoController`、`TodoForm`、`TodoMapper`、`todo/list.jsp`。**チュートリアルのアプリが完成** |
 | 16 | `account` を作り、`demo` を入れる | `Account`、`AccountRepository`、`AccountSharedService`、`AccountUserDetails`、`AccountUserDetailsService` | `SpringSecurityConfig`、`LoginController`、`AccountController`（view）、ログイン画面、ウェルカム画面、アカウント情報画面 |
-| 17 | `todo` に `username`・`todo_description`・`version` を足す（`migration-day17.sql`。既存のToDoは `demo` のものにする） | 持ち主のチェック（B03）、更新と楽観ロック（B05） | `@AuthenticationPrincipal`、更新画面 |
+| 17 | `todo` に `username`・`todo_description`・`version` を足す（`migration-day17.sql`。既存のToDoは `demo` のものにする） | 持ち主のチェック（B03）、更新と楽観ロック（B05）、メッセージのコード化、`AccountRepository.create`（テストで2人目のユーザーを作るため） | `@AuthenticationPrincipal`、更新画面、`application-messages.properties` |
 | 18 | ― | `TodoCriteria`、ページ単位の検索、`findByIdForUpdate`、`unfinish`（B01・B04） | 検索フォーム、`t:pagination`、未完了に戻すボタン |
-| 19 | ― | `AccountService`（B06・B07）、メッセージのコード化 | アカウント登録画面、相関チェック、`application-messages.properties` |
+| 19 | ― | `AccountService`（B06・B07） | アカウント登録画面、相関チェック |
 | 20 | ― | 総合演習 | 総合演習 |
 
 ---

@@ -117,14 +117,14 @@ jobs:
           echo "$out" | grep -q '^未完了のタスクは 3 件です$'
           echo "$out" | grep -q 'TaskService\$\$SpringCGLIB\$\$0$'
 
-  # Day13〜15 の時点の状態（round1 から後の Day のファイルを除いたもの）でも、ビルドとテストが通ることを確かめる。
-  # Day15 は、ログインのない状態で Tomcat を起動し、画面から ToDo を操作して確かめる
+  # 途中の Day の時点の状態（round1・final から後の Day のファイルを除いたもの）でも、ビルドとテストが通ることを確かめる。
+  # Day15・17・18 は Tomcat で起動し、画面から操作して確かめる
   checkpoints:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        day: [13, 14, 15]
+        day: [13, 14, 15, 17, 18]
     services:
       postgres:
         image: postgres:18
@@ -144,6 +144,7 @@ jobs:
       PGUSER: todo
       PGPASSWORD: todo
       PGDATABASE: todo
+      DAY: ${{ matrix.day }}
       APP_DIR: ${{ github.workspace }}/checkpoint-day${{ matrix.day }}
     steps:
       - uses: actions/checkout@v4
@@ -155,41 +156,55 @@ jobs:
           cache: maven
 
       - name: Day${{ matrix.day }} の時点の状態を組み立てる
-        run: python3 .github/reference-app-e2e/checkpoint.py ${{ matrix.day }} "$APP_DIR"
+        run: python3 .github/reference-app-e2e/checkpoint.py $DAY "$APP_DIR"
 
-      - name: テーブルを作る（その Day の教材と同じ。Day13〜15 は Day12 の todo テーブルだけで、account はない）
+      - name: テーブルを作る（その Day の教材と同じ。Day13〜15 は Day12 の todo だけ、Day17 以降は account と todo）
         run: |
-          test ! -e "$APP_DIR/src/main/resources/database/data.sql"
-          psql -v ON_ERROR_STOP=1 -f "$APP_DIR/src/main/resources/database/schema.sql"
+          DB="$APP_DIR/src/main/resources/database"
+          if [ "$DAY" -le 15 ]; then
+            test ! -e "$DB/data.sql"
+            psql -v ON_ERROR_STOP=1 -f "$DB/schema.sql"
+            expected=todo
+          else
+            psql -v ON_ERROR_STOP=1 -f "$DB/schema.sql" -f "$DB/data.sql"
+            expected=account,todo
+          fi
           psql -At -c "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'" | tee /tmp/tables.txt
-          test "$(cat /tmp/tables.txt)" = "todo"
+          test "$(cat /tmp/tables.txt)" = "$expected"
 
       - name: ビルドとテスト
         working-directory: ${{ env.APP_DIR }}
         run: mvn -B verify
 
-      - name: 組み込み Tomcat 11 で起動する（Day15 のみ）
-        if: matrix.day == 15
+      - name: 組み込み Tomcat 11 で起動する（Day15・17・18）
+        if: matrix.day >= 15
         working-directory: .github/reference-app-e2e
         run: |
-          psql -v ON_ERROR_STOP=1 -c "DELETE FROM todo"
+          DB="$APP_DIR/src/main/resources/database"
+          if [ "$DAY" -le 15 ]; then
+            psql -v ON_ERROR_STOP=1 -f "$DB/schema.sql"
+            ready=/todo/todo/list
+          else
+            psql -v ON_ERROR_STOP=1 -f "$DB/schema.sql" -f "$DB/data.sql"
+            ready=/todo/login/loginForm
+          fi
           mvn -B -q compile dependency:build-classpath -Dmdep.outputFile=cp.txt
           nohup java -cp "target/classes:$(cat cp.txt)" Run "$APP_DIR/target/todo" > tomcat.log 2>&1 &
           for i in $(seq 1 60); do
-            if curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/todo/todo/list | grep -q 200; then exit 0; fi
+            if curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080$ready" | grep -q 200; then exit 0; fi
             sleep 2
           done
           cat tomcat.log
           exit 1
 
-      - name: 画面から ToDo を操作して確認する（Day15 のみ）
-        if: matrix.day == 15
+      - name: 画面から操作して確認する（Day15・17・18）
+        if: matrix.day >= 15
         working-directory: .github/reference-app-e2e
         run: |
           pip install requests
-          python3 e2e_day15.py
+          if [ "$DAY" -eq 15 ]; then python3 e2e_day15.py; else python3 e2e_final.py "$DAY"; fi
 
       - name: Tomcat のログ
-        if: always() && matrix.day == 15
+        if: always() && matrix.day >= 15
         working-directory: .github/reference-app-e2e
         run: cat tomcat.log || true
