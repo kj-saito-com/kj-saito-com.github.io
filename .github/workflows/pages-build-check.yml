@@ -142,6 +142,8 @@ jobs:
           grep -q 'href="/algorithms_data_structures/guide"' $d/index.html
           grep -q 'href="basics"' $d/day1.html
           grep -q '業務での選び方' $d/basics.html
+          grep -q 'Day 1 の前に読むのは、前半の' $d/basics.html
+          grep -q 'id="business"' $d/basics.html
           # 囲み（markdown="1"）の中が HTML になっていること
           python3 - "$d/day1.html" <<'PY'
           import re, sys
