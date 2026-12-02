@@ -149,7 +149,7 @@ class MyArrayListTest {
         }
         // 「今の容量 ＋ 今の容量の半分（切り捨て）」で増える
         assertEquals(List.of(10, 15, 22, 33, 49), capacities,
-                "容量の増え方が違います。今の容量の約1.5倍（今の容量 ＋ 今の容量 >> 1）にしてください");
+                "容量の増え方が違います。今の容量の約1.5倍（elements.length + (elements.length >> 1)）にしてください。>> は + より後に計算されるので、括弧が必要です");
     }
 
     @Test
