@@ -119,10 +119,10 @@ def hidden_loop():
     s.box(200, top + 40, 120, 44, '場所を計算', cls='purple', sub='hashCode()')
     s.line(152, top + 62, 196, top + 62, arrow=True)
     bx = 380
-    s.rect(bx - 10, top + 30, 7 * 40 + 14, 64, cls='purple', rx=8)
+    s.rect(bx - 10, top + 30, 6 * 46 + 42 + 20, 64, cls='purple', rx=8)
     for i in range(7):
         hit = (i == 4)
-        s.box(bx + i * 40, top + 42, 34, 40, 'M-07' if hit else '', cls='amber' if hit else 'gray',
+        s.box(bx + i * 46, top + 42, 42, 40, 'M-07' if hit else '', cls='amber' if hit else 'gray',
               mono=True, bold=True, sw=2 if hit else 1)
     s.line(322, top + 62, bx - 14, top + 62, arrow=True)
     s.rich(bx, top + 124, [('平均 1 回', 'tb teal'), ('  →  注文が m 件なら ', ''), ('m 回', 'tb teal')])
