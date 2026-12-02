@@ -187,11 +187,14 @@ System.out.println(before.getAmount());   // 900（1000 に戻らない）
 直し方は、**積むときに複製する** ことです。同じ値を持つ新しい注文を作り、そちらを積みます。
 
 ```java
-// 良い例：その時点の値を写した、新しい注文を積む
-history.push(new OrderEntity(order.getOrderId(), order.getMemberId(), order.getAmount()));
-order.setAmount(900);
+// 良い例：その時点の値を写した、新しい注文を積む（悪い例の続きではなく、最初からやり直す）
+Deque<OrderEntity> history = new ArrayDeque<>();
+OrderEntity order = new OrderEntity("A001", "M-00001", 1000);
 
-OrderEntity before = history.pop();
+history.push(new OrderEntity(order.getOrderId(), order.getMemberId(), order.getAmount()));
+order.setAmount(900);      // 金額を書き換える
+
+OrderEntity before = history.pop();       // 元に戻したい
 System.out.println(before.getAmount());   // 1000（書き換える前の金額が残っている）
 ```
 

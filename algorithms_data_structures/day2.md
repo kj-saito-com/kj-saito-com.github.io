@@ -273,7 +273,7 @@ Day 1 の7章の `OrderEntity`（注文1件を表すクラス。`equals` は書�
 List<OrderEntity> orders = new ArrayList<>();
 orders.add(new OrderEntity("A001", "M-00001", 1000));
 
-// 1割引きの金額を表示したいだけのつもり
+// 悪い例：1割引きの金額を表示したいだけなのに、注文を書き換えている
 OrderEntity order = orders.get(0);
 order.setAmount(order.getAmount() * 90 / 100);
 System.out.println(order.getAmount());           // 900
@@ -284,7 +284,13 @@ System.out.println(orders.get(0).getAmount());   // 900（リストの中の注�
 このあとで `orders` の金額を合計すると、割引後の金額で計算されてしまいます。計算した値を使いたいだけなら、エンティティを書き換えず、別の変数に入れます。
 
 ```java
-int discounted = orders.get(0).getAmount() * 90 / 100;   // 注文は 1000 のまま
+// 良い例：計算した値は別の変数に入れる（悪い例の続きではなく、最初からやり直す）
+List<OrderEntity> orders = new ArrayList<>();
+orders.add(new OrderEntity("A001", "M-00001", 1000));
+
+int discounted = orders.get(0).getAmount() * 90 / 100;
+System.out.println(discounted);                  // 900
+System.out.println(orders.get(0).getAmount());   // 1000（リストの中の注文は変わらない）
 ```
 
 同じ注文を別の入れ物にも入れているときは、そちらから見ても変わります。「アルゴリズムとデータ構造とは」の[「List と Map は、同じ注文を指す別々の入れ物」の図](basics#shared-refs)を見てください（`Map` は Day 4 で学ぶので、ここでは「2つの入れ物の矢印が、同じ注文を指している」ことが分かれば十分です）。`new ArrayList<>(orders)` で別のリストを作っても、中の注文は同じものです。
@@ -294,7 +300,8 @@ int discounted = orders.get(0).getAmount() * 90 / 100;   // 注文は 1000 の�
 `List` の `remove` には、番号を渡す `remove(int index)` と、取り除きたい要素を渡す `remove(Object o)` があります。`remove(Object o)` は、先頭から `equals` で比べ、最初に見つかった1件を取り除きます。そのため、Day 1 の `contains` と同じ問題が起きます。
 
 ```java
-// 同じ注文番号の、別のインスタンス（DB から取り直したものなど）
+// orders には、上の良い例の注文 A001 が1件入っている
+// target は、同じ注文番号の別のインスタンス（DB から取り直したものなど）
 OrderEntity target = new OrderEntity("A001", "M-00001", 1000);
 
 boolean removed = orders.remove(target);
