@@ -1,0 +1,90 @@
+# エージェント向けの作業ガイド
+
+このリポジトリで作業する AI エージェント（Codex・Claude Code など）と、人のレビュアー向けの決まりです。
+`CLAUDE.md` はこのファイルを読み込むだけなので、決まりを変えるときはこのファイルを直します。
+
+## このリポジトリ
+
+社内エンジニア教育の教材を GitHub Pages で公開しています。教材ごとに独立した Jekyll サイトです。
+
+| フォルダ | 教材 | 公開 URL |
+|---|---|---|
+| `java_sql_spring_curriculum/` | Java・SQL・Spring（TERASOLUNA）20日間 | https://kj-saito-com.github.io/java_sql_spring_curriculum/ |
+| `algorithms_data_structures/` | アルゴリズムとデータ構造 10日間（作成中） | https://kj-saito-com.github.io/algorithms_data_structures/ |
+
+設計メモは `docs/` にあります（サイトには公開しません）。作業の前に、関係するものを読んでください。
+
+| ファイル | 中身 |
+|---|---|
+| `docs/curriculum-map.md` | 教材全体の地図（6つの教材の層・参照の向き・作る順番） |
+| `docs/algorithms_data_structures-design.md` | アルゴリズムとデータ構造の設計メモ（全体像・★の決まり・書き方の決まり・次にやること） |
+| `docs/object-lifecycle-design.md` | 新しい教材「オブジェクトのライフサイクル」のたたき台（未着手） |
+| `java_sql_spring_curriculum/spec.md` | Java・SQL・Spring の統一仕様と「教材を書くときのルール」（8章） |
+
+## 作業の進め方（必ず守る）
+
+- **変更はすべて PR で出す。** main に直接コミットしない。1つの PR は1つの目的にする
+- **マージは、ユーザーが「マージして」と言ってからだけ。** レビューの指摘に対応しただけではマージしない
+- ユーザーは PR を P1〜P3 の指摘でレビューする。指摘に対応したら、何をどう直したかを PR に書き、CI が通ったことを確かめる
+- **コミットメッセージや PR の説明文に、Claude のセッションへのリンク（`claude.ai/code/session_…` の行）を入れない。** 公開リポジトリに残るため
+- 文章はすべて日本語。対象は「Java の基礎研修を終えた新人〜若手」。新人が手を止めない細かさで書き、初めて出てくる用語には一言説明を付ける
+- 教材は Windows 前提。Mac は読み替えで困らない程度に対応する
+
+## アルゴリズムとデータ構造（`algorithms_data_structures/`）
+
+### 構成
+- `_data/curriculum.yml`：Day の一覧。`core: true`（★重点 Day）、`ready: false`（準備中。リンクしない）、`core_sections`（通常 Day の★の節。`name`・`why`・`exercise`）、`uses`。短縮ルートの表と各 Day 冒頭の表示はここから作る
+- `index.md`（TOP）・`basics.md`（アルゴリズムとデータ構造とは）・`guide.md`（進め方）・`setup.md`（演習の準備）
+- `dayN.md` と `answers/dayN.md`：各 Day の問題ページと解答例
+- `exercises/`（雛形と JUnit 6・Java 21）と `solutions/`（完成版）：Maven プロジェクト。サイトには公開しない。記録ファイルは `exercises/notes/dayN.md`
+- `_tools/`：図（SVG）を作る Python。`svgkit.py` が部品、`overview.py`・`dayN.py` が図、`figures.py` がまとめて作る。`assets/figures/` の SVG は手で書き換えない
+
+### 各 Day ページの型
+この日の要点 → 動作原理 → 実装の落とし穴 → 計算時間（実測）→ エンティティを入れるときの落とし穴（★。追加予定）→ 他の言語では（JS・Python）→ 演習 → 完了チェック → まとめ図
+
+### 書き方の決まり（レビューで決めたこと）
+- 計算量はコードから見積もり、実測は「見積もりと合っているか」を確かめるために使う。倍率だけで決めない
+- 別々に増える量は別の文字にする（注文 m 件・会員 n 件なら O(m × n)）
+- 計算量を問う問題では、コレクションの実装型（`ArrayList` / `LinkedList` など）を明記する
+- 計算量はデータ構造の実装ごとに書き分ける（例：`Iterator.remove` は `LinkedList` では O(1)、`ArrayList` では後ろがずれる）
+- 配列を大きくする追加は「ならして O(1)」、取り出しは O(1) と書き分ける
+- 添字と「先頭から何個目」を区別する（添字3＝先頭から4つ目）
+- 業務の例はエンティティ（`OrderEntity` など）を入れた形で書く。`Map` の作例では、キーが一意かどうかの前提を書く
+- 参照のしくみ・シャローコピー／ディープコピーの詳しい説明はこの教材では扱わない（「オブジェクトのライフサイクル」へ回す）。要点を一言書くだけにする
+- 解答例のコードも、本文で注意している書き方を避ける
+- 課題の要件はテストで直接確かめる。速さのテストは、雛形がどのパソコンでも確実に遅くなる件数にする
+- テストの失敗メッセージに書くコードのヒントは、そのまま正しく動く式にする
+- メソッドの約束（`null` を受け付けない、など）は、問題文・Javadoc・雛形・テストでそろえる
+- 計測は測りたい処理だけを測る。1回動かすと入力が変わる処理は `DoublingRunner.runFresh`
+
+### 図
+- 色の意味：灰＝入力、紫＝データ構造（入れ物）、緑（teal）＝格納された要素、点線のオレンジ（coral）＝注意点・落とし穴、琥珀＝今見ている1か所
+- 文字の縦位置は `dominant-baseline` ではなく `dy="0.35em"`（Safari 対策）
+- Safari では `site.js` が見出しなどを `<budoux-ja>` で包むので、要素の間隔は `gap` ではなく各要素の `margin` であける
+- `{% include figure.html ... %}` の `alt` にダブルクォート（`\"`）は使えない（Liquid でエスケープできない）
+
+### 演習と CI
+- 雛形は、演習で書く・直す部分のテストだけが赤になる。演習を増やしたら `.github/algorithms-check/expected-exercise-failures.txt` にも足す
+- 解答例のコードブロックには `<!-- code-check: path -->`（完成版と一致を確かめる）か `<!-- code-check: skip … -->` の印を付ける
+- 計測の演習（`ExerciseNMain`）を増やしたら、`.github/workflows/algorithms-check.yml` の実行一覧にも足す
+- 新しいページや図を足したら、`.github/workflows/pages-build-check.yml` の確認にも足す
+
+## 手元で確かめるコマンド
+
+```
+# 完成版のテスト
+cd algorithms_data_structures/solutions && mvn -B verify
+
+# 雛形：想定したテストだけが失敗するか
+cd algorithms_data_structures/exercises && (mvn -B test || true)
+python3 .github/algorithms-check/check_exercise_results.py   # 引数は algorithms-check.yml を参照
+
+# 共通ファイル・解答例のコードの一致
+python3 .github/algorithms-check/check.py
+
+# 図を作り直す／作った結果と同じか
+python3 algorithms_data_structures/_tools/figures.py
+python3 algorithms_data_structures/_tools/figures.py --check
+```
+
+Jekyll の本番どおりのビルドは GitHub Actions（`pages-build-check.yml`）で確かめます。手元に Ruby がなくてもかまいません。
