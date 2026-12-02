@@ -10,3 +10,5 @@ exclude:
   - AGENTS.md
   - CLAUDE.md
   - docs
+# 手元で使うスクリプト（GitHub で見る）
+  - script
