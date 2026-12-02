@@ -57,8 +57,8 @@ phases:
         title: "再帰"
         ready: false
         core_sections:
-          - name: "再帰の基本（呼び出しが積み重なるしくみ）"
-            why: "Day 8 で、木をたどる処理に使う"
+          - name: "再帰の基本（終了条件と、呼び出すたびに問題が小さくなること）"
+            why: "Day 8 で、木をたどる処理を再帰で読み書きするときに使う"
       - day: 6
         url: /day6
         answer: /answers/day6
