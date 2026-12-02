@@ -26,7 +26,7 @@ def roadmap():
                 s.box(x, y, bw, bh, f'Day {day}', cls='gray', sub=name, bold=False)
     ly = 290
     s.rect(20, ly - 9, 18, 18, cls='teal', rx=4, sw=2)
-    s.text(46, ly, '重点 Day：短縮して実施するときも必ずやる', cls='ts')
+    s.text(46, ly, '重点 Day：★の節と演習は短縮時もやる', cls='ts')
     s.rect(370, ly - 9, 18, 18, cls='gray', rx=4)
     s.text(396, ly, '通常 Day：短縮時は要点と★の節だけ読む', cls='ts')
     return s

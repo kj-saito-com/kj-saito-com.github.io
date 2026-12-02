@@ -293,7 +293,7 @@ for (int p : prices) {
     max = Math.max(max, p);
 }
 
-// (b)
+// (b)  names は ArrayList<String>
 int pairs = 0;
 for (int i = 0; i < names.size(); i++) {
     for (int j = i + 1; j < names.size(); j++) {

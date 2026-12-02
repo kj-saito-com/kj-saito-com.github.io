@@ -7,7 +7,7 @@
       <td class="nowrap">{% if it.core %}<span class="core-star">★</span>{% endif %}Day {{ it.day }}</td>
       <td>
         {%- if it.core -%}
-          <strong>全部やる</strong>（{{ it.short }}）
+          <strong>★の節と★の演習までやる</strong>（{{ it.short }}。発展の節・演習は任意）
         {%- elsif it.core_sections -%}
           要点と、次の★の節だけ：
           {%- for sec in it.core_sections %}<br>「{{ sec.name }}」<span class="route-why">… {{ sec.why }}</span>{% endfor -%}
