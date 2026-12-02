@@ -142,6 +142,7 @@ for (OrderEntity order : orders) {
 `Map<String, OrderEntity>` に重なるキーを `put` すると、エラーにならずに後の1件で上書きされます。一覧には2件あるのに、引くと1件しか返らない、という食い違いになります。キーが一意だと言い切れないときは、`Map<String, List<OrderEntity>>` を選びます。
 
 **`List` と `Map` が持っているのは、注文そのものではなく、注文を指す矢印（参照）です**（[Day 2](day2) の「参照」）。注文の実体は1件につき1つで、2つに複製されるわけではありません。
+{: #shared-refs}
 
 {% include figure.html src="overview/shared-refs.svg" alt="List（表示用）の [0]〜[2] が注文 A001・B002・C003 を矢印で指し、Map（引く用）のキー A001・B002 の欄が同じ注文 A001・B002 を指している図。C003 はあとから List にだけ足したので、Map には C003 の欄がない。" caption="List と Map は、同じ注文を指す別々の入れ物" %}
 
@@ -160,4 +161,4 @@ for (OrderEntity order : orders) {
 
 ### エンティティを入れるときの落とし穴
 
-自分たちのクラスをデータ構造に入れると、`String` や `Integer` だけのときには起きない問題が起きます。たとえば、`equals`・`hashCode` を書いていないエンティティは、`List` の `contains` や `HashSet` で「同じもの」と判定されません。各 Day の「エンティティを入れるときの落とし穴」の節で、その Day のデータ構造ごとに扱います。
+自分たちのクラスをデータ構造に入れると、`String` や `Integer` だけのときには起きない問題が起きます。たとえば、`equals`・`hashCode` を書いていないエンティティは、ID が同じでも、別のインスタンスなら `List` の `contains` や `HashSet` で「同じもの」と判定されません。各 Day の「エンティティを入れるときの落とし穴」の節で、その Day のデータ構造ごとに扱います。

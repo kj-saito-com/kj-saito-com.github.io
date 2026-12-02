@@ -18,6 +18,7 @@ title: "Day 1: 計算量：件数が増えると何倍遅くなるか"
 - コードを読んで、ループの形から計算量を見積もれる
 - ループの中に隠れたループ（`contains` など）を見つけ、速い書き方に直せる
 - 件数を2倍ずつ増やして時間を測り、見積もった計算量と合っているかを確かめられる
+- エンティティ（1件のデータを表すクラス）を `List.contains` で探すときの落とし穴を説明でき、ID の `Set` で判定できる
 
 **はじめに**：まだ読んでいなければ、先に「[アルゴリズムとデータ構造とは](basics)」の前半「手順としまい方」を読んでください。この教材全体の前提になる話です。
 
@@ -256,7 +257,70 @@ O(log n) は「半分ずつ絞り込む」処理の計算量です。小さい�
 
 速くするために、データを `HashSet` に入れ直すと、そのぶんメモリを使います。使うメモリの量も、件数に対してどう増えるかで表します（**空間計算量**）。演習2の速い版は、会員の件数 n に比例するメモリ（O(n)）を使う代わりに、時間を O(m × n) から O(m + n) にしています。業務のデータ量なら、たいていはこの交換が得です。
 
-## 7. 他の言語では
+## 7. エンティティを入れるときの落とし穴 <span class="sec-core">★重点</span>
+
+ここまでの例では、`List` に会員 ID（`String`）を入れていました。業務のコードでは、注文や会員など、**1件のデータを表す自分たちのクラス** のオブジェクトもよく入れます。このようなクラスを、この教材では **エンティティ** と呼びます。
+
+```java
+// 注文1件を表すエンティティ（例）。equals は書いていない
+public class OrderEntity {
+    private String orderId;    // 注文番号
+    private String memberId;   // 注文した会員の ID
+    private int amount;        // 金額
+
+    public OrderEntity(String orderId, String memberId, int amount) {
+        this.orderId = orderId;
+        this.memberId = memberId;
+        this.amount = amount;
+    }
+    // getter・setter は省略
+}
+```
+
+`List` の `contains` は、先頭から1件ずつ **`equals` で** 比べます。だから O(n) です（4章）。エンティティを入れたときは、速さに加えて、「`equals` が何を同じとみなすか」も問題になります。
+
+`equals` を書いていないクラスでは、`equals` は「同じインスタンス（`new` で作った1つのオブジェクト）か」だけを調べます。中身は比べません。
+
+```java
+List<OrderEntity> orders = new ArrayList<>();
+OrderEntity order = new OrderEntity("A001", "M-00001", 1000);
+orders.add(order);
+
+// 同じ注文を DB から取り直した、などで、同じ注文番号の別のインスタンスができた
+OrderEntity again = new OrderEntity("A001", "M-00001", 1000);
+
+System.out.println(orders.contains(order));   // true （リストに入れたのと同じインスタンス）
+System.out.println(orders.contains(again));   // false（注文番号は同じでも、別のインスタンス）
+```
+
+例外は出ず、「ない」という結果が返るだけなので、気づきにくいバグです。テストでは入れたのと同じインスタンスで探していて通り、本番では取り直したもので探して見つからない、ということも起きます。
+
+業務で「同じ注文」といえば、ふつうは **注文番号（ID）が同じ** という意味です。ID で判定するなら、**ID の `Set`** を作って調べます。
+
+```java
+Set<String> orderIds = new HashSet<>();
+for (OrderEntity o : orders) {              // 作るのは1回だけ。O(n)
+    orderIds.add(o.getOrderId());
+}
+System.out.println(orderIds.contains(again.getOrderId()));   // true。1回の判定は平均 O(1)
+```
+
+`String` の `equals` は文字の並びを比べるので、別のインスタンスの ID でも正しく見つかります。速くなるだけでなく、「ID が同じなら同じ注文」という決まりが、コードにはっきり表れます。
+
+<div class="callout pitfall" markdown="1">
+<span class="box-title">よくある間違い</span>
+
+- **`equals` を書いていないエンティティを、`List.contains`・`indexOf` で探す**：同じ ID の別のインスタンスは見つからない
+- **`equals` を書けば速くもなると思う**：ID で比べる `equals` を書けば見つかるようになるが、先頭から比べるのは変わらないので O(n) のまま
+- **`Set<OrderEntity>` に変えるだけで済ませる**：`HashSet` も `equals`（と `hashCode`）で判定するので、どちらも書いていなければ、同じ ID の別のインスタンスはやはり見つからない。`equals` と `hashCode` の書き方は Day 4 で学ぶ
+</div>
+
+<div class="callout important" markdown="1">
+<span class="box-title">重要</span>
+「含まれているか」を調べるコードを書くときは、**探す速さ** と **何を同じとみなすか** の2つを確かめます。
+</div>
+
+## 8. 他の言語では
 
 考え方は、どの言語でも同じです。名前と、標準で用意されている部品が違います。
 
@@ -276,7 +340,7 @@ O(log n) は「半分ずつ絞り込む」処理の計算量です。小さい�
 - JavaScript・Python の文字列の `+=` は、処理系の工夫で速く動くこともあります。ただし保証されていないので、たくさんつなぐときは `join` を使います
 </div>
 
-## 8. 演習
+## 9. 演習
 
 演習は4つです。演習1〜3が<span class="sec-core">★重点</span>、演習4は<span class="sec-adv">発展</span>です。
 
@@ -391,7 +455,7 @@ while (!list.isEmpty()) {
 
 `join` の引数は `List` なので、`LinkedList` が渡されることもあります。4章の「よくある間違い」を思い出して書いてください。
 
-## 9. Day 1 の完了チェック
+## 10. Day 1 の完了チェック
 
 次の★の3つがそろえば、Day 1 は完了です。演習2は JUnit で、演習1・3は講師が `notes/day1.md` を読んで確認します。
 
@@ -407,7 +471,7 @@ while (!list.isEmpty()) {
 - **演習3は、倍率が目安（×2 や ×4）からずれても完了にできます。** 測った結果をそのまま記録し、ずれも含めて、コードの処理の回数と結びつけて説明できていれば完了です。目安どおりの数字を出すことが目的ではありません。
 - **短縮して実施するときも、JUnit で確かめる完了条件は、演習2の `OrderMatcherTest` が全件通ることです。** 発展の演習4を飛ばすと、プロジェクト全体のテストでは `CsvJoinerTest` が赤のまま残りますが、それで問題ありません。
 
-## 10. まとめ
+## 11. まとめ
 
 {% include figure.html src="day1/summary.svg" alt="Day1のまとめ。1：ループの形で見積もる（1重はO(n)、入れ子はO(n²)、半分ずつはO(log n)）。2：隠れたループに注意。contains・indexOf、remove(0)・先頭へのadd、文字列の+= はループの中にあると、外側のループの回数と掛け算になる（O(m × n)）。3：見積もりを測って確かめる。O(n)なら約×2、O(n log n)なら約×2.1、O(n²)なら約×4。倍率だけでは決めない。4：迷ったら件数の上限を確かめ、探すならSetやMapを使い、まず測ってから直す。" caption="図1-6　Day 1 のまとめ" %}
 

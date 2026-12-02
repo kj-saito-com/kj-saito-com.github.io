@@ -140,6 +140,37 @@ def brackets():
     return s
 
 
+def undo_copy():
+    """Undo の履歴：そのまま積むと履歴も変わる。複製を積めば残る"""
+    s = Svg(720, 420, 'Undo の履歴には、複製を積む',
+            '上：そのまま積むと、スタックの中の参照と変数 order が、同じ1つの注文を指す。'
+            'order の金額を 900 に書き換えると、履歴から見ても 900 になり、1000 に戻せない。'
+            '下：複製を積むと、スタックの中の参照は複製した注文を指し、変数 order は元の注文を指す。'
+            'order の金額を 900 に書き換えても、履歴の複製は 1000 のまま残る。')
+
+    def stack_and_var(y, var_y):
+        s.rect(40, y, 150, 84, cls='purple', rx=10)
+        s.text(115, y + 20, 'history（履歴）', cls='ts purple', anchor='middle')
+        s.box(60, y + 36, 110, 36, '参照', cls='gray', bold=False)
+        s.box(570, var_y, 110, 36, 'order', cls='gray', mono=True, bold=False)
+
+    s.text(40, 24, 'そのまま積む：history.push(order)', cls='t tb')
+    stack_and_var(46, 82)
+    s.box(280, 72, 200, 56, '注文 A001', cls='coral', sub='金額 1000 → 900', dashed=True, sw=1.5)
+    s.line(170, 100, 274, 100, cls='ln', arrow=True)
+    s.line(570, 100, 486, 100, cls='ln', arrow=True)
+    s.rich(40, 154, [('履歴から見ても 900', 'tb coral'), ('  →  書き換える前に戻せない', '')])
+
+    s.text(40, 208, '複製を積む：同じ値の新しい注文を作って push する', cls='t tb')
+    stack_and_var(230, 334)
+    s.box(280, 256, 200, 56, '注文 A001（複製）', cls='teal', sub='金額 1000 のまま')
+    s.box(280, 324, 200, 56, '注文 A001', cls='teal', sub='金額 1000 → 900')
+    s.line(170, 284, 274, 284, cls='ln', arrow=True)
+    s.line(570, 352, 486, 352, cls='ln', arrow=True)
+    s.rich(40, 404, [('履歴には 1000 が残る', 'tb teal'), ('  →  書き換える前に戻せる', '')])
+    return s
+
+
 def summary():
     """Day3 のまとめ図"""
     s = Svg(720, 400, 'Day3 のまとめ',
@@ -179,5 +210,6 @@ FIGURES = {
     'queue-cost': queue_cost,
     'ring-buffer': ring_buffer,
     'brackets': brackets,
+    'undo-copy': undo_copy,
     'summary': summary,
 }
