@@ -1,6 +1,8 @@
-title: Java SQL Spring Curriculum
-description: Java・SQL・Springの学習カリキュラム
-theme: jekyll-theme-midnight
+title: Java・SQL・Spring 学習カリキュラム
+description: Java・SQL・Spring（TERASOLUNA）の学習カリキュラム
 baseurl: "/java_sql_spring_curriculum"
+# ヘッダーとフッターの「GitHub」リンク先
+repository_url: "https://github.com/kj-saito-com/kj-saito-com.github.io"
+# テーマは使わず、_layouts/default.html と assets/css/style.scss で見た目を決める
 exclude:
   - reference-app

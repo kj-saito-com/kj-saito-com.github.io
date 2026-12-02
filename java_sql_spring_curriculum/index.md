@@ -2,7 +2,15 @@
 layout: default
 title: Java・SQL・Spring（TERASOLUNA）学習カリキュラム概要
 ---
-# Java・SQL・Spring（TERASOLUNA）学習カリキュラム概要
+<div class="hero">
+  <h1>Java・SQL・Spring（TERASOLUNA）学習カリキュラム</h1>
+  <p>Java の基礎研修を終えた新人〜若手エンジニア向けの、20日間の学習プログラムです。Java・SQL の実践演習から、TERASOLUNA を使った ToDo アプリの開発までを順番に学びます。</p>
+  <div class="hero-actions">
+    <a class="is-primary" href="{{ '/phase0/setup' | relative_url }}">Phase0 から始める</a>
+    <a href="#curriculum">Day の一覧へ</a>
+    <a href="{{ '/spec' | relative_url }}">カリキュラム統一仕様</a>
+  </div>
+</div>
 
 ## カリキュラムの目的
 本カリキュラムは、Javaの基礎研修を終えた新人〜若手エンジニアを対象に、Java・SQL・Spring（TERASOLUNA）を使った業務Webアプリケーション開発を身につけるための20日間の学習プログラムです。入出力処理やコレクション操作などの基本から、HTTPやセッションといったWebの仕組み、Gitによる資産管理、実践的なWebアプリケーション開発までを順番に学習します。
@@ -39,43 +47,17 @@ title: Java・SQL・Spring（TERASOLUNA）学習カリキュラム概要
 - ToDoアプリケーション：ToDoの作成・更新・完了・削除、検索とページ切り替え、ログインとアカウント登録
 - 業務ルール（件数の上限、他人のデータを扱えないこと、同時に更新されたときの楽観ロック・行ロック）を守る実装と、それを確かめるテスト
 
-## 各フェーズの詳細
+## Day の一覧 {#curriculum}
 
-### Phase 1: Java理解度確認（Day 1〜5）
-Java言語の基本的な機能から応用的な概念まで、実践的な演習を通じて理解度を確認・強化します。
+各 Day は「問題」と「解答例」の2ページです。左のメニュー（スマホでは左上の ≡）からも、いつでも移動できます。
 
-- **Day 1**: <a href="phase1/day1">入出力処理の基本と応用 </a>
-- **Day 2**: <a href="phase1/day2">コレクションフレームワークの効果的な活用</a>
-- **Day 3**: <a href="phase1/day3">ラムダ式と匿名クラスの適切な使い分け</a>
-- **Day 4**: <a href="phase1/day4">例外処理の設計と実装</a>
-- **Day 5**: <a href="phase1/day5">Stream APIとループ処理の比較と選択</a>
+{% include phase-cards.html %}
 
-### Phase 2: SQL応用（Day 6〜10）
-PostgreSQLを使用した実践的なSQL操作、パフォーマンスチューニング、トラブルシューティングを学びます。
-
-- **Day 6**: <a href="phase2/day6">PostgreSQL環境構築と基本操作</a>
-- **Day 7**: <a href="phase2/day7">複雑なJOINとサブクエリの活用</a>
-- **Day 8**: <a href="phase2/day8">集計関数と分析関数の実践的活用</a>
-- **Day 9**: <a href="phase2/day9">SQLパフォーマンスチューニングの実践</a>
-- **Day 10**: <a href="phase2/day10">SQLトラブルシューティングとトランザクション管理</a>
-
-### Phase 3: Spring（TERASOLUNA）でのWebアプリ開発実践（Day 11〜20）
-TERASOLUNAフレームワークを使用したWebアプリケーション開発の全工程を学び、実際にToDoアプリケーションを構築します。
+Phase 3 の進め方：
 
 - **1周目（Day 12〜16）**：TERASOLUNA公式の「Todoアプリ チュートリアル」と「セキュリティチュートリアル」と同じ範囲を、下の層から順に作ります。公式の手順書と見比べながら進められます。
 - **2周目（Day 17〜19）**：機能を1つ足すたびに、テーブルから画面までの全部の層を直します。
 - **Day 20**：仕様との照合、例外処理、テストとレビュー、追加課題で、作ったアプリを見直します。
-
-- **Day 11**: <a href="phase3/day11">Webアプリの仕組みとSpringの基本（DI・AOP）</a>
-- **Day 12**: <a href="phase3/day12">TERASOLUNAの全体像とブランクプロジェクトの起動</a>
-- **Day 13**: <a href="phase3/day13">ドメイン層とRepository（MyBatis）</a>
-- **Day 14**: <a href="phase3/day14">Service層（業務ルール、例外、トランザクション、Mockitoによるテスト）</a>
-- **Day 15**: <a href="phase3/day15">アプリケーション層（Controller、Form、入力チェック、JSP）</a>
-- **Day 16**: <a href="phase3/day16">ログイン（Spring Security）</a>
-- **Day 17**: <a href="phase3/day17">ToDoの持ち主と更新（楽観ロック）</a>
-- **Day 18**: <a href="phase3/day18">検索とページ切り替え、行ロック</a>
-- **Day 19**: <a href="phase3/day19">アカウント登録</a>
-- **Day 20**: <a href="phase3/day20">総合演習（動作確認、例外処理、テストとレビュー、追加課題）</a>
 
 ## 学習の進め方
 1. 各日のトピックに関する解説を読む
@@ -94,52 +76,3 @@ TERASOLUNAフレームワークを使用したWebアプリケーション開発�
 - Java・SQL・Spring（TERASOLUNA）の体系的な理解
 - 実務で活用できる実践的なスキルの習得
 - 保守性の高いWebアプリケーション開発能力の獲得
-
-## サイトマップ
-<details open><summary>サイトマップ</summary>
-
-<ul>
-<li>Day 1: <a href="phase1/day1">入出力処理の基本と応用 </a></li>
-<li>Day 1: <a href="phase1/answers/day1">解答例</a></li>
-<li>Day 2: <a href="phase1/day2">コレクションフレームワークの効果的な活用</a></li>
-<li>Day 2: <a href="phase1/answers/day2">解答例</a></li>
-<li>Day 3: <a href="phase1/day3">ラムダ式と匿名クラスの適切な使い分け</a></li>
-<li>Day 3: <a href="phase1/answers/day3">解答例</a></li>
-<li>Day 4: <a href="phase1/day4">例外処理の設計と実装</a></li>
-<li>Day 4: <a href="phase1/answers/day4">解答例</a></li>
-<li>Day 5: <a href="phase1/day5">Stream APIとループ処理の比較と選択</a></li>
-<li>Day 5: <a href="phase1/answers/day5">解答例</a></li>
-
-<li>Day 6: <a href="phase2/day6">PostgreSQL環境構築と基本操作</a></li>
-<li>Day 6: <a href="phase2/answers/day6">解答例</a></li>
-<li>Day 7: <a href="phase2/day7">複雑なJOINとサブクエリの活用</a></li>
-<li>Day 7: <a href="phase2/answers/day7">解答例</a></li>
-<li>Day 8: <a href="phase2/day8">集計関数と分析関数の実践的活用</a></li>
-<li>Day 8: <a href="phase2/answers/day8">解答例</a></li>
-<li>Day 9: <a href="phase2/day9">SQLパフォーマンスチューニングの実践</a></li>
-<li>Day 9: <a href="phase2/answers/day9">解答例</a></li>
-<li>Day 10: <a href="phase2/day10">SQLトラブルシューティングとトランザクション管理</a></li>
-<li>Day 10: <a href="phase2/answers/day10">解答例</a></li>
-
-<li>Day 11: <a href="phase3/day11">Webアプリの仕組みとSpringの基本（DI・AOP）</a></li>
-<li>Day 11: <a href="phase3/answers/day11">解答例</a></li>
-<li>Day 12: <a href="phase3/day12">TERASOLUNAの全体像とブランクプロジェクトの起動</a></li>
-<li>Day 12: <a href="phase3/answers/day12">解答例</a></li>
-<li>Day 13: <a href="phase3/day13">ドメイン層とRepository（MyBatis）</a></li>
-<li>Day 13: <a href="phase3/answers/day13">解答例</a></li>
-<li>Day 14: <a href="phase3/day14">Service層（業務ルール、例外、トランザクション、Mockitoによるテスト）</a></li>
-<li>Day 14: <a href="phase3/answers/day14">解答例</a></li>
-<li>Day 15: <a href="phase3/day15">アプリケーション層（Controller、Form、入力チェック、JSP）</a></li>
-<li>Day 15: <a href="phase3/answers/day15">解答例</a></li>
-<li>Day 16: <a href="phase3/day16">ログイン（Spring Security）</a></li>
-<li>Day 16: <a href="phase3/answers/day16">解答例</a></li>
-<li>Day 17: <a href="phase3/day17">ToDoの持ち主と更新（楽観ロック）</a></li>
-<li>Day 17: <a href="phase3/answers/day17">解答例</a></li>
-<li>Day 18: <a href="phase3/day18">検索とページ切り替え、行ロック</a></li>
-<li>Day 18: <a href="phase3/answers/day18">解答例</a></li>
-<li>Day 19: <a href="phase3/day19">アカウント登録</a></li>
-<li>Day 19: <a href="phase3/answers/day19">解答例</a></li>
-<li>Day 20: <a href="phase3/day20">総合演習（動作確認、例外処理、テストとレビュー、追加課題）</a></li>
-<li>Day 20: <a href="phase3/answers/day20">解答例</a></li>
-</ul>
-</details>

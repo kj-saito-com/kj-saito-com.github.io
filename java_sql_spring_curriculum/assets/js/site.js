@@ -1,0 +1,141 @@
+/* カリキュラムサイトの動き：メニューの開閉、このページの目次、見出しのリンク、コードのコピー、先頭へ戻る */
+(function () {
+  'use strict';
+
+  var root = document.documentElement;
+  var mobileQuery = window.matchMedia('(max-width: 1023px)');
+
+  /* ---------- サイドバー（メニュー） ---------- */
+  var toggle = document.getElementById('sidebar-toggle');
+  var backdrop = document.getElementById('sidebar-backdrop');
+  var sidebar = document.getElementById('sidebar');
+
+  function isSidebarVisible() {
+    return mobileQuery.matches ? root.classList.contains('sidebar-open') : !root.classList.contains('sidebar-closed');
+  }
+  function syncToggle() {
+    toggle.setAttribute('aria-expanded', String(isSidebarVisible()));
+    backdrop.hidden = !(mobileQuery.matches && root.classList.contains('sidebar-open'));
+  }
+  function closeMobile() {
+    root.classList.remove('sidebar-open');
+    syncToggle();
+  }
+
+  if (toggle && sidebar) {
+    toggle.addEventListener('click', function () {
+      if (mobileQuery.matches) {
+        root.classList.toggle('sidebar-open');
+      } else {
+        var closed = root.classList.toggle('sidebar-closed');
+        try { localStorage.setItem('sidebar', closed ? 'closed' : 'open'); } catch (e) {}
+      }
+      syncToggle();
+    });
+    backdrop.addEventListener('click', closeMobile);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && root.classList.contains('sidebar-open')) { closeMobile(); toggle.focus(); }
+    });
+    if (mobileQuery.addEventListener) mobileQuery.addEventListener('change', function () { root.classList.remove('sidebar-open'); syncToggle(); });
+    syncToggle();
+
+    /* 今いるページの項目が見えるように、サイドバーをスクロールしておく */
+    var active = sidebar.querySelector('.is-active');
+    if (active) {
+      var top = active.getBoundingClientRect().top - sidebar.getBoundingClientRect().top;
+      if (top > sidebar.clientHeight * 0.6) sidebar.scrollTop = top - sidebar.clientHeight / 3;
+    }
+  }
+
+  /* ---------- 見出しのリンクと、このページの目次 ---------- */
+  var article = document.getElementById('article');
+  if (article) {
+    var used = {};
+    var headings = article.querySelectorAll('h2, h3');
+    var tocItems = [];
+    for (var i = 0; i < headings.length; i++) {
+      var h = headings[i];
+      if (!h.id) h.id = 'section-' + (i + 1);
+      if (used[h.id]) h.id = h.id + '-' + i;
+      used[h.id] = true;
+
+      var a = document.createElement('a');
+      a.className = 'heading-anchor';
+      a.href = '#' + encodeURIComponent(h.id);
+      a.setAttribute('aria-label', 'この見出しへのリンク');
+      a.textContent = '#';
+      h.appendChild(a);
+
+      tocItems.push({ level: h.tagName, id: h.id, text: h.textContent.replace(/#$/, '').trim() });
+    }
+
+    var h2Count = tocItems.filter(function (t) { return t.level === 'H2'; }).length;
+    var toc = document.getElementById('page-toc');
+    var list = document.getElementById('page-toc-list');
+    if (toc && list && h2Count >= 3 && !document.querySelector('.main.is-home')) {
+      tocItems.forEach(function (t) {
+        var li = document.createElement('li');
+        if (t.level === 'H3') li.className = 'toc-h3';
+        var link = document.createElement('a');
+        link.href = '#' + encodeURIComponent(t.id);
+        link.textContent = t.text;
+        li.appendChild(link);
+        list.appendChild(li);
+      });
+      toc.hidden = false;
+    }
+
+    /* ---------- コードの言語ラベルとコピー ---------- */
+    var blocks = article.querySelectorAll('div.highlighter-rouge');
+    Array.prototype.forEach.call(blocks, function (block) {
+      var code = block.querySelector('pre code') || block.querySelector('pre');
+      if (!code) return;
+
+      var tools = document.createElement('div');
+      tools.className = 'code-tools';
+
+      var m = block.className.match(/language-([\w+#-]+)/);
+      if (m && m[1] !== 'plaintext' && m[1] !== 'text') {
+        var label = document.createElement('span');
+        label.className = 'code-lang';
+        label.textContent = m[1];
+        tools.appendChild(label);
+      }
+
+      if (navigator.clipboard) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'copy-button';
+        btn.textContent = 'コピー';
+        btn.addEventListener('click', function () {
+          navigator.clipboard.writeText(code.innerText.replace(/\n$/, '')).then(function () {
+            btn.textContent = 'コピーしました';
+            btn.classList.add('is-done');
+            setTimeout(function () { btn.textContent = 'コピー'; btn.classList.remove('is-done'); }, 1600);
+          });
+        });
+        tools.appendChild(btn);
+      }
+      block.appendChild(tools);
+    });
+  }
+
+  /* ---------- 先頭へ戻る ---------- */
+  var backToTop = document.getElementById('back-to-top');
+  if (backToTop) {
+    var ticking = false;
+    window.addEventListener('scroll', function () {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function () {
+        backToTop.hidden = window.scrollY < 600;
+        ticking = false;
+      });
+    }, { passive: true });
+    backToTop.addEventListener('click', function (e) {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      history.replaceState(null, '', location.pathname + location.search);
+    });
+  }
+})();
