@@ -9,6 +9,9 @@
     amber  : 強調したい1か所（今見ている場所など）
 - 画面がダークモードのときは、SVG の中の CSS（prefers-color-scheme）で色を切り替える
 - 文字の大きさは 15px（本文）と 13px（補足）の2つだけ使う
+- 文字の縦の位置は dominant-baseline を使わず、dy="0.35em"（ふつうの基準線から少し下げる）で中央に見せる。
+  Safari は dominant-baseline="central" を tspan ごとに、そのフォント（太字・英字など）の高さで計算するため、
+  1行の中で太字や英字が混ざると、文字の高さがずれて見える
 """
 import html
 
@@ -89,20 +92,20 @@ class Svg:
         cx, cy = x + w / 2, y + h / 2
         parts = [f'<g class="{cls}"><rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="{rx}" stroke-width="{sw}"{dash}/>']
         if sub:
-            parts.append(f'<text class="t{b}{m}" x="{cx:g}" y="{cy - 9:g}" text-anchor="middle" dominant-baseline="central">{html.escape(label)}</text>')
-            parts.append(f'<text style="font-size:13px" x="{cx:g}" y="{cy + 11:g}" text-anchor="middle" dominant-baseline="central">{html.escape(sub)}</text>')
+            parts.append(f'<text class="t{b}{m}" x="{cx:g}" y="{cy - 9:g}" text-anchor="middle" dy="0.35em">{html.escape(label)}</text>')
+            parts.append(f'<text style="font-size:13px" x="{cx:g}" y="{cy + 11:g}" text-anchor="middle" dy="0.35em">{html.escape(sub)}</text>')
         else:
-            parts.append(f'<text class="t{b}{m}" x="{cx:g}" y="{cy:g}" text-anchor="middle" dominant-baseline="central">{html.escape(label)}</text>')
+            parts.append(f'<text class="t{b}{m}" x="{cx:g}" y="{cy:g}" text-anchor="middle" dy="0.35em">{html.escape(label)}</text>')
         parts.append('</g>')
         self.items.append(''.join(parts))
 
     def text(self, x, y, s, cls='t', anchor='start', extra=''):
-        self.items.append(f'<text class="{cls}" x="{x:g}" y="{y:g}" text-anchor="{anchor}" dominant-baseline="central"{extra}>{html.escape(s)}</text>')
+        self.items.append(f'<text class="{cls}" x="{x:g}" y="{y:g}" text-anchor="{anchor}" dy="0.35em"{extra}>{html.escape(s)}</text>')
 
     def rich(self, x, y, spans, anchor='start', cls='t'):
         """色や太さを途中で変える1行。spans は (文字列, クラス) のリスト"""
         inner = ''.join(f'<tspan class="{c}">{html.escape(s)}</tspan>' if c else html.escape(s) for s, c in spans)
-        self.items.append(f'<text class="{cls}" x="{x:g}" y="{y:g}" text-anchor="{anchor}" dominant-baseline="central">{inner}</text>')
+        self.items.append(f'<text class="{cls}" x="{x:g}" y="{y:g}" text-anchor="{anchor}" dy="0.35em">{inner}</text>')
 
     def line(self, x1, y1, x2, y2, cls='ln', arrow=False, dashed=False, sw=1.5):
         mk = f' marker-end="url(#{_marker_for(cls)})"' if arrow else ''
