@@ -213,19 +213,29 @@ todoTitle = タイトル
 
 #### 課題
 
-1. 統一仕様の「5.4 データベース」にある「Day17 のテーブル変更」の SQL を、`src/main/resources/database/migration-day17.sql` として保存します。
-2. Day12 と同じ方法で、`todo` ユーザーで実行します。
+1. **移行の前に、引き継がれたことを確かめるための ToDo を1件作ります。** Day16 の演習1で `schema.sql` を実行したので、今は ToDo が1件もないかもしれません。アプリを起動して `demo` でログインし、タイトル「移行前のToDo」の ToDo を作成してください（演習1でメッセージファイルを変えただけなので、アプリは Day16 と同じように動きます）。アプリを起動できないときは、次の SQL で入れても構いません。
+
+```sql
+INSERT INTO todo (todo_id, todo_title, finished, created_at)
+VALUES ('before-day17', '移行前のToDo', false, CURRENT_TIMESTAMP);
+```
+
+   作ったら、アプリを止めておきます。
+2. 統一仕様の「5.4 データベース」にある「Day17 のテーブル変更」の SQL を、`src/main/resources/database/migration-day17.sql` として保存します。
+3. Day12 と同じ方法で、`todo` ユーザーで実行します。
 
 ```
 psql -h localhost -U todo -d todo -f src/main/resources/database/migration-day17.sql
 ```
 
-3. `schema.sql` も、統一仕様の「5.4 データベース」の完成形の `todo` テーブル（`username`・`todo_description`・`version` と外部キー、インデックス入り）に書き換えます。これからテーブルを作り直すときは、`schema.sql` → `data.sql` を実行すれば、今日の形になります。
-4. 次の SQL で、1周目の ToDo が `demo` のものになり、`version` が 1 になっていることを確かめます。
+4. `schema.sql` も、統一仕様の「5.4 データベース」の完成形の `todo` テーブル（`username`・`todo_description`・`version` と外部キー、インデックス入り）に書き換えます。これからテーブルを作り直すときは、`schema.sql` → `data.sql` を実行すれば、今日の形になります。
+5. 次の SQL で、手順1で作った「移行前のToDo」が残っていて、`username` が `demo`、`version` が 1、`todo_description` が空（`NULL`）になっていることを確かめます。
 
 ```sql
-SELECT todo_title, username, version FROM todo;
+SELECT todo_title, username, version, todo_description FROM todo WHERE todo_title = '移行前のToDo';
 ```
+
+   1行も出てこないときは、移行の前に ToDo がなかったか、移行の SQL がエラーで取り消されています。ここで原因を確かめておくと、後の演習でうまく動かないときに、データの問題かコードの問題かを切り分けやすくなります。
 
 #### 実装ヒント
 
@@ -457,7 +467,11 @@ public class TodoServiceImpl implements TodoService {
 
 #### 実装ヒント
 
-1. 1周目の `finish` は、`todo.setFinished(true)` のあと `todoRepository.update(todo)` を呼んでいました。今日からは `save(todo)` を通すので、**完了するときも楽観ロック** が効きます（一覧を開いたあとに、ほかの画面で更新されていれば完了にできません）。
+1. 1周目の `finish` は、`todo.setFinished(true)` のあと `todoRepository.update(todo)` を呼んでいました。今日からは `save(todo)` を通すので、完了するときも `WHERE version = …` で確かめます。ただし、**更新画面とは、比べる `version` が違います。**
+   - 更新（`update`）：更新画面を **開いたとき** の `version`（画面の隠し項目から送られてくる）と比べる。画面を開いてから送信するまでに、ほかの画面で更新されていれば失敗する。
+   - 完了（`finish`）：一覧の Finish ボタンは `version` を送らないので、Service が `findOne` で **読み込んだとき** の `version` と比べる。失敗するのは、読み込んでから `UPDATE` するまでの短い間に、ほかのリクエストが同じ ToDo を更新した場合だけで、一覧を開いたあとにほかの画面で更新されていても、完了にはできる。
+
+   完了は「完了にする」だけの操作で、`UPDATE` するタイトルや説明は直前に読み込んだ最新の値なので、ほかの画面の変更を消してしまうことはありません。そのため、画面を開いた時点の `version` までは比べていません。
 2. `findOne` を `public` にしたのは、Controller の更新画面（`updateForm`）でも、持ち主のチェック付きで ToDo を取り出すためです。
 
 **テスト：`TodoServiceImplTest`**
@@ -590,7 +604,7 @@ public class TodoServiceImpl implements TodoService {
 
 #### 課題
 
-1. `demo` でログインし、1周目に作った ToDo が一覧に残っていることを確かめる（演習2で、`demo` のものとして引き継いだ）。
+1. `demo` でログインし、演習2で作った「移行前のToDo」が一覧に残っていることを確かめる（移行で `demo` のものとして引き継いだ）。
 2. 説明付きで ToDo を作成し、メッセージが日本語（「ToDoを作成しました。」）で表示されることを確かめる。空のタイトルで作成すると「タイトルを入力してください。」と表示される。
 3. 「Edit」で更新画面を開き、タイトルと説明を変えて更新できることを確かめる。
 4. **楽観ロック**：同じ ToDo の更新画面を2つのタブで開き、タブ1で更新したあと、タブ2で更新する。タブ2で「ほかの画面で先に更新されました。」と表示され、タブ1の内容が残っていることを確かめる。
