@@ -121,4 +121,36 @@ def choose():
     return s
 
 
-FIGURES = {'roadmap': roadmap, 'bookshelf': bookshelf, 'choose': choose}
+def shared_refs():
+    """List と引く用の Map が、同じ注文を指している。足し引きは入れ物ごと"""
+    s = Svg(720, 300, 'List と Map は、同じ注文を指す別々の入れ物',
+            'List（表示用）には [0]〜[2] の3つの欄があり、それぞれ注文 A001・B002・C003 を矢印で指している。'
+            'Map（引く用）には "A001" と "B002" の2つの欄があり、List と同じ注文 A001・B002 を指している。'
+            '注文の実体は1つずつしかないので、注文の中身を書き換えると、どちらからたどっても変わっている。'
+            'C003 はあとから List にだけ足したので、Map には C003 の欄がない。入れ物への足し引きは、その入れ物だけに効く。')
+    # 左：List
+    s.rect(20, 20, 180, 210, cls='purple', rx=10)
+    s.text(110, 44, 'List（表示用）', cls='t tb purple', anchor='middle')
+    for i in range(3):
+        s.box(45, 64 + i * 52, 130, 38, f'[{i}]', cls='gray', mono=True, bold=False)
+    # 右：Map
+    s.rect(520, 20, 180, 210, cls='purple', rx=10)
+    s.text(610, 44, 'Map（引く用）', cls='t tb purple', anchor='middle')
+    for i, k in enumerate(['"A001"', '"B002"']):
+        s.box(545, 64 + i * 52, 130, 38, k, cls='gray', mono=True, bold=False)
+    s.box(545, 168, 130, 38, 'C003 の欄はない', cls='coral', dashed=True, bold=False)
+    # 真ん中：注文の実体
+    for i, (k, c) in enumerate([('A001', 'teal'), ('B002', 'teal'), ('C003', 'teal')]):
+        s.box(285, 61 + i * 52, 150, 44, f'注文 {k}', cls=c)
+    for i in range(3):
+        y = 83 + i * 52
+        s.line(175, y, 279, y, cls='ln', arrow=True)
+    for i in range(2):
+        y = 83 + i * 52
+        s.line(545, y, 441, y, cls='ln', arrow=True)
+    s.text(360, 256, '矢印＝参照。注文の実体は1つずつで、List と Map は矢印を持つ別々の入れ物', cls='ts', anchor='middle')
+    s.text(360, 280, '中身の書き換えはどちらからも見える。list.add(C003) は List にだけ矢印を足す', cls='ts', anchor='middle')
+    return s
+
+
+FIGURES = {'roadmap': roadmap, 'bookshelf': bookshelf, 'choose': choose, 'shared-refs': shared_refs}
