@@ -9,22 +9,23 @@ import com.example.algo.day1.DoublingRunner;
 
 /**
  * 演習4：キューとして使ったときの ArrayList と ArrayDeque を測る。
- * n 件を並べてから、先頭から全部取り出す時間を測る。
+ * n 件が並んだキューから、先頭から全部取り出す時間を測る。
+ * 取り出すとキューが空になるので、runFresh で測るたびにキューを作り直す（作る時間は測らない）。
  * Day 1 で使った DoublingRunner を使う。右クリック →「実行」→「Java アプリケーション」で実行する。
  */
 public class Exercise4Main {
 
     public static void main(String[] args) {
         // ArrayList（remove(0) で取り出す）：20,000件から 160,000件まで、4段階で測る
-        DoublingRunner.run("ArrayList の remove(0) で全件取り出す", 20_000, 4, n -> {
-            List<Integer> numbers = numbers(n);
-            return () -> drainArrayList(new ArrayList<>(numbers));
+        DoublingRunner.runFresh("ArrayList の remove(0) で全件取り出す", 20_000, 4, n -> {
+            List<Integer> queue = new ArrayList<>(numbers(n));
+            return () -> drainArrayList(queue);
         });
 
         // ArrayDeque（poll で取り出す）：250,000件から 4,000,000件まで、5段階で測る
-        DoublingRunner.run("ArrayDeque の poll で全件取り出す", 250_000, 5, n -> {
-            List<Integer> numbers = numbers(n);
-            return () -> drainArrayDeque(new ArrayDeque<>(numbers));
+        DoublingRunner.runFresh("ArrayDeque の poll で全件取り出す", 250_000, 5, n -> {
+            Queue<Integer> queue = new ArrayDeque<>(numbers(n));
+            return () -> drainArrayDeque(queue);
         });
     }
 

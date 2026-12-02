@@ -2,6 +2,7 @@ package com.example.algo.day3;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.time.Duration;
@@ -68,10 +69,20 @@ class PrintQueueTest {
         for (int i = 0; i < 500_000; i++) {
             queue.submit("job-" + i);
         }
+        int[] taken = {0};
         assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
             while (queue.next() != null) {
-                // 全部取り出す
+                taken[0]++;
             }
         }, "1秒以内に終わりませんでした。先頭から取り出すたびに、残りの要素がずれていないか見直してください");
+        assertEquals(500_000, taken[0], "受け付けた50万件を、すべて取り出せていません");
+    }
+
+    @Test
+    @DisplayName("null の依頼は受け付けない（NullPointerException）")
+    void rejectsNull() {
+        PrintQueue queue = new PrintQueue();
+        assertThrows(NullPointerException.class, () -> queue.submit(null));
+        assertEquals(0, queue.size());
     }
 }

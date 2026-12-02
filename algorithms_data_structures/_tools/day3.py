@@ -143,20 +143,20 @@ def brackets():
 def summary():
     """Day3 のまとめ図"""
     s = Svg(720, 400, 'Day3 のまとめ',
-            '4つのまとめ。1：スタックは最後に入れたものから出す（LIFO）。push と pop は O(1)。括弧のチェック、元に戻す（Undo）などに使う。'
-            '2：キューは最初に入れたものから出す（FIFO）。offer と poll は O(1)。順番待ちの処理などに使う。'
+            '4つのまとめ。1：スタックは最後に入れたものから出す（LIFO）。push はならして O(1)、pop と peek は O(1)。括弧のチェック、元に戻す（Undo）などに使う。'
+            '2：キューは最初に入れたものから出す（FIFO）。offer はならして O(1)、poll と peek は O(1)。順番待ちの処理などに使う。'
             '3：落とし穴。ArrayList の remove(0) でキューを作ると1回 O(n)、全部で O(n²)。Stack クラスは使わない。'
-            '4：Java では、スタックもキューも ArrayDeque。配列を輪のように使うので、両端の出し入れが O(1)。')
+            '4：Java では、スタックもキューも ArrayDeque。配列を輪のように使うので、両端から取り出すのは O(1)、足すのはならして O(1)。null は入れられない。')
     cards = [
         (20, 20, 'purple', False, '① スタック（LIFO）',
-         [('push・pop・peek', 'O(1)'), ('使う場面', '括弧・Undo'), ('Java', 'Deque<E>')], None),
+         [('push', 'ならして O(1)'), ('pop・peek', 'O(1)'), ('使う場面', '括弧・Undo')], 'Java では Deque<E>'),
         (370, 20, 'purple', False, '② キュー（FIFO）',
-         [('offer・poll・peek', 'O(1)'), ('使う場面', '順番待ち'), ('Java', 'Queue<E>')], None),
+         [('offer', 'ならして O(1)'), ('poll・peek', 'O(1)'), ('使う場面', '順番待ち')], 'Java では Queue<E>'),
         (20, 210, 'coral', True, '③ 落とし穴',
          [('ArrayList の remove(0)', '1回 O(n)'), ('それでキューを作る', '全部で O(n²)'), ('Stack クラス', '使わない')],
          'ArrayDeque に替える'),
         (370, 210, 'teal', False, '④ Java では ArrayDeque',
-         [('スタックにもキューにも', 'ArrayDeque'), ('配列を輪のように使う', '両端 O(1)'), ('null は入れられない', '注意')], None),
+         [('スタックにもキューにも', 'ArrayDeque'), ('両端から取り出す', 'O(1)'), ('両端に足す', 'ならして O(1)')], 'null は入れられない'),
     ]
     for x, y, ramp, dashed, title, rows, foot in cards:
         s.rect(x, y, 330, 170, cls=ramp, rx=10, dashed=dashed, sw=1.5)
@@ -166,7 +166,10 @@ def summary():
             s.text(x + 24, yy, a, cls=f't {ramp}')
             s.text(x + 312, yy, b, cls=f't tb {ramp}', anchor='end')
         if foot:
-            s.text(x + 24, y + 148, '→ ' + foot, cls=f't tb {ramp}')
+            if ramp == 'coral':
+                s.text(x + 24, y + 148, '→ ' + foot, cls=f't tb {ramp}')
+            else:
+                s.text(x + 24, y + 148, foot, cls=f'ts {ramp}')
     return s
 
 

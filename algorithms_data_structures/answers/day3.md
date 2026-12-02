@@ -10,10 +10,10 @@ title: "Day 3: スタック・キュー・両端キュー - 解答例"
 
 | | 答え | 理由 |
 |---|---|---|
-| (a) | O(n) | `ArrayDeque` の `push`・`pop` は O(1)（増やすときは、ならして O(1)）。それぞれ n 回 |
+| (a) | O(n) | `ArrayDeque` の `push` は、空きがあれば O(1)、配列を大きくする1回は O(n)、ならして O(1)。`pop` は O(1)。それぞれ n 回 |
 | (b) | O(n²) | `add` は ならして O(1) だが、`ArrayList` の `remove(0)` は残りを全部前にずらすので O(n)。それを n 回 |
-| (c) | O(n) | `ArrayDeque` の `offer`・`poll` は、`tail`・`head` を進めるだけで O(1)。それぞれ n 回 |
-| (d) | O(n) | `ArrayList` でも、末尾の出し入れ（`add`・`remove(size() - 1)`）はずらすものがないので O(1)。それぞれ n 回 |
+| (c) | O(n) | `ArrayDeque` の `offer` は `tail` を進めるだけ（配列を大きくするときも含め、ならして O(1)）、`poll` は `head` を進めるだけで O(1)。それぞれ n 回 |
+| (d) | O(n) | `ArrayList` でも、末尾の出し入れはずらすものがない。`add` は ならして O(1)、`remove(size() - 1)` は O(1)。それぞれ n 回 |
 | (e) | O(n) | `LinkedList` の `offer`・`poll` は、参照のつなぎ替えだけで O(1)。それぞれ n 回 |
 
 **解説**
@@ -41,6 +41,7 @@ title: "Day 3: スタック・キュー・両端キュー - 解答例"
 <!-- code-check: solutions/src/main/java/com/example/algo/day3/PrintQueue.java -->
 ```java
     public void submit(String job) {
+        Objects.requireNonNull(job, "印刷の依頼に null は渡せません");
         jobs.offer(job);
     }
 ```
@@ -53,13 +54,13 @@ title: "Day 3: スタック・キュー・両端キュー - 解答例"
     }
 ```
 
-`size` は `jobs.size()` のままです。ファイルの先頭の `import` も、`java.util.ArrayList`・`java.util.List` から `java.util.ArrayDeque`・`java.util.Queue` に変えます。
+`size` は `jobs.size()` のままです。ファイルの先頭の `import` も、`java.util.ArrayList`・`java.util.List` を `java.util.ArrayDeque`・`java.util.Queue` に変えます（`java.util.Objects` はそのまま）。
 
 **解説**
 
 - フィールドの型を `Queue<String>` にしたのは、「キューとして使う」ことをコードで示すためです。`Queue` には `offer`・`poll`・`peek` など、キューの操作だけがあるので、うっかり `get(i)` や途中への追加をすることがありません。
 - 雛形の `next()` にあった「空なら `null`」の `if` 文は要らなくなりました。`poll()` が、空なら `null` を返すからです。`remove()` を使うと、空のときに例外（`NoSuchElementException`）になります。
-- `ArrayDeque` には `null` を入れられません。`submit(null)` が呼ばれると `NullPointerException` になります。業務で使うなら、`submit` の最初で `null` を受け付けないことを確かめ、分かりやすいメッセージの例外を投げるとよいでしょう。
+- `submit` の1行目の `Objects.requireNonNull` は、`null` の依頼を受け付けないための決まりです。`next()` が `null` を「列が空」の合図に使うので、`null` を受け付けると区別できなくなります。`ArrayDeque` も `null` を入れられない（`offer(null)` は `NullPointerException`）ので、決まりとも合っています。
 
 ## 演習3：括弧の対応を調べる
 
@@ -118,9 +119,9 @@ title: "Day 3: スタック・キュー・両端キュー - 解答例"
 <!-- code-check: solutions/src/main/java/com/example/algo/day3/Exercise4Main.java -->
 ```java
         // ArrayDeque（poll で取り出す）：250,000件から 4,000,000件まで、5段階で測る
-        DoublingRunner.run("ArrayDeque の poll で全件取り出す", 250_000, 5, n -> {
-            List<Integer> numbers = numbers(n);
-            return () -> drainArrayDeque(new ArrayDeque<>(numbers));
+        DoublingRunner.runFresh("ArrayDeque の poll で全件取り出す", 250_000, 5, n -> {
+            Queue<Integer> queue = new ArrayDeque<>(numbers(n));
+            return () -> drainArrayDeque(queue);
         });
 ```
 
@@ -131,28 +132,28 @@ title: "Day 3: スタック・キュー・両端キュー - 解答例"
 <!-- code-check: skip 実行結果 -->
 ```
 == ArrayList の remove(0) で全件取り出す ==
-n =    20,000   時間 =     10.29 ms   前の件数との比 =
-n =    40,000   時間 =     52.92 ms   前の件数との比 = ×5.1
-n =    80,000   時間 =    228.04 ms   前の件数との比 = ×4.3
-n =   160,000   時間 =    956.00 ms   前の件数との比 = ×4.2
-比の中央値 = ×4.3（コードから見積もった計算量の倍率と比べる。O(n)・O(n log n) は約 ×2、O(n²) は約 ×4）
+n =    20,000   時間 =      9.94 ms   前の件数との比 =
+n =    40,000   時間 =     53.71 ms   前の件数との比 = ×5.4
+n =    80,000   時間 =    227.93 ms   前の件数との比 = ×4.2
+n =   160,000   時間 =    955.65 ms   前の件数との比 = ×4.2
+比の中央値 = ×4.2（コードから見積もった計算量の倍率と比べる。O(n)・O(n log n) は約 ×2、O(n²) は約 ×4）
 
 == ArrayDeque の poll で全件取り出す ==
-n =   250,000   時間 =      3.40 ms   前の件数との比 =
-n =   500,000   時間 =      4.81 ms   前の件数との比 = ×1.4
-n = 1,000,000   時間 =     10.27 ms   前の件数との比 = ×2.1
-n = 2,000,000   時間 =     23.87 ms   前の件数との比 = ×2.3
-n = 4,000,000   時間 =     45.59 ms   前の件数との比 = ×1.9
-比の中央値 = ×2.1（コードから見積もった計算量の倍率と比べる。O(n)・O(n log n) は約 ×2、O(n²) は約 ×4）
+n =   250,000   時間 =      0.42 ms   前の件数との比 =
+n =   500,000   時間 =      1.02 ms   前の件数との比 = ×2.4
+n = 1,000,000   時間 =      2.38 ms   前の件数との比 = ×2.3
+n = 2,000,000   時間 =      4.59 ms   前の件数との比 = ×1.9
+n = 4,000,000   時間 =      9.71 ms   前の件数との比 = ×2.1
+比の中央値 = ×2.3（コードから見積もった計算量の倍率と比べる。O(n)・O(n log n) は約 ×2、O(n²) は約 ×4）
 ```
 
 **答えの例**
 
 - 予想：`ArrayList` は、`remove(0)` が1回 O(n) で n 回なので O(n²)、約 ×4。`ArrayDeque` は、`poll` が1回 O(1) で n 回なので O(n)、約 ×2。
-- 実測：`ArrayList` の比の中央値は約 ×4.3、`ArrayDeque` は約 ×2.1 で、どちらも予想と合っています。
-- `ArrayList` の16万件（約 960 ms）より、`ArrayDeque` の400万件（約 46 ms）のほうが20倍以上速く終わっています。
+- 実測：`ArrayList` の比の中央値は約 ×4.2、`ArrayDeque` は約 ×2.3 で、どちらも予想と合っています。
+- `ArrayList` の16万件（約 960 ms）より、`ArrayDeque` の400万件（約 10 ms）のほうが、件数が25倍なのに約100倍速く終わっています。
 - 考察の例：`ArrayList` の最初の段が ×5 を超えているのは、件数が少ないうちは配列が CPU のキャッシュに収まり、1回のずらしが特に速かったためと考えられます。件数が増えると、比は見積もりの ×4 に近づいています。
 
 **解説**
 
-- 測る処理の中で `new ArrayList<>(numbers)`・`new ArrayDeque<>(numbers)` を作っているのは、取り出すとリストが空になるので、3回測るたびに作り直す必要があるからです。作り直すのは O(n) なので、`ArrayList` の O(n²) の見積もりは変わりません。
+- `run` ではなく `runFresh` を使うのは、全部取り出すとキューが空になり、同じキューで2回目を測れないからです。`runFresh` は測るたびに `n -> { … }` を呼んでキューを作り直し、作り直す時間は測りません。もし取り出す処理の中で `new ArrayDeque<>(…)` を作ると、作る時間（これも O(n)）が混ざり、取り出すだけの時間が分からなくなります。
