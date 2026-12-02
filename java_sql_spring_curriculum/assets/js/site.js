@@ -83,6 +83,31 @@
         list.appendChild(li);
       });
       toc.hidden = false;
+      var main = toc.parentNode;
+      main.classList.add('has-toc');
+
+      /* 広い画面では目次を右に常に開いて出す */
+      var wideQuery = window.matchMedia('(min-width: 1360px)');
+      var syncWide = function () { if (wideQuery.matches) toc.open = true; };
+      syncWide();
+      if (wideQuery.addEventListener) wideQuery.addEventListener('change', syncWide);
+
+      /* 読んでいる見出しを目次で強調する */
+      if ('IntersectionObserver' in window) {
+        var links = {};
+        Array.prototype.forEach.call(list.querySelectorAll('a'), function (l) { links[decodeURIComponent(l.hash.slice(1))] = l; });
+        var current = null;
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) {
+            if (en.isIntersecting) {
+              if (current) current.classList.remove('is-reading');
+              current = links[en.target.id];
+              if (current) current.classList.add('is-reading');
+            }
+          });
+        }, { rootMargin: '-60px 0px -70% 0px' });
+        tocItems.forEach(function (t) { observer.observe(document.getElementById(t.id)); });
+      }
     }
 
     /* ---------- コードの言語ラベルとコピー ---------- */
