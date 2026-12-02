@@ -405,6 +405,7 @@ class TodoRepositoryTest {
 - コマンド：`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 6, Failures: 0, Errors: 0` と表示されれば成功です。
 
 **テストの前に、PostgreSQL が動いていて、Day12 の `todo` テーブルがあることを確認してください。**
+今日からは、`mvn package`（Day12 の war ファイルを作る手順）や Eclipse の「Maven install」でも、途中でこのテストが動きます。PostgreSQL を止めているとテストが失敗し、war ファイルも作られないので注意してください。
 
 #### 実装ヒント
 

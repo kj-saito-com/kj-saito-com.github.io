@@ -282,7 +282,7 @@ The time on the server is December 1, 2026, 5:11:06 PM.
 
 レスポンスヘッダには、ほかに `X-Frame-Options: DENY`（ほかのサイトの中に、この画面を埋め込ませない）や `Cache-Control: no-cache, no-store, ...`（ブラウザに保存させない）などが付いています。これらは、ブランクプロジェクトに入っている Spring Security が、セキュリティのために自動で付けているヘッダです。
 
-### 2. `HelloController` と Spring MVC の流れ
+### 2. `HelloController.java` と Spring MVC の流れ
 
 ```java
 @Controller

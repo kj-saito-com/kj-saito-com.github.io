@@ -27,7 +27,7 @@
 │   └── reference-app/            完成版アプリ（サイトには公開しない。GitHub でソースを見る）
 └── .github/
     ├── workflows/                GitHub Actions（デプロイと、教材の確認）
-    ├── curriculum-check/         Phase1・2 の解答例を確かめるスクリプト
+    ├── curriculum-check/         Phase1〜3 の解答例を確かめるスクリプト
     └── reference-app-e2e/        完成版アプリを起動して画面を確かめるスクリプト
 ```
 
@@ -50,7 +50,7 @@ Phase3 の解答例のコードは、`java_sql_spring_curriculum/reference-app/`
 |---|---|---|
 | `jekyll-gh-pages.yml` | main に push したとき | トップページとカリキュラムのサイトをビルドし、GitHub Pages に公開する |
 | `pages-build-check.yml` | PR を作ったとき | 公開と同じ手順でビルドし、公開してはいけないもの（reference-app のソースなど）が含まれていないことを確かめる |
-| `curriculum-check.yml` | Phase1・2 を変えた PR | Phase1 の解答例の Java が Java 21 でコンパイルできること、Phase2 の SQL が PostgreSQL 18 で実行できることを確かめる |
+| `curriculum-check.yml` | 教材（Phase1〜3）か reference-app を変えた PR と、main への push。ほかに毎月1日 | Phase1 の解答例の Java が Java 21 でコンパイルできること、Phase2 の SQL が PostgreSQL 18 で実行できること、Phase3 の解答例のコードが完成版アプリのその Day の時点のファイルと同じことを確かめる |
 | `reference-app.yml` | reference-app を変えた PR と、main への push | 完成版アプリと途中の Day の状態をビルド・テストし、Tomcat 11 で起動して画面を通しで操作する |
 
 ## 教材を直すときの流れ

@@ -531,6 +531,8 @@ public class LambdaVsAnonymousDemo {
 #### 雛形コード
 以下のクラスを作成してください：
 
+> **雛形を貼り付けた直後は、3つの `@FunctionalInterface` の行がコンパイルエラー（赤い波線）になります。** 自分の書き間違いではありません。`@FunctionalInterface` は「抽象メソッドがちょうど1つあるか」をコンパイラにチェックさせる印なので、抽象メソッドがまだ1つもない雛形のままではエラーになります。`// TODO: ここに抽象メソッドを定義` のところに抽象メソッドを書くと、エラーは消えます。
+
 ```java
 package lambda.advanced;
 

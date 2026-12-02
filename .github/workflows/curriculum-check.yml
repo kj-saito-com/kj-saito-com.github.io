@@ -1,6 +1,9 @@
 # 教材の解答ページに載せているコードが、実際に動くことを確かめる
 #   - Phase1：Java のコードが Java 21 でコンパイルできる
 #   - Phase2：SQL が PostgreSQL 18 で上から順に実行できる
+#   - Phase3：解答ページのコードが、完成版アプリ（reference-app）のその Day の時点のファイルと同じ
+# PR のときに加えて、main に入ったときと毎月1回も動かす
+# （Actions のランナーや PostgreSQL のイメージが変わって動かなくなったことに気づくため）
 name: 教材コードの確認
 
 on:
@@ -8,8 +11,24 @@ on:
     paths:
       - 'java_sql_spring_curriculum/phase1/**'
       - 'java_sql_spring_curriculum/phase2/**'
+      - 'java_sql_spring_curriculum/phase3/**'
+      - 'java_sql_spring_curriculum/reference-app/**'
       - '.github/curriculum-check/**'
+      - '.github/reference-app-e2e/checkpoint.py'
       - '.github/workflows/curriculum-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'java_sql_spring_curriculum/phase1/**'
+      - 'java_sql_spring_curriculum/phase2/**'
+      - 'java_sql_spring_curriculum/phase3/**'
+      - 'java_sql_spring_curriculum/reference-app/**'
+      - '.github/curriculum-check/**'
+      - '.github/reference-app-e2e/checkpoint.py'
+      - '.github/workflows/curriculum-check.yml'
+  schedule:
+    # 毎月1日 9:17（日本時間）
+    - cron: '17 0 1 * *'
   workflow_dispatch:
 
 permissions:
@@ -51,3 +70,10 @@ jobs:
         run: psql -X -At -d postgres -c 'SELECT version()'
       - name: Phase2 の解答の SQL を実行する
         run: python3 .github/curriculum-check/run_sql.py java_sql_spring_curriculum/phase2/answers
+
+  answer-code-matches-app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Phase3 の解答ページのコードが、完成版アプリと同じことを確かめる
+        run: python3 .github/curriculum-check/check_answer_code.py java_sql_spring_curriculum/phase3/answers
