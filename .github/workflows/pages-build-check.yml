@@ -53,3 +53,15 @@ jobs:
           test -f _site/index.html
           grep -q 'href="https://kj-saito-com.github.io/java_sql_spring_curriculum/"' _site/index.html
           echo "OK  トップページに教材へのリンクがある"
+
+      - name: 折りたたみ（details）の中の Markdown が HTML になっていることを確認する
+        run: |
+          # <details> の中は、markdown="1" を付けないと Markdown として解釈されず、番号付きの答えが1行につながる
+          f=_site/java_sql_spring_curriculum/phase0/git.html
+          python3 - "$f" <<'PY'
+          import re, sys
+          html = open(sys.argv[1], encoding='utf-8').read()
+          m = re.search(r'<details.*?</details>', html, re.S)
+          assert m and '<ol>' in m.group(0), '答えの中が番号付きリスト（<ol>）になっていません'
+          print('OK  答えの中は番号付きリストになっている')
+          PY
