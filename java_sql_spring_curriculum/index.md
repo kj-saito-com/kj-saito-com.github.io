@@ -36,8 +36,8 @@ title: Java・SQL・Spring（TERASOLUNA）学習カリキュラム概要
 - 詳しくは[カリキュラム統一仕様](spec)を参照してください
 
 ## 最終成果物
-- ログイン機能を実装したToDoアプリケーション（CRUD機能完備）
-- 保守性を重視した設計・実装
+- ToDoアプリケーション：ToDoの作成・更新・完了・削除、検索とページ切り替え、ログインとアカウント登録
+- 業務ルール（件数の上限、他人のデータを扱えないこと、同時に更新されたときの楽観ロック・行ロック）を守る実装と、それを確かめるテスト
 
 ## 各フェーズの詳細
 
@@ -62,18 +62,20 @@ PostgreSQLを使用した実践的なSQL操作、パフォーマンスチュー�
 ### Phase 3: Spring（TERASOLUNA）でのWebアプリ開発実践（Day 11〜20）
 TERASOLUNAフレームワークを使用したWebアプリケーション開発の全工程を学び、実際にToDoアプリケーションを構築します。
 
-> **改修中のお知らせ**：Phase3は、[カリキュラム統一仕様](spec)の「3. カリキュラムの構成」に合わせて、日の順番と内容を作り直しています。作り直しが終わるまでは、下のページと統一仕様で名前や順番が違うところがあります。
+- **1周目（Day 12〜16）**：TERASOLUNA公式の「Todoアプリ チュートリアル」と「セキュリティチュートリアル」と同じ範囲を、下の層から順に作ります。公式の手順書と見比べながら進められます。
+- **2周目（Day 17〜19）**：機能を1つ足すたびに、テーブルから画面までの全部の層を直します。
+- **Day 20**：仕様との照合、例外処理、テストとレビュー、追加課題で、作ったアプリを見直します。
 
-- **Day 11**: <a href="phase3/day11">Spring Frameworkの基本概念</a>
-- **Day 12**: <a href="phase3/day12">TERASOLUNAフレームワークの概要と特徴</a>
-- **Day 13**: <a href="phase3/day13">MyBatisとPostgreSQLの連携</a>
-- **Day 14**: <a href="phase3/day14">ToDoアプリケーションの要件定義と設計</a>
-- **Day 15**: <a href="phase3/day15">Controller層の実装</a>
-- **Day 16**: <a href="phase3/day16">Service層の実装</a>
-- **Day 17**: <a href="phase3/day17">Repository層の実装</a>
-- **Day 18**: <a href="phase3/day18">Domain層の実装</a>
-- **Day 19**: <a href="phase3/day19">Form/DTOの実装</a>
-- **Day 20**: <a href="phase3/day20">View（JSP）層の実装と総合演習</a>
+- **Day 11**: <a href="phase3/day11">Webアプリの仕組みとSpringの基本（DI・AOP）</a>
+- **Day 12**: <a href="phase3/day12">TERASOLUNAの全体像とブランクプロジェクトの起動</a>
+- **Day 13**: <a href="phase3/day13">ドメイン層とRepository（MyBatis）</a>
+- **Day 14**: <a href="phase3/day14">Service層（業務ルール、例外、トランザクション、Mockitoによるテスト）</a>
+- **Day 15**: <a href="phase3/day15">アプリケーション層（Controller、Form、入力チェック、JSP）</a>
+- **Day 16**: <a href="phase3/day16">ログイン（Spring Security）</a>
+- **Day 17**: <a href="phase3/day17">ToDoの持ち主と更新（楽観ロック）</a>
+- **Day 18**: <a href="phase3/day18">検索とページ切り替え、行ロック</a>
+- **Day 19**: <a href="phase3/day19">アカウント登録</a>
+- **Day 20**: <a href="phase3/day20">総合演習（動作確認、例外処理、テストとレビュー、追加課題）</a>
 
 ## 学習の進め方
 1. 各日のトピックに関する解説を読む
@@ -119,25 +121,25 @@ TERASOLUNAフレームワークを使用したWebアプリケーション開発�
 <li>Day 10: <a href="phase2/day10">SQLトラブルシューティングとトランザクション管理</a></li>
 <li>Day 10: <a href="phase2/answers/day10">解答例</a></li>
 
-<li>Day 11: <a href="phase3/day11">Spring Frameworkの基本概念</a></li>
+<li>Day 11: <a href="phase3/day11">Webアプリの仕組みとSpringの基本（DI・AOP）</a></li>
 <li>Day 11: <a href="phase3/answers/day11">解答例</a></li>
-<li>Day 12: <a href="phase3/day12">TERASOLUNAフレームワークの概要と特徴</a></li>
+<li>Day 12: <a href="phase3/day12">TERASOLUNAの全体像とブランクプロジェクトの起動</a></li>
 <li>Day 12: <a href="phase3/answers/day12">解答例</a></li>
-<li>Day 13: <a href="phase3/day13">MyBatisとPostgreSQLの連携</a></li>
+<li>Day 13: <a href="phase3/day13">ドメイン層とRepository（MyBatis）</a></li>
 <li>Day 13: <a href="phase3/answers/day13">解答例</a></li>
-<li>Day 14: <a href="phase3/day14">ToDoアプリケーションの要件定義と設計</a></li>
+<li>Day 14: <a href="phase3/day14">Service層（業務ルール、例外、トランザクション、Mockitoによるテスト）</a></li>
 <li>Day 14: <a href="phase3/answers/day14">解答例</a></li>
-<li>Day 15: <a href="phase3/day15">Controller層の実装</a></li>
+<li>Day 15: <a href="phase3/day15">アプリケーション層（Controller、Form、入力チェック、JSP）</a></li>
 <li>Day 15: <a href="phase3/answers/day15">解答例</a></li>
-<li>Day 16: <a href="phase3/day16">Service層の実装</a></li>
+<li>Day 16: <a href="phase3/day16">ログイン（Spring Security）</a></li>
 <li>Day 16: <a href="phase3/answers/day16">解答例</a></li>
-<li>Day 17: <a href="phase3/day17">Repository層の実装</a></li>
+<li>Day 17: <a href="phase3/day17">ToDoの持ち主と更新（楽観ロック）</a></li>
 <li>Day 17: <a href="phase3/answers/day17">解答例</a></li>
-<li>Day 18: <a href="phase3/day18">Domain層の実装</a></li>
+<li>Day 18: <a href="phase3/day18">検索とページ切り替え、行ロック</a></li>
 <li>Day 18: <a href="phase3/answers/day18">解答例</a></li>
-<li>Day 19: <a href="phase3/day19">Form/DTOの実装</a></li>
+<li>Day 19: <a href="phase3/day19">アカウント登録</a></li>
 <li>Day 19: <a href="phase3/answers/day19">解答例</a></li>
-<li>Day 20: <a href="phase3/day20">View（JSP）層の実装と総合演習</a></li>
+<li>Day 20: <a href="phase3/day20">総合演習（動作確認、例外処理、テストとレビュー、追加課題）</a></li>
 <li>Day 20: <a href="phase3/answers/day20">解答例</a></li>
 </ul>
 </details>

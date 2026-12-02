@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- namespace は Repository インタフェースの完全修飾名と同じにする -->
+<mapper namespace="com.example.todo.domain.repository.todo.TodoRepository">
+
+    <!-- 列（todo_id）と Todo のフィールド（todoId）の対応 -->
+    <resultMap id="todoResultMap" type="Todo">
+        <id property="todoId" column="todo_id" />
+        <result property="todoTitle" column="todo_title" />
+        <result property="finished" column="finished" />
+        <result property="createdAt" column="created_at" />
+    </resultMap>
+
+    <select id="findById" parameterType="String" resultMap="todoResultMap">
+        SELECT
+            todo_id,
+            todo_title,
+            finished,
+            created_at
+        FROM
+            todo
+        WHERE
+            todo_id = #{todoId}
+    </select>
+
+    <select id="findAll" resultMap="todoResultMap">
+        SELECT
+            todo_id,
+            todo_title,
+            finished,
+            created_at
+        FROM
+            todo
+        ORDER BY
+            created_at DESC, todo_id
+    </select>
+
+    <insert id="create" parameterType="Todo">
+        INSERT INTO todo (
+            todo_id,
+            todo_title,
+            finished,
+            created_at
+        ) VALUES (
+            #{todoId},
+            #{todoTitle},
+            #{finished},
+            #{createdAt}
+        )
+    </insert>
+
+    <update id="update" parameterType="Todo">
+        UPDATE
+            todo
+        SET
+            todo_title = #{todoTitle},
+            finished = #{finished}
+        WHERE
+            todo_id = #{todoId}
+    </update>
+
+    <delete id="delete" parameterType="Todo">
+        DELETE FROM
+            todo
+        WHERE
+            todo_id = #{todoId}
+    </delete>
+
+    <select id="countByFinished" parameterType="_boolean" resultType="_long">
+        SELECT
+            COUNT(*)
+        FROM
+            todo
+        WHERE
+            finished = #{finished}
+    </select>
+</mapper>

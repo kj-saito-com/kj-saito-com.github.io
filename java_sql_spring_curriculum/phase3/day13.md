@@ -1,736 +1,457 @@
 ---
 layout: default
-title: "Day 13: MyBatisとPostgreSQLの連携"
+title: "Day 13: ドメイン層とRepository（MyBatis）"
 ---
-# Day 13: MyBatisとPostgreSQLの連携
+# Day 13: ドメイン層とRepository（MyBatis）
 
 ## 学習の目的と背景
 
-TERASOLUNAフレームワークでは、データアクセス層の実装にMyBatisを使用することが推奨されています。MyBatisはSQLマッピングフレームワークであり、JavaオブジェクトとSQLの間のマッピングを容易にします。本日の学習では、MyBatisとPostgreSQLを連携させ、TODOアプリケーションのデータアクセス層を実装する方法を学びます。
+Day12で、PostgreSQLにつながる設定と `todo` テーブルを用意しました。今日は、**Javaのプログラムから `todo` テーブルを読み書きする部分** を作ります。
 
-データアクセス層は、アプリケーションの中でも特に重要な部分です。適切に設計・実装されたデータアクセス層は、アプリケーションのパフォーマンスや保守性に大きく影響します。TERASOLUNAフレームワークの推奨アーキテクチャに従い、ドメイン層のRepositoryインターフェースとインフラストラクチャ層のMyBatis実装を適切に分離することで、テスタビリティと保守性を向上させることができます。
+| 作るもの | 層 | 役割 |
+|---|---|---|
+| `Todo` | ドメイン層（Model） | ToDo 1件分のデータを入れるクラス。`todo` テーブルの1行に当たる |
+| `TodoRepository` | ドメイン層（Repository） | 「ToDoをIDで探す」「ToDoを登録する」など、データの出し入れの **約束**（インタフェース） |
+| `TodoRepository.xml` | インフラストラクチャ層（MyBatis） | 約束の中身。実際に実行するSQL |
+| `TodoRepositoryTest` | テスト | 本物の PostgreSQL につないで、SQL が正しく動くか確かめる |
 
-## 学習内容の解説
+今日はまだ画面を作りません。作った部品が正しく動くかは、**テスト** で確かめます。画面を作ってからまとめて動かすより、下の層から1つずつ確かめる方が、どこが悪いのかすぐ分かります。
 
-### 1. MyBatisの概要
+**前提**
 
-#### 1.1 MyBatisとは
+- Day12 の演習が終わっていること（PostgreSQL につなぐ設定、`todo` テーブル）
+- Phase2 の SQL（`SELECT`、`INSERT`、`UPDATE`、`DELETE`、`COUNT`）
+- 今日の作業用のブランチ（`day13`）を作っておくこと
 
-MyBatisは、SQLマッピングフレームワークであり、以下の特徴を持っています：
+---
 
-- JavaオブジェクトとSQLの間のマッピングを容易にする
-- SQLをXMLファイルやアノテーションで管理できる
-- 動的SQLの生成をサポートする
-- 複雑なJOINやサブクエリも柔軟に記述できる
-- Spring Frameworkとの統合が容易
+## 1. ドメイン層の Model と Repository
 
-#### 1.2 MyBatisの基本的な使い方
+### 1.1 Model（`Todo`）
 
-MyBatisの基本的な使い方は以下の通りです：
+`Todo` は、ToDo 1件分のデータを入れるだけのクラスです。`todo` テーブルの列ごとに、フィールドを1つ持ちます。
 
-1. **マッパーインターフェースの定義**
-   - Javaインターフェースとして定義
-   - メソッド名とパラメータを定義
+| `todo` テーブルの列 | `Todo` のフィールド | 型 |
+|---|---|---|
+| `todo_id` | `todoId` | `String` |
+| `todo_title` | `todoTitle` | `String` |
+| `finished` | `finished` | `boolean` |
+| `created_at` | `createdAt` | `LocalDateTime` |
 
-2. **SQLマッピングXMLの作成**
-   - マッパーインターフェースに対応するXMLファイルを作成
-   - SQL文とパラメータのマッピングを定義
-   - 結果のマッピング方法を定義
+- データベースの列名は `todo_id` のように単語を `_` でつなぎ（スネークケース）、Javaのフィールド名は `todoId` のように2つ目からの単語の先頭を大文字にします（キャメルケース）。
+- `created_at` は日付と時刻を持つ `TIMESTAMP` 型なので、Javaでは `java.time.LocalDateTime` を使います。
 
-3. **マッパーインターフェースの使用**
-   - Spring FrameworkのDIコンテナからマッパーインターフェースを注入
-   - マッパーインターフェースのメソッドを呼び出し
+> 公式チュートリアルの `createdAt` は `LocalDate`（日付だけ）ですが、このカリキュラムでは一覧を作成日時の新しい順に並べるため、`LocalDateTime` にしています。
 
-#### 1.3 MyBatisの主要コンポーネント
+### 1.2 Repository（`TodoRepository`）
 
-MyBatisの主要コンポーネントは以下の通りです：
+Repository は、「データをどこからどう取り出すか」を、Service（Day14）から隠すための部品です。Service は「IDで ToDo を探して」と頼むだけで、それが PostgreSQL なのか、ほかの仕組みなのか、どんな SQL なのかを知りません。
 
-1. **SqlSessionFactory**
-   - SqlSessionを生成するファクトリ
-   - アプリケーション起動時に1つだけ生成
-
-2. **SqlSession**
-   - データベースとの接続を表すオブジェクト
-   - SQLの実行やトランザクション管理を行う
-   - スレッドセーフではないため、メソッドスコープで使用
-
-3. **マッパーインターフェース**
-   - SQLを実行するためのJavaインターフェース
-   - SqlSessionを通じて実装が自動的に生成される
-
-4. **マッピングXML**
-   - SQLとパラメータ、結果のマッピングを定義するXMLファイル
-   - マッパーインターフェースと対応関係にある
-
-### 2. PostgreSQLの概要
-
-#### 2.1 PostgreSQLとは
-
-PostgreSQLは、オープンソースのリレーショナルデータベース管理システム（RDBMS）であり、以下の特徴を持っています：
-
-- 高い信頼性と安定性
-- 豊富な機能（JSON型、全文検索、地理情報など）
-- ACID準拠のトランザクション
-- 拡張性と柔軟性
-- 標準SQLへの高い準拠性
-
-#### 2.2 PostgreSQLの基本的な使い方
-
-PostgreSQLの基本的な使い方は以下の通りです：
-
-1. **データベースの作成**
-   ```sql
-   CREATE DATABASE todo_app;
-   ```
-
-2. **テーブルの作成**
-   ```sql
-   CREATE TABLE users (
-       username VARCHAR(50) PRIMARY KEY,
-       password VARCHAR(100) NOT NULL,
-       role VARCHAR(20) NOT NULL,
-       enabled BOOLEAN NOT NULL
-   );
-
-   CREATE TABLE todo (
-       todo_id VARCHAR(36) PRIMARY KEY,
-       todo_title VARCHAR(100) NOT NULL,
-       finished BOOLEAN NOT NULL,
-       created_at TIMESTAMP NOT NULL,
-       created_by VARCHAR(50) NOT NULL REFERENCES users(username),
-       updated_at TIMESTAMP
-   );
-   ```
-
-3. **データの操作**
-   ```sql
-   -- 挿入
-   INSERT INTO users VALUES ('user1', 'password1', 'ROLE_USER', true);
-   
-   -- 検索
-   SELECT * FROM users WHERE username = 'user1';
-   
-   -- 更新
-   UPDATE users SET password = 'newpassword' WHERE username = 'user1';
-   
-   -- 削除
-   DELETE FROM users WHERE username = 'user1';
-   ```
-
-#### 2.3 PostgreSQLの主要な機能
-
-PostgreSQLの主要な機能は以下の通りです：
-
-1. **データ型**
-   - 基本型（INTEGER, VARCHAR, BOOLEAN, TIMESTAMP など）
-   - 配列型
-   - JSON型
-   - 地理情報型
-
-2. **インデックス**
-   - B-tree（デフォルト）
-   - Hash
-   - GiST
-   - GIN
-
-3. **制約**
-   - PRIMARY KEY
-   - FOREIGN KEY
-   - UNIQUE
-   - CHECK
-   - NOT NULL
-
-4. **トランザクション**
-   - BEGIN
-   - COMMIT
-   - ROLLBACK
-   - SAVEPOINT
-
-### 3. MyBatisとPostgreSQLの連携
-
-#### 3.1 MyBatisの設定
-
-MyBatisをSpring Bootで使用するための設定は以下の通りです：
-
-1. **依存関係の追加**
-   ```xml
-   <dependency>
-       <groupId>org.mybatis.spring.boot</groupId>
-       <artifactId>mybatis-spring-boot-starter</artifactId>
-       <version>2.2.0</version>
-   </dependency>
-   <dependency>
-       <groupId>org.postgresql</groupId>
-       <artifactId>postgresql</artifactId>
-       <scope>runtime</scope>
-   </dependency>
-   ```
-
-2. **データソースの設定**
-   ```properties
-   # application.properties
-   spring.datasource.url=jdbc:postgresql://localhost:5432/todo_app
-   spring.datasource.username=postgres
-   spring.datasource.password=postgres
-   spring.datasource.driver-class-name=org.postgresql.Driver
-   ```
-
-3. **MyBatisの設定**
-   ```properties
-   # application.properties
-   mybatis.config-location=classpath:mybatis-config.xml
-   mybatis.mapper-locations=classpath*:/META-INF/mybatis/**/*.xml
-   ```
-
-4. **MyBatis設定ファイル**
-   ```xml
-   <!-- mybatis-config.xml -->
-   <?xml version="1.0" encoding="UTF-8" ?>
-   <!DOCTYPE configuration
-           PUBLIC "-//mybatis.org//DTD Config 3.0//EN"
-           "http://mybatis.org/dtd/mybatis-3-config.dtd">
-   <configuration>
-       <settings>
-           <setting name="mapUnderscoreToCamelCase" value="true" />
-       </settings>
-       <typeAliases>
-           <package name="com.example.todo.domain.model" />
-       </typeAliases>
-   </configuration>
-   ```
-
-#### 3.2 マッパーインターフェースの作成
-
-マッパーインターフェースは以下のように作成します：
+TERASOLUNA（MyBatis）では、Repository は **インタフェースだけ** を作ります。実装クラスは作りません。
 
 ```java
-package com.example.todo.domain.repository.mybatis;
-
-import com.example.todo.domain.model.Todo;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
-
-import java.util.List;
-
-@Mapper
-public interface TodoRepositoryMapper {
-    List<Todo> findAll(@Param("createdBy") String createdBy);
-    Todo findOne(@Param("todoId") String todoId);
-    void create(Todo todo);
-    void update(Todo todo);
-    void delete(@Param("todoId") String todoId);
-    long countByCreatedBy(@Param("createdBy") String createdBy);
+public interface TodoRepository {
+    Optional<Todo> findById(String todoId);
+    // ...
 }
 ```
 
-#### 3.3 マッピングXMLの作成
+「実装クラスがないのに、どうやって動くのか」と思うかもしれません。MyBatis が、インタフェースと次の XML ファイルを読んで、**実装クラスを実行時に自動で作り**、DIコンテナに Bean として登録します（Day11 の DI と、AOP の「代理のクラス」と同じ考え方です）。ブランクプロジェクトの `TodoInfraConfig` にある `@MapperScan("com.example.todo.domain.repository")` が、「このパッケージの下のインタフェースを MyBatis の Mapper として扱う」という設定です。
 
-マッピングXMLは以下のように作成します：
+**今日作るメソッド**（Todoチュートリアルと同じ）
+
+| メソッド | 戻り値 | 内容 | SQL |
+|---|---|---|---|
+| `findById(String todoId)` | `Optional<Todo>` | IDで1件探す。見つからなければ空の `Optional` | `SELECT … WHERE todo_id = ?` |
+| `findAll()` | `Collection<Todo>` | 全件を作成日時の新しい順に返す | `SELECT … ORDER BY created_at DESC` |
+| `create(Todo todo)` | なし | 1件登録する | `INSERT` |
+| `update(Todo todo)` | `boolean` | 1件更新する。更新できたら `true` | `UPDATE … WHERE todo_id = ?` |
+| `delete(Todo todo)` | なし | 1件削除する | `DELETE … WHERE todo_id = ?` |
+| `countByFinished(boolean finished)` | `long` | 完了状態ごとの件数を数える | `SELECT COUNT(*) … WHERE finished = ?` |
+
+> **用語解説：Optional**
+> 「値があるかもしれないし、ないかもしれない」ことを表す型です（Phase1 の Day5 で使いました）。`findById` は、IDに合う ToDo がないこともあるので、`null` を返す代わりに `Optional` を返します。呼び出す側は `isPresent()` で有無を確かめたり、`orElseThrow()` で「なければ例外」にしたりできます。
+
+### 1.3 MyBatis の XML
+
+SQL は、`src/main/resources` の下の、**Repository と同じパッケージ構成** の場所に置く XML ファイルに書きます。
+
+```
+src/main/java/com/example/todo/domain/repository/todo/TodoRepository.java       ← インタフェース
+src/main/resources/com/example/todo/domain/repository/todo/TodoRepository.xml   ← SQL
+```
+
+XML の書き方の例です。
 
 ```xml
-<!-- TodoRepositoryMapper.xml -->
-<?xml version="1.0" encoding="UTF-8" ?>
-<!DOCTYPE mapper
-        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.example.todo.domain.repository.mybatis.TodoRepositoryMapper">
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- namespace はインタフェースの完全修飾名（パッケージ名＋クラス名） -->
+<mapper namespace="com.example.todo.domain.repository.todo.TodoRepository">
 
+    <!-- id はインタフェースのメソッド名と同じにする -->
+    <select id="findById" parameterType="String" resultMap="todoResultMap">
+        SELECT todo_id, todo_title, finished, created_at
+        FROM todo
+        WHERE todo_id = #{todoId}
+    </select>
+
+</mapper>
+```
+
+| 書くところ | 意味 |
+|---|---|
+| `namespace` | どのインタフェースの SQL か。パッケージ名まで含めて正確に書く |
+| `<select>`・`<insert>`・`<update>`・`<delete>` | SQL の種類。`id` はインタフェースのメソッド名と同じにする |
+| `parameterType` | メソッドの引数の型。`Todo` と書けるのは、ブランクプロジェクトの `MybatisConfig` で `com.example.todo.domain.model` のクラスに短い名前（別名）を付けているから |
+| `resultMap`・`resultType` | 結果をどの型に入れるか。`resultMap` は「列とフィールドの対応表」を使う指定 |
+| `#{todoId}` | 引数の値を入れる場所 |
+
+**`#{…}` は、値を安全に SQL に入れる書き方です**
+
+`#{todoId}` と書くと、MyBatis は SQL の中を `?` にして、値を別に渡します（JDBC の `PreparedStatement`）。値の中に `'` や SQL の文字が入っていても、ただの「値」として扱われるので、**SQLインジェクション**（入力欄に SQL を混ぜてデータベースを不正に操作する攻撃）を防げます。
+
+MyBatis には `${…}` という書き方もありますが、こちらは値を **SQL の文字としてそのままつなげる** ので危険です。画面から入ってきた値には、絶対に `${…}` を使いません。
+
+**`resultMap`（列とフィールドの対応表）**
+
+```xml
+<resultMap id="todoResultMap" type="Todo">
+    <id property="todoId" column="todo_id" />
+    <result property="todoTitle" column="todo_title" />
+    <result property="finished" column="finished" />
+    <result property="createdAt" column="created_at" />
+</resultMap>
+```
+
+`column`（列名）の値を、`property`（フィールド名）に入れる、という対応表です。`<id>` は主キーの列に使います。
+
+> ブランクプロジェクトの `MybatisConfig` には `setMapUnderscoreToCamelCase(true)`（`todo_id` を自動で `todoId` に対応させる設定）も入っているので、`resultMap` を書かなくても動きます。ここでは Todoチュートリアルに合わせて、対応がはっきり見える `resultMap` を書きます。
+
+### 1.4 Repository のテスト
+
+Repository は SQL を実行する部品なので、**本物のデータベースにつないで** テストします。
+
+```java
+@SpringJUnitConfig(ApplicationContextConfig.class)   // DIコンテナを起動する（アプリと同じ設定）
+@Transactional                                       // テストが終わったら、データベースの変更を取り消す
+class TodoRepositoryTest {
+
+    @Autowired                                       // テストクラスでは、フィールドで Bean を受け取る
+    TodoRepository todoRepository;
+
+    @Test
+    void createしたToDoをfindByIdで取得できる() { ... }
+}
+```
+
+- `@SpringJUnitConfig(ApplicationContextConfig.class)`：ブランクプロジェクトの設定（データベースの接続先、MyBatis）を読んで DIコンテナを起動し、`TodoRepository` の Bean を使えるようにします。
+- `@Transactional`：テストのメソッドごとにトランザクションを始め、終わったら **ロールバック**（取り消し）します。テストで登録したデータが残らないので、何回テストしても同じ結果になります。
+- テストメソッドの名前は、日本語で「何を確かめるか」を書いています（Java では日本語のメソッド名も使えます）。
+
+---
+
+## 実践課題（演習）
+
+### 演習1: Model を作る（難易度：基本）
+
+#### 課題
+
+`src/main/java` の下のパッケージ `com.example.todo.domain.model` に、`Todo` クラスを作ってください。ブランクプロジェクトには、このパッケージの空のフォルダ（`.gitkeep` だけが入っている）があります。
+
+#### 雛形コード
+
+```java
+package com.example.todo.domain.model;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
+/**
+ * ToDo（todo テーブルの1行）。Todoチュートリアルと同じ項目。
+ */
+public class Todo implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    // TODO: 「1.1 Model」の表のとおりに、4つのフィールドを private で宣言する
+
+    // TODO: 4つのフィールドのゲッターとセッターを作る
+}
+```
+
+#### 実装ヒント
+
+1. ゲッターとセッターは、Eclipse で自動で作れます。クラスの中で右クリック →「ソース」→「getter および setter の生成」を選び、すべてのフィールドにチェックを入れて「生成」を押します。
+2. `boolean` のフィールドのゲッターは、`getFinished()` ではなく `isFinished()` という名前になります（Java の決まり）。
+3. `Serializable` は、オブジェクトを保存・転送できる形にするための印です。セッションに入れるクラスなどに付けます。
+
+### 演習2: Repository のインタフェースを作る（難易度：基本）
+
+#### 課題
+
+パッケージ `com.example.todo.domain.repository.todo` を作り、`TodoRepository` インタフェースを作ってください。
+
+#### 雛形コード
+
+```java
+package com.example.todo.domain.repository.todo;
+
+import java.util.Collection;
+import java.util.Optional;
+
+import com.example.todo.domain.model.Todo;
+
+/**
+ * todo テーブルを操作する Repository（Todoチュートリアルと同じ）。
+ * このインタフェースがそのまま MyBatis の Mapper になる（実装クラスは作らない）。
+ * SQL は src/main/resources/com/example/todo/domain/repository/todo/TodoRepository.xml に書く。
+ */
+public interface TodoRepository {
+
+    // TODO: 「1.2 Repository」の表にある6つのメソッドを宣言する
+    //       （メソッド名・引数・戻り値の型を、表と同じにする）
+}
+```
+
+#### 実装ヒント
+
+1. インタフェースのメソッドには、処理の中身（`{ … }`）を書きません。`Optional<Todo> findById(String todoId);` のように、`;` で終わります。
+2. メソッド名は、XML の `id` と1文字でも違うと動きません。
+
+### 演習3: SQL を XML に書く（難易度：基本）
+
+#### 課題
+
+`src/main/resources` の下に `com/example/todo/domain/repository/todo` フォルダを作り、`TodoRepository.xml` を作ってください。
+
+- `src/main/resources` を右クリック →「新規」→「フォルダー」で、フォルダ名に `com/example/todo/domain/repository/todo` と入力すると、まとめて作れます。
+- ファイルは「新規」→「ファイル」で、ファイル名を `TodoRepository.xml` にします。
+
+#### 雛形コード
+
+`resultMap` と `findById` は完成しています。これを見本に、残りの5つの SQL を書いてください。
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- namespace は Repository インタフェースの完全修飾名と同じにする -->
+<mapper namespace="com.example.todo.domain.repository.todo.TodoRepository">
+
+    <!-- 列（todo_id）と Todo のフィールド（todoId）の対応 -->
     <resultMap id="todoResultMap" type="Todo">
         <id property="todoId" column="todo_id" />
         <result property="todoTitle" column="todo_title" />
         <result property="finished" column="finished" />
         <result property="createdAt" column="created_at" />
-        <result property="createdBy" column="created_by" />
-        <result property="updatedAt" column="updated_at" />
     </resultMap>
 
-    <select id="findAll" resultMap="todoResultMap">
+    <select id="findById" parameterType="String" resultMap="todoResultMap">
         SELECT
             todo_id,
             todo_title,
             finished,
-            created_at,
-            created_by,
-            updated_at
-        FROM
-            todo
-        WHERE
-            created_by = #{createdBy}
-        ORDER BY
-            created_at DESC
-    </select>
-
-    <select id="findOne" resultMap="todoResultMap">
-        SELECT
-            todo_id,
-            todo_title,
-            finished,
-            created_at,
-            created_by,
-            updated_at
+            created_at
         FROM
             todo
         WHERE
             todo_id = #{todoId}
     </select>
 
-    <insert id="create" parameterType="Todo">
-        INSERT INTO todo
-            (todo_id, todo_title, finished, created_at, created_by)
-        VALUES
-            (#{todoId}, #{todoTitle}, #{finished}, #{createdAt}, #{createdBy})
-    </insert>
+    <!-- TODO: findAll：すべての ToDo を、作成日時の新しい順に取り出す。
+         作成日時が同じものがあっても並び順が毎回変わらないよう、2番目の並べ替えの条件に todo_id を使う。
+         結果は findById と同じ resultMap で Todo に入れる -->
 
-    <update id="update" parameterType="Todo">
-        UPDATE todo
-        SET
-            todo_title = #{todoTitle},
-            finished = #{finished},
-            updated_at = #{updatedAt}
-        WHERE
-            todo_id = #{todoId}
-    </update>
+    <!-- TODO: create：Todo の4つのフィールドの値を、todo テーブルに INSERT する。
+         parameterType は Todo。値は #{todoId} のように、Todo のフィールド名で書く -->
 
-    <delete id="delete">
-        DELETE FROM todo
-        WHERE
-            todo_id = #{todoId}
-    </delete>
+    <!-- TODO: update：todo_id が一致する行の todo_title と finished を、Todo の値で UPDATE する。
+         created_at（作成日時）は変えない -->
 
-    <select id="countByCreatedBy" resultType="long">
-        SELECT
-            COUNT(*)
-        FROM
-            todo
-        WHERE
-            created_by = #{createdBy}
-    </select>
+    <!-- TODO: delete：todo_id が一致する行を DELETE する。parameterType は Todo -->
+
+    <!-- TODO: countByFinished：finished が引数と同じ行の件数を数える。
+         引数は boolean、戻り値は long なので、parameterType="_boolean"、resultType="_long" と書く -->
 </mapper>
 ```
 
-#### 3.4 Repositoryインターフェースの作成
+#### 実装ヒント
 
-Repositoryインターフェースは以下のように作成します：
+1. `parameterType="Todo"` のとき、`#{todoTitle}` と書くと、MyBatis が `todo.getTodoTitle()` を呼んで値を取り出します。
+2. `update` の戻り値は `boolean` です。MyBatis は「更新した行数」を返すので、1行以上更新できれば `true`、0行なら `false` になります。
+3. `_boolean`・`_long` の `_` は、「`boolean`・`long` という基本型（プリミティブ型）」を表す MyBatis の書き方です。`_` を付けない `boolean` は、MyBatis では `Boolean`（ラッパークラス）のことになります。
+4. XML の中で `<` を使うときは `&lt;` と書きます（XML のタグと区別するため）。今日の SQL では使いません。
 
-```java
-package com.example.todo.domain.repository;
+### 演習4: Repository をテストする（難易度：応用）
 
-import com.example.todo.domain.model.Todo;
+#### 課題
 
-import java.util.List;
-import java.util.Optional;
+`src/test/java` の下にパッケージ `com.example.todo.domain.repository.todo` を作り、`TodoRepositoryTest` を作ってください。`// TODO:` の3つのテストを完成させます。
 
-public interface TodoRepository {
-    List<Todo> findAll(String createdBy);
-    Optional<Todo> findOne(String todoId);
-    Todo create(Todo todo);
-    Todo update(Todo todo);
-    void delete(String todoId);
-    long countByCreatedBy(String createdBy);
-}
-```
+雛形のままだと、`// TODO:` の3つのテストは `fail("未実装…")` で **わざと失敗** します。テストを書いたら、その `fail(...)` の行を消してください。テストを書き忘れたまま「全部成功」にならないようにするためです。
 
-#### 3.5 Repositoryの実装
-
-Repositoryの実装は以下のように作成します：
+#### 雛形コード
 
 ```java
-package com.example.todo.domain.repository;
+package com.example.todo.domain.repository.todo;
 
-import com.example.todo.domain.model.Todo;
-import com.example.todo.domain.repository.mybatis.TodoRepositoryMapper;
-import org.springframework.stereotype.Repository;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-@Repository
-public class TodoRepositoryImpl implements TodoRepository {
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.annotation.Transactional;
 
-    private final TodoRepositoryMapper todoRepositoryMapper;
+import com.example.todo.config.app.ApplicationContextConfig;
+import com.example.todo.domain.model.Todo;
 
-    public TodoRepositoryImpl(TodoRepositoryMapper todoRepositoryMapper) {
-        this.todoRepositoryMapper = todoRepositoryMapper;
+/**
+ * TodoRepository のテスト。実際の PostgreSQL（todo データベース）に接続して SQL を確認する。
+ * テストごとにトランザクションをロールバックするので、データベースの中身は変わらない。
+ */
+@SpringJUnitConfig(ApplicationContextConfig.class)
+@Transactional
+class TodoRepositoryTest {
+
+    @Autowired
+    TodoRepository todoRepository;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void setUp() {
+        // ほかの人が作ったデータに影響されないよう、テストの中では todo を空にしてから始める（最後にロールバックされる）
+        jdbcTemplate.update("DELETE FROM todo");
     }
 
-    @Override
-    public List<Todo> findAll(String createdBy) {
-        return todoRepositoryMapper.findAll(createdBy);
+    @Test
+    void createしたToDoをfindByIdで取得できる() {
+        Todo todo = newTodo("牛乳を買う", false, LocalDateTime.of(2026, 4, 1, 9, 0));
+        todoRepository.create(todo);
+
+        Optional<Todo> found = todoRepository.findById(todo.getTodoId());
+
+        assertTrue(found.isPresent());
+        assertEquals("牛乳を買う", found.get().getTodoTitle());
+        assertFalse(found.get().isFinished());
+        assertEquals(LocalDateTime.of(2026, 4, 1, 9, 0), found.get().getCreatedAt());
     }
 
-    @Override
-    public Optional<Todo> findOne(String todoId) {
-        return Optional.ofNullable(todoRepositoryMapper.findOne(todoId));
+    @Test
+    void 存在しないIDならfindByIdは空を返す() {
+        assertFalse(todoRepository.findById("no-such-id").isPresent());
     }
 
-    @Override
-    public Todo create(Todo todo) {
-        todoRepositoryMapper.create(todo);
+    @Test
+    void findAllは作成日時の新しい順に返す() {
+        // TODO: 作成日時が 2026-04-01 9:00 の「古い」と、2026-04-02 9:00 の「新しい」を、この順に create する
+        // TODO: findAll の結果を List に入れ（new ArrayList<>(…)）、件数が2件で、1件目が「新しい」であることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void 完了状態ごとに件数を数えられる() {
+        // TODO: 未完了を2件、完了を1件 create する
+        // TODO: countByFinished(false) が 2、countByFinished(true) が 1 であることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void 更新できる() {
+        Todo todo = newTodo("ToDo", false, LocalDateTime.now());
+        todoRepository.create(todo);
+
+        todo.setFinished(true);
+        assertTrue(todoRepository.update(todo));
+
+        assertTrue(todoRepository.findById(todo.getTodoId()).orElseThrow().isFinished());
+    }
+
+    @Test
+    void 削除できる() {
+        // TODO: 1件 create してから delete し、findById で見つからなくなったことを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    /** テスト用の Todo を作る。ID は毎回違う UUID にする */
+    private Todo newTodo(String title, boolean finished, LocalDateTime createdAt) {
+        Todo todo = new Todo();
+        todo.setTodoId(UUID.randomUUID().toString());
+        todo.setTodoTitle(title);
+        todo.setFinished(finished);
+        todo.setCreatedAt(createdAt);
         return todo;
     }
-
-    @Override
-    public Todo update(Todo todo) {
-        todoRepositoryMapper.update(todo);
-        return todo;
-    }
-
-    @Override
-    public void delete(String todoId) {
-        todoRepositoryMapper.delete(todoId);
-    }
-
-    @Override
-    public long countByCreatedBy(String createdBy) {
-        return todoRepositoryMapper.countByCreatedBy(createdBy);
-    }
 }
 ```
 
-### 4. 動的SQLの活用
+#### 動かし方
 
-#### 4.1 動的SQLとは
+- Eclipse：`TodoRepositoryTest.java` を右クリック →「実行」→「JUnit テスト」。6つすべて緑になれば成功です（`fail("未実装…")` が残っていると、そのテストは赤になります）。
+- コマンド：`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 6, Failures: 0, Errors: 0` と表示されれば成功です。
 
-動的SQLとは、条件に応じてSQL文を動的に生成する機能です。MyBatisでは、以下のような動的SQL要素を提供しています：
+**テストの前に、PostgreSQL が動いていて、Day12 の `todo` テーブルがあることを確認してください。**
 
-- `<if>`：条件分岐
-- `<choose>`, `<when>`, `<otherwise>`：複数条件の分岐
-- `<where>`：WHERE句の生成
-- `<set>`：SET句の生成
-- `<foreach>`：コレクションの繰り返し処理
+#### 実装ヒント
 
-#### 4.2 動的SQLの例
+1. テストが失敗したら、まずコンソールの **いちばん下の `Caused by:`** を読みます。よくある原因と対処は、解答ページの「よくあるエラー」にまとめています。
+2. コンソールには、MyBatis が実行した SQL が表示されます（ブランクプロジェクトの `logback.xml` で、`com.example.todo.domain.repository` のログを出す設定になっているため）。
 
-動的SQLの例は以下の通りです：
+   ```
+   ==>  Preparing: SELECT todo_id, todo_title, finished, created_at FROM todo WHERE todo_id = ?
+   ==> Parameters: no-such-id(String)
+   ```
+
+   `#{todoId}` の部分が `?` になり、値が別に渡されていることが分かります。SQL が思ったとおりに組み立てられているかを確かめるのに使ってください。
+
+### 演習5: `#{…}` と `${…}` の違いを考える（難易度：応用）
+
+#### 課題
+
+次の2つの `findById` の書き方について、質問に答えてください。
 
 ```xml
-<select id="findByCondition" resultMap="todoResultMap">
-    SELECT
-        todo_id,
-        todo_title,
-        finished,
-        created_at,
-        created_by,
-        updated_at
-    FROM
-        todo
-    <where>
-        <if test="createdBy != null">
-            created_by = #{createdBy}
-        </if>
-        <if test="finished != null">
-            AND finished = #{finished}
-        </if>
-        <if test="todoTitle != null and todoTitle != ''">
-            AND todo_title LIKE '%' || #{todoTitle} || '%'
-        </if>
-    </where>
-    ORDER BY
-        created_at DESC
-</select>
+<!-- A -->
+WHERE todo_id = #{todoId}
+
+<!-- B（使ってはいけない書き方） -->
+WHERE todo_id = '${todoId}'
 ```
 
-#### 4.3 バッチ処理
+1. 引数 `todoId` に `abc` が渡されたとき、A と B で、データベースに送られる SQL はそれぞれどうなりますか。
+2. 引数 `todoId` に `' OR '1'='1` が渡されたとき、B の SQL はどうなり、何が起きますか。A ではどうなりますか。
+3. Phase2 の Day10 で学んだ「SQLインジェクション対策」のどれに当たりますか。
 
-MyBatisでは、バッチ処理を以下のように実装できます：
-
-```xml
-<insert id="createBatch" parameterType="java.util.List">
-    INSERT INTO todo
-        (todo_id, todo_title, finished, created_at, created_by)
-    VALUES
-    <foreach collection="list" item="item" separator=",">
-        (#{item.todoId}, #{item.todoTitle}, #{item.finished}, #{item.createdAt}, #{item.createdBy})
-    </foreach>
-</insert>
-```
-
-## 実践課題
-
-### コア演習1: PostgreSQLのテーブル作成
-
-**目的**: TODOアプリケーションで使用するテーブルをPostgreSQLに作成する
-
-**手順**:
-1. PostgreSQLに接続する
-2. TODOアプリケーション用のデータベースを作成する
-3. usersテーブルとtodoテーブルを作成する
-
-**雛形**:
-
-```sql
--- データベースの作成
-CREATE DATABASE todo_app;
-
--- データベースに接続
-\c todo_app
-
--- usersテーブルの作成
-CREATE TABLE users (
-    username VARCHAR(50) PRIMARY KEY,
-    password VARCHAR(100) NOT NULL,
-    role VARCHAR(20) NOT NULL,
-    enabled BOOLEAN NOT NULL
-);
-
--- todoテーブルの作成
-CREATE TABLE todo (
-    todo_id VARCHAR(36) PRIMARY KEY,
-    todo_title VARCHAR(100) NOT NULL,
-    finished BOOLEAN NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    created_by VARCHAR(50) NOT NULL,
-    updated_at TIMESTAMP,
-    FOREIGN KEY (created_by) REFERENCES users(username)
-);
-
--- インデックスの作成
-CREATE INDEX idx_todo_created_by ON todo(created_by);
-CREATE INDEX idx_todo_finished ON todo(finished);
-```
-
-### コア演習2: MyBatisのマッパーインターフェースとマッピングXMLの作成
-
-**目的**: TODOアプリケーションで使用するMyBatisのマッパーインターフェースとマッピングXMLを作成する
-
-**手順**:
-1. TodoRepositoryMapperインターフェースを作成する
-2. TodoRepositoryMapper.xmlを作成する
-3. UserRepositoryMapperインターフェースを作成する
-4. UserRepositoryMapper.xmlを作成する
-
-**雛形**:
-
-```java
-// TodoRepositoryMapper.java
-package com.example.todo.domain.repository.mybatis;
-
-import com.example.todo.domain.model.Todo;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
-
-import java.util.List;
-
-@Mapper
-public interface TodoRepositoryMapper {
-    // TODO: メソッドを定義する
-}
-```
-
-```xml
-<!-- TodoRepositoryMapper.xml -->
-<?xml version="1.0" encoding="UTF-8" ?>
-<!DOCTYPE mapper
-        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.example.todo.domain.repository.mybatis.TodoRepositoryMapper">
-    <!-- TODO: SQLマッピングを定義する -->
-</mapper>
-```
-
-### コア演習3: Repositoryインターフェースと実装の作成
-
-**目的**: TODOアプリケーションで使用するRepositoryインターフェースと実装を作成する
-
-**手順**:
-1. TodoRepositoryインターフェースを作成する
-2. TodoRepositoryImplクラスを作成する
-3. UserRepositoryインターフェースを作成する
-4. UserRepositoryImplクラスを作成する
-
-**雛形**:
-
-```java
-// TodoRepository.java
-package com.example.todo.domain.repository;
-
-import com.example.todo.domain.model.Todo;
-
-import java.util.List;
-import java.util.Optional;
-
-public interface TodoRepository {
-    // TODO: メソッドを定義する
-}
-```
-
-```java
-// TodoRepositoryImpl.java
-package com.example.todo.domain.repository;
-
-import com.example.todo.domain.model.Todo;
-import com.example.todo.domain.repository.mybatis.TodoRepositoryMapper;
-import org.springframework.stereotype.Repository;
-
-import java.util.List;
-import java.util.Optional;
-
-@Repository
-public class TodoRepositoryImpl implements TodoRepository {
-    // TODO: 実装する
-}
-```
-
-### 発展演習: 動的SQLを使用した検索機能の実装
-
-**目的**: 動的SQLを使用して、条件に応じたTODOの検索機能を実装する
-
-**手順**:
-1. 検索条件を表すクラスを作成する
-2. TodoRepositoryMapperに検索メソッドを追加する
-3. TodoRepositoryMapper.xmlに動的SQLを使用した検索用のSQLマッピングを追加する
-4. TodoRepositoryとTodoRepositoryImplに検索メソッドを追加する
-
-**雛形**:
-
-```java
-// TodoSearchCriteria.java
-package com.example.todo.domain.model;
-
-public class TodoSearchCriteria {
-    private String createdBy;
-    private Boolean finished;
-    private String todoTitle;
-    
-    // TODO: getterとsetterを実装する
-}
-```
-
-```java
-// TodoRepositoryMapper.java（追加）
-List<Todo> findByCondition(@Param("criteria") TodoSearchCriteria criteria);
-```
-
-```xml
-<!-- TodoRepositoryMapper.xml（追加） -->
-<select id="findByCondition" resultMap="todoResultMap">
-    <!-- TODO: 動的SQLを実装する -->
-</select>
-```
+---
 
 ## 解説と補足
 
-### MyBatisを使用する利点
+### 今日作ったファイル
 
-MyBatisを使用する主な利点は以下の通りです：
+```
+src/main/java/com/example/todo/domain/model/Todo.java
+src/main/java/com/example/todo/domain/repository/todo/TodoRepository.java
+src/main/resources/com/example/todo/domain/repository/todo/TodoRepository.xml
+src/test/java/com/example/todo/domain/repository/todo/TodoRepositoryTest.java
+```
 
-1. **SQLの可視性**
-   - SQLをXMLファイルに記述するため、SQLの可視性が高い
-   - 複雑なSQLも記述しやすい
-   - SQLのチューニングが容易
+### なぜ下の層からテストするのか
 
-2. **動的SQLの柔軟性**
-   - 条件に応じてSQLを動的に生成できる
-   - 複雑な検索条件にも対応できる
-
-3. **マッピングの柔軟性**
-   - JavaオブジェクトとSQLの結果のマッピングを柔軟に設定できる
-   - 1対多、多対多の関係も扱いやすい
-
-4. **パフォーマンス**
-   - 必要なSQLだけを実行するため、パフォーマンスが良い
-   - キャッシュ機能も提供されている
-
-### MyBatisとJPAの比較
-
-MyBatisとJPAの主な違いは以下の通りです：
-
-1. **アプローチ**
-   - MyBatis: SQLマッピングアプローチ（SQLを明示的に記述）
-   - JPA: オブジェクト関係マッピング（ORMアプローチ）（SQLを自動生成）
-
-2. **学習曲線**
-   - MyBatis: SQLの知識があれば比較的簡単
-   - JPA: 概念の理解に時間がかかる場合がある
-
-3. **制御**
-   - MyBatis: SQLを完全に制御できる
-   - JPA: 自動生成されるSQLの制御が難しい場合がある
-
-4. **適用場面**
-   - MyBatis: 複雑なSQLを使用する場合、既存のデータベースを使用する場合
-   - JPA: 新規開発で、シンプルなCRUD操作が中心の場合
-
-### PostgreSQLを使用する利点
-
-PostgreSQLを使用する主な利点は以下の通りです：
-
-1. **機能の豊富さ**
-   - JSON型、配列型、地理情報型などの豊富なデータ型
-   - 全文検索、ウィンドウ関数などの高度な機能
-   - 拡張機能による機能の追加
-
-2. **標準SQLへの準拠**
-   - SQL標準に高い準拠性を持つ
-   - 他のデータベースからの移行が容易
-
-3. **信頼性と安定性**
-   - ACID準拠のトランザクション
-   - 高い信頼性と安定性
-   - 障害耐性
-
-4. **オープンソース**
-   - オープンソースで無償で使用可能
-   - 活発なコミュニティによるサポート
-   - 多くの企業での採用実績
-
-### リポジトリパターンの重要性
-
-リポジトリパターンは、以下の理由で重要です：
-
-1. **関心事の分離**
-   - データアクセスロジックをビジネスロジックから分離
-   - 各層の責務を明確化
-
-2. **テスタビリティの向上**
-   - モックやスタブを使用したテストが容易
-   - ビジネスロジックの単体テストが容易
-
-3. **技術変更の容易性**
-   - データアクセス技術の変更（例：MyBatisからJPAへ）が容易
-   - インターフェースを変更せずに実装を変更可能
-
-4. **コードの再利用性**
-   - 共通のデータアクセスロジックを再利用可能
-   - 複数のサービスから同じリポジトリを使用可能
-
-## 実務での活用シーン
-
-### 1. エンタープライズアプリケーション開発
-
-エンタープライズアプリケーション開発では、以下のような場面でMyBatisとPostgreSQLの連携が活用されます：
-
-- 複雑なデータモデルを持つアプリケーション
-- 大量のデータを扱うアプリケーション
-- 複雑な検索条件を持つアプリケーション
-- レポーティング機能を持つアプリケーション
-
-### 2. マイクロサービスアーキテクチャ
-
-マイクロサービスアーキテクチャでは、以下のような場面でMyBatisとPostgreSQLの連携が活用されます：
-
-- データアクセスを担当するマイクロサービス
-- 複数のマイクロサービスからアクセスされるデータベース
-- トランザクション管理が必要なマイクロサービス
-- データの整合性が重要なマイクロサービス
-
-### 3. レガシーシステムのリファクタリング
-
-レガシーシステムのリファクタリングでは、以下のような場面でMyBatisとPostgreSQLの連携が活用されます：
-
-- 既存のSQLを活用したリファクタリング
-- データベース構造を変更せずにアプリケーションを刷新
-- 段階的なリファクタリング
-- パフォーマンスの改善
-
-### 4. データ分析アプリケーション
-
-データ分析アプリケーションでは、以下のような場面でMyBatisとPostgreSQLの連携が活用されます：
-
-- 複雑な集計クエリを使用するアプリケーション
-- 大量のデータを分析するアプリケーション
-- レポート生成機能を持つアプリケーション
-- データの可視化機能を持つアプリケーション
+明日（Day14）作る Service は、今日作った Repository を使います。Repository の SQL が間違っていると、Service のテストも、画面の動作もおかしくなり、どこが原因なのか探すのが大変になります。下の層から1つずつテストで確かめておけば、上の層で問題が起きたときに「Repository は大丈夫」と分かっているので、原因を絞り込めます。
 
 ## 解答例
 

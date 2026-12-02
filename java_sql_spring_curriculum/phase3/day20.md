@@ -1,492 +1,449 @@
 ---
 layout: default
-title: "Day 20: View（JSP）層の実装と総合演習"
+title: "Day 20: 総合演習（動作確認、例外処理、テストとレビュー、追加課題）"
 ---
-# Day 20: View（JSP）層の実装と総合演習
+# Day 20: 総合演習（動作確認、例外処理、テストとレビュー、追加課題）
 
 ## 学習の目的と背景
 
-Webアプリケーション開発において、View層はユーザーインターフェースを担当し、ユーザーとの対話を実現する重要な要素です。TERASOLUNAフレームワークでは、JSP（JavaServer Pages）を主要なビュー技術として利用し、JSTL（JSP Standard Tag Library）やSpring Frameworkが提供するカスタムタグライブラリを組み合わせて、動的で保守性の高い画面を構築します。
+Day19 で、ToDo アプリは統一仕様のとおりに完成しました。最終日の今日は、作ったアプリを **仕事として引き渡せる状態か** という目で見直し、最後に自分で機能を1つ足します。
 
-本日の学習では、これまでのフェーズで実装してきたToDoアプリケーションのView層をJSPを用いて実装します。ログイン画面、ToDo一覧画面、ToDo登録・更新画面などを実際に作成することで、JSPの基本構文、JSTLやSpringタグライブラリの効果的な使い方、Formオブジェクトとの連携、エラーメッセージの表示方法などを習得します。最終日として、アプリケーション全体の動作確認と、これまでの学習内容の総括を行います。
+配属先では、「動くものを作る」だけでなく、次のことが求められます。
 
-## 学習内容の解説
+| 求められること | 今日の演習 |
+|---|---|
+| 仕様書のとおりに動くことを、自分で確かめて説明できる | 演習1：仕様と動きの照合 |
+| うまくいかなかったときに、利用者に何が表示され、何が記録されるかを知っている | 演習2：例外処理とログ |
+| 自分のテストが、何を守っているかを説明できる | 演習3：業務ルールとテストの対応 |
+| 他人のコードを読んで、問題を見つけられる | 演習4：コードレビュー |
+| 新しい要件を、全部の層に落とし込める | 演習5：追加課題（期限日） |
+| 学んだことを振り返り、次に学ぶことを決められる | 演習6：振り返り |
 
-### 1. JSP（JavaServer Pages）の基本
+**前提**
 
-#### JSPとは
-JSPは、HTML内にJavaコードを埋め込むことで、動的なWebページを生成するための技術です。サーバーサイドで実行され、最終的にHTMLとしてクライアントに返されます。
+- Day19 の演習が終わり、`mvn test` が全部成功していること（`Tests run: 44`）
+- 今日の作業用のブランチ（`day20`）を作っておくこと
 
-#### JSPの構成要素
-- **ディレクティブ (`<%@ ... %>`)**: ページ全体の設定を行います。（例: `page`, `include`, `taglib`）
-- **スクリプトレット (`<% ... %>`)**: Javaコードを記述します。（現在は非推奨）
-- **宣言 (`<%! ... %>`)**: メソッドや変数を宣言します。（現在は非推奨）
-- **式 (`<%= ... %>`)**: Javaの式の結果を出力します。
-- **コメント (`<%-- ... --%>`)**: JSPコメント。クライアントには送信されません。
-- **アクションタグ (`<jsp:...>`)**: JSPが提供する標準的な機能を利用します。（例: `<jsp:include>`, `<jsp:forward>`, `<jsp:useBean>`）
+> 演習の順番は、上から進めるのがおすすめです。時間が足りないときは、演習1・2・4を先に行い、演習5（追加課題）は時間の許す範囲で進めてください。
 
-#### EL（Expression Language）
-ELは、JSPページ内でJavaBeansのプロパティやリクエストパラメータなどに簡単にアクセスするための式言語です。`${...}` の形式で記述します。
-例: `${todo.title}` は、`todo`オブジェクトの`getTitle()`メソッドを呼び出して結果を出力します。
+---
 
-### 2. JSTL（JSP Standard Tag Library）
+## 1. 仕様と動きの照合
 
-JSTLは、JSP開発でよく使われる機能をカスタムタグとして提供するライブラリです。スクリプトレットの使用を減らし、コードの可読性と保守性を向上させます。
+仕様書（[カリキュラム統一仕様](../spec.md)の「5. ToDoアプリの仕様」）には、機能（F01〜F09）と業務ルール（B01〜B07）が書いてあります。テストが全部成功していても、それだけで「仕様どおり」とは言えません。
 
-#### JSTLの主要なライブラリ
-- **Core (`c`)**: 変数操作、フロー制御（if, forEach）、URL操作など。
-  - `<c:set>`, `<c:if>`, `<c:forEach>`, `<c:url>`, `<c:out>`
-- **Formatting (`fmt`)**: 数値、日付、時刻のフォーマット、国際化対応。
-  - `<fmt:formatNumber>`, `<fmt:formatDate>`, `<fmt:message>`
-- **Functions (`fn`)**: 文字列操作などの便利な関数。
-  - `fn:length()`, `fn:substring()`, `fn:escapeXml()`
+- テストは、自分が思いついたことしか確かめていません。
+- 画面の文言、表示の順番、リンクの行き先など、テストで確かめていないことがあります。
 
-#### JSTLの利用準備
-JSPページの先頭で `taglib` ディレクティブを使ってライブラリを宣言します。
-```jsp
-<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
-<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
-```
+そこで、仕様書の1行ずつについて、**どうやって確かめたか（テスト名、またはブラウザでの手順）** と **結果** を表にします。これは、業務で「テスト仕様書」「テスト結果報告」と呼ばれるものの、ごく小さな形です。
 
-### 3. Spring Frameworkのカスタムタグ
+## 2. 例外処理の整理
 
-Spring Frameworkも、フォーム処理やメッセージ表示などを容易にするためのカスタムタグライブラリを提供しています。
+### 2.1 3種類の「うまくいかない」
 
-#### Spring Form Tags (`form`)
-フォームの生成、データバインディング、エラー表示などを簡潔に記述できます。
-- `<form:form>`: HTMLの `<form>` タグを生成し、モデルオブジェクト（Formオブジェクト）と関連付けます。
-- `<form:input>`, `<form:password>`, `<form:textarea>`, `<form:checkbox>`, `<form:radiobutton>`, `<form:select>`: 各種フォーム部品を生成します。`path`属性でFormオブジェクトのプロパティと紐付けます。
-- `<form:errors>`: 特定のフィールドまたはフォーム全体のエラーメッセージを表示します。
+アプリでは、うまくいかないことが起こります。TERASOLUNA では、それを次の3種類に分けて扱います。
 
-#### Spring Tags (`spring`)
-メッセージの表示やURLの生成などをサポートします。
-- `<spring:message>`: 国際化メッセージを取得して表示します。
-- `<spring:url>`: URLを生成します。
+| 種類 | 例 | 原因 | 利用者に見せるもの | ログ |
+|---|---|---|---|---|
+| **業務エラー** | 未完了が5件ある（B01）、ほかの画面で更新済み（B05） | 利用者の操作が業務ルールに合わない（アプリは正しく動いている） | 同じ画面に、どうすればよいかが分かるメッセージ | 警告（WARN）。アプリは正しく動いているので、監視ログには出さない |
+| **入力エラー** | タイトルが空、パスワードが短い | 入力の形が正しくない | 入力欄の横にメッセージ | 出さない |
+| **システムエラー** | データベースが止まっている、プログラムの誤り | アプリやサーバーの問題（利用者には直せない） | 「システムエラーが発生しました」の画面（詳しい原因は見せない） | エラー（ERROR）。調査のための詳しい情報を残す |
 
-#### Spring Security Tags (`sec`)
-認証情報へのアクセスや認可制御（表示要素の制御）を行います。
-- `<sec:authentication>`: 認証済みユーザーの情報を取得します。
-- `<sec:authorize>`: ユーザーの権限に基づいてコンテンツの表示を制御します。
+さらに、**「見つからない」**（`ResourceNotFoundException`）は、URL の ID が存在しない・他人のものの場合で、404 の画面を表示します（Day17 の B03）。
 
-#### 利用準備
-JSPページの先頭で `taglib` ディレクティブを使ってライブラリを宣言します。
-```jsp
-<%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
-<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
-<%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
-```
+### 2.2 このアプリでの扱い
 
-### 4. ToDoアプリケーションのView（JSP）実装
+| 例外 | 投げるところ | 受け取るところ | 結果 |
+|---|---|---|---|
+| `BusinessException` | Service | Controller の `try`〜`catch` | 同じ画面に戻り、`<t:messagesPanel />` にメッセージ |
+| 入力チェックのエラー | Bean Validation・Validator | Controller の `BindingResult` | 同じ画面に戻り、`<form:errors>` にメッセージ |
+| `ResourceNotFoundException` | Service（`findOne`） | TERASOLUNA の `SystemExceptionResolver` | 404：`common/error/resourceNotFoundError.jsp` |
+| それ以外の例外（データベースの接続エラーなど） | どこでも | `SystemExceptionResolver` | 500：`common/error/systemError.jsp` |
 
-TERASOLUNAの標準的な構成に従い、`src/main/webapp/WEB-INF/views/` 以下にJSPファイルを配置します。
+- `SystemExceptionResolver` は、ブランクプロジェクトの `SpringMvcConfig` に設定されています。Controller で受け取らなかった例外を、例外の種類ごとにエラー画面に振り分けます。
+- 振り分けるときに、例外の種類ごとに **例外コード**（`e.xx.fw.5001`、`e.xx.fw.9001` など。`ApplicationContextConfig` の `exceptionCodeResolver`）を決めて、画面とログに出します。
+- Service から `BusinessException`・`ResourceNotFoundException` が投げられると、ブランクプロジェクトの `TodoDomainConfig` にある `ResultMessagesLoggingInterceptor`（`@Service` のクラスに AOP で差し込まれる。Day11）が、警告（WARN）のログを出します。Controller で `catch` したかどうかに関係なく記録されます。
+- Controller で `BusinessException` を `catch` するのは、同じ画面に戻して入力をやり直してもらうためです。`catch` しなかった業務エラーは、`common/error/businessError.jsp`（業務エラーだけを出す画面）になります。
 
-#### 共通レイアウト (`layout/template.jsp`)
-多くのページで共通となるヘッダー、フッター、ナビゲーションなどを定義します。Apache Tilesなどのレイアウトフレームワークを利用することも一般的ですが、ここでは簡単な共通インクルードで示します。
+### 2.3 ログ
 
-```jsp
-<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
-<%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title><spring:message code="label.todo.app.title" /></title>
-    <link rel="stylesheet" href="<c:url value='/resources/css/style.css'/>">
-    <%-- 他のCSSやJavaScriptの読み込み --%>
-</head>
-<body>
-    <header>
-        <h1><spring:message code="label.todo.app.title" /></h1>
-        <nav>
-            <sec:authorize access="isAuthenticated()">
-                <span>Welcome, <sec:authentication property="principal.user.username"/></span>
-                <form:form action="@{/logout}" method="post">
-                    <button type="submit"><spring:message code="label.common.logout" /></button>
-                </form:form>
-            </sec:authorize>
-            <sec:authorize access="!isAuthenticated()">
-                <a href="<c:url value='/login'/>"><spring:message code="label.common.login" /></a>
-                <a href="<c:url value='/user/register'/>"><spring:message code="label.user.register.title" /></a>
-            </sec:authorize>
-        </nav>
-    </header>
+ブランクプロジェクトの `logback.xml` で、ログは次の3か所に出ます。
 
-    <main>
-        <%-- 各画面固有のコンテンツがここに挿入される --%>
-        <jsp:include page="${content}.jsp" />
-    </main>
+| 出力先 | 中身 |
+|---|---|
+| コンソール（Eclipse の Console ビュー） | アプリケーションのログ全部。例外のスタックトレースも出る |
+| `log/todo-application.log` | コンソールと同じ |
+| `log/todo-monitoring.log` | システムエラーだけ（**監視ログ**）。運用では、このファイルを監視して、エラーが出たら担当者に知らせる |
 
-    <footer>
-        <p>&copy; 2025 ToDo Application</p>
-    </footer>
-</body>
-</html>
-```
+ログの各行には、`X-Track:aefed0502ed64eb18019e8e2fcd45ac8` のような **トラッキングID** が付きます。1つのリクエストの中で出たログには同じ ID が付くので、監視ログのエラーから、同じ ID でアプリケーションのログを探せば、そのリクエストで何が起きたか（どの URL で、どの SQL を実行していたか）が分かります。
 
-#### ログイン画面 (`login/loginForm.jsp`)
+> `log` フォルダの場所は、Tomcat を起動したフォルダ（作業ディレクトリ）からの相対パスです。Eclipse から起動したときに見つからないときは、Console ビューのログを見てください。
 
-```jsp
-<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
-<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
+## 3. テストが守っているもの
 
-<h2><spring:message code="label.login.title" /></h2>
+Day13 から、各層でテストを書いてきました。テストの価値は、「**コードを壊したときに、ちゃんと失敗してくれるか**」で決まります。いつでも成功するテストは、何も守っていません。
 
-<c:if test="${param.error != null}">
-    <div class="alert alert-danger">
-        <spring:message code="label.login.error" />
-    </div>
-</c:if>
-<c:if test="${param.logout != null}">
-    <div class="alert alert-success">
-        <spring:message code="label.logout.success" />
-    </div>
-</c:if>
+演習3では、業務ルールのコードを **わざと壊して**、どのテストが失敗するかを確かめます。これは **ミューテーションテスト** と呼ばれる考え方を、手で試すものです。壊しても1つも失敗しなければ、その業務ルールはテストで守られていないことが分かります。
 
-<form:form action="@{/login}" method="post" modelAttribute="loginForm">
-    <div>
-        <label for="username"><spring:message code="label.user.username" />:</label>
-        <form:input path="username" id="username" required="true" />
-        <form:errors path="username" cssClass="error" />
-    </div>
-    <div>
-        <label for="password"><spring:message code="label.user.password" />:</label>
-        <form:password path="password" id="password" required="true" />
-        <form:errors path="password" cssClass="error" />
-    </div>
-    <div>
-        <form:checkbox path="rememberMe" id="remember-me" />
-        <label for="remember-me"><spring:message code="label.login.rememberMe" /></label>
-    </div>
-    <div>
-        <button type="submit"><spring:message code="label.common.login" /></button>
-    </div>
-</form:form>
+## 4. コードレビューの観点
 
-<p><a href="<c:url value='/user/register'/>"><spring:message code="label.user.register.link" /></a></p>
-```
+コードレビューは、ほかの人が書いたコードを読んで、問題を指摘することです。このカリキュラムで学んだことから、ToDo アプリのような Web アプリで最低限見るべき観点をまとめます。
 
-#### ToDo一覧画面 (`todo/list.jsp`)
+| 観点 | 確かめること | 学んだ Day |
+|---|---|---|
+| 層の役割 | 業務ルールは Service、画面の都合は Controller・Form。Controller から Repository を直接呼んでいないか | 12・14・15 |
+| 認可 | ログイン中のユーザーを `@AuthenticationPrincipal` から取っているか（画面から送られた値を信じていないか）。他人のデータを扱えないか | 16・17 |
+| SQL インジェクション | MyBatis で `${…}` ではなく `#{…}` を使っているか。`LIKE` の値をエスケープしているか | 9・13・18 |
+| XSS | 画面に出す値を `f:h()`（または `<spring:eval>`、`<form:…>`）でエスケープしているか | 15 |
+| CSRF・HTTP メソッド | データを変える操作は POST で、`<form:form>` を使っているか（CSRF トークンが付く） | 11・16 |
+| PRG | POST のあとは、画面を返さずにリダイレクトしているか | 15 |
+| トランザクション | データを変える Service のメソッドが、読み取り専用（`readOnly = true`）になっていないか。ロックを使う処理がトランザクションの中にあるか | 10・14・18 |
+| 同時に操作されたとき | 楽観ロックの結果（更新件数）を確かめているか。件数を数えてから登録する処理で、先にロックしているか | 10・17・18 |
+| メッセージ | 文言をコードに直接書かず、メッセージコードを使っているか | 17 |
+| 性能 | ループの中で SQL を何度も実行していないか。検索の条件にインデックスがあるか | 9 |
+| テスト | 業務ルールごとに、成功する場合と失敗する場合のテストがあるか | 13〜19 |
 
-```jsp
-<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
-<%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
-<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
+> レビューでは、問題の重さも伝えます。セキュリティやデータが壊れる問題（認可、SQL インジェクション、楽観ロック）は「必ず直す」、読みやすさや書き方の好みは「できれば直す」のように、重さを分けて書くと、直す人が優先順位を決めやすくなります。
 
-<h2><spring:message code="label.todo.list.title" /></h2>
+## 5. 追加課題：期限日
 
-<%-- 検索フォーム --%>
-<form:form modelAttribute="todoSearchForm" method="get" action="@{/todo/list}">
-    <form:input path="title" placeholder="Search by title..." />
-    <form:select path="completed">
-        <form:option value="" label="-- Status --" />
-        <form:option value="false" label="Incomplete" />
-        <form:option value="true" label="Completed" />
-    </form:select>
-    <button type="submit"><spring:message code="label.common.search" /></button>
-</form:form>
+仕様書にない機能を、自分で設計から作ります。統一仕様に、次の機能（F10）と業務ルール（B08）を足します。
 
-<a href="<c:url value='/todo/create'/>"><spring:message code="label.todo.create.link" /></a>
+| No | 機能 | 説明 |
+|---|---|---|
+| F10 | 期限日 | ToDo に期限日（なくてもよい）を付ける。作成フォームと更新画面で入力でき、一覧に表示する。未完了で、期限日が今日より前の ToDo には「期限切れ」と表示する |
 
-<c:if test="${not empty page}">
-    <table>
-        <thead>
-            <tr>
-                <th><spring:message code="label.todo.title" /></th>
-                <th><spring:message code="label.todo.description" /></th>
-                <th><spring:message code="label.todo.completed" /></th>
-                <th><spring:message code="label.todo.createdAt" /></th>
-                <th><spring:message code="label.todo.updatedAt" /></th>
-                <th><spring:message code="label.common.actions" /></th>
-            </tr>
-        </thead>
-        <tbody>
-            <c:forEach items="${page.content}" var="todo">
-                <tr>
-                    <td><c:out value="${todo.title}" /></td>
-                    <td><c:out value="${todo.description}" /></td>
-                    <td>
-                        <form:form action="@{/todo/toggle/{id}(id=${todo.id})}" method="post">
-                            <input type="checkbox" ${todo.completed ? 'checked' : ''} onchange="this.form.submit()">
-                        </form:form>
-                    </td>
-                    <td><c:out value="${todo.createdAt}" /></td>
-                    <td><c:out value="${todo.updatedAt}" /></td>
-                    <td>
-                        <a href="<c:url value='/todo/update/${todo.id}'/>"><spring:message code="label.common.edit" /></a>
-                        <form:form action="@{/todo/delete/{id}(id=${todo.id})}" method="post" style="display:inline;">
-                            <button type="submit" onclick="return confirm('Are you sure you want to delete this todo?');"><spring:message code="label.common.delete" /></button>
-                        </form:form>
-                    </td>
-                </tr>
-            </c:forEach>
-        </tbody>
-    </table>
+| No | ルール | 違反したとき |
+|---|---|---|
+| B08 | 期限日は、**作成するときに** 過去の日付にできない | 入力チェックのエラー（「期限日には今日以降の日付を入力してください。」） |
 
-    <%-- ページネーション --%>
-    <nav>
-        <ul class="pagination">
-            <c:if test="${page.hasPrevious()}">
-                <li><a href="<c:url value='/todo/list?page=${page.number - 1}&size=${page.size}&title=${param.title}&completed=${param.completed}'/>">&laquo;</a></li>
-            </c:if>
-            <c:forEach begin="0" end="${page.totalPages - 1}" varStatus="loop">
-                <li class="${page.number == loop.index ? 'active' : ''}">
-                    <a href="<c:url value='/todo/list?page=${loop.index}&size=${page.size}&title=${param.title}&completed=${param.completed}'/>">${loop.index + 1}</a>
-                </li>
-            </c:forEach>
-            <c:if test="${page.hasNext()}">
-                <li><a href="<c:url value='/todo/list?page=${page.number + 1}&size=${page.size}&title=${param.title}&completed=${param.completed}'/>">&raquo;</a></li>
-            </c:if>
-        </ul>
-    </nav>
-</c:if>
+> B08 を更新のときにはチェックしないのは、期限を過ぎた ToDo のタイトルや説明を直そうとしたときに、期限日まで直さないと保存できないのは不便だからです。仕様を決めるときは、このように「どんな場面で困るか」を考えます。
 
-<c:if test="${empty page or empty page.content}">
-    <p><spring:message code="label.todo.list.empty" /></p>
-</c:if>
-```
+**画面のイメージ（一覧）**
 
-#### ToDo登録/更新画面 (`todo/form.jsp`)
-登録と更新で共通のフォームを使用します。
+| タイトル | 説明 | 期限日 | 作成日時 | 操作 |
+|---|---|---|---|---|
+| 報告書を書く | | 2026/12/24 | 2026/12/02 10:00 | Edit Finish Delete |
+| 牛乳を買う | 2本 | 2026/12/01 **期限切れ** | 2026/11/30 09:00 | Edit Finish Delete |
 
-```jsp
-<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
-<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
-
-<c:choose>
-    <c:when test="${todoForm.id == null}">
-        <h2><spring:message code="label.todo.create.title" /></h2>
-        <c:set var="formAction" value="@{/todo/create}" />
-    </c:when>
-    <c:otherwise>
-        <h2><spring:message code="label.todo.update.title" /></h2>
-        <c:set var="formAction" value="@{/todo/update/{id}(id=${todoForm.id})}" />
-    </c:otherwise>
-</c:choose>
-
-<form:form modelAttribute="todoForm" method="post" action="${formAction}">
-    <%-- 更新の場合、IDをhiddenで保持 --%>
-    <c:if test="${todoForm.id != null}">
-        <form:hidden path="id" />
-    </c:if>
-
-    <%-- グローバルエラー表示 --%>
-    <form:errors path="*" cssClass="error-global" element="div" />
-
-    <div>
-        <label for="title"><spring:message code="label.todo.title" />:</label>
-        <form:input path="title" id="title" required="true" />
-        <form:errors path="title" cssClass="error" />
-    </div>
-    <div>
-        <label for="description"><spring:message code="label.todo.description" />:</label>
-        <form:textarea path="description" id="description" rows="5" />
-        <form:errors path="description" cssClass="error" />
-    </div>
-    <div>
-        <form:checkbox path="completed" id="completed" />
-        <label for="completed"><spring:message code="label.todo.completed" /></label>
-        <form:errors path="completed" cssClass="error" />
-    </div>
-    <div>
-        <button type="submit">
-            <c:choose>
-                <c:when test="${todoForm.id == null}"><spring:message code="label.common.create" /></c:when>
-                <c:otherwise><spring:message code="label.common.update" /></c:otherwise>
-            </c:choose>
-        </button>
-        <a href="<c:url value='/todo/list'/>"><spring:message code="label.common.cancel" /></a>
-    </div>
-</form:form>
-```
-
-#### ユーザー登録画面 (`user/registerForm.jsp`)
-
-```jsp
-<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
-<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
-
-<h2><spring:message code="label.user.register.title" /></h2>
-
-<form:form modelAttribute="userForm" method="post" action="@{/user/register}">
-    <form:errors path="*" cssClass="error-global" element="div" />
-
-    <div>
-        <label for="username"><spring:message code="label.user.username" />:</label>
-        <form:input path="username" id="username" required="true" />
-        <form:errors path="username" cssClass="error" />
-    </div>
-    <div>
-        <label for="password"><spring:message code="label.user.password" />:</label>
-        <form:password path="password" id="password" required="true" />
-        <form:errors path="password" cssClass="error" />
-    </div>
-    <div>
-        <label for="confirmPassword"><spring:message code="label.user.confirmPassword" />:</label>
-        <form:password path="confirmPassword" id="confirmPassword" required="true" />
-        <form:errors path="confirmPassword" cssClass="error" />
-    </div>
-    <div>
-        <label for="email"><spring:message code="label.user.email" />:</label>
-        <form:input path="email" id="email" type="email" />
-        <form:errors path="email" cssClass="error" />
-    </div>
-    <div>
-        <button type="submit"><spring:message code="label.common.register" /></button>
-        <a href="<c:url value='/login'/>"><spring:message code="label.common.cancel" /></a>
-    </div>
-</form:form>
-```
-
-### 5. エラーメッセージの表示と国際化
-
-- **フィールドエラー**: `<form:errors path="fieldName" />` で表示。
-- **グローバルエラー**: `<form:errors path="*" />` で表示。
-- **メッセージ**: `ValidationMessages.properties` や `messages.properties` に定義し、`<spring:message code="..." />` やBean Validationのアノテーションの `message` 属性で参照します。
-
-### 6. 環境構築と総合確認
-
-Day 11-13の内容に基づき、開発環境（JDK, Maven/Gradle, PostgreSQL, IDE）が正しくセットアップされていることを確認します。
-TERASOLUNAのブランクプロジェクトから始め、これまで作成したController, Service, Repository, Domain, Form, DTO, JSPを組み込み、アプリケーション全体をビルド・デプロイ（Tomcat等のアプリケーションサーバーを使用）して動作確認を行います。
-
-- ユーザー登録ができるか？
-- ログイン/ログアウトができるか？
-- ToDoの登録、一覧表示、更新、削除ができるか？
-- 完了/未完了の切り替えができるか？
-- 検索、ページネーションが機能するか？
-- 入力エラー時に適切なメッセージが表示されるか？
-- 保守性を意識したコードになっているか（TERASOLUNAガイドライン準拠）？
+---
 
 ## 実践課題（演習）
 
-### 課題1: ログイン画面の実装
-`login/loginForm.jsp` を作成し、ユーザー名、パスワード、Remember Me機能を持つログインフォームを実装してください。Spring Securityと連携し、ログインエラー時にはエラーメッセージが表示されるようにしてください。
+### 演習1: 仕様と動きを照合する（難易度：基本）
 
-### 課題2: ToDo一覧画面の実装
-`todo/list.jsp` を作成し、ログインユーザーのToDoを一覧表示する機能を実装してください。以下の要素を含めてください。
-- 検索フォーム（タイトル、完了状態でフィルタリング）
-- 新規登録画面へのリンク
-- ToDoリスト（タイトル、説明、完了状態、作成日時、更新日時）
-- 完了/未完了を切り替えるチェックボックス（またはボタン）
-- 編集画面へのリンク
-- 削除ボタン（確認ダイアログ付き）
-- ページネーション
+#### 課題
 
-### 課題3: ToDo登録/更新画面の実装
-`todo/form.jsp` を作成し、ToDoの登録と更新を行う共通フォームを実装してください。以下の要素を含めてください。
-- 登録/更新で画面タイトルを切り替え
-- タイトル入力フィールド（必須）
-- 説明入力フィールド（テキストエリア）
-- 完了状態チェックボックス
-- 送信ボタン（登録/更新で表示を切り替え）
-- キャンセルボタン（一覧画面へ戻る）
-- 入力エラー時のメッセージ表示
+1. `schema.sql` → `data.sql` を実行して、データベースを最初の状態にします。
 
-### 課題4: ユーザー登録画面の実装
-`user/registerForm.jsp` を作成し、新規ユーザー登録フォームを実装してください。以下の要素を含めてください。
-- ユーザー名入力フィールド（必須）
-- パスワード入力フィールド（必須）
-- パスワード確認入力フィールド（必須）
-- メールアドレス入力フィールド
-- 登録ボタン
-- キャンセルボタン（ログイン画面へ戻る）
-- 入力エラー時のメッセージ表示
+   > **実行する前に**：`schema.sql` は `todo` と `account` のテーブルを消して作り直すので、Day19 までに作った ToDo と、登録したアカウント（`demo` 以外）は **すべて消えます**。この `todo` データベースは研修の演習用なので、消えても困らなければ、そのまま実行してください。
+   >
+   > 残しておきたいデータがあるときは、先に、データだけをファイルに書き出しておきます。書き出し先は、**リポジトリの外**（自分のホームフォルダ）にします。リポジトリの中に置くと、`git status` に表示され続け、パスワードのハッシュ値が入ったファイルを誤ってコミットするおそれがあるからです。コマンドは `（リポジトリ）\todo` フォルダで実行します。
+   >
+   > ```
+   > Windows（コマンドプロンプト）：
+   > pg_dump -h localhost -U todo -d todo --data-only -f "%USERPROFILE%\day19-backup.sql"
+   >
+   > Mac（ターミナル）：
+   > pg_dump -h localhost -U todo -d todo --data-only -f ~/day19-backup.sql
+   > ```
+   >
+   > 演習が終わってから元に戻すときは、`schema.sql` を実行したあとに、`data.sql` の代わりにこのファイルを実行します（`demo` もこのファイルに入っています）。演習5でテーブルに列を足す前に戻してください。
+   >
+   > ```
+   > Windows（コマンドプロンプト）：
+   > psql -h localhost -U todo -d todo -f src/main/resources/database/schema.sql
+   > psql -h localhost -U todo -d todo -f "%USERPROFILE%\day19-backup.sql"
+   >
+   > Mac（ターミナル）：
+   > psql -h localhost -U todo -d todo -f src/main/resources/database/schema.sql
+   > psql -h localhost -U todo -d todo -f ~/day19-backup.sql
+   > ```
+   >
+   > 使い終わった `day19-backup.sql` は、削除してかまいません。
 
-### 課題5: 国際化対応
-`messages.properties`（英語）と `messages_ja.properties`（日本語）を作成し、アプリケーション全体の表示メッセージを国際化対応してください。以下の要素を含めてください。
-- 画面タイトル
-- フィールドラベル
-- ボタンラベル
-- エラーメッセージ
-- 成功メッセージ
+2. 次の表を、Excel かテキストファイルに写し、すべての行の「確かめ方」と「結果」を埋めてください。「確かめ方」には、それを確かめているテストの名前か、ブラウザでの手順を書きます。テストがないものは、ブラウザで確かめます。
 
-## 実務での活用シーン
+| No | 仕様（統一仕様の 5.1・5.2） | 確かめ方 | 結果（OK／NG） |
+|---|---|---|---|
+| F01 | 自分の ToDo を新しい順に10件ずつ表示する。タイトル・完了状態で絞り込める | | |
+| F01 | 最後のページより後ろを開くと「このページにはToDoがありません」と1ページ目へのリンク | | |
+| F02 | タイトルと説明を入力して作成する | | |
+| F03 | 完了にする | | |
+| F04 | 削除する（確認ダイアログあり） | | |
+| F05 | ログイン・ログアウト | | |
+| F06 | アカウント情報を表示する | | |
+| F07 | タイトルと説明を変更する | | |
+| F08 | 完了済みを未完了に戻す | | |
+| F09 | アカウントを登録する | | |
+| B01 | 未完了は5件まで（作成と、未完了に戻すの両方） | | |
+| B02 | 完了済みは完了にできない | | |
+| B03 | 他人の ToDo は見る・更新・完了・削除のどれもできない | | |
+| B04 | 未完了は未完了に戻せない | | |
+| B05 | ほかの画面で先に更新されていたら更新できない | | |
+| B06 | ユーザー名は重複できない | | |
+| B07 | パスワードはハッシュ化して保存する | | |
 
-### 1. 企業向けWebアプリケーション開発
+3. NG があったら、原因を調べて直してください。直したら、その場合のテストを足します（同じ誤りが二度と起きないようにするため）。
 
-企業向けWebアプリケーション開発では、TERASOLUNAフレームワークのような標準化されたアーキテクチャとJSPを用いたView層の実装が広く活用されています。
+#### 実装ヒント
 
-- **業務システムの開発**
-  - 社内向け業務システム（販売管理、在庫管理、人事管理など）
-  - 顧客向けポータルサイト
-  - 管理者向け運用ツール
+1. B02 は、画面では完了済みの ToDo に Finish ボタンが出ないので、ブラウザでは確かめにくいルールです。どうやって確かめるかを考えてください（テストで確かめる、2つのタブを使う、など）。
+2. B03 の「完了」は、他人の ToDo が画面に出ないので、ボタンから押せません。ブラウザの開発者ツール（F12）の「Elements」で、自分の ToDo の Finish ボタンのフォームにある隠し項目 `todoId` の値を、他人の ToDo の ID（`SELECT todo_id, username FROM todo;` で調べる）に書き換えてから押してみてください。画面から送られる値は、利用者がいくらでも書き換えられることが分かります。
 
-- **多層アーキテクチャの実践**
-  - プレゼンテーション層、アプリケーション層、ドメイン層、インフラストラクチャ層の明確な分離
-  - 各層の責務の明確化
-  - 保守性と拡張性の向上
+### 演習2: 例外が起きたときの画面とログを確かめる（難易度：基本）
 
-- **大規模チーム開発**
-  - 標準化されたコーディング規約の適用
-  - 共通コンポーネントの活用
-  - チーム間の連携とコミュニケーション
+#### 課題
 
-### 2. レガシーシステムのリニューアル
+アプリを起動し、`demo` でログインしてから、次の3つを試してください。それぞれについて、**画面に表示されたもの**（タイトル、例外コード、メッセージ）と、**Console ビュー（またはログファイル）に出たもの** を記録します。
 
-多くの企業では、古いJavaベースのWebアプリケーションをモダンなアーキテクチャへリニューアルする需要があります。
+1. **見つからない**：`http://localhost:8080/todo/todo/updateForm?todoId=nothing` を開く。
+2. **業務エラー**：未完了を5件にしてから、もう1件作成する。
+3. **システムエラー**：PostgreSQL を止めてから、一覧を開く（Windows は「サービス」アプリで `postgresql-x64-18` を停止、Mac は Postgres.app で「Stop」。終わったら必ず開始に戻す）。
 
-- **段階的なリニューアル**
-  - 既存システムの分析と要件整理
-  - アーキテクチャの再設計
-  - 段階的な移行計画の策定と実行
+さらに、次の問いに答えてください。
 
-- **最新技術の導入**
-  - Spring Frameworkの最新バージョンへの移行
-  - セキュリティ対策の強化
-  - レスポンシブデザインの導入
+4. 3. で表示された画面に、データベースのエラーの詳しい内容（接続先のホスト名やポート番号など）が表示されないのはなぜですか。
+5. 3. のログに出ている `X-Track` の値で `todo-application.log` を検索すると、何が分かりますか。
 
-- **保守性の向上**
-  - コードの可読性向上
-  - テスト容易性の向上
-  - ドキュメントの整備
+### 演習3: 業務ルールとテストの対応を確かめる（難易度：応用）
 
-### 3. マイクロサービスアーキテクチャへの移行
+#### 課題
 
-モノリシックなアプリケーションからマイクロサービスアーキテクチャへの移行においても、TERASOLUNAの知識は活用できます。
+1. 次の表の「テスト」の列を、自分のプロジェクトのテストの名前で埋めてください。1つのルールに、層の違うテストが複数あってもかまいません。
 
-- **サービスの分割**
-  - ドメイン駆動設計に基づくサービス境界の特定
-  - 適切な粒度でのサービス分割
-  - サービス間の連携設計
+| ルール | テスト（クラス名.メソッド名） |
+|---|---|
+| B01 | |
+| B02 | |
+| B03 | |
+| B04 | |
+| B05 | |
+| B06 | |
+| B07 | |
 
-- **フロントエンドとバックエンドの分離**
-  - APIファーストアプローチの採用
-  - RESTful APIの設計と実装
-  - フロントエンドのSPA化
+2. **始める前に、ここまでの自分の修正をコミットします。** 演習1で直したところなどが未コミットのまま、手順3の `git checkout -- ファイル名` を実行すると、テストのために壊した変更と一緒に、自分の修正も消えてしまいます。
 
-- **DevOpsの実践**
-  - CI/CDパイプラインの構築
-  - コンテナ化とオーケストレーション
-  - 監視と運用の自動化
+```
+git status
+git add src
+git commit -m "Day20 演習1・2"
+```
 
-### 4. チーム開発とプロジェクト管理
+   `git status` で、変更が残っていない（`nothing to commit, working tree clean`）ことを確かめてから進みます。
+3. 次の3つの「壊し方」を **1つずつ** 試し、`mvn test` で失敗するテストを記録してください。1つ試したら、`git checkout -- ファイル名` で、手順2でコミットした時点に戻してから次を試します。
 
-実務では、技術的なスキルだけでなく、チーム開発とプロジェクト管理のスキルも重要です。
+| No | 壊し方 | 失敗したテスト |
+|---|---|---|
+| ① | `TodoServiceImpl` の `checkUnfinishedCount` の `>=` を `>` に変える | |
+| ② | `TodoRepository.xml` の `update` から `AND version = #{version}` の行を消す | |
+| ③ | `TodoServiceImpl` の `findOne` から `.filter(todo -> todo.isOwnedBy(username))` を消す | |
 
-- **アジャイル開発の実践**
-  - スクラムやカンバンの導入
-  - イテレーション開発とフィードバックの活用
-  - 継続的な改善
+4. 壊しても1つも失敗しなかったものがあれば、その業務ルールを守るテストを足してください。
 
-- **コードレビューとペアプログラミング**
-  - コードの品質向上
-  - 知識の共有
-  - チームメンバーのスキルアップ
+### 演習4: コードレビュー（難易度：応用）
 
-- **ドキュメンテーション**
-  - 設計ドキュメントの作成
-  - APIドキュメントの整備
-  - ユーザーマニュアルの作成
+#### 課題
+
+新しく配属された同期が、「タイトルで検索して、見つかった ToDo をまとめて完了にする（一括完了）」機能を作り、レビューを頼んできました。次のコードを読んで、問題をできるだけ多く見つけてください。それぞれ、**何が問題か**、**どんなことが起こるか**、**どう直すか** と、**重さ**（必ず直す／できれば直す）を書きます（問題は8つ以上あります）。
+
+**`TodoController`（足されたメソッド）**
+
+```java
+    /** 一括完了：タイトルに keyword を含む自分の未完了のToDoを、まとめて完了にする。 */
+    @GetMapping("finishAll")
+    public String finishAll(@RequestParam("keyword") String keyword,
+            @RequestParam("username") String username, Model model) {
+        int count = todoService.finishAll(keyword, username);
+        model.addAttribute(ResultMessages.success().add(ResultMessage.fromText(count + "件を完了にしました。")));
+        return "todo/list";
+    }
+```
+
+**`TodoServiceImpl`（足されたメソッド）**
+
+```java
+    @Override
+    @Transactional(readOnly = true)
+    public int finishAll(String keyword, String username) {
+        List<Todo> todos = todoRepository.findByTitle(keyword, username);
+        for (Todo todo : todos) {
+            todo.setFinished(true);
+            todoRepository.update(todo);
+        }
+        return todos.size();
+    }
+```
+
+**`TodoRepository.xml`（足された SQL）**
+
+```xml
+    <select id="findByTitle" resultMap="todoResultMap">
+        SELECT <include refid="selectColumns" />
+        FROM todo
+        WHERE username = #{username}
+          AND finished = false
+          AND todo_title LIKE '%${keyword}%'
+    </select>
+```
+
+**`todo/list.jsp`（足された部分）**
+
+```jsp
+        <%-- 一括完了の結果。完了にしたToDoのタイトルを並べる --%>
+        <c:forEach items="${finishedTodos}" var="todo">
+            <span>${todo.todoTitle}</span>
+        </c:forEach>
+        <a href="${pageContext.request.contextPath}/todo/finishAll?keyword=${keyword}&username=${username}">まとめて完了</a>
+```
+
+#### 実装ヒント
+
+1. 「4. コードレビューの観点」の表を、上から1つずつ当てはめてみてください。
+2. 「どんなことが起こるか」は、悪意のある人が使った場合と、普通の人がうっかり操作した場合の両方を考えます。
+
+### 演習5: 追加課題：期限日（難易度：発展）
+
+#### 課題
+
+「5. 追加課題：期限日」の F10・B08 を作ってください。Day17 と同じく、**テーブル → Model・Repository → Service → Controller・Form → 画面 → テスト** の順に、全部の層を直します。
+
+**① 設計（コードを書く前に）**
+
+次の表を埋めてから、コードを書き始めてください。設計を先に書くと、直し忘れの層に気づきやすくなります。
+
+| 層 | ファイル | 変えること |
+|---|---|---|
+| テーブル | | |
+| Model | | |
+| Repository | | |
+| Service | | |
+| Form・Controller | | |
+| 画面 | | |
+| メッセージ | | |
+| テスト | | |
+
+**② テーブル**
+
+`src/main/resources/database/migration-day20.sql` に、`todo` テーブルに `due_date`（`DATE`、空でもよい）を足す SQL を書いて実行します。`schema.sql` にも同じ列を足します。今までの ToDo は消さないでください。
+
+**③ 期限切れの判定**
+
+期限切れかどうかは、`Todo` に次のメソッドを作って判定します。
+
+```java
+    /**
+     * 期限切れかどうかを返す。未完了で、期限日が today より前なら期限切れ。
+     * @param today 今日の日付
+     * @return 期限切れなら true
+     */
+    public boolean isOverdue(LocalDate today) {
+        // TODO
+        return false;
+    }
+```
+
+`LocalDate.now()` をメソッドの中で呼ばず、今日の日付を引数で受け取るのは、テストで「今日」を自由に決められるようにするためです（中で `LocalDate.now()` を呼ぶと、テストの結果が実行した日によって変わってしまいます）。
+
+`src/test/java` の `com.example.todo.domain.model` パッケージに、次のテストを作り、`TODO` を埋めてください（雛形のままだと `fail` で失敗します）。Spring もデータベースも使わない、普通の JUnit のテストです。
+
+```java
+package com.example.todo.domain.model;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+import java.time.LocalDate;
+
+import org.junit.jupiter.api.Test;
+
+class TodoTest {
+
+    static final LocalDate TODAY = LocalDate.of(2026, 12, 2);
+
+    @Test
+    void 未完了で期限日が今日より前なら期限切れ() {
+        assertTrue(todo(false, TODAY.minusDays(1)).isOverdue(TODAY));
+    }
+
+    @Test
+    void 期限日が今日なら期限切れではない() {
+        // TODO
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void 完了済みや期限日なしなら期限切れではない() {
+        // TODO：完了済みで期限日が昨日、未完了で期限日なし（null）の2つ
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    private Todo todo(boolean finished, LocalDate dueDate) {
+        Todo todo = new Todo();
+        todo.setFinished(finished);
+        todo.setDueDate(dueDate);
+        return todo;
+    }
+}
+```
+
+**④ 画面の入力と表示**
+
+- 入力欄は `<form:input path="dueDate" type="date" />` にします。ブラウザがカレンダーを表示し、`2026-12-24` の形（ISO 形式）で送ってきます。
+- Form の `dueDate` は `LocalDate` にし、`@DateTimeFormat(iso = DateTimeFormat.ISO.DATE)` を付けて、その形で受け取ります。
+- B08 は、Bean Validation の `@FutureOrPresent`（今日か、それより後）を、**作成のときだけ** チェックするグループに付けます。
+- 一覧では、期限日を `yyyy/MM/dd` の形で表示します（`Todo` の `dueDate` に `@DateTimeFormat(pattern = "yyyy/MM/dd")` を付けて `<spring:eval>` で表示する。Day17 の作成日時と同じ方法）。
+- 期限切れの判定には今日の日付が必要です。Controller の `list` で `model.addAttribute("today", LocalDate.now());` を入れておくと、JSP で `${todo.isOverdue(today)}` と書けます（EL では、引数のあるメソッドも呼べます）。
+
+**⑤ テスト**
+
+③の `TodoTest` のほかに、次を確かめるテストを足してください。
+
+- Repository：期限日なしで登録できる、期限日を更新して取り出せる
+- Controller：期限日を付けて作成できる、過去の期限日では作成できない（B08）、日付でない値はエラーになる
+
+#### 実装ヒント
+
+1. 日付でない値（`<input type="date">` を使わずに直接送られた「あした」など）は、`LocalDate` に変換できず、**型変換のエラー**（`typeMismatch`）になります。メッセージは `typeMismatch.todoForm.dueDate = {0}は日付で入力してください。` のように書きます。
+2. 更新で期限日も変えられるように、`TodoServiceImpl.update` で画面の期限日を `current` に写すのを忘れないでください。`updateForm` でも、今の期限日を Form に入れます。
+3. 新しいテストクラスを作らず、今までのテストクラスにメソッドを足してもかまいません。
+4. 完成したら、`mvn test` が全部成功することと、ブラウザで、期限日を付けた作成・過去の日付のエラー・更新で期限日を昨日にしたときの「期限切れ」の表示を確かめてください。ブラウザで確かめる前に、未完了の ToDo を **4件以下** にしておきます（演習2で5件にしたままだと、期限日を付けて作成するときに B01 のエラーになります）。
+
+### 演習6: 振り返り（難易度：基本）
+
+#### 課題
+
+次の3つを、それぞれ5行程度で書いてください。研修の最後に、講師や先輩と話すときの材料にします。
+
+1. 20日間で、いちばん分かるようになったこと。Day1 の自分に説明するつもりで書く。
+2. まだ自信がないこと。どの Day の、どの演習をやり直せば分かりそうか。
+3. 配属先で最初の1か月にやりたいこと（例：配属先のアプリの層の構成を図にする、テストの書き方を先輩のコードで学ぶ）。
+
+---
+
+## 解説と補足
+
+### 20日間で作ったもの
+
+| 期間 | 作ったもの・学んだこと |
+|---|---|
+| Day1〜5 | Java の基本（コレクション、ラムダ式、例外、Stream） |
+| Day6〜10 | SQL（テーブル設計、JOIN、集計、インデックス、トランザクションとロック） |
+| Day11 | Web アプリの仕組み、Spring の DI と AOP |
+| Day12〜16（1周目） | 公式チュートリアルの範囲：ToDo の作成・完了・削除と、ログイン |
+| Day17〜19（2周目） | 持ち主、更新と楽観ロック、検索とページ切り替え、行ロック、アカウント登録 |
+| Day20 | 仕様との照合、例外処理とログ、テストとレビュー、追加課題 |
+
+### この先に学ぶとよいこと
+
+このカリキュラムでは扱っていませんが、業務でよく使うものです。配属先で使っているものから学んでください。
+
+- **TERASOLUNA の開発ガイドライン**：このカリキュラムの内容のほとんどは、ガイドラインに詳しい説明があります（入力チェック、例外ハンドリング、ページネーション、排他制御、認証・認可）。困ったときは、まずガイドラインの該当する章を読んでください。
+- **ファイルのアップロード・ダウンロード、CSV の出力**
+- **REST API**（画面ではなく JSON を返す Controller）
+- **バッチ処理**（TERASOLUNA Batch）
+- **Spring Boot**：設定の多くを自動で行う、Spring の使い方の1つ。新しいシステムで多く使われています
 
 ## 解答例
 

@@ -1,624 +1,824 @@
 ---
 layout: default
-title: "Day 16: Service層の実装 - 解答例"
+title: "Day 16: ログイン（Spring Security） - 解答例"
 ---
-# Day 16: Service層の実装 - 解答例
+# Day 16: ログイン（Spring Security） - 解答例
 
-## 課題1: TodoServiceの実装
+このページのコードは、1周目の完成版 [`reference-app/round1`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/round1) から取っています。GitHub Actions で、ビルド・テストと、Tomcat で起動して画面からログイン・ToDo の操作・ログアウトができることを毎回確かめています。
 
-**TodoService.java**
+## 演習1: `account` テーブルと初期データ
+
+### `src/main/resources/database/schema.sql`
+
+```sql
+-- 1周目（Day12〜16）のテーブル。何度実行しても同じ状態になる。
+DROP TABLE IF EXISTS todo;
+DROP TABLE IF EXISTS account;
+
+-- Day12：Todoチュートリアルと同じ todo テーブル（NOT NULL 制約は教材で追加）
+CREATE TABLE todo (
+    todo_id    VARCHAR(36) PRIMARY KEY,
+    todo_title VARCHAR(30) NOT NULL,
+    finished   BOOLEAN     NOT NULL,
+    created_at TIMESTAMP   NOT NULL
+);
+
+-- Day16：セキュリティチュートリアルと同じ account テーブル
+CREATE TABLE account (
+    username   VARCHAR(128) PRIMARY KEY,
+    password   VARCHAR(124) NOT NULL,
+    first_name VARCHAR(128) NOT NULL,
+    last_name  VARCHAR(128) NOT NULL
+);
+```
+
+### `src/main/resources/database/data.sql`（問題ページと同じ）
+
+```sql
+-- 動作確認用の初期データ（セキュリティチュートリアルと同じ）
+-- ユーザー名 demo / パスワード demo
+-- パスワードは「{pbkdf2}」＋PBKDF2のハッシュ値で保存する（{pbkdf2} はハッシュの方式を表す）
+INSERT INTO account (username, password, first_name, last_name)
+VALUES ('demo', '{pbkdf2}6d9b8764c4873286f2334f50814c2aa8e396b46d85afaeb12d4120dfae7c2837943c0fdc1e0d83d307ac28f9f5a4d8df', 'Taro', 'Yamada');
+```
+
+`DROP TABLE` は、ほかの表から参照されている表が先に消せないことがあるため、作るときと逆の順番（あとで作る表から）にするのが基本です。今の2つの表はお互いを参照していないので、どちらからでも消せます。
+
+## 演習2: Account と Repository
+
+### `src/main/java/com/example/todo/domain/model/Account.java`
 
 ```java
-package com.example.todo.domain.service.todo;
+package com.example.todo.domain.model;
 
-import java.util.List;
-import java.util.Optional;
+import java.io.Serializable;
 
-import com.example.todo.domain.model.Todo;
+/**
+ * アカウント（account テーブルの1行）。セキュリティチュートリアルと同じ項目。
+ */
+public class Account implements Serializable {
 
-public interface TodoService {
-    
-    List<Todo> findAll();
-    
-    List<Todo> findByUserId(Long userId);
-    
-    List<Todo> findByUserIdAndCompleted(Long userId, boolean completed);
-    
-    Optional<Todo> findById(Long id);
-    
-    Todo findOne(Long id);
-    
-    Todo create(Todo todo);
-    
-    Todo update(Todo todo);
-    
-    void delete(Long id);
-    
-    Todo complete(Long id);
+    private static final long serialVersionUID = 1L;
+
+    private String username;
+
+    private String password;
+
+    private String firstName;
+
+    private String lastName;
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public void setLastName(String lastName) {
+        this.lastName = lastName;
+    }
 }
 ```
 
-**TodoServiceImpl.java**
+### `src/main/java/com/example/todo/domain/repository/account/AccountRepository.java`
 
 ```java
-package com.example.todo.domain.service.todo;
+package com.example.todo.domain.repository.account;
 
-import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
-import org.springframework.dao.OptimisticLockingFailureException;
-import org.springframework.security.access.AccessDeniedException;
+import com.example.todo.domain.model.Account;
+
+/**
+ * account テーブルを操作する Repository（セキュリティチュートリアルと同じ）。
+ */
+public interface AccountRepository {
+
+    Optional<Account> findById(String username);
+}
+```
+
+### `src/main/resources/com/example/todo/domain/repository/account/AccountRepository.xml`
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.todo.domain.repository.account.AccountRepository">
+
+    <resultMap id="accountResultMap" type="Account">
+        <id property="username" column="username" />
+        <result property="password" column="password" />
+        <result property="firstName" column="first_name" />
+        <result property="lastName" column="last_name" />
+    </resultMap>
+
+    <select id="findById" parameterType="String" resultMap="accountResultMap">
+        SELECT
+            username,
+            password,
+            first_name,
+            last_name
+        FROM
+            account
+        WHERE
+            username = #{username}
+    </select>
+</mapper>
+```
+
+## 演習3: アカウントを探す Service と、Spring Security に渡す部品
+
+### `src/main/java/com/example/todo/domain/service/account/AccountSharedServiceImpl.java`
+
+```java
+package com.example.todo.domain.service.account;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.terasoluna.gfw.common.exception.ResourceNotFoundException;
 
-import com.example.todo.domain.exception.BusinessException;
-import com.example.todo.domain.exception.ResourceNotFoundException;
-import com.example.todo.domain.exception.SystemException;
-import com.example.todo.domain.model.Todo;
-import com.example.todo.domain.repository.todo.TodoRepository;
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.repository.account.AccountRepository;
 
 @Service
-@Transactional
-public class TodoServiceImpl implements TodoService {
-    
-    @Autowired
-    private TodoRepository todoRepository;
-    
+public class AccountSharedServiceImpl implements AccountSharedService {
+
+    private final AccountRepository accountRepository;
+
+    public AccountSharedServiceImpl(AccountRepository accountRepository) {
+        this.accountRepository = accountRepository;
+    }
+
     @Override
     @Transactional(readOnly = true)
-    public List<Todo> findAll() {
-        return todoRepository.findAll();
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
-    public List<Todo> findByUserId(Long userId) {
-        return todoRepository.findByUserId(userId);
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
-    public List<Todo> findByUserIdAndCompleted(Long userId, boolean completed) {
-        return todoRepository.findByUserIdAndCompleted(userId, completed);
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<Todo> findById(Long id) {
-        return todoRepository.findById(id);
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
-    public Todo findOne(Long id) {
-        return todoRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Todo not found"));
-    }
-    
-    @Override
-    public Todo create(Todo todo) {
-        // ビジネスルール: 同じタイトルのToDoは作成できない
-        if (todoRepository.existsByUserIdAndTitle(todo.getUserId(), todo.getTitle())) {
-            throw new BusinessException("Todo with the same title already exists");
-        }
-        
-        // ビジネスルール: ToDoの期限は現在日時より後でなければならない
-        if (todo.getDueDate() != null && todo.getDueDate().isBefore(LocalDateTime.now())) {
-            throw new BusinessException("Due date must be in the future");
-        }
-        
-        try {
-            return todoRepository.save(todo);
-        } catch (DataAccessException e) {
-            throw new SystemException("Failed to create todo", e);
-        }
-    }
-    
-    @Override
-    public Todo update(Todo todo) {
-        // 存在チェック
-        Todo currentTodo = findOne(todo.getId());
-        
-        // 所有者チェック
-        if (!currentTodo.getUserId().equals(todo.getUserId())) {
-            throw new AccessDeniedException("Access denied");
-        }
-        
-        // ビジネスルール: 同じタイトルのToDoは作成できない（自分自身は除く）
-        if (todoRepository.existsByUserIdAndTitleAndIdNot(
-                todo.getUserId(), todo.getTitle(), todo.getId())) {
-            throw new BusinessException("Todo with the same title already exists");
-        }
-        
-        // ビジネスルール: ToDoの期限は現在日時より後でなければならない
-        if (todo.getDueDate() != null && todo.getDueDate().isBefore(LocalDateTime.now())) {
-            throw new BusinessException("Due date must be in the future");
-        }
-        
-        try {
-            return todoRepository.save(todo);
-        } catch (OptimisticLockingFailureException e) {
-            throw new BusinessException("Todo has been updated by another user", e);
-        } catch (DataAccessException e) {
-            throw new SystemException("Failed to update todo", e);
-        }
-    }
-    
-    @Override
-    public void delete(Long id) {
-        // 存在チェック
-        Todo todo = findOne(id);
-        
-        try {
-            todoRepository.deleteById(id);
-        } catch (DataAccessException e) {
-            throw new SystemException("Failed to delete todo", e);
-        }
-    }
-    
-    @Override
-    public Todo complete(Long id) {
-        // 存在チェック
-        Todo todo = findOne(id);
-        
-        // ビジネスルール: 既に完了しているToDoは再度完了できない
-        if (todo.isCompleted()) {
-            throw new BusinessException("Todo is already completed");
-        }
-        
-        todo.setCompleted(true);
-        todo.setCompletedAt(LocalDateTime.now());
-        
-        try {
-            return todoRepository.save(todo);
-        } catch (OptimisticLockingFailureException e) {
-            throw new BusinessException("Todo has been updated by another user", e);
-        } catch (DataAccessException e) {
-            throw new SystemException("Failed to complete todo", e);
-        }
+    public Account findOne(String username) {
+        return accountRepository.findById(username).orElseThrow(
+                () -> new ResourceNotFoundException("The given account is not found! username=" + username));
     }
 }
 ```
 
-## 課題2: UserServiceの実装
-
-**UserService.java**
+### `src/main/java/com/example/todo/domain/service/userdetails/AccountUserDetails.java`
 
 ```java
-package com.example.todo.domain.service.user;
+package com.example.todo.domain.service.userdetails;
 
 import java.util.List;
-import java.util.Optional;
 
-import com.example.todo.domain.model.User;
-
-public interface UserService {
-    
-    List<User> findAll();
-    
-    Optional<User> findById(Long id);
-    
-    Optional<User> findByUsername(String username);
-    
-    User findOne(Long id);
-    
-    boolean exists(String username);
-    
-    User create(User user);
-    
-    User update(User user);
-    
-    void delete(Long id);
-}
-```
-
-**UserServiceImpl.java**
-
-```java
-package com.example.todo.domain.service.user;
-
-import java.util.List;
-import java.util.Optional;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
-import org.springframework.dao.OptimisticLockingFailureException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import com.example.todo.domain.exception.BusinessException;
-import com.example.todo.domain.exception.ResourceNotFoundException;
-import com.example.todo.domain.exception.SystemException;
-import com.example.todo.domain.model.User;
-import com.example.todo.domain.repository.user.UserRepository;
-
-@Service
-@Transactional
-public class UserServiceImpl implements UserService {
-    
-    @Autowired
-    private UserRepository userRepository;
-    
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-    
-    @Override
-    @Transactional(readOnly = true)
-    public List<User> findAll() {
-        return userRepository.findAll();
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<User> findById(Long id) {
-        return userRepository.findById(id);
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<User> findByUsername(String username) {
-        return userRepository.findByUsername(username);
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
-    public User findOne(Long id) {
-        return userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
-    public boolean exists(String username) {
-        return userRepository.existsByUsername(username);
-    }
-    
-    @Override
-    public User create(User user) {
-        // ビジネスルール: ユーザー名は一意でなければならない
-        if (exists(user.getUsername())) {
-            throw new BusinessException("Username already exists");
-        }
-        
-        // パスワードのハッシュ化
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
-        
-        try {
-            return userRepository.save(user);
-        } catch (DataAccessException e) {
-            throw new SystemException("Failed to create user", e);
-        }
-    }
-    
-    @Override
-    public User update(User user) {
-        // 存在チェック
-        User currentUser = findOne(user.getId());
-        
-        // ビジネスルール: ユーザー名は一意でなければならない（自分自身は除く）
-        if (userRepository.existsByUsernameAndIdNot(
-                user.getUsername(), user.getId())) {
-            throw new BusinessException("Username already exists");
-        }
-        
-        // パスワードが変更されている場合のみハッシュ化
-        if (!user.getPassword().equals(currentUser.getPassword())) {
-            user.setPassword(passwordEncoder.encode(user.getPassword()));
-        }
-        
-        try {
-            return userRepository.save(user);
-        } catch (OptimisticLockingFailureException e) {
-            throw new BusinessException("User has been updated by another user", e);
-        } catch (DataAccessException e) {
-            throw new SystemException("Failed to update user", e);
-        }
-    }
-    
-    @Override
-    public void delete(Long id) {
-        // 存在チェック
-        User user = findOne(id);
-        
-        try {
-            userRepository.deleteById(id);
-        } catch (DataAccessException e) {
-            throw new SystemException("Failed to delete user", e);
-        }
-    }
-}
-```
-
-## 課題3: UserDetailsServiceの実装
-
-**TodoUserDetailsService.java**
-
-```java
-package com.example.todo.domain.service.user;
-
-import java.util.ArrayList;
-import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.User;
+
+import com.example.todo.domain.model.Account;
+
+/**
+ * ログイン中のユーザーの情報。Spring Security の User を継承し、Account を持たせる。
+ * Controller では @AuthenticationPrincipal AccountUserDetails userDetails で受け取る。
+ * JSP では &lt;sec:authentication property="principal.account" /&gt; で参照できる。
+ */
+public class AccountUserDetails extends User {
+
+    private static final long serialVersionUID = 1L;
+
+    private final Account account;
+
+    public AccountUserDetails(Account account) {
+        super(account.getUsername(), account.getPassword(),
+                List.of(new SimpleGrantedAuthority("ROLE_USER")));
+        this.account = account;
+    }
+
+    public Account getAccount() {
+        return account;
+    }
+}
+```
+
+### `src/main/java/com/example/todo/domain/service/userdetails/AccountUserDetailsService.java`
+
+```java
+package com.example.todo.domain.service.userdetails;
+
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.terasoluna.gfw.common.exception.ResourceNotFoundException;
 
-import com.example.todo.domain.model.User;
-import com.example.todo.domain.repository.user.UserRepository;
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.service.account.AccountSharedService;
 
+/**
+ * ログインのときに Spring Security から呼ばれ、ユーザー名からアカウントを探す。
+ */
 @Service
-public class TodoUserDetailsService implements UserDetailsService {
-    
-    @Autowired
-    private UserRepository userRepository;
-    
+public class AccountUserDetailsService implements UserDetailsService {
+
+    private final AccountSharedService accountSharedService;
+
+    public AccountUserDetailsService(AccountSharedService accountSharedService) {
+        this.accountSharedService = accountSharedService;
+    }
+
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-        
-        List<GrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
-        
-        return new com.example.todo.domain.service.user.UserDetails(
-                user.getId(),
-                user.getUsername(),
-                user.getPassword(),
-                user.isEnabled(),
-                true,
-                true,
-                true,
-                authorities);
+        try {
+            Account account = accountSharedService.findOne(username);
+            return new AccountUserDetails(account);
+        } catch (ResourceNotFoundException e) {
+            // Spring Security が「ユーザーが見つからない」と分かる例外に変換する
+            throw new UsernameNotFoundException("user not found.", e);
+        }
     }
 }
 ```
 
-**UserDetails.java**
+## 演習4: ログインの設定とログイン画面
+
+### `src/main/java/com/example/todo/config/web/SpringSecurityConfig.java`（全体）
 
 ```java
-package com.example.todo.domain.service.user;
+package com.example.todo.config.web;
 
+import java.util.LinkedHashMap;
+
+import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.access.DelegatingAccessDeniedHandler;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.csrf.InvalidCsrfTokenException;
+import org.springframework.security.web.csrf.MissingCsrfTokenException;
+import org.terasoluna.gfw.security.web.logging.UserIdMDCPutFilter;
+
+/**
+ * Bean definition to configure SpringSecurity.
+ */
+@Configuration
+@EnableWebSecurity
+public class SpringSecurityConfig {
+
+    /**
+     * Configure ignore security pattern.
+     * @return Bean of configured {@link WebSecurityCustomizer}
+     */
+    @Bean
+    public WebSecurityCustomizer webSecurityCustomizer() {
+        return web -> web.ignoring().requestMatchers("/resources/**");
+    }
+
+    /**
+     * Configure {@link SecurityFilterChain} bean.
+     * @param http Builder class for setting up authentication and authorization
+     * @return Bean of configured {@link SecurityFilterChain}
+     * @throws Exception Exception that occurs when setting HttpSecurity
+     */
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        // ログイン画面は /login/loginForm、ログイン処理は /login（セキュリティチュートリアルと同じ）
+        http.formLogin(login -> login
+                .loginPage("/login/loginForm")
+                .loginProcessingUrl("/login")
+                .failureUrl("/login/loginForm?error=true"));
+        // ログアウトしたら / に戻り、セッションIDのCookieを削除する
+        http.logout(logout -> logout
+                .logoutSuccessUrl("/")
+                .deleteCookies("JSESSIONID"));
+        http.exceptionHandling(ex -> ex.accessDeniedHandler(accessDeniedHandler()));
+        http.addFilterAfter(userIdMDCPutFilter(), AnonymousAuthenticationFilter.class);
+        http.sessionManagement(Customizer.withDefaults());
+        http.authorizeHttpRequests(authz -> authz
+                // Controller が JSP を表示するときの内部的な転送（FORWARD）と、エラー画面への転送（ERROR）は許可する。
+                // 許可しないと、ログイン前にログイン画面を表示しようとしてもログイン画面へのリダイレクトが繰り返される
+                .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
+                // ログイン画面は、ログインしなくても見られるようにする
+                .requestMatchers("/login/**").permitAll()
+                // それ以外はログインが必要
+                .requestMatchers("/**").authenticated());
+
+        return http.build();
+    }
+
+    /**
+     * Configure {@link AccessDeniedHandler} bean.
+     * @return Bean of configured {@link AccessDeniedHandler}
+     */
+    @Bean("accessDeniedHandler")
+    public AccessDeniedHandler accessDeniedHandler() {
+        LinkedHashMap<Class<? extends AccessDeniedException>, AccessDeniedHandler> errorHandlers =
+                new LinkedHashMap<>();
+
+        // Invalid CSRF authenticator error handler
+        AccessDeniedHandlerImpl invalidCsrfTokenErrorHandler = new AccessDeniedHandlerImpl();
+        invalidCsrfTokenErrorHandler
+                .setErrorPage("/WEB-INF/views/common/error/invalidCsrfTokenError.jsp");
+        errorHandlers.put(InvalidCsrfTokenException.class, invalidCsrfTokenErrorHandler);
+
+        // Missing CSRF authenticator error handler
+        AccessDeniedHandlerImpl missingCsrfTokenErrorHandler = new AccessDeniedHandlerImpl();
+        missingCsrfTokenErrorHandler
+                .setErrorPage("/WEB-INF/views/common/error/missingCsrfTokenError.jsp");
+        errorHandlers.put(MissingCsrfTokenException.class, missingCsrfTokenErrorHandler);
+
+        // Default error handler
+        AccessDeniedHandlerImpl defaultErrorHandler = new AccessDeniedHandlerImpl();
+        defaultErrorHandler.setErrorPage("/WEB-INF/views/common/error/accessDeniedError.jsp");
+
+        return new DelegatingAccessDeniedHandler(errorHandlers, defaultErrorHandler);
+    }
+
+    /**
+     * Configure {@link UserIdMDCPutFilter} bean.
+     * @return Bean of configured {@link UserIdMDCPutFilter}
+     */
+    @Bean("userIdMDCPutFilter")
+    public UserIdMDCPutFilter userIdMDCPutFilter() {
+        return new UserIdMDCPutFilter();
+    }
+
+    /**
+     * ログインの照合方法を設定する（セキュリティチュートリアルと同じ）。
+     * <p>
+     * ApplicationContextConfig には PasswordEncoder が3つ（passwordEncoder、pbkdf2PasswordEncoder、
+     * bCryptPasswordEncoder）あるため、どれを使うかを Spring Security が自動では決められない。
+     * ここで passwordEncoder を使うよう、はっきり指定する。指定しないと正しいパスワードでもログインできない。
+     * </p>
+     * @param userDetailsService ユーザー名からアカウントを探す処理（AccountUserDetailsService）
+     * @param passwordEncoder パスワードの照合に使う passwordEncoder
+     * @return 認証プロバイダ
+     */
+    @Bean
+    public AuthenticationProvider authenticationProvider(UserDetailsService userDetailsService,
+            @Qualifier("passwordEncoder") PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        return provider;
+    }
+}
+```
+
+### `src/main/webapp/WEB-INF/views/common/include.jsp`
+
+```jsp
+<!-- prettier-ignore -->
+<%-- ログイン失敗時のメッセージ（セッションに入る）を表示するため session="true" にする（セキュリティチュートリアルと同じ） --%>
+<%@ page session="true"%>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c"%>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt"%>
+<%@ taglib uri="http://www.springframework.org/tags" prefix="spring"%>
+<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form"%>
+<%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec"%>
+<%@ taglib uri="http://terasoluna.org/tags" prefix="t"%>
+<%@ taglib uri="http://terasoluna.org/functions" prefix="f"%>
+```
+
+### `src/main/java/com/example/todo/app/login/LoginController.java`
+
+```java
+package com.example.todo.app.login;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+/**
+ * ログイン画面を表示する。ログイン処理そのもの（POST /login）は Spring Security が行う。
+ */
+@Controller
+@RequestMapping("/login")
+public class LoginController {
+
+    @GetMapping("/loginForm")
+    public String view() {
+        return "login/loginForm";
+    }
+}
+```
+
+### `src/main/webapp/WEB-INF/views/login/loginForm.jsp`
+
+```jsp
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Login Page</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
+</head>
+<body>
+    <div id="wrapper">
+        <h3>Login with Username and Password</h3>
+
+        <%-- ログインに失敗すると ?error=true が付いて戻ってくる。失敗の理由はセッションの
+             SPRING_SECURITY_LAST_EXCEPTION に入っているので、それを表示する --%>
+        <c:if test="${param.containsKey('error')}">
+            <t:messagesPanel messagesType="error"
+                messagesAttributeName="SPRING_SECURITY_LAST_EXCEPTION" />
+        </c:if>
+
+        <%-- action の /login には Spring Security が処理を用意している。項目名は username と password にする --%>
+        <form:form action="${pageContext.request.contextPath}/login" method="post">
+            <table>
+                <tr>
+                    <td><label for="username">User:</label></td>
+                    <td><input type="text" id="username" name="username" value="demo" /> (demo)</td>
+                </tr>
+                <tr>
+                    <td><label for="password">Password:</label></td>
+                    <td><input type="password" id="password" name="password" value="demo" /> (demo)</td>
+                </tr>
+                <tr>
+                    <td>&nbsp;</td>
+                    <td><input name="submit" type="submit" value="Login" /></td>
+                </tr>
+            </table>
+        </form:form>
+    </div>
+</body>
+</html>
+```
+
+## 演習5: アカウント情報の画面とウェルカム画面
+
+### `src/main/java/com/example/todo/app/account/AccountController.java`
+
+```java
+package com.example.todo.app.account;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.service.userdetails.AccountUserDetails;
+
+/**
+ * ログイン中のアカウントの情報を表示する（セキュリティチュートリアルと同じ）。
+ */
+@Controller
+@RequestMapping("account")
+public class AccountController {
+
+    @GetMapping
+    public String view(@AuthenticationPrincipal AccountUserDetails userDetails, Model model) {
+        Account account = userDetails.getAccount();
+        model.addAttribute(account);
+        return "account/view";
+    }
+}
+```
+
+### `src/main/webapp/WEB-INF/views/account/view.jsp`
+
+```jsp
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Account Information</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
+</head>
+<body>
+    <div id="wrapper">
+        <h1>Account Information</h1>
+        <table>
+            <tr>
+                <th>Username</th>
+                <td>${f:h(account.username)}</td>
+            </tr>
+            <tr>
+                <th>First name</th>
+                <td>${f:h(account.firstName)}</td>
+            </tr>
+            <tr>
+                <th>Last name</th>
+                <td>${f:h(account.lastName)}</td>
+            </tr>
+        </table>
+        <p><a href="${pageContext.request.contextPath}/">Home</a></p>
+    </div>
+</body>
+</html>
+```
+
+### `src/main/webapp/WEB-INF/views/welcome/home.jsp`
+
+```jsp
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Home</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
+</head>
+<body>
+    <div class="container">
+        <div id="wrapper">
+            <%-- ログイン中のアカウントを account という変数に入れる --%>
+            <sec:authentication property="principal.account" var="account" />
+            <h1 id="title">Hello ${f:h(account.firstName)} ${f:h(account.lastName)}!</h1>
+            <p>The time on the server is ${f:h(serverTime)}.</p>
+            <ul>
+                <li><a href="${pageContext.request.contextPath}/todo/list">ToDo一覧</a></li>
+                <li><a href="${pageContext.request.contextPath}/account">アカウント情報</a></li>
+            </ul>
+            <%-- ログアウトは POST で送る。form:form を使うと CSRF トークンが自動で付く --%>
+            <form:form action="${pageContext.request.contextPath}/logout" method="post">
+                <button type="submit">Logout</button>
+            </form:form>
+        </div>
+        <jsp:include page="../layout/footer.jsp" />
+    </div>
+</body>
+</html>
+```
+
+## 演習6: テスト
+
+### `src/test/java/com/example/todo/app/todo/TodoControllerTest.java`（ログインした状態で動くように変えたもの）
+
+```java
+package com.example.todo.app.todo;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import java.util.ArrayList;
 import java.util.Collection;
-
-import org.springframework.security.core.GrantedAuthority;
-
-public class UserDetails extends org.springframework.security.core.userdetails.User {
-    
-    private static final long serialVersionUID = 1L;
-    
-    private Long userId;
-    
-    public UserDetails(Long userId, String username, String password,
-            boolean enabled, boolean accountNonExpired,
-            boolean credentialsNonExpired, boolean accountNonLocked,
-            Collection<? extends GrantedAuthority> authorities) {
-        super(username, password, enabled, accountNonExpired,
-                credentialsNonExpired, accountNonLocked, authorities);
-        this.userId = userId;
-    }
-    
-    public Long getUserId() {
-        return userId;
-    }
-}
-```
-
-## 課題4: Service層のテスト
-
-**TodoServiceImplTest.java**
-
-```java
-package com.example.todo.domain.service.todo;
-
-import static org.junit.Assert.*;
-import static org.mockito.Mockito.*;
-
-import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 
-import org.junit.Before;
-import org.junit.Test;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-import com.example.todo.domain.exception.BusinessException;
-import com.example.todo.domain.exception.ResourceNotFoundException;
+import com.example.todo.app.WebTestSupport;
 import com.example.todo.domain.model.Todo;
 import com.example.todo.domain.repository.todo.TodoRepository;
+import com.example.todo.domain.service.account.AccountSharedService;
+import com.example.todo.domain.service.userdetails.AccountUserDetails;
 
-public class TodoServiceImplTest {
-    
-    @Mock
-    private TodoRepository todoRepository;
-    
-    @InjectMocks
-    private TodoServiceImpl todoService;
-    
-    @Before
-    public void setUp() {
-        MockitoAnnotations.initMocks(this);
+class TodoControllerTest extends WebTestSupport {
+
+    @Autowired
+    TodoRepository todoRepository;
+
+    @Autowired
+    AccountSharedService accountSharedService;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void setUp() {
+        jdbcTemplate.update("DELETE FROM todo");
     }
-    
+
+    /** demo ユーザーでログインしている状態にする。 */
+    RequestPostProcessor demo() {
+        return user(new AccountUserDetails(accountSharedService.findOne("demo")));
+    }
+
     @Test
-    public void testFindAll() {
-        // 準備
-        Todo todo1 = new Todo();
-        todo1.setId(1L);
-        todo1.setTitle("Todo 1");
-        
-        Todo todo2 = new Todo();
-        todo2.setId(2L);
-        todo2.setTitle("Todo 2");
-        
-        List<Todo> todos = Arrays.asList(todo1, todo2);
-        
-        when(todoRepository.findAll()).thenReturn(todos);
-        
-        // 実行
-        List<Todo> result = todoService.findAll();
-        
-        // 検証
-        assertEquals(2, result.size());
-        assertEquals("Todo 1", result.get(0).getTitle());
-        assertEquals("Todo 2", result.get(1).getTitle());
+    void 作成すると一覧に表示される() throws Exception {
+        mockMvc.perform(post("/todo/create").with(demo()).with(csrf()).param("todoTitle", "牛乳を買う"))
+                .andExpect(redirectedUrl("/todo/list"))
+                .andExpect(flash().attributeExists("resultMessages"));
+
+        List<Todo> todos = todosOnList();
+        assertEquals(1, todos.size());
+        assertEquals("牛乳を買う", todos.get(0).getTodoTitle());
     }
-    
+
     @Test
-    public void testFindOne() {
-        // 準備
-        Todo todo = new Todo();
-        todo.setId(1L);
-        todo.setTitle("Todo 1");
-        
-        when(todoRepository.findById(1L)).thenReturn(Optional.of(todo));
-        
-        // 実行
-        Todo result = todoService.findOne(1L);
-        
-        // 検証
-        assertEquals("Todo 1", result.getTitle());
+    void タイトルが31文字だと作成できない() throws Exception {
+        mockMvc.perform(post("/todo/create").with(demo()).with(csrf()).param("todoTitle", "a".repeat(31)))
+                .andExpect(view().name("todo/list"))
+                .andExpect(model().attributeHasFieldErrorCode("todoForm", "todoTitle", "Size"));
     }
-    
-    @Test(expected = ResourceNotFoundException.class)
-    public void testFindOneNotFound() {
-        // 準備
-        when(todoRepository.findById(1L)).thenReturn(Optional.empty());
-        
-        // 実行
-        todoService.findOne(1L);
-        
-        // 例外が発生することを期待
-    }
-    
+
     @Test
-    public void testCreate() {
-        // 準備
-        Todo todo = new Todo();
-        todo.setTitle("New Todo");
-        todo.setUserId(1L);
-        todo.setDueDate(LocalDateTime.now().plusDays(1));
-        
-        when(todoRepository.existsByUserIdAndTitle(1L, "New Todo")).thenReturn(false);
-        when(todoRepository.save(todo)).thenReturn(todo);
-        
-        // 実行
-        Todo result = todoService.create(todo);
-        
-        // 検証
-        assertEquals("New Todo", result.getTitle());
+    void 未完了が5件あると作成できない_B01() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/todo/create").with(demo()).with(csrf()).param("todoTitle", "ToDo" + i));
+        }
+        mockMvc.perform(post("/todo/create").with(demo()).with(csrf()).param("todoTitle", "6件目"))
+                .andExpect(view().name("todo/list"))
+                .andExpect(model().attributeExists("resultMessages"));
+        assertEquals(5, todosOnList().size());
     }
-    
-    @Test(expected = BusinessException.class)
-    public void testCreateDuplicateTitle() {
-        // 準備
-        Todo todo = new Todo();
-        todo.setTitle("Duplicate Todo");
-        todo.setUserId(1L);
-        todo.setDueDate(LocalDateTime.now().plusDays(1));
-        
-        when(todoRepository.existsByUserIdAndTitle(1L, "Duplicate Todo")).thenReturn(true);
-        
-        // 実行
-        todoService.create(todo);
-        
-        // 例外が発生することを期待
-    }
-    
-    @Test(expected = BusinessException.class)
-    public void testCreatePastDueDate() {
-        // 準備
-        Todo todo = new Todo();
-        todo.setTitle("Past Due Todo");
-        todo.setUserId(1L);
-        todo.setDueDate(LocalDateTime.now().minusDays(1));
-        
-        when(todoRepository.existsByUserIdAndTitle(1L, "Past Due Todo")).thenReturn(false);
-        
-        // 実行
-        todoService.create(todo);
-        
-        // 例外が発生することを期待
-    }
-    
+
     @Test
-    public void testComplete() {
-        // 準備
-        Todo todo = new Todo();
-        todo.setId(1L);
-        todo.setTitle("Todo 1");
-        todo.setCompleted(false);
-        
-        when(todoRepository.findById(1L)).thenReturn(Optional.of(todo));
-        when(todoRepository.save(todo)).thenReturn(todo);
-        
-        // 実行
-        Todo result = todoService.complete(1L);
-        
-        // 検証
-        assertTrue(result.isCompleted());
-        assertNotNull(result.getCompletedAt());
+    void 完了にできる_完了済みは完了にできない_B02() throws Exception {
+        mockMvc.perform(post("/todo/create").with(demo()).with(csrf()).param("todoTitle", "ToDo"));
+        String todoId = todosOnList().get(0).getTodoId();
+
+        mockMvc.perform(post("/todo/finish").with(demo()).with(csrf()).param("todoId", todoId))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertTrue(todoRepository.findById(todoId).orElseThrow().isFinished());
+
+        mockMvc.perform(post("/todo/finish").with(demo()).with(csrf()).param("todoId", todoId))
+                .andExpect(view().name("todo/list"))
+                .andExpect(model().attributeExists("resultMessages"));
     }
-    
-    @Test(expected = BusinessException.class)
-    public void testCompleteAlreadyCompleted() {
-        // 準備
-        Todo todo = new Todo();
-        todo.setId(1L);
-        todo.setTitle("Todo 1");
-        todo.setCompleted(true);
-        
-        when(todoRepository.findById(1L)).thenReturn(Optional.of(todo));
-        
-        // 実行
-        todoService.complete(1L);
-        
-        // 例外が発生することを期待
+
+    @Test
+    void 削除できる() throws Exception {
+        mockMvc.perform(post("/todo/create").with(demo()).with(csrf()).param("todoTitle", "ToDo"));
+        String todoId = todosOnList().get(0).getTodoId();
+
+        mockMvc.perform(post("/todo/delete").with(demo()).with(csrf()).param("todoId", todoId))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertFalse(todoRepository.findById(todoId).isPresent());
+    }
+
+    @Test
+    void 存在しないToDoを削除しようとすると404() throws Exception {
+        mockMvc.perform(post("/todo/delete").with(demo()).with(csrf()).param("todoId", "no-such-id"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void CSRFトークンがないPOSTは受け付けない() throws Exception {
+        mockMvc.perform(post("/todo/create").with(demo()).param("todoTitle", "ToDo"))
+                .andExpect(status().isForbidden());
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Todo> todosOnList() throws Exception {
+        MvcResult result = mockMvc.perform(get("/todo/list").with(demo()))
+                .andExpect(status().isOk())
+                .andReturn();
+        return new ArrayList<>((Collection<Todo>) result.getModelAndView().getModel().get("todos"));
     }
 }
 ```
 
-### 解説
+### `src/test/java/com/example/todo/app/login/LoginTest.java`
 
-課題1～4の解答例では、TERASOLUNAフレームワークの推奨パターンに基づいて、Service層の実装を行いました。
+```java
+package com.example.todo.app.login;
 
-1. **TodoServiceの実装**
-   - インターフェースと実装クラスの分離
-   - トランザクション管理（@Transactional）
-   - 読み取り専用操作の最適化（readOnly = true）
-   - ビジネスルールの実装（タイトルの重複チェック、期限の妥当性チェック）
-   - 例外ハンドリング（BusinessException、ResourceNotFoundException、SystemException）
-   - データレベルの認可チェック（所有者チェック）
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.logout;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-2. **UserServiceの実装**
-   - インターフェースと実装クラスの分離
-   - トランザクション管理
-   - パスワードのハッシュ化（PasswordEncoder）
-   - ビジネスルールの実装（ユーザー名の重複チェック）
-   - 例外ハンドリング
+import org.junit.jupiter.api.Test;
 
-3. **UserDetailsServiceの実装**
-   - Spring Securityとの連携
-   - ユーザー認証情報の提供
-   - 権限の設定（ROLE_USER）
-   - カスタムUserDetailsの実装（ユーザーIDの保持）
+import com.example.todo.app.WebTestSupport;
 
-4. **Service層のテスト**
-   - Mockitoを使用したモックオブジェクトの作成
-   - 正常系テスト（findAll、findOne、create、complete）
-   - 異常系テスト（findOneNotFound、createDuplicateTitle、createPastDueDate、completeAlreadyCompleted）
-   - 例外のテスト（@Test(expected = ...)）
+class LoginTest extends WebTestSupport {
 
-これらの実装は、実務でのWebアプリケーション開発において、保守性と拡張性の高いService層を構築するための基礎となります。特に、ビジネスルールの実装、トランザクション管理、例外ハンドリングは、アプリケーションの品質と信頼性を確保する上で重要です。また、テストの実装により、コードの品質と信頼性を確保することができます。
+    @Test
+    void ログイン画面はログインしなくても表示できる() throws Exception {
+        mockMvc.perform(get("/login/loginForm"))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl("/WEB-INF/views/login/loginForm.jsp"));
+    }
+
+    @Test
+    void ログインしていないとログイン画面に移動する() throws Exception {
+        mockMvc.perform(get("/todo/list"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login/loginForm"));
+    }
+
+    @Test
+    void 初期データのdemoユーザーでログインできる() throws Exception {
+        mockMvc.perform(formLogin("/login").user("demo").password("demo"))
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void パスワードが違うとログインできない() throws Exception {
+        mockMvc.perform(formLogin("/login").user("demo").password("wrong-password"))
+                .andExpect(redirectedUrl("/login/loginForm?error=true"));
+    }
+
+    @Test
+    void ログアウトするとトップに戻る() throws Exception {
+        mockMvc.perform(logout("/logout"))
+                .andExpect(redirectedUrl("/"));
+    }
+}
+```
+
+### `src/test/java/com/example/todo/app/account/AccountControllerTest.java`（問題ページと同じ）
+
+```java
+package com.example.todo.app.account;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.MvcResult;
+
+import com.example.todo.app.WebTestSupport;
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.service.account.AccountSharedService;
+import com.example.todo.domain.service.userdetails.AccountUserDetails;
+
+class AccountControllerTest extends WebTestSupport {
+
+    @Autowired
+    AccountSharedService accountSharedService;
+
+    @Test
+    void ログイン中のアカウント情報を表示できる() throws Exception {
+        AccountUserDetails demo = new AccountUserDetails(accountSharedService.findOne("demo"));
+
+        MvcResult result = mockMvc.perform(get("/account").with(user(demo)))
+                .andExpect(view().name("account/view"))
+                .andReturn();
+
+        Account account = (Account) result.getModelAndView().getModel().get("account");
+        assertEquals("Taro", account.getFirstName());
+        assertEquals("Yamada", account.getLastName());
+    }
+}
+```
+
+### 実行結果
+
+```
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+```
+
+### よくあるエラー
+
+| 起きたこと | 原因と対処 |
+|---|---|
+| ブラウザに「リダイレクトが多すぎます」と出る | `dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()` が抜けている |
+| `demo` / `demo` でログインできない（`Bad credentials`） | ① `data.sql` を実行していない、② `authenticationProvider` の Bean がない（PasswordEncoder が3つあって照合できない）、③ `account.password` の列が短くてハッシュ値が切れている（`VARCHAR(124)` にする） |
+| ログイン画面にエラーメッセージが出ない | `include.jsp` が `session="false"` のまま |
+| テストで `NoSuchBeanDefinitionException: ... UserDetailsService` | `AccountUserDetailsService` に `@Service` がない、またはパッケージが `com.example.todo.domain` の外にある |
+| ログアウトボタンで 403 | ログアウトのフォームが普通の `<form>` になっていて CSRF トークンがない。`<form:form>` にする |
+
+> **完成版の `ApplicationContextConfig.java` について**：完成版 round1 では、メッセージファイルを UTF-8 で読む設定（`bean.setDefaultEncoding("UTF-8")`）も入れています。メッセージファイルに日本語を書くのは Day19 なので、Day16 の時点では入れなくても動きます。
+
+## 演習7: ブラウザで動かす
+
+1. ログインしていない状態で `http://localhost:8080/todo/todo/list` を開くと、`http://localhost:8080/todo/login/loginForm` に移動します。
+2. `demo` / `demo` でログインすると、ToDo 一覧に移ります。アドレス欄は `http://localhost:8080/todo/todo/list?continue` になります。`?continue` は、Spring Security が「ログイン前に開こうとしていた画面に戻した」ことを示すために付けている印で、気にしなくて構いません。
+3. 違うパスワードでは、`http://localhost:8080/todo/login/loginForm?error=true` に戻り、`Bad credentials` と表示されます。ユーザー名が存在しないときも同じメッセージです（どちらが違ったのかを教えないため）。
+4. ウェルカム画面に `Hello Taro Yamada!`、アカウント情報の画面に `demo`・`Taro`・`Yamada` が表示されます。
+5. 「Logout」を押すと `/` に移りますが、ログアウトしているので、さらにログイン画面に移動します。
+6. `JSESSIONID` の値は、**ログインの前と後で変わります**。Spring Security が、ログインに成功したときにセッションIDを新しくしているからです（セッション固定攻撃の対策）。ログイン前のセッションIDを攻撃者が知っていた（例えば、攻撃者が用意したセッションIDを使わされていた）としても、ログインした後のセッションIDは別のものになるので、なりすましできません。

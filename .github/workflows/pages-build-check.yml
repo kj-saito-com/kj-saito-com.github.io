@@ -1,0 +1,49 @@
+# 公開前の確認：Pages と同じ手順でサイトをビルドし、
+# 公開してはいけないもの（reference-app のソースやSQL）が成果物に入っていないことと、
+# 教材として公開する SQL（phase2 のサンプルデータ）が入っていることを確かめる。
+# デプロイはしない。
+name: Pages ビルド確認
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # jekyll-gh-pages.yml の Build job と同じビルド
+      - name: Build with Jekyll
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+      - name: Build java_sql_spring_curriculum
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./java_sql_spring_curriculum
+          destination: ./_site/java_sql_spring_curriculum
+
+      - name: 成果物に reference-app が入っていないことを確認する
+        run: |
+          echo "成果物の java_sql_spring_curriculum 直下:"
+          ls -1 _site/java_sql_spring_curriculum
+          # reference-app 配下、Java ソース、pom.xml は公開しない。
+          # SQL は、教材として公開する phase2 のサンプルデータ以外は公開しない
+          found=$(find _site \( -path '*reference-app*' -o -name '*.java' -o -name 'pom.xml' \
+                     -o \( -name '*.sql' -not -path '_site/java_sql_spring_curriculum/phase2/*' \) \) | head -20)
+          if [ -n "$found" ]; then
+            echo "NG: 公開してはいけないファイルが成果物に入っています"
+            echo "$found"
+            exit 1
+          fi
+          test -f _site/java_sql_spring_curriculum/index.html
+          test -f _site/java_sql_spring_curriculum/phase2/books-sample.sql
+          test -f _site/java_sql_spring_curriculum/phase2/books-bulk.sql
+          echo "OK  reference-app・Javaソース・教材以外のSQL は成果物に入っていない（index.html と phase2 のサンプルSQL はある）"
