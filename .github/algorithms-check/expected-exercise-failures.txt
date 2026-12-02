@@ -12,6 +12,7 @@ com.example.algo.day2.MyArrayListTest.remove
 com.example.algo.day2.MyArrayListTest.removeOutOfRange
 com.example.algo.day2.MyArrayListTest.sameAsArrayList
 com.example.algo.day2.MyArrayListTest.fastEnough
+com.example.algo.day2.MyArrayListTest.growsByHalf
 com.example.algo.day2.OrderCleanerTest.consecutiveCancelled
 com.example.algo.day2.OrderCleanerTest.allCancelled
 com.example.algo.day2.OrderCleanerTest.fastEnough

@@ -136,6 +136,23 @@ class MyArrayListTest {
     }
 
     @Test
+    @DisplayName("容量は 10 → 15 → 22 → 33 と、約1.5倍ずつ増える")
+    void growsByHalf() {
+        MyArrayList<Integer> list = new MyArrayList<>();
+        List<Integer> capacities = new ArrayList<>();
+        capacities.add(list.capacity());
+        for (int i = 0; i < 34; i++) {
+            list.add(i);
+            if (list.capacity() != capacities.get(capacities.size() - 1)) {
+                capacities.add(list.capacity());
+            }
+        }
+        // 「今の容量 ＋ 今の容量の半分（切り捨て）」で増える
+        assertEquals(List.of(10, 15, 22, 33, 49), capacities,
+                "容量の増え方が違います。今の容量の約1.5倍（今の容量 ＋ 今の容量 >> 1）にしてください");
+    }
+
+    @Test
     @DisplayName("末尾に100万件足しても1秒以内に終わる")
     void fastEnough() {
         assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {

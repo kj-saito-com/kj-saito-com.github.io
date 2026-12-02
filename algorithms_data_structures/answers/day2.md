@@ -89,7 +89,8 @@ title: "Day 2: 配列と連結リスト：ArrayList を自分で作る - 解答�
 
 - `add(int index, E element)` の範囲は `0〜size` です。`size` を指定すると末尾に足すことになるので、`get` や `remove` の範囲（`0〜size-1`）とは1つ違います。そのため `checkIndex` は使わずに、自分で確かめています。
 - `remove` で最後の場所を `null` にしているのは、取り除いた要素への参照を配列に残さないためです。残っていると、もう使わないオブジェクトがメモリから片付けられません。
-- `elements.length >> 1` は、ビットを1つ右にずらす計算で、「2で割って切り捨て」と同じです。`java.util.ArrayList` も、同じように「今の容量 ＋ その半分」で増やしています。2倍にしても、ならすと O(1) になります。倍率を大きくすると、コピーは減りますが、使わない場所（余り）が増えます。
+- `elements.length >> 1` は、ビットを1つ右にずらす計算で、「2で割って切り捨て」と同じです。`java.util.ArrayList` も、同じように「今の容量 ＋ その半分」で増やしています。容量は 10 → 15 → 22 → 33 → 49 … と増えます（テストの `容量は 10 → 15 → 22 → 33 と、約1.5倍ずつ増える` で確かめています）。
+- 2倍にしても、ならすと O(1) になります（この演習では、`java.util.ArrayList` と同じ1.5倍を求めています）。倍率を大きくすると、コピーは減りますが、使わない場所（余り）が増えます。
 - 本物の `ArrayList` は、ずらすところやコピーするところで、`for` 文の代わりに `System.arraycopy`（メモリをまとめてコピーする、速いメソッド）を使っています。計算量は同じです。
 
 ## 演習3：壊れた削除ループを直す
@@ -135,7 +136,18 @@ public void removeCancelled(List<OrderRow> rows) {
 }
 ```
 
-`ArrayList` なら、全体で O(n) です。ただし `get(read)` と `set(write, …)` を使っているので、`LinkedList` が渡されると O(n²) になります。どんなリストでも O(n) にしたいなら、`removeIf` か、`Iterator` の `remove` を使います。
+`ArrayList` なら、全体で O(n) です。ただし `get(read)` と `set(write, …)` を使っているので、`LinkedList` が渡されると O(n²) になります。
+
+取り除き方によって、どのリストで速いかが変わります。
+
+| 取り除き方 | `ArrayList` | `LinkedList` |
+|---|---|---|
+| `removeIf` | O(n)（まとめて1回で詰める） | O(n) |
+| 上の「`write` の位置に詰める」書き方 | O(n) | O(n²)（`get`・`set` のたびにたどる） |
+| `Iterator` で回し、`iterator.remove()` で1件ずつ消す | **O(n²) になり得る**（消すたびに後ろがずれる） | O(n)（消すのはつなぎ替えだけ） |
+| 番号で回し、`remove(i)` で1件ずつ消す（雛形） | O(n²)、しかも飛ばす | O(n²)、しかも飛ばす |
+
+`Iterator.remove()` は、飛ばす問題は起きませんが、`ArrayList` では `remove(i)` と同じく、消すたびに後ろの要素を全部ずらします。今回のように取り除く行が多いと O(n²) です。`ArrayList` では `removeIf` か「まとめて詰め直す」書き方、`LinkedList` では `Iterator.remove()` か `removeIf` を使います。どちらのリストが渡されるか分からないときは、どちらでも O(n) の `removeIf` が安全です。
 
 ## 演習4：ArrayList と LinkedList を測る
 
