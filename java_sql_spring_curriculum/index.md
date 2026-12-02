@@ -3,7 +3,7 @@ layout: default
 title: Java・SQL・Spring（TERASOLUNA）学習カリキュラム概要
 ---
 <div class="hero">
-  <h1>Java・SQL・Spring（TERASOLUNA）学習カリキュラム</h1>
+  <h1><span class="nowrap-phrase">Java・SQL・Spring（TERASOLUNA）</span><span class="nowrap-phrase">学習カリキュラム</span></h1>
   <p>Java の基礎研修を終えた新人〜若手エンジニア向けの、20日間の学習プログラムです。Java・SQL の実践演習から、TERASOLUNA を使った ToDo アプリの開発までを順番に学びます。</p>
   <div class="hero-actions">
     <a class="is-primary" href="{{ '/phase0/setup' | relative_url }}">Phase0 から始める</a>
