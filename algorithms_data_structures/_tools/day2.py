@@ -167,75 +167,110 @@ def grow_cost():
     return s
 
 
-def linked_list():
-    """連結リスト：先頭への追加はつなぎ替えるだけ。i 番目へは先頭からたどる"""
-    s = Svg(720, 360, '連結リストのしくみ',
-            '上：連結リストは、値と「次の要素への矢印」を持つ箱（ノード）を、矢印でつないだもの。'
-            '先頭に x を足すときは、新しいノードを作って矢印をつなぎ替えるだけなので O(1)。'
-            '下：3番目の要素を読むには、先頭から矢印を3回たどる。i 番目まで i 回たどるので O(n)。')
-    nw, gap = 84, 46
+def _node(s, x, y, item, ramp='teal', w=132, prev_null=False, next_null=False, dashed=False):
+    """LinkedList の Node（prev | item | next）を1つ描く"""
+    cw = w * 0.3
+    s.rect(x, y, w, 46, cls=ramp, rx=6, sw=1.5 if ramp != 'teal' else 1.2, dashed=dashed)
+    s.line(x + cw, y + 4, x + cw, y + 42, cls=f'ln ln-{ramp}', sw=1)
+    s.line(x + w - cw, y + 4, x + w - cw, y + 42, cls=f'ln ln-{ramp}', sw=1)
+    s.text(x + w / 2, y + 23, item, cls=f't tb {ramp}', anchor='middle')
+    if prev_null:
+        s.text(x + cw / 2, y + 23, 'null', cls='ts mono', anchor='middle')
+    if next_null:
+        s.text(x + w - cw / 2, y + 23, 'null', cls='ts mono', anchor='middle')
 
-    def chain(y, vals, x0, colors):
-        for i, v in enumerate(vals):
-            x = x0 + i * (nw + gap)
-            s.rect(x, y, nw, 44, cls=colors[i], rx=6, sw=1.5 if colors[i] != 'teal' else 1.2,
-                   dashed=(colors[i] == 'amber'))
-            s.text(x + 30, y + 22, v, cls=f't tb {colors[i]}', anchor='middle')
-            s.line(x + 58, y + 4, x + 58, y + 40, cls=f'ln ln-{colors[i]}', sw=1)
-            if i < len(vals) - 1:
-                s.line(x + 70, y + 22, x + nw + gap - 4, y + 22, cls='ln', arrow=True, sw=1.5)
-            else:
-                s.text(x + 71, y + 22, '∅', cls='ts', anchor='middle')
 
-    s.text(40, 24, '先頭に x を足す：新しいノードを作り、矢印をつなぎ替えるだけ', cls='t tb')
-    s.text(40, 66, 'head', cls='ts mono')
-    s.line(78, 66, 96, 66, cls='ln', arrow=True)
-    chain(44, ['x', 'a', 'b', 'c'], 100, ['amber', 'teal', 'teal', 'teal'])
-    s.rich(100, 122, [('動かす要素は0個', 'tb teal'), ('（配列なら全部ずらす）  →  ', ''), ('O(1)', 'tb teal')])
-
-    s.text(40, 184, 'get(3)：先頭から矢印をたどる', cls='t tb')
-    s.text(40, 226, 'head', cls='ts mono')
-    s.line(78, 226, 96, 226, cls='ln', arrow=True)
-    chain(204, ['x', 'a', 'b', 'c'], 100, ['teal', 'teal', 'teal', 'amber'])
-    for k in range(3):
-        x = 100 + k * (nw + gap) + 70
-        s.path(f'M{x} 262 Q{x + (nw + gap) / 2 - 6} 288 {x + nw + gap - 12} 262', cls='ln ln-coral', arrow=True, sw=1.5)
-        s.text(x + (nw + gap) / 2 - 6, 296, f'{k + 1}回', cls='ts coral', anchor='middle')
-    s.rich(100, 330, [('i 番目まで i 回たどる', 'tb coral'), ('（配列なら計算1回）  →  ', ''), ('O(n)', 'tb coral')])
-    return s
+def _links(s, xs, y, w=132):
+    """隣どうしのノードを next（上の矢印）と prev（下の矢印）でつなぐ"""
+    for a, b in zip(xs, xs[1:]):
+        s.line(a + w - 6, y + 14, b - 4, y + 14, cls='ln', arrow=True, sw=1.5)
+        s.line(b + 6, y + 32, a + w + 4, y + 32, cls='ln ln-purple', arrow=True, sw=1.5)
 
 
 def reference():
     """変数には、オブジェクトそのものではなく、置き場所を指す参照が入る"""
-    s = Svg(720, 330, '変数に入っているのは、オブジェクトの置き場所（参照）',
-            '左：Order a = new Order(…) と書くと、オブジェクトはメモリのどこかに作られ、変数 a にはその置き場所を指す参照が入る。'
-            'Order b = a と書くと、参照がコピーされ、a と b は同じ1つのオブジェクトを指す。'
-            '右：連結リストのノードは、次のノードへの参照を持つ。最後のノードの next は null（どこも指さない）。')
-    # 左：変数と参照
-    s.text(30, 24, 'Order a = new Order(…);  Order b = a;', cls='ts mono')
-    s.box(30, 60, 70, 40, 'a', cls='gray', mono=True)
-    s.box(30, 150, 70, 40, 'b', cls='gray', mono=True)
-    s.text(30, 218, '変数（参照が入る）', cls='ts')
-    s.rect(190, 90, 150, 70, cls='teal', rx=8)
-    s.text(265, 114, 'Order', cls='t tb teal', anchor='middle')
-    s.text(265, 138, 'O-001 / 3,000円', cls='ts teal', anchor='middle')
-    s.text(190, 182, 'オブジェクト（1つだけ）', cls='ts')
-    s.path('M102 80 Q150 80 186 108', arrow=True, sw=1.8)
-    s.path('M102 170 Q150 170 186 144', arrow=True, sw=1.8)
-    s.text(30, 262, 'b = a は、オブジェクトをコピーせず', cls='ts')
-    s.text(30, 282, '「指す先」をコピーする', cls='ts')
-    # 右：ノードと next
-    x0 = 400
-    s.text(x0, 24, 'class Node { E value; Node next; }', cls='ts mono')
-    for i, (v, y) in enumerate([('a', 60), ('b', 150), ('c', 240)]):
-        s.rect(x0, y, 120, 44, cls='teal', rx=6)
-        s.text(x0 + 30, y + 22, v, cls='t tb teal', anchor='middle')
-        s.line(x0 + 60, y + 4, x0 + 60, y + 40, cls='ln ln-teal', sw=1)
-        s.text(x0 + 90, y + 22, 'next', cls='ts mono', anchor='middle')
-        if i < 2:
-            s.path(f'M{x0 + 112} {y + 30} Q{x0 + 170} {y + 70} {x0 + 124} {y + 96}', arrow=True, sw=1.8)
-    s.text(x0 + 140, 262, 'null（どこも指さない）', cls='ts')
-    s.text(x0, 312, 'ノードどうしを参照でつないだものが連結リスト', cls='ts')
+    s = Svg(720, 250, '変数に入っているのは、オブジェクトの置き場所（参照）',
+            'Order a = new Order(…) と書くと、オブジェクトはメモリのどこかに作られ、変数 a にはその置き場所を指す参照が入る。'
+            'Order b = a と書くと、参照がコピーされ、a と b は同じ1つのオブジェクトを指す。オブジェクトは増えない。')
+    s.text(120, 24, 'Order a = new Order(…);   Order b = a;', cls='t mono')
+    s.box(120, 60, 80, 42, 'a', cls='gray', mono=True)
+    s.box(120, 150, 80, 42, 'b', cls='gray', mono=True)
+    s.text(120, 216, '変数（参照が入る）', cls='ts')
+    s.rect(330, 88, 180, 76, cls='teal', rx=8)
+    s.text(420, 114, 'Order', cls='t tb teal', anchor='middle')
+    s.text(420, 140, 'O-001 / 3,000円', cls='ts teal', anchor='middle')
+    s.text(330, 188, 'オブジェクト（1つだけ）', cls='ts')
+    s.path('M202 81 Q270 81 326 112', arrow=True, sw=1.8)
+    s.path('M202 171 Q270 171 326 142', arrow=True, sw=1.8)
+    s.text(540, 110, 'b = a は、', cls='ts')
+    s.text(540, 130, 'オブジェクトではなく', cls='ts')
+    s.text(540, 150, '「指す先」をコピーする', cls='ts')
+    return s
+
+
+def linkedlist_structure():
+    """LinkedList の中身：first・last・size と、前後の参照を持つノード"""
+    s = Svg(720, 330, 'LinkedList の中身',
+            'LinkedList は、先頭のノードを指す first、末尾のノードを指す last、要素の数 size を持つ。'
+            '各ノードは、値 item と、次のノードを指す next、前のノードを指す prev を持つ。'
+            '先頭のノードの prev と、末尾のノードの next は null。'
+            'first と last があるので、両端へはたどらずに行ける。prev があるので、末尾の1つ前もすぐ分かる。')
+    s.text(20, 22, 'class Node<E> {  E item;  Node<E> next;  Node<E> prev;  }', cls='ts mono')
+    xs = [190, 370, 550]
+    y = 90
+    # LinkedList 本体（first の行をノードの高さにそろえる）
+    s.rect(20, y - 34, 124, 128, cls='purple', rx=8)
+    s.text(82, y - 14, 'LinkedList', cls='t tb purple', anchor='middle')
+    s.text(36, y + 23, 'first', cls='t mono purple')
+    s.text(36, y + 51, 'last', cls='t mono purple')
+    s.text(36, y + 77, 'size = 3', cls='ts mono purple')
+    s.text(xs[0] + 20, y - 16, 'prev', cls='ts mono', anchor='middle')
+    s.text(xs[0] + 66, y - 16, 'item', cls='ts mono', anchor='middle')
+    s.text(xs[0] + 112, y - 16, 'next', cls='ts mono', anchor='middle')
+    for i, (x, v) in enumerate(zip(xs, 'abc')):
+        _node(s, x, y, v, prev_null=(i == 0), next_null=(i == 2))
+    _links(s, xs, y)
+    # first・last の矢印
+    s.line(94, y + 23, xs[0] - 6, y + 23, cls='ln ln-amber', arrow=True, sw=2)
+    cx = xs[2] + 66
+    s.path(f'M86 {y + 51} L120 {y + 51} Q150 {y + 51} 160 {y + 80} Q380 {y + 170} {cx} {y + 52}', cls='ln ln-amber', arrow=True, sw=2)
+    s.text(380, y + 152, 'last は末尾のノードを直接指している', cls='ts amber', anchor='middle')
+    s.rich(20, 290, [('first と last', 'tb amber'), ('：両端へは、たどらずに行ける　', ''),
+                     ('prev', 'tb purple'), ('：末尾の1つ前（c の prev）もすぐ分かる', '')])
+    return s
+
+
+def linked_list():
+    """LinkedList の操作：先頭に足すのはつなぎ替えだけ。i 番目へは端からたどる"""
+    s = Svg(720, 390, 'LinkedList の操作',
+            '上：addFirst(x) は、新しいノード x を作り、x の next を a に、a の prev を x に、first を x に付け替えるだけなので O(1)。'
+            'ほかのノードは動かさない。'
+            '下：get(1) は、場所を計算で求められないので、端からたどる。LinkedList は、番号が件数の半分（切り捨て）より小さければ first から、'
+            'そうでなければ last からたどる。x, a, b の3件で1番目なら、last が指す b から prev を1回たどる。近いほうの端から最大 n/2 回たどるので O(n)。')
+    xs = [110, 290, 470]
+    s.text(20, 22, 'addFirst(x)：新しいノードを作り、参照を3つ付け替えるだけ', cls='t tb')
+    s.text(20, 72, 'first', cls='t mono amber')
+    s.line(66, 66, xs[0] - 6, 66, cls='ln ln-amber', arrow=True, sw=2)
+    _node(s, xs[0], 44, 'x', ramp='amber', prev_null=True, dashed=True)
+    _node(s, xs[1], 44, 'a')
+    _node(s, xs[2], 44, 'b')
+    _links(s, xs, 44)
+    s.text(xs[2] + 150, 66, '…', cls='t')
+    s.rich(20, 126, [('付け替えるのは x.next・a.prev・first の3つ。ほかのノードは動かさない  →  ', ''), ('O(1)', 'tb teal')])
+
+    s.text(20, 196, 'get(1)：近い端からたどる（3件で1番目なら、last からたどる）', cls='t tb')
+    s.text(20, 246, 'first', cls='t mono amber')
+    s.line(66, 240, xs[0] - 6, 240, cls='ln ln-amber', arrow=True, sw=2)
+    _node(s, xs[0], 218, 'x', prev_null=True)
+    _node(s, xs[1], 218, 'a', ramp='amber')
+    _node(s, xs[2], 218, 'b', next_null=True)
+    _links(s, xs, 218)
+    s.text(xs[2] + 182, 246, 'last', cls='t mono amber')
+    s.line(xs[2] + 176, 240, xs[2] + 138, 240, cls='ln ln-amber', arrow=True, sw=2)
+    x = xs[2] + 30
+    s.path(f'M{x} 272 Q{x - 90} 300 {x - 172} 272', cls='ln ln-coral', arrow=True, sw=1.5)
+    s.text(x - 86, 306, 'prev を1回', cls='ts coral', anchor='middle')
+    s.rich(20, 350, [('場所を計算できないので、近いほうの端から1つずつたどる', 'tb coral'), ('（最大 n/2 回）  →  ', ''), ('O(n)', 'tb coral')])
     return s
 
 
@@ -276,6 +311,7 @@ FIGURES = {
     'arraylist-grow': arraylist_grow,
     'grow-cost': grow_cost,
     'reference': reference,
+    'linkedlist-structure': linkedlist_structure,
     'linked-list': linked_list,
     'summary': summary,
 }
