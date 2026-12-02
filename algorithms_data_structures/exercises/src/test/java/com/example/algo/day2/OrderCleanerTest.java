@@ -67,14 +67,14 @@ class OrderCleanerTest {
     }
 
     @Test
-    @DisplayName("20万行（半分がキャンセル）の ArrayList でも1秒以内に終わる")
+    @DisplayName("60万行（半分がキャンセル）の ArrayList でも1秒以内に終わる")
     void fastEnough() {
         List<OrderRow> rows = new ArrayList<>();
-        for (int i = 0; i < 200_000; i++) {
+        for (int i = 0; i < 600_000; i++) {
             rows.add(i % 2 == 0 ? ok("O-" + i) : cancelled("O-" + i));
         }
         assertTimeoutPreemptively(Duration.ofSeconds(1), () -> cleaner.removeCancelled(rows),
                 "1秒以内に終わりませんでした。1件取り除くたびに、後ろの要素が何件ずれるか考えてください");
-        assertEquals(100_000, rows.size());
+        assertEquals(300_000, rows.size());
     }
 }

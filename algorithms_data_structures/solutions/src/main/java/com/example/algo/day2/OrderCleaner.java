@@ -14,7 +14,7 @@ public class OrderCleaner {
      * <p>条件：
      * <ul>
      *   <li>キャンセルされた注文が続いていても、すべて取り除く</li>
-     *   <li>20万行（半分がキャンセル）の ArrayList でも、1秒以内に終わる</li>
+     *   <li>60万行（半分がキャンセル）の ArrayList でも、1秒以内に終わる</li>
      * </ul>
      */
     public void removeCancelled(List<OrderRow> rows) {
