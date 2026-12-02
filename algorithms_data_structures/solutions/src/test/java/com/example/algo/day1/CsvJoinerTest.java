@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.time.Duration;
+import java.util.LinkedList;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -47,5 +48,13 @@ class CsvJoinerTest {
         List<String> words = SampleData.words(100_000);
         assertTimeoutPreemptively(Duration.ofSeconds(1), () -> joiner.join(words),
                 "1秒以内に終わりませんでした。文字列をつなぐたびに、全体がコピーされていないか見直してください");
+    }
+
+    @Test
+    @DisplayName("LinkedList で渡された10万個でも1秒以内に終わる")
+    void fastEnoughWithLinkedList() {
+        List<String> words = new LinkedList<>(SampleData.words(100_000));
+        assertTimeoutPreemptively(Duration.ofSeconds(1), () -> joiner.join(words),
+                "1秒以内に終わりませんでした。LinkedList の get(i) は、毎回先頭からたどります。拡張 for 文で回してください");
     }
 }

@@ -1,6 +1,6 @@
 # 「アルゴリズムとデータ構造」の教材を確かめる
 #   - 完成版（solutions）のテストがすべて通る
-#   - 演習（exercises）の雛形がコンパイルでき、テストは「正しさのテストは通り、速さのテストだけ失敗する」状態になっている
+#   - 演習（exercises）の雛形がコンパイルでき、想定した速さのテストだけが失敗し、エラーとスキップがない
 #   - exercises と solutions で同じでなければならないファイルが同じで、解答例のページのコードが完成版と一致する
 #   - 図（SVG）が、図を作るスクリプトから作った結果と同じ
 # PR のときに加えて、main に入ったときと毎月1回も動かす（Actions のランナーや JDK が変わって動かなくなったことに気づくため）
@@ -58,17 +58,12 @@ jobs:
           cache: maven
       - name: 雛形がコンパイルできる
         run: mvn -B test-compile
-      - name: 雛形では、速さのテスト（fastEnough）だけが失敗する
+      - name: 雛形では、想定した速さのテストだけが失敗する
         run: |
-          # 雛形は「結果は正しいが遅い」状態。正しさのテストが失敗していたら、雛形が壊れている
-          mvn -B test > test.log 2>&1 || true
-          cat test.log | grep -E 'Tests run:|FAIL' || true
-          failed=$(grep -oE '^\[ERROR\]   [A-Za-z]+Test\.[A-Za-z]+' test.log | awk '{print $2}' | sort -u)
-          echo "失敗したテスト:"; echo "$failed"
-          test -n "$failed" || { echo "NG: 雛形なのに、すべてのテストが通っている"; exit 1; }
-          bad=$(echo "$failed" | grep -v '\.fastEnough$' || true)
-          if [ -n "$bad" ]; then echo "NG: 速さ以外のテストが失敗している"; echo "$bad"; exit 1; fi
-          echo "OK  失敗したのは速さのテストだけ"
+          # 雛形は「結果は正しいが遅い」状態なので、mvn test は失敗する。結果は Surefire の XML で確かめる
+          mvn -B test || true
+          python3 "$GITHUB_WORKSPACE/.github/algorithms-check/check_exercise_results.py" \
+            target/surefire-reports "$GITHUB_WORKSPACE/.github/algorithms-check/expected-exercise-failures.txt"
 
   consistency:
     runs-on: ubuntu-latest

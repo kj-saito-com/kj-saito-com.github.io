@@ -7,6 +7,7 @@ import java.util.function.IntFunction;
 
 /**
  * 件数を2倍ずつ増やしながら処理の時間を測り、前の件数との比を表示する（このファイルは変更しない）。
+ * 計算量を決めるためではなく、コードから見積もった計算量と実際の増え方が合っているかを確かめるために使う。
  *
  * <p>使い方：
  * <pre>
@@ -67,6 +68,6 @@ public final class DoublingRunner {
         // 1段ごとの比は、ほかのソフトの動きなどでばらつく。真ん中の値（中央値）を見ると、はずれた値に引きずられない
         Collections.sort(ratios);
         double median = ratios.get(ratios.size() / 2);
-        System.out.printf("比の中央値 = ×%.1f（×2 に近ければ O(n)、×4 に近ければ O(n²)）%n%n", median);
+        System.out.printf("比の中央値 = ×%.1f（コードから見積もった計算量の倍率と比べる。O(n)・O(n log n) は約 ×2、O(n²) は約 ×4）%n%n", median);
     }
 }
