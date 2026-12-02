@@ -16,3 +16,6 @@ com.example.algo.day2.MyArrayListTest.growsByHalf
 com.example.algo.day2.OrderCleanerTest.consecutiveCancelled
 com.example.algo.day2.OrderCleanerTest.allCancelled
 com.example.algo.day2.OrderCleanerTest.fastEnough
+com.example.algo.day3.PrintQueueTest.fastEnough
+com.example.algo.day3.BracketCheckerTest.balanced
+com.example.algo.day3.BracketCheckerTest.noBrackets

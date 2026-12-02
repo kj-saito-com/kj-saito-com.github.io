@@ -32,7 +32,6 @@ phases:
         answer: /answers/day3
         short: "スタックとキュー"
         title: "スタック・キュー・両端キュー"
-        ready: false
         core_sections:
           - name: "キューは ArrayDeque で作る"
             why: "Day 10 で、先頭から取り出す処理（remove(0)）を直すときに使う"

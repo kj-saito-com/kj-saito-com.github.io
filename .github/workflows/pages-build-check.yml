@@ -98,7 +98,7 @@ jobs:
             echo "$found"
             exit 1
           fi
-          for f in index.html setup.html day1.html answers/day1.html day2.html answers/day2.html assets/figures/overview/roadmap.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg; do
+          for f in index.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html assets/figures/overview/roadmap.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg assets/figures/day3/summary.svg; do
             test -f "$d/$f" || { echo "NG: $f がない"; exit 1; }
           done
           # ページから参照している図が、すべて成果物にあること
