@@ -70,7 +70,7 @@ phases:
       - day: 9
         url: /phase2/day9
         answer: /phase2/answers/day9
-        short: "パフォーマンスチューニング"
+        short: "SQLチューニング"
         title: "SQLパフォーマンスチューニングの実践"
       - day: 10
         url: /phase2/day10
@@ -86,7 +86,7 @@ phases:
       - day: 11
         url: /phase3/day11
         answer: /phase3/answers/day11
-        short: "Webの仕組みとDI・AOP"
+        short: "Webの仕組みとSpring"
         title: "Webアプリの仕組みとSpringの基本（DI・AOP）"
       - day: 12
         url: /phase3/day12

@@ -2,7 +2,7 @@
 layout: default
 title: "Day 12: TERASOLUNAの全体像とブランクプロジェクトの起動"
 ---
-# Day 12: TERASOLUNAの全体像とブランクプロジェクトの起動
+# Day 12: TERASOLUNAの<span class="nowrap-phrase">全体像と</span>ブランクプロジェクトの起動
 
 ## 学習の目的と背景
 
