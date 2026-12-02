@@ -114,6 +114,9 @@ jobs:
           grep -q 'class="short-route"' $d/index.html
           grep -q '二分探索（並んだデータを半分ずつ絞る）' $d/index.html
           grep -q '使う知識：' $d/index.html
+          # 前提の節「アルゴリズムとデータ構造とは」が TOP にあり、Day1 から案内していること
+          grep -q 'id="basics"' $d/index.html
+          grep -q 'href="./#basics"' $d/day1.html
           # 囲み（markdown="1"）の中が HTML になっていること
           python3 - "$d/day1.html" <<'PY'
           import re, sys
