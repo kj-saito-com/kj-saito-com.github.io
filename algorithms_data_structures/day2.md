@@ -168,10 +168,10 @@ public class LinkedList<E> {
 
 ### LinkedList の操作と計算量
 
-{% include figure.html src="day2/linked-list.svg" alt="上：addFirst(x) は、新しいノード x を作り、x の next を a に、a の prev を x に、first を x に付け替えるだけなので O(1)。ほかのノードは動かさない。下：get(2) は、場所を計算で求められないので、first から next を2回たどる。i 番目まで最大 n/2 回たどるので O(n)。" caption="図2-8　LinkedList：先頭に足すのは O(1)、i 番目を読むのは O(n)" %}
+{% include figure.html src="day2/linked-list.svg" alt="上：addFirst(x) は、新しいノード x を作り、x の next を a に、a の prev を x に、first を x に付け替えるだけなので O(1)。ほかのノードは動かさない。下：get(1) は、場所を計算で求められないので、端からたどる。LinkedList は、番号が件数の半分（切り捨て）より小さければ first から、そうでなければ last からたどる。x, a, b の3件で1番目なら、last が指す b から prev を1回たどる。近いほうの端から最大 n/2 回たどるので O(n)。" caption="図2-8　LinkedList：先頭に足すのは O(1)、i 番目を読むのは O(n)" %}
 
 - **先頭・末尾に足す・消す**（`addFirst`・`addLast`・`removeFirst`・`removeLast`、末尾への `add`）：`first`・`last` から直接行けて、参照を付け替えるだけです。ほかのノードは動かしません。**O(1)** です。
-- **i 番目を読む**（`get(i)`）：場所を計算で求められないので、端から `next`（または `prev`）を1つずつたどります。`LinkedList` は先頭と末尾の近いほうからたどりますが、それでも最大 n/2 回たどるので **O(n)** です。
+- **i 番目を読む**（`get(i)`）：場所を計算で求められないので、端から1つずつたどります。`LinkedList` は、i が件数の半分（切り捨て）より小さければ `first` から `next` を、そうでなければ `last` から `prev` をたどります（図2-8 の `get(1)` は、3件の半分の 1 より小さくないので、`last` から `prev` を1回）。近いほうの端からでも最大 n/2 回たどるので **O(n)** です。
 
 | 操作 | `ArrayList` | `LinkedList` |
 |---|---|---|
