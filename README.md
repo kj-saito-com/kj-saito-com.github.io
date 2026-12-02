@@ -9,7 +9,7 @@
 | 教材 | URL | 内容 |
 |---|---|---|
 | [Java・SQL・Spring（TERASOLUNA）学習カリキュラム](https://kj-saito-com.github.io/java_sql_spring_curriculum/) | <https://kj-saito-com.github.io/java_sql_spring_curriculum/> | Java の基礎研修を終えた新人〜若手向けの20日間の教材。Java（Day1〜5）、SQL（Day6〜10）、TERASOLUNA での Web アプリ開発（Day11〜20） |
-| [アルゴリズムとデータ構造](https://kj-saito-com.github.io/algorithms_data_structures/) | <https://kj-saito-com.github.io/algorithms_data_structures/> | Java の基礎研修を終えた新人〜若手向けの10日間の教材。計算量、配列・リスト・ハッシュ・木などの仕組み、業務コードの性能改善（作成中。公開済みは Day1） |
+| [アルゴリズムとデータ構造](https://kj-saito-com.github.io/algorithms_data_structures/) | <https://kj-saito-com.github.io/algorithms_data_structures/> | Java の基礎研修を終えた新人〜若手向けの10日間の教材。計算量、配列・リスト・ハッシュ・木などの仕組み、業務コードの性能改善（作成中。公開済みは Day1〜3） |
 
 カリキュラムの決まりごと（使う技術とバージョン、作る ToDo アプリの仕様）は、[カリキュラム統一仕様](https://kj-saito-com.github.io/java_sql_spring_curriculum/spec) にまとめています。
 
@@ -18,6 +18,8 @@
 ```
 .
 ├── README.md                     このファイル（サイトのトップページ）
+├── AGENTS.md  CLAUDE.md          AI エージェント向けの作業の決まり（サイトには公開しない）
+├── docs/                         教材の設計メモ（サイトには公開しない）
 ├── _config.yml                   トップページの Jekyll 設定
 ├── java_sql_spring_curriculum/   カリキュラムのサイト（/java_sql_spring_curriculum/ で公開）
 │   ├── _config.yml               このサイトの Jekyll 設定（テーマ、公開しないフォルダ）

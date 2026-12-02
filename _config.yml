@@ -6,3 +6,7 @@
 exclude:
   - java_sql_spring_curriculum
   - algorithms_data_structures
+# 作業の決まりと設計メモ（GitHub で見る）
+  - AGENTS.md
+  - CLAUDE.md
+  - docs
