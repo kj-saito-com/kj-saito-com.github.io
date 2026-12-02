@@ -10,14 +10,22 @@ on:
       - '.github/reference-app-e2e/**'
       - '.github/workflows/reference-app.yml'
   pull_request:
+    # draft の間はジョブを動かさない（各ジョブの if）。「Ready for review」にしたとき（ready_for_review）と、そのあとの push で動かす
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'java_sql_spring_curriculum/reference-app/**'
       - '.github/reference-app-e2e/**'
       - '.github/workflows/reference-app.yml'
   workflow_dispatch:
 
+# 同じ PR に続けて push したら、古い実行を止めて最後の1回だけにする（main への反映・定期実行・手動実行は止めない）
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -95,6 +103,7 @@ jobs:
 
   # Day11 の演習（Spring の DI と AOP）の完成版。データベースは使わない
   day11-spring-basics:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -120,6 +129,7 @@ jobs:
   # 途中の Day の時点の状態（round1・final から後の Day のファイルを除いたもの）でも、ビルドとテストが通ることを確かめる。
   # Day15・17・18・20 は Tomcat で起動し、画面から操作して確かめる。Day20 は final に追加課題（期限日）の解答例を足した状態
   checkpoints:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

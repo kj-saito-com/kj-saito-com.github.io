@@ -8,6 +8,8 @@ name: 教材コードの確認
 
 on:
   pull_request:
+    # draft の間はジョブを動かさない（各ジョブの if）。「Ready for review」にしたとき（ready_for_review）と、そのあとの push で動かす
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'java_sql_spring_curriculum/phase1/**'
       - 'java_sql_spring_curriculum/phase2/**'
@@ -34,8 +36,14 @@ on:
 permissions:
   contents: read
 
+# 同じ PR に続けて push したら、古い実行を止めて最後の1回だけにする（main への反映・定期実行・手動実行は止めない）
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   compile-answers:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +55,7 @@ jobs:
         run: python3 .github/curriculum-check/compile_answers.py java_sql_spring_curriculum/phase1/answers
 
   run-sql:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -72,6 +81,7 @@ jobs:
         run: python3 .github/curriculum-check/run_sql.py java_sql_spring_curriculum/phase2/answers
 
   answer-code-matches-app:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
