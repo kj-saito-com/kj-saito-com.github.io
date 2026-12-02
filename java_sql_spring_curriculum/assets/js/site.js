@@ -9,6 +9,14 @@
   var toggle = document.getElementById('sidebar-toggle');
   var backdrop = document.getElementById('sidebar-backdrop');
   var sidebar = document.getElementById('sidebar');
+  /* スマホ幅でメニューを開いている間、暗い背景に覆われて操作できないもの
+     （本文・フッター・先頭へボタンと、本文へ飛ぶ「本文へスキップ」）。
+     ヘッダーは覆われず、≡ でメニューを閉じるのに使うので含めない */
+  var coveredByMenu = [document.querySelector('.content-wrap'), document.getElementById('back-to-top'), document.querySelector('.skip-link')];
+  function setInert(el, on) {
+    if (!el) return;
+    if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert');
+  }
 
   function isSidebarVisible() {
     return mobileQuery.matches ? root.classList.contains('sidebar-open') : !root.classList.contains('sidebar-closed');
@@ -18,11 +26,16 @@
     toggle.setAttribute('aria-expanded', String(visible));
     backdrop.hidden = !(mobileQuery.matches && root.classList.contains('sidebar-open'));
     /* 閉じている（画面外にある）メニューは、Tab や読み上げの対象から外す */
-    if (!visible) sidebar.setAttribute('inert', ''); else sidebar.removeAttribute('inert');
+    setInert(sidebar, !visible);
+    /* メニューを開いている間は、背後の本文に Tab で移らないようにする */
+    var menuOpenOnMobile = mobileQuery.matches && root.classList.contains('sidebar-open');
+    coveredByMenu.forEach(function (el) { setInert(el, menuOpenOnMobile); });
   }
+  /* メニューを閉じ、フォーカスをメニューボタンに戻す（Esc・背景のクリックの両方） */
   function closeMobile() {
     root.classList.remove('sidebar-open');
     syncToggle();
+    toggle.focus();
   }
 
   if (toggle && sidebar) {
@@ -43,7 +56,7 @@
     });
     backdrop.addEventListener('click', closeMobile);
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && root.classList.contains('sidebar-open')) { closeMobile(); toggle.focus(); }
+      if (e.key === 'Escape' && root.classList.contains('sidebar-open')) closeMobile();
     });
     if (mobileQuery.addEventListener) mobileQuery.addEventListener('change', function () { root.classList.remove('sidebar-open'); syncToggle(); });
     syncToggle();
