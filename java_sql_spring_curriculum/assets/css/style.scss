@@ -420,15 +420,20 @@ html.sidebar-closed .sidebar { display: none; }
   font-size: 13px;
   line-height: 1.6;
 }
-.breadcrumb li { display: inline-flex; align-items: center; gap: 6px; }
+.breadcrumb li { display: inline-flex; align-items: center; }
 .breadcrumb li + li::before {
   content: "›";
-  margin: 0 8px;
+  /* 右は、以前 li の gap（6px）で足していた分も含めて 14px */
+  margin: 0 14px 0 8px;
   color: var(--border-strong);
 }
 .breadcrumb a { color: var(--text-muted); }
 .breadcrumb a:hover { color: var(--link); }
 .breadcrumb [aria-current] { color: var(--text); font-weight: 600; }
+/* Phase のバッジと「基礎」などの名前の間をあける。
+   Safari などでは、日本語の改行のために li の中身が <budoux-ja> で1つに包まれ（assets/js/site.js）、
+   li の gap が効かなくなるので、バッジ自体に余白を付ける */
+.breadcrumb .phase-badge { margin-right: 6px; }
 
 .tabs {
   display: inline-flex;
@@ -918,8 +923,9 @@ html.sidebar-closed .sidebar { display: none; }
   font-size: 17px !important;
   display: flex;
   align-items: center;
-  gap: 10px;
 }
+/* バッジと Phase の名前の間。h3 は Safari などで <budoux-ja> に包まれ gap が効かないので、バッジ自体に余白を付ける */
+.phase-card-head h3 .phase-badge { margin-right: 10px; }
 .phase-card-head p {
   margin: 0;
   color: var(--text-muted);
