@@ -98,7 +98,7 @@ jobs:
             echo "$found"
             exit 1
           fi
-          for f in index.html basics.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html assets/figures/overview/roadmap.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg assets/figures/day3/summary.svg; do
+          for f in index.html basics.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html assets/figures/overview/roadmap.svg assets/figures/overview/shared-refs.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg assets/figures/day3/summary.svg; do
             test -f "$d/$f" || { echo "NG: $f がない"; exit 1; }
           done
           # ページから参照している図が、すべて成果物にあること
@@ -144,6 +144,7 @@ jobs:
           grep -q '業務での選び方' $d/basics.html
           grep -q 'Day 1 の前に読むのは、前半の' $d/basics.html
           grep -q 'id="business"' $d/basics.html
+          grep -q 'overview/shared-refs.svg' $d/basics.html
           # 囲み（markdown="1"）の中が HTML になっていること
           python3 - "$d/day1.html" <<'PY'
           import re, sys
