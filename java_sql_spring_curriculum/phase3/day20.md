@@ -138,20 +138,29 @@ Day13 から、各層でテストを書いてきました。テストの価値�
 
    > **実行する前に**：`schema.sql` は `todo` と `account` のテーブルを消して作り直すので、Day19 までに作った ToDo と、登録したアカウント（`demo` 以外）は **すべて消えます**。この `todo` データベースは研修の演習用なので、消えても困らなければ、そのまま実行してください。
    >
-   > 残しておきたいデータがあるときは、先に、データだけをファイルに書き出しておきます（`（リポジトリ）\todo` フォルダで実行します）。
+   > 残しておきたいデータがあるときは、先に、データだけをファイルに書き出しておきます。書き出し先は、**リポジトリの外**（自分のホームフォルダ）にします。リポジトリの中に置くと、`git status` に表示され続け、パスワードのハッシュ値が入ったファイルを誤ってコミットするおそれがあるからです。コマンドは `（リポジトリ）\todo` フォルダで実行します。
    >
    > ```
-   > pg_dump -h localhost -U todo -d todo --data-only -f day19-backup.sql
+   > Windows（コマンドプロンプト）：
+   > pg_dump -h localhost -U todo -d todo --data-only -f "%USERPROFILE%\day19-backup.sql"
+   >
+   > Mac（ターミナル）：
+   > pg_dump -h localhost -U todo -d todo --data-only -f ~/day19-backup.sql
    > ```
    >
    > 演習が終わってから元に戻すときは、`schema.sql` を実行したあとに、`data.sql` の代わりにこのファイルを実行します（`demo` もこのファイルに入っています）。演習5でテーブルに列を足す前に戻してください。
    >
    > ```
+   > Windows（コマンドプロンプト）：
    > psql -h localhost -U todo -d todo -f src/main/resources/database/schema.sql
-   > psql -h localhost -U todo -d todo -f day19-backup.sql
+   > psql -h localhost -U todo -d todo -f "%USERPROFILE%\day19-backup.sql"
+   >
+   > Mac（ターミナル）：
+   > psql -h localhost -U todo -d todo -f src/main/resources/database/schema.sql
+   > psql -h localhost -U todo -d todo -f ~/day19-backup.sql
    > ```
    >
-   > `day19-backup.sql` は Git にコミットしないでください（パスワードのハッシュ値が入っています）。
+   > 使い終わった `day19-backup.sql` は、削除してかまいません。
 
 2. 次の表を、Excel かテキストファイルに写し、すべての行の「確かめ方」と「結果」を埋めてください。「確かめ方」には、それを確かめているテストの名前か、ブラウザでの手順を書きます。テストがないものは、ブラウザで確かめます。
 
