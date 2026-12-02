@@ -273,11 +273,15 @@ public class OrderEntity {
         this.memberId = memberId;
         this.amount = amount;
     }
-    // getter・setter は省略
+
+    public String getOrderId() { return orderId; }
+    public String getMemberId() { return memberId; }
+    public int getAmount() { return amount; }
+    public void setAmount(int amount) { this.amount = amount; }
 }
 ```
 
-`List` の `contains` は、先頭から1件ずつ **`equals` で** 比べます。だから O(n) です（4章）。エンティティを入れたときは、速さに加えて、「`equals` が何を同じとみなすか」も問題になります。
+`ArrayList` の `contains` は、先頭から1件ずつ **`equals` で** 比べます。見つからないときは全件と比べるので、最悪 O(n) です（4章）。エンティティを入れたときは、速さに加えて、「`equals` が何を同じとみなすか」も問題になります。
 
 `equals` を書いていないクラスでは、`equals` は「同じインスタンス（`new` で作った1つのオブジェクト）か」だけを調べます。中身は比べません。
 
@@ -299,13 +303,15 @@ System.out.println(orders.contains(again));   // false（注文番号は同じ�
 
 ```java
 Set<String> orderIds = new HashSet<>();
-for (OrderEntity o : orders) {              // 作るのは1回だけ。O(n)
+for (OrderEntity o : orders) {              // 作るのに O(n)
     orderIds.add(o.getOrderId());
 }
 System.out.println(orderIds.contains(again.getOrderId()));   // true。1回の判定は平均 O(1)
 ```
 
 `String` の `equals` は文字の並びを比べるので、別のインスタンスの ID でも正しく見つかります。速くなるだけでなく、「ID が同じなら同じ注文」という決まりが、コードにはっきり表れます。
+
+`Set` は、探すたびに作り直さず、ループの前に1回だけ作ります。ただし、作ったあとで `orders` に注文を足したり消したりしても、`orderIds` は自動では変わりません。一覧が変わるときは、`Set` も一緒に更新するか、作り直します。
 
 <div class="callout pitfall" markdown="1">
 <span class="box-title">よくある間違い</span>

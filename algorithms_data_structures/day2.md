@@ -273,9 +273,9 @@ Day 1 の7章の `OrderEntity`（注文1件を表すクラス。`equals` は書�
 List<OrderEntity> orders = new ArrayList<>();
 orders.add(new OrderEntity("A001", "M-00001", 1000));
 
-// 悪い例：1割引きの金額を表示したいだけなのに、注文を書き換えている
+// 悪い例：100円引きの金額を表示したいだけなのに、注文を書き換えている
 OrderEntity order = orders.get(0);
-order.setAmount(order.getAmount() * 90 / 100);
+order.setAmount(order.getAmount() - 100);
 System.out.println(order.getAmount());           // 900
 
 System.out.println(orders.get(0).getAmount());   // 900（リストの中の注文も変わっている）
@@ -288,7 +288,7 @@ System.out.println(orders.get(0).getAmount());   // 900（リストの中の注�
 List<OrderEntity> orders = new ArrayList<>();
 orders.add(new OrderEntity("A001", "M-00001", 1000));
 
-int discounted = orders.get(0).getAmount() * 90 / 100;
+int discounted = orders.get(0).getAmount() - 100;
 System.out.println(discounted);                  // 900
 System.out.println(orders.get(0).getAmount());   // 1000（リストの中の注文は変わらない）
 ```
