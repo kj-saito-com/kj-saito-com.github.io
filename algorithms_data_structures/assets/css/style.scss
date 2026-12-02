@@ -423,7 +423,8 @@ html.sidebar-closed .sidebar { display: none; }
 .breadcrumb li { display: inline-flex; align-items: center; }
 .breadcrumb li + li::before {
   content: "›";
-  margin: 0 8px;
+  /* 右は、以前 li の gap（6px）で足していた分も含めて 14px */
+  margin: 0 14px 0 8px;
   color: var(--border-strong);
 }
 .breadcrumb a { color: var(--text-muted); }
