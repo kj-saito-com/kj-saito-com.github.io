@@ -1,0 +1,75 @@
+# 「アルゴリズムとデータ構造」の教材を確かめる
+#   - 完成版（solutions）のテストがすべて通る
+#   - 演習（exercises）の雛形がコンパイルでき、想定した速さのテストだけが失敗し、エラーとスキップがない
+#   - exercises と solutions で同じでなければならないファイルが同じで、解答例のページのコードが完成版と一致する
+#   - 図（SVG）が、図を作るスクリプトから作った結果と同じ
+# PR のときに加えて、main に入ったときと毎月1回も動かす（Actions のランナーや JDK が変わって動かなくなったことに気づくため）
+name: アルゴリズムとデータ構造の確認
+
+on:
+  pull_request:
+    paths:
+      - 'algorithms_data_structures/**'
+      - '.github/algorithms-check/**'
+      - '.github/workflows/algorithms-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'algorithms_data_structures/**'
+      - '.github/algorithms-check/**'
+      - '.github/workflows/algorithms-check.yml'
+  schedule:
+    # 毎月1日 9:23（日本時間）
+    - cron: '23 0 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  solutions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: algorithms_data_structures/solutions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: 完成版のテストがすべて通る
+        run: mvn -B verify
+      - name: 演習3の計測（Exercise3Main）が最後まで動く
+        run: java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day1.Exercise3Main
+
+  exercises:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: algorithms_data_structures/exercises
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: 雛形がコンパイルできる
+        run: mvn -B test-compile
+      - name: 雛形では、想定した速さのテストだけが失敗する
+        run: |
+          # 雛形は「結果は正しいが遅い」状態なので、mvn test は失敗する。結果は Surefire の XML で確かめる
+          mvn -B test || true
+          python3 "$GITHUB_WORKSPACE/.github/algorithms-check/check_exercise_results.py" \
+            target/surefire-reports "$GITHUB_WORKSPACE/.github/algorithms-check/expected-exercise-failures.txt"
+
+  consistency:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: exercises と solutions の共通ファイル、解答例のコードを確かめる
+        run: python3 .github/algorithms-check/check.py
+      - name: 図がスクリプトから作った結果と同じ
+        run: python3 algorithms_data_structures/_tools/figures.py --check

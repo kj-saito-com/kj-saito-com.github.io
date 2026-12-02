@@ -1,0 +1,6 @@
+# 演習の雛形（exercises）で失敗するはずのテスト（クラス名.メソッド名）。
+# 雛形は「結果は正しいが遅い」状態なので、速さのテストだけが失敗する。
+# 演習を増やしたら、ここにも足す。
+com.example.algo.day1.CsvJoinerTest.fastEnough
+com.example.algo.day1.CsvJoinerTest.fastEnoughWithLinkedList
+com.example.algo.day1.OrderMatcherTest.fastEnough

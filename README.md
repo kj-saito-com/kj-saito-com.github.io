@@ -9,6 +9,7 @@
 | 教材 | URL | 内容 |
 |---|---|---|
 | [Java・SQL・Spring（TERASOLUNA）学習カリキュラム](https://kj-saito-com.github.io/java_sql_spring_curriculum/) | <https://kj-saito-com.github.io/java_sql_spring_curriculum/> | Java の基礎研修を終えた新人〜若手向けの20日間の教材。Java（Day1〜5）、SQL（Day6〜10）、TERASOLUNA での Web アプリ開発（Day11〜20） |
+| [アルゴリズムとデータ構造](https://kj-saito-com.github.io/algorithms_data_structures/) | <https://kj-saito-com.github.io/algorithms_data_structures/> | Java の基礎研修を終えた新人〜若手向けの10日間の教材。計算量、配列・リスト・ハッシュ・木などの仕組み、業務コードの性能改善（作成中。公開済みは Day1） |
 
 カリキュラムの決まりごと（使う技術とバージョン、作る ToDo アプリの仕様）は、[カリキュラム統一仕様](https://kj-saito-com.github.io/java_sql_spring_curriculum/spec) にまとめています。
 
@@ -25,9 +26,19 @@
 │   ├── phase0/                   事前準備（開発環境、Git）
 │   ├── phase1/  phase2/  phase3/ 各 Day の問題ページと解答例（answers/）
 │   └── reference-app/            完成版アプリ（サイトには公開しない。GitHub でソースを見る）
+├── algorithms_data_structures/   アルゴリズムとデータ構造のサイト（/algorithms_data_structures/ で公開）
+│   ├── _config.yml               このサイトの Jekyll 設定
+│   ├── _data/curriculum.yml      Day の一覧（★重点・準備中の印もここで付ける）
+│   ├── index.md  setup.md        トップページと、演習の準備
+│   ├── dayN.md  answers/dayN.md  各 Day の問題ページと解答例
+│   ├── assets/figures/           図（SVG）。_tools/figures.py で作る（手で書き換えない）
+│   ├── _tools/                   図を作るスクリプト（サイトには公開しない）
+│   ├── exercises/                演習の Java プロジェクト（雛形と JUnit テスト。サイトには公開しない）
+│   └── solutions/                演習の完成版（サイトには公開しない）
 └── .github/
     ├── workflows/                GitHub Actions（デプロイと、教材の確認）
     ├── curriculum-check/         Phase1〜3 の解答例を確かめるスクリプト
+    ├── algorithms-check/         アルゴリズムとデータ構造の演習と解答例を確かめるスクリプト
     └── reference-app-e2e/        完成版アプリを起動して画面を確かめるスクリプト
 ```
 
@@ -48,9 +59,10 @@ Phase3 の解答例のコードは、`java_sql_spring_curriculum/reference-app/`
 
 | ワークフロー | いつ動くか | 何をするか |
 |---|---|---|
-| `jekyll-gh-pages.yml` | main に push したとき | トップページとカリキュラムのサイトをビルドし、GitHub Pages に公開する |
+| `jekyll-gh-pages.yml` | main に push したとき | トップページと各教材のサイトをビルドし、GitHub Pages に公開する |
 | `pages-build-check.yml` | PR を作ったとき | 公開と同じ手順でビルドし、公開してはいけないもの（reference-app のソースなど）が含まれていないことを確かめる |
 | `curriculum-check.yml` | 教材（Phase1〜3）か reference-app を変えた PR と、main への push。ほかに毎月1日 | Phase1 の解答例の Java が Java 21 でコンパイルできること、Phase2 の SQL が PostgreSQL 18 で実行できること、Phase3 の解答例のコードが完成版アプリのその Day の時点のファイルと同じことを確かめる |
+| `algorithms-check.yml` | アルゴリズムとデータ構造を変えた PR と、main への push。ほかに毎月1日 | 完成版（solutions）のテストが通ること、演習の雛形では速さのテストだけが失敗すること、解答例のコードが完成版と一致すること、図がスクリプトから作った結果と同じことを確かめる |
 | `reference-app.yml` | reference-app を変えた PR と、main への push | 完成版アプリと途中の Day の状態をビルド・テストし、Tomcat 11 で起動して画面を通しで操作する |
 
 ## 教材を直すときの流れ

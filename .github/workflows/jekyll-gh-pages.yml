@@ -41,6 +41,12 @@ jobs:
         with:
           source: ./java_sql_spring_curriculum
           destination: ./_site/java_sql_spring_curriculum
+      # サブサイト2: algorithms_data_structures
+      - name: Build algorithms_data_structures
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./algorithms_data_structures
+          destination: ./_site/algorithms_data_structures
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 

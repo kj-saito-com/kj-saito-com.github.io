@@ -1,0 +1,103 @@
+# サイト全体のナビゲーション（サイドバー、パンくず、前へ・次へ、トップページの一覧）の元データ。
+# ページを増やしたり、タイトルを変えたりしたときは、ここも直す。
+# url / answer はサイト内のパス（baseurl を除き、拡張子 .html なし）。
+# short はサイドバーに出す短い名前。title はトップページの一覧に出す名前（各ページの見出しと合わせる）。
+# core: true は重点 Day（★）。短縮して実施するときも必ずやる Day。
+# ready: false はまだページがない Day。一覧には「準備中」として名前だけ出し、リンクしない。
+# core_sections は、通常 Day の中で★重点にする節。短縮して実施するときも、重点 Day の前提として必ずやる。
+#   各 Day のページの節の見出しにも、同じ名前で <span class="sec-core">★重点</span> を付ける。
+#   why には、どの重点 Day で使うかを書く（トップページの「短縮ルート」の表に出す）。
+# uses は、その Day で使う前の Day の知識（総合演習など）。トップページの「短縮ルート」の表に出す。
+
+phases:
+  - id: phase1
+    name: "Phase 1"
+    title: "基礎（Day 1〜4）"
+    summary: "計算量の考え方と、配列・リスト・スタック・キュー・ハッシュの仕組みを学びます。"
+    items:
+      - day: 1
+        url: /day1
+        answer: /answers/day1
+        short: "計算量"
+        title: "計算量：件数が増えると何倍遅くなるか"
+        core: true
+      - day: 2
+        url: /day2
+        answer: /answers/day2
+        short: "配列とリスト"
+        title: "配列と連結リスト：ArrayList を自分で作る"
+        core: true
+        ready: false
+      - day: 3
+        url: /day3
+        answer: /answers/day3
+        short: "スタックとキュー"
+        title: "スタック・キュー・両端キュー"
+        ready: false
+        core_sections:
+          - name: "キューは ArrayDeque で作る"
+            why: "Day 10 で、先頭から取り出す処理（remove(0)）を直すときに使う"
+      - day: 4
+        url: /day4
+        answer: /answers/day4
+        short: "ハッシュ"
+        title: "ハッシュ：HashMap を自分で作る"
+        core: true
+        ready: false
+
+  - id: phase2
+    name: "Phase 2"
+    title: "探索と木（Day 5〜8）"
+    summary: "再帰・探索・ソートを学び、木とヒープから DB のインデックス（B-tree）までつなげます。"
+    items:
+      - day: 5
+        url: /day5
+        answer: /answers/day5
+        short: "再帰"
+        title: "再帰"
+        ready: false
+        core_sections:
+          - name: "再帰の基本（終了条件と、呼び出すたびに問題が小さくなること）"
+            why: "Day 8 で、木をたどる処理を再帰で読み書きするときに使う"
+      - day: 6
+        url: /day6
+        answer: /answers/day6
+        short: "探索"
+        title: "線形探索と二分探索"
+        ready: false
+        core_sections:
+          - name: "二分探索（並んだデータを半分ずつ絞る）"
+            why: "Day 8 の二分探索木と B-tree（DB のインデックス）の土台になる"
+      - day: 7
+        url: /day7
+        answer: /answers/day7
+        short: "ソート"
+        title: "ソートと Comparator"
+        ready: false
+      - day: 8
+        url: /day8
+        answer: /answers/day8
+        short: "木とB-tree"
+        title: "二分探索木・ヒープ・B-tree"
+        core: true
+        ready: false
+
+  - id: phase3
+    name: "Phase 3"
+    title: "応用（Day 9〜10）"
+    summary: "グラフの探索と、遅い業務コードを計測して直す総合演習です。"
+    items:
+      - day: 9
+        url: /day9
+        answer: /answers/day9
+        short: "グラフ"
+        title: "グラフ（BFS・DFS）と貪欲法・動的計画法の入口"
+        ready: false
+      - day: 10
+        url: /day10
+        answer: /answers/day10
+        short: "性能改善演習"
+        title: "総合演習：遅い業務コードを計測して直す"
+        core: true
+        ready: false
+        uses: "Day 1（見積もりと計測）、Day 2（ArrayList）、Day 3 の★節（ArrayDeque）、Day 4（HashMap）、Day 6 の★節と Day 8（並び順と B-tree・PriorityQueue）。Day 5・7・9 の知識がなくても解けるようにする"
