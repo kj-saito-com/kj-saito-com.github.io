@@ -377,11 +377,17 @@ public class AccountController {
 **② `SpringSecurityConfig`**：`authorizeHttpRequests` に、`/account/createForm` と `/account/create` をログインしなくても使えるようにする設定を足します。
 
 ```java
+        http.authorizeHttpRequests(authz -> authz
+                .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
+                // ログイン画面は、ログインしなくても見られるようにする
+                .requestMatchers("/login/**").permitAll()
                 // アカウント登録も、ログインしなくても使えるようにする（Day19）
-                // TODO: .requestMatchers(…).permitAll()
+                // TODO: ここに .requestMatchers(…).permitAll() を足す
+                // それ以外はログインが必要
+                .requestMatchers("/**").authenticated());
 ```
 
-> `.anyRequest().authenticated()` より **前** に書いてください。上から順に見て、最初に当てはまった設定が使われます。
+> Day16 から引き継いだ最後の行 `.requestMatchers("/**").authenticated()` より **前** に書いてください。設定は上から順に見て、最初に当てはまったものが使われます。後ろに足すと、`/account/createForm` が先に `/**`（すべての URL）に当てはまり、ログインしていないとログイン画面へリダイレクトされてしまいます。
 
 **③ `account/createForm.jsp`（新しく作る）**
 
