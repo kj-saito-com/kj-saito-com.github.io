@@ -25,6 +25,13 @@ title: "Day 1: 計算量：件数が増えると何倍遅くなるか - 解答�
 
 ## 演習2：退会した会員の注文を速く探す
 
+### 実装する前の問い
+
+1. **会員IDの集合は、注文のループに入る前に1回だけ作ります。** 集合を作るには、会員の件数 n 回の登録が必要です。会員の一覧は注文ごとに変わらないので、一度作れば、すべての注文の確認に使い回せます。
+2. **ループの中で注文ごとに作り直すと、登録だけで m × n 回になります。** 集合を作るたびに n 回の登録をするので、比較（`contains`）が1回で済んでも、全体は O(m × n) のままで、`findSlow` と同じ増え方になります。登録は比較より手間がかかるので、実際には `findSlow` より遅くなることもあります。
+
+**考え方**：「ループの中で、毎回同じ結果になる準備をしていないか」を見ます。毎回同じなら、ループの外に出して1回だけにします。これは `HashSet` に限らず、ループの中の SQL（N+1 問題）や、ループの中でのファイルの読み込みにも使える判断です。
+
 ### `OrderMatcher.java` の `find` メソッド
 
 <!-- code-check: solutions/src/main/java/com/example/algo/day1/OrderMatcher.java -->
@@ -65,7 +72,6 @@ return orders.stream()
 <div class="callout pitfall" markdown="1">
 <span class="box-title">よくある間違い</span>
 
-- **`HashSet` をループの中で作る**：`for` の中で `new HashSet<>(activeMemberIds)` を書くと、注文1件ごとに n 回のコピーが起き、O(m × n) のままです。集合は、ループの前に1回だけ作ります
 - **`activeMemberIds.stream().anyMatch(…)` に書き換える**：書き方が変わっただけで、中で先頭から比べているので O(n) のままです
 </div>
 

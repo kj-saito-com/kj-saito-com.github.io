@@ -123,7 +123,11 @@
         {%- if cur.core %}
         <p class="day-meta is-core"><span class="core-badge">★ 重点 Day</span>短縮して実施するときも、この Day は必ずやります。</p>
         {%- else %}
-        <p class="day-meta"><span class="normal-badge">通常 Day</span>短縮して実施するときは「この日の要点」と<span class="core-star">★</span>の付いた節だけ読みます。</p>
+        {%- if cur.core_sections %}
+        <p class="day-meta"><span class="normal-badge">通常 Day</span>短縮して実施するときは「この日の要点」と、<span class="core-star">★</span>の付いた節（{% for sec in cur.core_sections %}「{{ sec.name }}」{% endfor %}）だけやります。</p>
+        {%- else %}
+        <p class="day-meta"><span class="normal-badge">通常 Day</span>短縮して実施するときは「この日の要点」だけ読みます。</p>
+        {%- endif %}
         {%- endif %}
         {%- endif %}
 

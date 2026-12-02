@@ -1179,3 +1179,22 @@ html.sidebar-closed .sidebar { display: none; }
   font-size: 13.5px;
   line-height: 1.6;
 }
+
+/* ---------- 短縮ルートの表・完了チェック ---------- */
+.markdown-body .short-route td { vertical-align: top; }
+.markdown-body .short-route .nowrap { white-space: nowrap; }
+.markdown-body .short-route tr.is-core td:first-child { font-weight: 700; }
+.markdown-body .route-why { color: var(--text-muted); font-size: 14px; }
+
+.markdown-body .done-check {
+  margin: 24px 0;
+  padding: 14px 20px 14px 18px;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.markdown-body .done-check > :last-child { margin-bottom: 0; }
+.markdown-body .done-check ul { list-style: none; padding-left: 0.2em; }
+.markdown-body .done-check li { padding-left: 1.6em; text-indent: -1.6em; }
+.markdown-body .done-check li::before { content: "□"; display: inline-block; width: 1.6em; text-indent: 0; color: var(--accent); font-weight: 700; }
+.markdown-body .done-check .box-title { color: var(--accent-strong); }

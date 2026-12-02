@@ -4,6 +4,10 @@
 # short はサイドバーに出す短い名前。title はトップページの一覧に出す名前（各ページの見出しと合わせる）。
 # core: true は重点 Day（★）。短縮して実施するときも必ずやる Day。
 # ready: false はまだページがない Day。一覧には「準備中」として名前だけ出し、リンクしない。
+# core_sections は、通常 Day の中で★重点にする節。短縮して実施するときも、重点 Day の前提として必ずやる。
+#   各 Day のページの節の見出しにも、同じ名前で <span class="sec-core">★重点</span> を付ける。
+#   why には、どの重点 Day で使うかを書く（トップページの「短縮ルート」の表に出す）。
+# uses は、その Day で使う前の Day の知識（総合演習など）。トップページの「短縮ルート」の表に出す。
 
 phases:
   - id: phase1
@@ -30,6 +34,9 @@ phases:
         short: "スタックとキュー"
         title: "スタック・キュー・両端キュー"
         ready: false
+        core_sections:
+          - name: "キューは ArrayDeque で作る"
+            why: "Day 10 で、先頭から取り出す処理（remove(0)）を直すときに使う"
       - day: 4
         url: /day4
         answer: /answers/day4
@@ -49,12 +56,18 @@ phases:
         short: "再帰"
         title: "再帰"
         ready: false
+        core_sections:
+          - name: "再帰の基本（呼び出しが積み重なるしくみ）"
+            why: "Day 8 で、木をたどる処理に使う"
       - day: 6
         url: /day6
         answer: /answers/day6
         short: "探索"
         title: "線形探索と二分探索"
         ready: false
+        core_sections:
+          - name: "二分探索（並んだデータを半分ずつ絞る）"
+            why: "Day 8 の二分探索木と B-tree（DB のインデックス）の土台になる"
       - day: 7
         url: /day7
         answer: /answers/day7
@@ -87,3 +100,4 @@ phases:
         title: "総合演習：遅い業務コードを計測して直す"
         core: true
         ready: false
+        uses: "Day 1（見積もりと計測）、Day 2（ArrayList）、Day 3 の★節（ArrayDeque）、Day 4（HashMap）、Day 6 の★節と Day 8（並び順と B-tree・PriorityQueue）。Day 5・7・9 の知識がなくても解けるようにする"

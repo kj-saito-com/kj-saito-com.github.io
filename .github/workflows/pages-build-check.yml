@@ -110,6 +110,10 @@ jobs:
           grep -q 'href="/algorithms_data_structures/answers/day1"' $d/day1.html
           grep -q 'class="core-badge"' $d/day1.html
           if grep -q 'href="/algorithms_data_structures/day2"' $d/index.html; then echo "NG: 準備中の Day2 にリンクしている"; exit 1; fi
+          # 短縮ルートの表に、通常 Day の★の節（Day6 の二分探索）と、Day10 で使う知識が出ていること
+          grep -q 'class="short-route"' $d/index.html
+          grep -q '二分探索（並んだデータを半分ずつ絞る）' $d/index.html
+          grep -q '使う知識：' $d/index.html
           # 囲み（markdown="1"）の中が HTML になっていること
           python3 - "$d/day1.html" <<'PY'
           import re, sys
@@ -117,6 +121,13 @@ jobs:
           m = re.search(r'<div class="key-points">(.*?)</div>', html, re.S)
           assert m and '<ol>' in m.group(1), '「この日の要点」の中が番号付きリスト（<ol>）になっていません'
           print('OK  「この日の要点」の中は番号付きリストになっている')
+          m = re.search(r'<div class="done-check">(.*?)</div>', html, re.S)
+          assert m and '<ul>' in m.group(1), '「完了チェック」の中が箇条書き（<ul>）になっていません'
+          print('OK  「完了チェック」の中は箇条書きになっている')
+          # 手順（番号付きリスト）の中の箇条書きが、入れ子になっていること（字下げがずれると、番号付きの項目に変わってしまう）
+          m = re.search(r'<li><strong>書き換える前に</strong>.*?</li>', html, re.S)
+          assert m and '<ul>' in m.group(0), '演習2の手順1の中の問いが、入れ子の箇条書きになっていません'
+          print('OK  手順の中の箇条書きは入れ子になっている')
           PY
           echo "OK  演習のソースは入っておらず、ページ・図・ナビゲーションがある"
 
