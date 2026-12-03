@@ -5,6 +5,7 @@ package com.example.objmem.day6;
  */
 public class InquiryScreen {
 
+    // TODO: 演習2 InquiryService に合わせて、このクラスを直す（フィールドも、どのメソッドも書き換えてよい）
     private final InquiryService service;
     private final Member member;
 
@@ -20,7 +21,6 @@ public class InquiryScreen {
 
     /** 送信ボタンを押す（先に確認ボタンを押しているものとする）。受付の結果を返す。 */
     public String send() {
-        // TODO: 演習2 InquiryService に合わせて、このクラスを直す
         return service.send();
     }
 }
