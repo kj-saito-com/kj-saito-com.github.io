@@ -18,7 +18,7 @@
 |---|---|
 | `docs/curriculum-map.md` | 教材全体の地図（6つの教材の層・参照の向き・作る順番） |
 | `docs/algorithms_data_structures-design.md` | アルゴリズムとデータ構造の設計メモ（全体像・★の決まり・書き方の決まり・次にやること） |
-| `docs/object-memory-design.md` | 新しい教材「オブジェクトとメモリ」のたたき台（未着手） |
+| `docs/object-memory-design.md` | 新しい教材「オブジェクトとメモリ」の設計メモ（確定。実装はこれから） |
 | `java_sql_spring_curriculum/spec.md` | Java・SQL・Spring の統一仕様と、教材を書くときの決まり（8節「教材を書くときのルール」） |
 
 ## 作業の進め方（必ず守る）
