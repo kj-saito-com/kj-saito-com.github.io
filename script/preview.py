@@ -128,6 +128,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 class Server(http.server.ThreadingHTTPServer):
     # Windows では、True にすると使用中のポートでも開けてしまう
     allow_reuse_address = os.name != 'nt'
+    # 初期値の5では、ブラウザが図などを同時に読み込んだときに、接続が切られることがある
+    request_queue_size = 128
 
 
 def open_server(port, handler):
