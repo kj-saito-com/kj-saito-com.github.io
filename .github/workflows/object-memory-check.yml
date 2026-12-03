@@ -98,6 +98,16 @@ jobs:
           # 2つのスレッドで同時に動かしても、間違った案内が出ない
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day6.ThreadMain > /tmp/day6-4.txt
           printf '%s\n' '同時に　　　：間違った案内は 0回' '1人ずつ順に：間違った案内は 0回' | diff - /tmp/day6-4.txt
+      - name: 動きを確かめるプログラム（Day7 演習1・2）が、解答例のとおりに動く
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise1Main > /tmp/day7-1.txt
+          printf '%s\n' '入力中：[ノート×2]' '注文しました：[ノート×2]' '入力中：[ペン×1]' '注文しました：[ペン×1]' | diff - /tmp/day7-1.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise2Main > /tmp/day7-2.txt
+          # いつ回収するかは Java が決めるので、5つとも結果が1行ずつ出ることと、たどれる注文（b・d）が残ることだけを確かめる
+          grep -qx '(b) 残っている' /tmp/day7-2.txt
+          grep -qx '(d) 残っている' /tmp/day7-2.txt
+          sed -E 's/ (回収の対象になった|残っている)$//' /tmp/day7-2.txt > /tmp/day7-2-labels.txt
+          printf '%s\n' '(a)' '(b)' '(c)' '(d)' '(e)' | diff - /tmp/day7-2-labels.txt
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}
@@ -173,6 +183,16 @@ jobs:
           # 「同時に」の回数は毎回変わるので、最後まで動くことと、「1人ずつ順に」が0回になることだけを確かめる
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day6.ThreadMain > /tmp/day6-4.txt
           grep -qx '1人ずつ順に：間違った案内は 0回' /tmp/day6-4.txt
+      - name: 雛形（Day7 演習1・2）が、問題ページと解答例のとおりに動く
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise1Main > /tmp/day7-1.txt
+          printf '%s\n' '入力中：[ノート×2]' '注文しました：[ノート×2]' '入力中：[ノート×2, ペン×1]' '注文しました：[ノート×2, ペン×1]' | diff - /tmp/day7-1.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise2Main > /tmp/day7-2.txt
+          # いつ回収するかは Java が決めるので、5つとも結果が1行ずつ出ることと、たどれる注文（b・d）が残ることだけを確かめる
+          grep -qx '(b) 残っている' /tmp/day7-2.txt
+          grep -qx '(d) 残っている' /tmp/day7-2.txt
+          sed -E 's/ (回収の対象になった|残っている)$//' /tmp/day7-2.txt > /tmp/day7-2-labels.txt
+          printf '%s\n' '(a)' '(b)' '(c)' '(d)' '(e)' | diff - /tmp/day7-2-labels.txt
 
   consistency:
     if: ${{ !github.event.pull_request.draft }}
