@@ -45,6 +45,19 @@ class OrderImportTest {
     }
 
     @Test
+    @DisplayName("2つの取り込みを作っても、それぞれのエラーだけが入っている")
+    void twoImportsKeepOwnErrors() {
+        OrderImport first = new OrderImport();
+        OrderImport second = new OrderImport();
+        first.run(List.of(new OrderRow(1, "", 1)));
+        second.run(List.of(new OrderRow(2, "ペン", 0)));
+        assertEquals(List.of("1行目：商品名がありません"), first.getErrors(),
+                "1つ目の取り込みのエラーが正しくありません。ErrorList を、取り込みごとに別々に持っているかを確かめてください（static にしない）");
+        assertEquals(List.of("2行目：数量は1以上にしてください"), second.getErrors(),
+                "2つ目の取り込みのエラーが正しくありません。ErrorList を、取り込みごとに別々に持っているかを確かめてください（static にしない）");
+    }
+
+    @Test
     @DisplayName("チェックは、受け取った入れ物にエラーを足す")
     void checkersUseGivenErrorList() {
         ErrorList errors = new ErrorList();
