@@ -15,7 +15,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'assets', 'figures')
-DAYS = ['day3']
+DAYS = ['day1', 'day2', 'day3', 'day4', 'day5', 'day6']
 
 
 def main(argv):

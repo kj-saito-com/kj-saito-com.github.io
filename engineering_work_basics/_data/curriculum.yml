@@ -14,14 +14,12 @@ phases:
     items:
       - day: 1
         url: /day1
-        short: "仕事の地図"
-        title: "仕事の地図と、自分の立ち位置"
-        ready: false
+        short: "仕事の流れ"
+        title: "今どこまで進んでいて、次は誰の番か"
       - day: 2
         url: /day2
         short: "目的をつかむ"
         title: "細かい情報から目的をつかみ、具体に戻る"
-        ready: false
       - day: 3
         url: /day3
         short: "図にして比べる"
@@ -36,12 +34,10 @@ phases:
         url: /day4
         short: "先に答える"
         title: "相手が知りたいことに答える"
-        ready: false
       - day: 5
         url: /day5
         short: "確認質問"
         title: "前提のずれに気づき、確認質問をする"
-        ready: false
 
   - id: phase3
     name: "応用"
@@ -52,7 +48,6 @@ phases:
         url: /day6
         short: "分けて報告する"
         title: "依頼を作業に分け、見積もり、目的に照らして報告する"
-        ready: false
       - day: 7
         url: /day7
         short: "一次対応"

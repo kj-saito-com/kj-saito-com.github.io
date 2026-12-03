@@ -5,9 +5,9 @@ title: ITエンジニアの仕事の基礎 学習カリキュラム概要
 <div class="hero">
   <h1><span class="nowrap-phrase">ITエンジニアの</span><span class="nowrap-phrase">仕事の基礎</span></h1>
   <p>仕事の話を受け取ったら、相手が何を実現したいか（何が起きているか）をつかみ、どこまで分かっているかを分けて示し、次に誰が何をするかを渡す。そのための、全8 Day の学習プログラムです。</p>
-  <p>作成中の教材です。今は Day 3 だけを公開しています。</p>
+  <p>作成中の教材です。一覧で「準備中」となっている Day は、できたものから公開します。</p>
   <div class="hero-actions">
-    <a class="is-primary" href="{{ '/day3' | relative_url }}">Day 3 を始める</a>
+    <a class="is-primary" href="{{ '/day1' | relative_url }}">Day 1 を始める</a>
     <a href="#how-to">進め方</a>
     <a href="#curriculum">Day の一覧へ</a>
   </div>
@@ -62,4 +62,9 @@ title: ITエンジニアの仕事の基礎 学習カリキュラム概要
 
 講師が見る点、典型的なつまずき、教え直し、受け手役のカードをまとめています。題材の答えが書いてあるので、受講者の方は開かないでください。
 
+- [Day 1 の講師用の手引き](teacher/day1)
+- [Day 2 の講師用の手引き](teacher/day2)
 - [Day 3 の講師用の手引き](teacher/day3)
+- [Day 4 の講師用の手引き](teacher/day4)
+- [Day 5 の講師用の手引き](teacher/day5)
+- [Day 6 の講師用の手引き](teacher/day6)

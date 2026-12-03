@@ -298,7 +298,3 @@ INSERT INTO employees (first_name, last_name, department_id) VALUES ('Jane', 'Do
    - パフォーマンスチューニング
    - インデックス最適化
    - データ整合性の維持
-
-## 解答例
-
-<a href="answers/day6">解答例はこちら</a>

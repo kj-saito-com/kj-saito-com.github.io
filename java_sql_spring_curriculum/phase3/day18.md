@@ -504,7 +504,3 @@ COMMIT;
 ### インデックス
 
 統一仕様の `todo` テーブルには、`(username, finished)` のインデックスがあります（Day17 の `migration-day17.sql` で作りました）。今日の一覧の検索と、B01 の件数の数え方は、どちらも `WHERE username = ? AND finished = ?` の形です。ToDo が何万件にもなったときに、自分の ToDo だけを素早く探せるようにしています（Day9）。
-
-## 解答例
-
-<a href="answers/day18">解答例はこちら</a>
