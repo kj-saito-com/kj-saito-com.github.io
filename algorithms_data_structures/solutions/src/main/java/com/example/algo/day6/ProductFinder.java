@@ -12,10 +12,12 @@ public class ProductFinder {
      * 先頭から1件ずつ比べるので、並んでいない一覧でも使えるが、最悪 n 件と比べる。
      */
     public int indexOfSlow(List<Product> products, String code) {
-        for (int i = 0; i < products.size(); i++) {
-            if (products.get(i).code().equals(code)) {
-                return i;
+        int index = 0;
+        for (Product product : products) {
+            if (product.code().equals(code)) {
+                return index;
             }
+            index++;
         }
         return -1;
     }

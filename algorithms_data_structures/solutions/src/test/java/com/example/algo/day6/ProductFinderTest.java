@@ -59,6 +59,21 @@ class ProductFinderTest {
     }
 
     @Test
+    @DisplayName("商品コードの大小は、数としてではなく、文字列の順（compareTo の順）で比べる")
+    void stringOrder() {
+        // 文字列の順では、"P-10" は "P-9" より前、大文字の "P" は小文字の "a" より前になる
+        List<String> codes = List.of("B-1", "P-10", "P-9", "a-1");
+        List<Product> products = new ArrayList<>();
+        for (String code : codes) {
+            products.add(new Product(code, "商品", 100));
+        }
+        for (int i = 0; i < codes.size(); i++) {
+            assertEquals(i, indexOf(products, codes.get(i), 100),
+                    codes.get(i) + " の添字が違います。商品コードどうしを compareTo で比べているかを見直してください");
+        }
+    }
+
+    @Test
     @DisplayName("一覧が空なら -1")
     void empty() {
         assertEquals(-1, indexOf(List.of(), code(1), 100));
