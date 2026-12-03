@@ -27,7 +27,7 @@ Day12からは、TERASOLUNA（Springをもとにした開発基盤）を使っ�
 
 **前提**
 
-- Phase0の[開発環境の準備](../phase0/setup.md)で、Eclipse・Java 21・Mavenが入っていること（Mavenは「Day12までに」となっていますが、演習2で使うので今日までに入れてください）
+- Phase0の[開発環境の準備](../phase0/setup.md)で、Eclipse・Java 21・Mavenが入っていること（Mavenは演習2で使います）
 - [Gitによる資産管理](../phase0/git.md)の流れで、今日の作業用のブランチ（`day11`）を作っておくこと
 
 ---
