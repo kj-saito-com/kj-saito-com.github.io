@@ -64,11 +64,18 @@ public class TodoController {
 > 「この画面のこのボタンを押すと、何が動くのか」を調べるときは、URL に合う Controller のメソッドから始めます。例えば `POST /todo/create` なら、`TodoController` の、`@PostMapping("create")` が付いたメソッドです。
 >
 > - そのメソッドの最初の行にブレークポイントを置き、「サーバー」ビューで Tomcat を右クリック →「デバッグ」で起動して、画面のボタンを押します。止まったら「変数」ビューで、引数の Form（次の3節「Form と入力チェック」で作ります）に、画面から送られてきた値が入っているのを確かめられます。
-> - 「開始」で起動した Tomcat では、ブレークポイントで止まりません。動いていたら「停止」を押してから、「デバッグ」で起動し直します。Day12 の演習4「Tomcat で起動する」の war ファイルを置く方法（`startup.bat`）で動かしているときも、止まりません。`shutdown.bat` で止めてから、「サーバー」ビューの Tomcat を使ってください。
+> - 「開始」で起動した Tomcat では、ブレークポイントで止まりません。動いていたら「停止」を押してから、「デバッグ」で起動し直します。war ファイルを置いて `startup.bat` で動かしているときは、下の「war ファイルで動かしているとき」を見てください。
 > - コールスタックで `TodoController` より下（呼び出した側）に、`DispatcherServlet` があります（見当たらなければ、`… collapsed frames` の行を開きます）。Day11 の2.3節「Spring MVCの流れ」で見た、すべてのリクエストの受付です。
 > - その先の Service を見たいときは、`Ctrl + T`（Mac は `Command + T`）で `TodoServiceImpl` に飛び、そこで止めます。
 >
 > 手順とステップ・フィルターの設定は、[Day11 の2.4節「処理の追い方」](day11#24-処理の追い方) にあります。
+>
+> **war ファイルで動かしているとき**（Day12 の演習4「Tomcat で起動する」の、Eclipse でうまく起動できないときの方法）は、Tomcat をデバッグ用に起動して、Eclipse からつなぎます。
+>
+> 1. `shutdown.bat` で Tomcat を止めます。コードを変えていたら、`mvn package` で作り直した `todo.war` を `webapps` に置き直します（war とソースコードがずれていると、違う行で止まります）。
+> 2. Tomcat の `bin` フォルダで、`startup.bat` の代わりに `catalina.bat jpda start`（Mac は `./catalina.sh jpda start`）を実行します。デバッガからの接続を、ポート 8000 で待つようになります。
+> 3. Eclipse のメニューの「実行」→「デバッグ構成」を開き、「リモート Java アプリケーション」をダブルクリックします。プロジェクトに `todo`、ホストに `localhost`、ポートに `8000` を指定して、「デバッグ」を押します。
+> 4. あとは同じです。ブレークポイントを置いて、画面のボタンを押します。終わったら、`shutdown.bat`（Mac は `./shutdown.sh`）で Tomcat を止めます。
 
 ## 3. Form と入力チェック
 
