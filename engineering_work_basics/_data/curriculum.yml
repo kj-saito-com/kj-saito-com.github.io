@@ -52,7 +52,6 @@ phases:
         url: /day7
         short: "一次対応"
         title: "問い合わせ・障害に一次対応する"
-        ready: false
       - day: 8
         url: /day8
         short: "最終課題"
