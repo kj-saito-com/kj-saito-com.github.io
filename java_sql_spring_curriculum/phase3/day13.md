@@ -62,10 +62,12 @@ public interface TodoRepository {
 >
 > `TodoRepository` には、自分で書いた実装クラスがありません。動いているのは MyBatis が作った代理のクラス（中身は `MapperProxy` というクラス）なので、ステップインしても MyBatis の中に入るだけです。代わりに、**実行される SQL** を見ます。
 >
-> - **SQL を探す**：SQL は、次の1.3節「MyBatis の XML」で説明する XML に書きます。`namespace` がインタフェースの完全な名前、`id` がメソッド名です。`Ctrl + H`（Mac は `Control + H`）で検索の画面を開き、「ファイル検索」の「含まれるテキスト」に `id="findById"` のように入れ、「ファイル名のパターン」を `*.xml` にして探します。同じ `id` がいくつも見つかったら、`namespace` で見分けます。
+> - **SQL を探す**：SQL は、次の1.3節「MyBatis の XML」で説明する XML に書きます。`namespace` がインタフェースの完全な名前、`id` がメソッド名です。`Ctrl + H`（Mac は `Control + H`）で検索の画面を開き、「ファイル検索」の「含まれるテキスト」に `id="findById"` のように入れ、「ファイル名のパターン」を `*.xml` にして探します。同じ `id` がいくつも見つかったら、`namespace` で見分けます（画面は、この囲みの下にあります）。
 > - **実行された SQL を見る**：コンソールのログに出ます。見方は、演習4「Repository をテストする」の実装ヒント2にあります。
 >
 > Repository を呼ぶ側（Service など）の追い方は、[Day11 の2.4節「処理の追い方」](day11#24-処理の追い方) を見てください。
+
+{% include screenshot.html src="phase3/day13-file-search.png" width="726" alt="検索の画面の「ファイル検索」タブ。含まれるテキストに id=&quot;findById&quot;、ファイル名のパターンに *.xml を入れてあり、タブ・2つの欄・検索ボタンに枠が付いている" caption="<code>Ctrl + H</code> の「ファイル検索」で、SQL を探す" %}
 
 **今日作るメソッド**（Todoチュートリアルと同じ）
 

@@ -75,16 +75,16 @@ jobs:
             echo "$found"
             exit 1
           fi
-          # ページから参照している図が、すべて成果物にあること（図の数が減っていないことも見る）
+          # ページから参照している図と画面の切り抜きが、すべて成果物にあること（図の数が減っていないことも見る）
           python3 - "$d" <<'PY'
           import glob, os, re, sys
           d = sys.argv[1]
           refs = set()
           for p in glob.glob(d + '/**/*.html', recursive=True):
-              refs |= set(re.findall(r'src="/java_sql_spring_curriculum/(assets/figures/[^"]+)"', open(p, encoding='utf-8').read()))
+              refs |= set(re.findall(r'src="/java_sql_spring_curriculum/(assets/(?:figures|screenshots)/[^"]+)"', open(p, encoding='utf-8').read()))
           missing = [r for r in sorted(refs) if not os.path.exists(os.path.join(d, r))]
           assert not missing, f'図がない: {missing}'
-          assert len(refs) >= 9, f'ページから参照している図が {len(refs)} 個しかない'
+          assert len(refs) >= 20, f'ページから参照している図が {len(refs)} 個しかない'
           print(f'OK  ページから参照している図 {len(refs)} 個が、すべて成果物にある')
           PY
 
@@ -147,7 +147,7 @@ jobs:
           for f in index.html basics.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html day4.html answers/day4.html day5.html answers/day5.html day6.html answers/day6.html assets/figures/overview/roadmap.svg assets/figures/overview/shared-refs.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg assets/figures/day3/summary.svg assets/figures/day3/undo-copy.svg assets/figures/day4/summary.svg assets/figures/day4/order.svg assets/figures/day4/entity-hash.svg assets/figures/day4/mutable-key.svg assets/figures/day5/summary.svg assets/figures/day5/department-tree.svg assets/figures/day5/tostring-cycle.svg assets/figures/day6/summary.svg assets/figures/day6/binary.svg assets/figures/day6/changed-amount.svg; do
             test -f "$d/$f" || { echo "NG: $f がない"; exit 1; }
           done
-          # ページから参照している図が、すべて成果物にあること
+          # ページから参照している図と画面の切り抜きが、すべて成果物にあること
           for src in $(grep -oh 'src="/algorithms_data_structures/assets/figures/[^"]*"' $d/*.html $d/answers/*.html | sed 's/^src="\/algorithms_data_structures\///; s/"$//' | sort -u); do
             test -f "$d/$src" || { echo "NG: 図 $src がない"; exit 1; }
           done

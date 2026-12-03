@@ -333,6 +333,10 @@ Main.main(String[])
 | オン | `ExecutionTimeLoggingAspect.logExecutionTime` → `TaskService.summary()` → `InMemoryTaskRepository.findUnfinishedTitles()` と、自分のコードだけを進む |
 | オフ | `CglibAopProxy$DynamicAdvisedInterceptor.intercept` に入り、そのあと何回押しても、Springの中の行を1つずつ進む |
 
+{% include screenshot.html src="phase3/day11-step-in-on.png" width="697" alt="フィルターがオンのときのコールスタック。いちばん上が ExecutionTimeLoggingAspect.logExecutionTime の19行目" caption="オン：<code>F5</code> を1回押すと、自分のコードで止まる" %}
+
+{% include screenshot.html src="phase3/day11-step-in-off.png" width="697" alt="フィルターがオフのときのコールスタック。いちばん上が CglibAopProxy$DynamicAdvisedInterceptor.intercept" caption="オフ：<code>F5</code> を1回押すと、Springのクラスに入る" %}
+
 オフのときに自分のコードまで進むには、とても多くの回数 `F5` を押すことになります。「ステップインで前から追う」やり方がうまくいかないのは、このためです。
 
 ### 考えてみよう

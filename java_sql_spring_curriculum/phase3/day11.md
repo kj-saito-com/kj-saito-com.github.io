@@ -256,33 +256,50 @@ Springのアプリでは、呼び出す側のコードにインタフェース�
 | `Ctrl` を押しながらメソッド名にマウスを合わせ、「実装を開く」を選ぶ | 実装クラスのメソッドに飛ぶ。実装クラスがいくつもあるときは、`Ctrl + T` と同じ一覧が出るので、そこから選ぶ。「宣言を開く」を選ぶと、インタフェースの方に飛ぶ |
 | `Ctrl + Alt + H`（呼び出し階層を開く） | 逆向きに、そのメソッドを **呼んでいる** 場所の一覧が出る |
 
+{% include screenshot.html src="phase3/day11-quick-type-hierarchy.png" width="919" alt="TaskService.java の findUnfinishedTitles で Ctrl + T を押したところ。TaskRepository の下に InMemoryTaskRepository と、テストのラムダ式が2つ並び、InMemoryTaskRepository に枠が付いている" caption="<code>Ctrl + T</code> で出る一覧。<code>InMemoryTaskRepository</code> を選ぶ（下の2つは、テストの中のラムダ式）" %}
+
+{% include screenshot.html src="phase3/day11-open-implementation.png" width="522" alt="Ctrl を押しながら findUnfinishedTitles にマウスを合わせたところ。宣言を開く、実装を開く、戻りの型を開く、呼び出し階層を開く、の4つが並び、実装を開くに枠が付いている" caption="<code>Ctrl</code> を押しながらメソッド名にマウスを合わせたとき" %}
+
 #### そこで止めて、コールスタックを読む
 
-1. 行き先のメソッドの中の行に、ブレークポイントを置きます（行番号の左をダブルクリック）。
+1. 行き先のメソッドの中の行に、ブレークポイントを置きます（行番号の左をダブルクリック）。丸い印が付きます。
+
+   {% include screenshot.html src="phase3/day11-breakpoint.png" width="543" alt="InMemoryTaskRepository.java の16行目、return の行の行番号の左に、ブレークポイントの丸い印が付いている" caption="16行目の左の丸い印が、ブレークポイント" %}
+
 2. デバッグ実行します。止まると、「デバッグ」ビューに **コールスタック** が表示されます。コールスタックは、「今どのメソッドの中にいて、どこから呼ばれてきたか」の一覧です。**いちばん上が今いる場所** で、下に行くほど、呼び出した側になります。
 3. **自分のパッケージ（`com.example…`）のクラスの行だけ** を、上から読みます。行をクリックすると、そのときのコードと変数の値が表示されます。
 
+{% include screenshot.html src="phase3/day11-call-stack.png" width="640" alt="デバッグ・ビューのコールスタック。上から順に、InMemoryTaskRepository.findUnfinishedTitles()、TaskService.summary()、10 collapsed frames、ExecutionTimeLoggingAspect.logExecutionTime、14 collapsed frames、Main.main と並び、自分で書いたクラスの4行に枠が付いている" caption="「デバッグ」ビューのコールスタック。枠の行が自分のコード" %}
+
 最近のEclipseでは、SpringやJavaの中の行が、`14 collapsed frames`（たたまれた14行）のように1行にまとめられることがあります。どこまでたたまれるかは、Eclipseのバージョンや設定で変わります。たたまれている行も、そのまま並んでいるSpringやJavaの行も、読み飛ばして構いません。
 
-ただ、一度だけ、その中を見てください（たたまれていれば、左の三角を押して開きます）。`TaskService$$SpringCGLIB$$0` のようなクラスが見つかります。パッケージは `com.example…` ですが、自分で書いたコードではなく、Springが実行時に作ったものです。これが、2.2節「AOP」で「代理のクラス（プロキシ）」と呼んでいたものの **実物** です。Day14で使う `@Transactional` では、ここに `TransactionInterceptor`（トランザクションを始めて、コミットかロールバックをするクラス）も見えます。
+ただ、一度だけ、その中を見てください（たたまれていれば、左の三角を押して開きます）。`TaskService$$SpringCGLIB$$0` のようなクラスが見つかります。パッケージは `com.example…` ですが、自分で書いたコードではなく、Springが実行時に作ったものです。下の画像では、いちばん下にあります。これが、2.2節「AOP」で「代理のクラス（プロキシ）」と呼んでいたものの **実物** です。Day14で使う `@Transactional` では、ここに `TransactionInterceptor`（トランザクションを始めて、コミットかロールバックをするクラス）も見えます。
+
+{% include screenshot.html src="phase3/day11-call-stack-open.png" width="697" alt="14 collapsed frames を開いたところ。Method.invoke や ReflectiveMethodInvocation.proceed など Java と Spring の行が並び、いちばん下の TaskService$$SpringCGLIB$$0.summary() に枠が付いている" caption="「14 collapsed frames」を開いたところ。いちばん下に代理のクラスがある" %}
 
 #### ステップインしたいときは、ステップ・フィルターを使う
 
-**ステップ・フィルター** は、「ここに書いたパッケージのクラスでは止まらない」という設定です。使うと、ステップイン（`F5`）でSpringの中を通り抜けて、次の自分のコードで止まります。最初に1回だけ、次のように設定します。
+**ステップ・フィルター** は、「ここに書いたパッケージのクラスでは止まらない」という設定です。使うと、ステップイン（`F5`）でSpringの中を通り抜けて、次の自分のコードで止まります。最初に1回だけ、次のように設定します（画像の番号は、手順の番号です）。
 
 1. メニューの「ウィンドウ」→「設定」を開き、左の一覧で「Java」→「デバッグ」→「ステップ・フィルター」を選びます（Macでは、「設定」はメニューバーの「Eclipse」の中にあります）。
 2. 「ステップ・フィルターの使用」にチェックを入れます。
 3. 「すべて選択」を押します。最初から一覧にある `java.*`、`jdk.*`、`sun.*` などにチェックが入ります。
-4. 「フィルターの追加」を押し、次の3つを1つずつ足します。
+4. 「フィルターの追加」を押し、次の3つを1つずつ足します。出てきた画面に入力して「OK」を押します。
 
    - `org.*`：Spring（`org.springframework`）、MyBatis（`org.apache.ibatis`、`org.mybatis`）、Tomcat、TERASOLUNAの共通ライブラリなど
    - `ch.qos.*`：ログを出すライブラリ（Logback）
    - `jakarta.*`：Servletなど
 
+   {% include screenshot.html src="phase3/day11-add-filter.png" width="499" alt="「フィルターの追加」を押すと出る画面。型フィルター名の欄に org.* と入力してある" caption="「フィルターの追加」で出る画面に、<code>org.*</code> を入れたところ" %}
+
 5. 下の方の「フィルターをステップ・スルー」にチェックが入っていることを確かめます。これが入っていると、除いたクラスを通り抜けて、その先の自分のコードで止まります。
 6. 「適用して閉じる」を押します。
 
+{% include screenshot.html src="phase3/day11-step-filter.png" width="764" alt="ステップ・フィルターの設定画面。2 ステップ・フィルターの使用、3 すべて選択、4 フィルターの追加、5 フィルターをステップ・スルー、6 適用して閉じる、に枠と番号が付いている。一覧には、足した ch.qos.*、jakarta.*、org.* を含めて、すべてにチェックが入っている" caption="設定が終わったところ（「適用して閉じる」を押す前）" %}
+
 オンとオフは、`Shift + F5`（ステップ・フィルターの使用）で切り替えられます。デバッグ中のツールバーにも同じ名前のボタンがあり、押された状態ならオンです。
+
+{% include screenshot.html src="phase3/day11-toggle-button.png" width="382" alt="ツールバーの「ステップ・フィルターの使用」のボタンに枠が付いている。押された状態で、マウスを合わせると「ステップ・フィルターの使用(F) (Shift+F5)」と表示される" caption="ツールバーの「ステップ・フィルターの使用」。背景が灰色になっていればオン" %}
 
 > `org.*` は「`org` で始まるパッケージ全部」という意味です。このカリキュラムのコードは `com.example` なので困りませんが、仕事で自分たちのコードが `org.` で始まるときは、`org.springframework.*` のように細かく分けて足してください。自分たちのコードまで除くと、そこで止まらなくなります。
 
