@@ -112,5 +112,4 @@ phases:
         short: "性能改善演習"
         title: "総合演習：遅い業務コードを計測して直す"
         core: true
-        ready: false
-        uses: "Day 1（見積もりと計測）、Day 2（ArrayList）、Day 3 の★節（ArrayDeque）、Day 4（HashMap）、Day 6 の★節と Day 8（並び順と B-tree・PriorityQueue）。Day 5・7・9 の知識がなくても解けるようにする"
+        uses: "Day 1（見積もりと計測）、Day 2（ArrayList）、Day 3 の★節（ArrayDeque）、Day 4（HashMap）、Day 6 の★節と Day 8（並び順と B-tree・PriorityQueue）。Day 5・7・9 の知識がなくても解ける"
