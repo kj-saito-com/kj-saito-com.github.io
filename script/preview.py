@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """今のフォルダ（worktree も含む）のサイトを本番と同じ手順で組み立て、手元のブラウザで見られるようにする。
 
-使い方：python3 script/preview.py [ポート番号]
+使い方：python3 script/preview.py [教材のフォルダ名] [ポート番号]
+  - 教材のフォルダ名（例：algorithms_data_structures）を書くと、その教材だけを組み立てる（早く終わる）。
+    省くと、トップページとすべての教材を組み立てる
   - ポート番号を省くと、4000 から順に空いている番号を使う（別の worktree と同時に動かせる）
   - コミットしていない変更も入る。直したら Ctrl+C で止めて、もう一度実行する
   - 必要なもの：Docker（起動しておく）と Python 3.9 以上。Ruby は要らない
@@ -60,13 +62,13 @@ def mount(source, target, *options):
     return ['--mount', ','.join(['type=bind', f'"{quoted}"', f'target={target}', *options])]
 
 
-def build(site, rootless):
+def build(site, builds, rootless):
     # Linux では、指定しないと結果が root のものになり、書き換えも削除もできない。
     # rootless の Docker では、コンテナの中の root が実行したユーザーにあたるので、指定しない（Windows でも指定しない）
     user = []
     if hasattr(os, 'getuid') and not rootless:
         user = ['--user', f'{os.getuid()}:{os.getgid()}', '-e', 'HOME=/tmp']
-    for source, destination in read_builds():
+    for source, destination in builds:
         print(f'組み立て中：{source or "トップページ"}', flush=True)
         result = run_container(site.name, [
             '--platform', 'linux/amd64', *user,
@@ -149,11 +151,20 @@ def open_server(port, handler):
 
 def main():
     args = sys.argv[1:]
-    if len(args) > 1 or (args and not re.fullmatch(r'[0-9]+', args[0])):
-        print('使い方：python3 script/preview.py [ポート番号]', file=sys.stderr)
+    port = int(args.pop()) if args and re.fullmatch(r'[0-9]+', args[-1]) else None
+    # Tab キーで補完すると最後に / が付くので、取り除く
+    name = args.pop().rstrip('/') if args else None
+    if args:
+        print('使い方：python3 script/preview.py [教材のフォルダ名] [ポート番号]', file=sys.stderr)
         sys.exit(2)
-    if args and not 1024 <= int(args[0]) <= 65535:
+    if port is not None and not 1024 <= port <= 65535:
         fail('ポート番号は 1024〜65535 で指定してください')
+    builds = read_builds()
+    if name is not None:
+        names = [source for source, _ in builds if source]
+        if name not in names:
+            fail(f'教材のフォルダ名が違います：{name}（指定できるのは {"、".join(names)}）')
+        builds = [b for b in builds if b[0] == name]
     if not shutil.which('docker'):
         fail('docker コマンドが見つかりません。Docker Desktop を入れてください')
     info = subprocess.run(['docker', 'info', '--format', '{{json .SecurityOptions}}'],
@@ -171,16 +182,19 @@ def main():
 
         # 組み立てを待ったあとで「使用中」と分かることがないように、先にポートを取る
         # 番号の指定がなく、候補がすべて使えなければ、0 を渡して OS に空いている番号を選んでもらう
-        ports = [int(args[0])] if args else [*range(FIRST_PORT, FIRST_PORT + 20), 0]
+        ports = [port] if port else [*range(FIRST_PORT, FIRST_PORT + 20), 0]
         server = next((s for s in (open_server(p, handler) for p in ports) if s), None)
         if server is None:
-            fail(f'ポート {ports[0]} は使用中です' if args else '空いているポートが見つかりませんでした')
+            fail(f'ポート {ports[0]} は使用中です' if port else '空いているポートが見つかりませんでした')
         with server:
-            build(site, rootless='name=rootless' in info.stdout)
+            build(site, builds, rootless='name=rootless' in info.stdout)
             keep_links_local(site)
             branch = subprocess.run(['git', '-C', str(ROOT), 'branch', '--show-current'],
                                     stdout=subprocess.PIPE, encoding='utf-8').stdout.strip()
-            print(f'\nOK  http://localhost:{server.server_port}/ で開けます（止めるときは Ctrl+C）')
+            top = f'{builds[0][1]}/' if name else ''
+            print(f'\nOK  http://localhost:{server.server_port}/{top} で開けます（止めるときは Ctrl+C）')
+            if name:
+                print('    この教材だけを組み立てました（トップページとほかの教材は開けません）')
             print(f'    フォルダ：{ROOT}')
             print(f'    ブランチ：{branch or "（なし）"}', flush=True)
             server.serve_forever()
