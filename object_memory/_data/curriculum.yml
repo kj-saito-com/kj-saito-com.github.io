@@ -51,7 +51,7 @@ phases:
         url: /day5
         answer: /answers/day5
         short: "生成"
-        title: "誰が作るか：new と Factory、DI コンテナ"
+        title: "誰が作り、いくつできるか：new と使い回し、DI コンテナ"
       - day: 6
         url: /day6
         answer: /answers/day6
