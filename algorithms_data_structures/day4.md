@@ -399,7 +399,7 @@ System.out.println(stock.size());                             // 1（入って�
 
 ### 演習1：計算量を見積もる <span class="sec-core">★重点</span>
 
-次の (a)〜(f) の計算量を、O 記法で答えてください。`n` は、(a)(d) では `map` に入っている件数、(b) では `orders` の件数、(c) では `members` の件数、(e) では `for` でまわす回数です。`m` は、(c) では `orders`、(d) では `names` の件数です。`String` のキーは、ハッシュ値が十分にばらけているものとして、**平均** で答えます。(a)〜(e) の `HashMap`・`HashSet` は、容量を指定せずに作ったもの（容量が件数に合わせて増える）とします。`notes/day4.md` に、**計算量と、その理由** を書きます。(f) は発展です。
+次の (a)〜(f) の計算量を、O 記法で答えてください。`n` は、(a)(d) では `map` に入っている件数、(b) では `orders` の件数、(c) では `members` の件数、(e) では `for` でまわす回数です。`m` は、(c) では `orders`、(d) では `names` の件数です。`String` のキーは、ハッシュ値が十分にばらけているものとして、**平均** で答えます。(a)〜(e) の `HashMap`・`MyHashMap` は、容量を指定せずに作ったもの（容量が件数に合わせて増える）とします。`notes/day4.md` に、**計算量と、その理由** を書きます。(f) は発展です。
 
 (b) の `computeIfAbsent(キー, k -> new ArrayList<>())` は、キーがなければ空のリストを作って入れ、キーに対応するリストを返すメソッドです。返ってきたリストに注文を足すので、会員ごとに注文がまとまります。
 
@@ -429,11 +429,10 @@ for (String name : names) {
     }
 }
 
-// (e)  set は空の HashSet<BadKey>。BadKey は、番号 id を1つ持つ record。
-//      equals は id を比べる（record が自動で作る）が、hashCode は、いつも 1 を返すように書いてある。
-//      キーどうしの大小を比べるメソッド（compareTo）はない
+// (e)  myMap は、演習2で作る MyHashMap<BadKey, Integer>（最初は空）。BadKey は、番号 id を1つ持つ record。
+//      equals は id を比べる（record が自動で作る）が、hashCode は、いつも 1 を返すように書いてある
 for (int i = 0; i < n; i++) {
-    set.add(new BadKey(i));
+    myMap.put(new BadKey(i), i);
 }
 
 // (f)  発展。c を容量の目安に指定した HashMap に10件だけ入れて、順に見る。c に対する計算量を答える
