@@ -21,12 +21,12 @@ public class Exercise2Main {
     }
 
     /**
-     * 受け付けた注文が n 件のときの、メソッドごとの時間と割合を表示し、合計（ミリ秒）を返す。
-     * run は、6つのメソッドを1回ずつ呼ぶだけなので、合計を夜間処理の全体の時間と考える。
+     * 受け付けた注文が n 件のときの、メソッドごとの時間と割合を表示する。
+     * 1つずつ別に測るので、total は、run を1回動かした時間と少し違うことがある。
      *
      * @param repeat メソッドごとに何回測るか。一番速かった回の時間を使う
      */
-    static double printTimes(int n, int repeat) {
+    static void printTimes(int n, int repeat) {
         NightlyJob job = new NightlyJob();
         List<SalesOrder> received = NightlyData.received(n);
         // あとのメソッドに渡す注文は、直す前でも直したあとでも同じになるように、先に作っておく
@@ -57,7 +57,6 @@ public class Exercise2Main {
             System.out.printf("%-18s %10.2f ms   %5.1f %%%n", names[i], times[i], times[i] / total * 100);
         }
         System.out.printf("%-18s %10.2f ms%n", "total", total);
-        return total;
     }
 
     /** task の時間（ミリ秒）を返す */
