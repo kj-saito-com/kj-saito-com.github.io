@@ -20,7 +20,6 @@ phases:
         url: /day2
         short: "目的をつかむ"
         title: "細かい情報から目的をつかみ、具体に戻る"
-        ready: false
       - day: 3
         url: /day3
         short: "図にして比べる"
