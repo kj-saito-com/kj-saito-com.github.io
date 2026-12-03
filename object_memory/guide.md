@@ -75,7 +75,7 @@ title: 進め方
 | <span class="core-star">★</span> 重点 Day | 業務で特に効く Day（Day 1・4・6・8） | ★の節と★の演習（JUnit のテストまで）をやる |
 | 通常 Day | 知っていると強くなる Day | 「この日の要点」を読む。<span class="sec-core">★重点</span> の付いた節がある Day は、その節と、下の「短縮ルート」の表に書いてある演習や問いもやる |
 | <span class="sec-core">★重点</span>（節の見出し） | その Day の中で外せない節 | 必ずやる |
-| <span class="sec-adv">発展</span>（節の見出し） | 余裕があれば読む節 | 飛ばしてよい |
+| <span class="sec-adv">発展</span>（節や演習の見出し） | 余裕があればやる節や演習。中身は閉じてあるので、開いて読む | 飛ばしてよい |
 
 ### 短縮ルート {#short-route}
 

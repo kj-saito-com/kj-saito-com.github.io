@@ -90,6 +90,8 @@ String first = queue.remove(0);    // 前から取り出す
 <div class="callout important" markdown="1">
 <span class="box-title">重要</span>
 Java でキューを作るときは、**`Queue<E> queue = new ArrayDeque<>();`** と書きます。スタックを作るときも、**`Deque<E> stack = new ArrayDeque<>();`** です。`ArrayDeque` の Javadoc にも、スタックとして使うなら `Stack` より、キューとして使うなら `LinkedList` より速いだろう、と書かれています。
+
+キューなら、`offer(x)` で列の最後に並べ、`poll()` で先頭から取り出します（空なら `null`）。スタックなら、`push(x)` で積み、`pop()` で取り出します。
 </div>
 
 <div class="callout pitfall" markdown="1">
@@ -114,8 +116,7 @@ DoublingRunner.runFresh("ArrayList の remove(0) で全件取り出す", 20_000,
 });
 ```
 
-- `ArrayList`：`remove(0)` が1回 O(n)、それを n 回なので、全体で **O(n²)**。件数を2倍にすると約4倍のはずです。
-- `ArrayDeque`：`poll()` が1回 O(1)、それを n 回なので、全体で **O(n)**。件数を2倍にすると約2倍のはずです。
+`ArrayList` は、`remove(0)` が1回 O(n)、それを n 回なので、全体で **O(n²)**。件数を2倍にすると約4倍のはずです。
 
 `ArrayList` で測った例です（時間はパソコンによって違います）。
 
@@ -128,9 +129,9 @@ n =   160,000   時間 =    955.65 ms   前の件数との比 = ×4.2
 比の中央値 = ×4.2（コードから見積もった計算量の倍率と比べる。O(n)・O(n log n) は約 ×2、O(n²) は約 ×4）
 ```
 
-見積もった O(n²)（約 ×4）と合っています。最初の段が ×5 を超えているのは、件数が少ないうちは配列が CPU のキャッシュに収まって特に速く、件数が増えて収まらなくなると1回のずらしが重くなるためと考えられます。`ArrayDeque` は、演習4で自分で測ります。
+見積もった O(n²)（約 ×4）と合っています。最初の段が ×5 を超えているのは、件数が少ないうちは配列が CPU のキャッシュに収まって特に速く、件数が増えて収まらなくなると1回のずらしが重くなるためと考えられます。`ArrayDeque` は、演習4で自分で見積もって、測ります。
 
-## 5. 両端キュー（Deque） <span class="sec-adv">発展</span>
+## 5. 両端キュー（Deque） <span class="sec-adv" data-about="前からも後ろからも出し入れするメソッドと、「最近使った10件」のような使いどころ">発展</span>
 
 `ArrayDeque` の `Deque` は、**両端キュー**（double-ended queue）の略です。前からも後ろからも、出し入れができます。スタックもキューも、両端キューの使い方の一部です。
 

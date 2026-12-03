@@ -1,4 +1,4 @@
-/* カリキュラムサイトの動き：メニューの開閉、このページの目次、見出しのリンク、コードのコピー、先頭へ戻る */
+/* カリキュラムサイトの動き：メニューの開閉、このページの目次、見出しのリンク、発展の折りたたみ、コードのコピー、先頭へ戻る */
 (function () {
   'use strict';
 
@@ -144,6 +144,69 @@
         }, { rootMargin: '-60px 0px -70% 0px' });
         tocItems.forEach(function (t) { observer.observe(document.getElementById(t.id)); });
       }
+    }
+
+    /* ---------- 発展の節・演習を折りたたむ ----------
+       「発展」の付いた見出しは残し、次の同じ段（か上の段）の見出しまでを <details> に入れて閉じておく。
+       JavaScript が動かないときは、そのまま全部見える */
+    var advBodies = [];
+    /* ページ内検索で、閉じた中の文字も見つけて自動で開くブラウザか。
+       同じころに入った beforematch イベントの有無で見分ける。だめなら、検索できるように開いたままにする */
+    var findsInClosed = 'onbeforematch' in document.documentElement;
+    Array.prototype.forEach.call(article.querySelectorAll('h2 > .sec-adv, h3 > .sec-adv'), function (mark) {
+      var heading = mark.parentNode;
+      var box = document.createElement('details');
+      box.open = !findsInClosed;
+      var boxSummary = document.createElement('summary');
+      box.appendChild(boxSummary);
+      var next = heading.nextSibling;
+      while (next && !(/^H[1-6]$/.test(next.nodeName) && next.nodeName <= heading.nodeName)) {
+        var following = next.nextSibling;
+        box.appendChild(next);
+        next = following;
+      }
+      /* 閉じたままでも中身が分かるように、印の data-about（中身の一言）か、中の小見出しを並べて出す */
+      var subTitles = Array.prototype.map.call(box.querySelectorAll('h3'), function (h3) { return h3.textContent.replace(/#$/, '').trim(); });
+      boxSummary.textContent = mark.getAttribute('data-about') || subTitles.join('／') || heading.textContent.replace(/\s*発展\s*#?$/, '').trim();
+      heading.parentNode.insertBefore(box, next);
+      advBodies.push({ heading: heading, box: box });
+    });
+
+    if (advBodies.length) {
+      /* 目次やほかのページから、発展の見出しや、閉じた中の見出しへ飛んだときは、開いてから移る */
+      var openLinked = function () {
+        var target = null;
+        try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) {}
+        if (!target) return;
+        var opened = false;
+        advBodies.forEach(function (adv) {
+          if (!adv.box.open && (adv.heading === target || adv.box.contains(target))) {
+            adv.box.open = true;
+            opened = true;
+          }
+        });
+        if (opened) target.scrollIntoView();
+      };
+      openLinked();
+      window.addEventListener('hashchange', openLinked);
+      /* 同じ見出しへのリンクをもう一度押したときは hashchange が起きないので、ここで開く */
+      document.addEventListener('click', function (e) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   /* 別のタブなどで開くときは、このページを動かさない */
+        var link = e.target.closest && e.target.closest('a[href]');
+        if (link && link.hash && link.href === location.href) openLinked();
+      });
+
+      /* 印刷するときは全部開き、終わったら元に戻す */
+      var openedForPrint = [];
+      window.addEventListener('beforeprint', function () {
+        advBodies.forEach(function (adv) {
+          if (!adv.box.open) { adv.box.open = true; openedForPrint.push(adv.box); }
+        });
+      });
+      window.addEventListener('afterprint', function () {
+        openedForPrint.forEach(function (box) { box.open = false; });
+        openedForPrint = [];
+      });
     }
 
     /* ---------- コードの言語ラベルとコピー ---------- */

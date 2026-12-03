@@ -43,7 +43,10 @@
 ## 短縮ルート（★だけたどる）
 短縮版は別に作らない。Day単位・節単位の★で重点を示す。設定は `_data/curriculum.yml`。
 
-- 重点Day（Day1・2・4・8・10）は「★の節と★の演習まで」やる。発展の節・演習は任意
+- 重点Day（Day1・2・4・8・10）は「★の節と★の演習まで」やる。発展の節・演習は任意。見出しに「発展」を付けると、`site.js` が中身を折りたたむ。閉じたときに出る文は、中の小見出しを並べたもの。小見出しがなければ、印に `data-about="中身の一言"` を書く（★や必須の内容を、発展の見出しの下に置かない）
+- 重点Dayでも、業務での判断にあまり使わない節・演習は発展にする（Day4・8 の5節「計算時間を測る」と演習4、Day10 の演習4）
+- ★の演習を解くのに要る説明は、★の節か、その Day の「前提の復習」に置く。予想を書く演習の答え（計算量や倍率）は、直前の本文に書かない
+- ★の節には、業務の判断に要らない内部の話や、めったに起きない例外の但し書きを入れない（要るなら発展へ）。「よくある間違い」に、すぐ上の本文の言い直しを書かない
 - 通常Dayの★節（重点Dayの前提）。★の演習があれば exercise に書き、短縮ルートの表と Day 冒頭に出す
   - Day3「キューは ArrayDeque で作る」＋演習2（PrintQueueTest）… Day10 で remove(0) を直すときに使う
   - Day3「エンティティを入れるときの落とし穴」… 重点Dayの前提というより、業務で外せない注意点として★にする
@@ -54,14 +57,13 @@
   - Day6「エンティティを入れるときの落とし穴」… Day3 と同じ理由で★にする
   - Day7「Comparator で並べる決まりを書く」＋演習2（OrderSorterTest）… Day8 の TreeMap・PriorityQueue に渡す。★のトピックの前提でもある。ソートのしくみ（1・2節）は★にしない
   - Day7「エンティティを入れるときの落とし穴」… Day3 と同じ理由で★にする
-  - Day9「エンティティを入れるときの落とし穴」… Day3 と同じ理由で★にする。グラフ・貪欲法・動的計画法は Day10 の前提ではないので、節も演習も★にしない（短縮受講では、要点とトピックを読めば完了）
-- それ以外の通常Dayは「この日の要点」だけ読む
+  - Day9 は★なし。グラフ・貪欲法・動的計画法は Day10 の前提ではない。落とし穴のトピックも、「ID で覚える」は Day1・4 で学んでいて、コードは★でない幅優先探索が前提なので、★にしない（短縮受講では、要点を読めば完了）
 - Day10 で使う知識：Day1（見積もりと計測）、Day2（ArrayList）、Day3★節（ArrayDeque）、Day4（HashMap）、Day6★節と Day8（並び順・B-tree・PriorityQueue）。Day5・7・9 の知識がなくても解けるようにする
 
 ## 次にやること
 - 全10 Day を公開した。新しい Day の予定はない
 - 「オブジェクトとメモリ」が公開されたら、各 Day のトピックと「アルゴリズムとデータ構造とは」にある「準備中」の案内を、リンクに変える（`object-memory-design.md` の「次にやること」）
-- どの Day にも「エンティティを入れるときの落とし穴」（★）を、本編の最後（「他の言語では」の直前）に、番号を付けないトピックとして入れてある（見出しは `## トピック：…`、ID は `entity-pitfalls`。中の図にも番号を付けない）。通常 Day では `curriculum.yml` の `core_sections` にも入れてある
+- どの Day にも「エンティティを入れるときの落とし穴」（Day9 以外は★）を、本編の最後（「他の言語では」の直前）に、番号を付けないトピックとして入れてある（見出しは `## トピック：…`、ID は `entity-pitfalls`。中の図にも番号を付けない）。通常 Day では `curriculum.yml` の `core_sections` にも入れてある
 
 ## エンティティを入れるときの落とし穴（Day1〜10 で扱ったこと）
 作例は、Day1 のトピックで示す `OrderEntity`（注文番号・会員 ID・金額。equals は書いていない）で通す。参照・複製の詳しい説明はオブジェクトとメモリに回し、要点だけ書く。
@@ -86,7 +88,7 @@
 
 ## 完了判定（決定）
 - コードの演習は JUnit、答え・考察を書く演習は講師が記録ファイル `exercises/notes/dayN.md` で確認する
-- Day1：演習1・3は講師、演習2は JUnit（`OrderMatcherTest`）。Day2：演習1・4は講師、演習2・3は JUnit（`MyArrayListTest`・`OrderCleanerTest`）。Day3：演習1・4は講師、演習2★・3は JUnit（`PrintQueueTest`・`BracketCheckerTest`）。Day4：演習1・4は講師、演習2・3は JUnit（`MyHashMapTest`・`SalesSummaryTest`）。Day5：演習1は講師、演習2★・3は JUnit（`CategoryTreeTest`・`BreadcrumbTest`）、演習4は JUnit（`FibonacciTest`。時間ではなく呼び出しの回数で確かめる）と講師。Day6：演習1・4は講師、演習2★・3は JUnit（`ProductFinderTest`・`PriceHistoryTest`。時間ではなく、`CountingList` で数えた `get` の回数で確かめる。止まらない二分探索でも、上限の回数でテストが終わる）。Day7：演習1は講師、演習2★・3は JUnit（`OrderSorterTest`・`BranchRankingTest`）、演習4は JUnit（`MergeSorterTest`。標準の `sort` に任せていないことは比べた回数で、途中への差し込みで O(n²) になっていないことは時間で確かめる）と講師。Day8（すべて★）：演習1・4は講師、演習2・3は JUnit（`MyTreeMapTest`。木を正しくたどっていることは、`compareTo` の回数でも確かめる。演習3は `ShippingFeeTableTest`・`TopProductsTest`。上位 k 件だけを持っていることは、`newQueue` をテストで差し替えて確かめる）。Day9：演習1は講師、演習2・3は JUnit（`RouteFinderTest`。印を付けない探索でも、行ける駅を調べた回数の上限でテストが終わる。`JobOrderTest`）、演習4は JUnit（`BoxPlannerTest`）と講師。Day10（すべて★）：演習1・4は講師、演習2は JUnit（`NightlyJobTest`。直す前の `SlowNightlyJob` と結果を比べる）と講師、演習3は JUnit（`OrderListServiceTest`。本物の DB は使わず、`MemberTable` で数えた SQL の回数で確かめる）
+- Day1：演習1・3は講師、演習2は JUnit（`OrderMatcherTest`）。Day2：演習1・4は講師、演習2・3は JUnit（`MyArrayListTest`・`OrderCleanerTest`）。Day3：演習1・4は講師、演習2★・3は JUnit（`PrintQueueTest`・`BracketCheckerTest`）。Day4：演習1・4（発展）は講師、演習2・3は JUnit（`MyHashMapTest`・`SalesSummaryTest`）。Day5：演習1は講師、演習2★・3は JUnit（`CategoryTreeTest`・`BreadcrumbTest`）、演習4は JUnit（`FibonacciTest`。時間ではなく呼び出しの回数で確かめる）と講師。Day6：演習1・4は講師、演習2★・3は JUnit（`ProductFinderTest`・`PriceHistoryTest`。時間ではなく、`CountingList` で数えた `get` の回数で確かめる。止まらない二分探索でも、上限の回数でテストが終わる）。Day7：演習1は講師、演習2★・3は JUnit（`OrderSorterTest`・`BranchRankingTest`）、演習4は JUnit（`MergeSorterTest`。標準の `sort` に任せていないことは比べた回数で、途中への差し込みで O(n²) になっていないことは時間で確かめる）と講師。Day8：演習1・4（発展）は講師、演習2・3は JUnit（`MyTreeMapTest`。木を正しくたどっていることは、`compareTo` の回数でも確かめる。演習3は `ShippingFeeTableTest`・`TopProductsTest`。上位 k 件だけを持っていることは、`newQueue` をテストで差し替えて確かめる）。Day9：演習1は講師、演習2・3は JUnit（`RouteFinderTest`。印を付けない探索でも、行ける駅を調べた回数の上限でテストが終わる。`JobOrderTest`）、演習4は JUnit（`BoxPlannerTest`）と講師。Day10：演習1・4（発展）は講師、演習2は JUnit（`NightlyJobTest`。直す前の `SlowNightlyJob` と結果を比べる）と講師、演習3は JUnit（`OrderListServiceTest`。本物の DB は使わず、`MemberTable` で数えた SQL の回数で確かめる）
 - 実測の演習は、倍率が目安からずれても、測定結果を記録し、コードの処理回数と結びつけて説明できていれば完了
 - 短縮受講の JUnit 完了条件は、★の演習のテストクラスが全件通ること。プロジェクト全体の緑は求めない
 
