@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+{%- comment -%}
+  カリキュラム共通のレイアウト。
+  ナビゲーション（サイドバー、パンくず、問題⇔回答例の切り替え、前へ・次へ）は _data/curriculum.yml から作る。
+{%- endcomment -%}
+{%- assign cur_path = page.url | remove: ".html" -%}
+{%- if cur_path == "/index" -%}{%- assign cur_path = "/" -%}{%- endif -%}
+{%- assign cur = nil -%}{%- assign cur_phase = nil -%}{%- assign is_answer = false -%}
+{%- assign prev = nil -%}{%- assign next = nil -%}{%- assign take_next = false -%}{%- assign last = nil -%}
+{%- for ph in site.data.curriculum.phases -%}
+  {%- for it in ph.items -%}
+    {%- if it.ready == false -%}{%- continue -%}{%- endif -%}
+    {%- if take_next and next == nil -%}{%- assign next = it -%}{%- endif -%}
+    {%- if it.url == cur_path -%}
+      {%- assign cur = it -%}{%- assign cur_phase = ph -%}{%- assign prev = last -%}{%- assign take_next = true -%}
+    {%- elsif it.answer and it.answer == cur_path -%}
+      {%- assign cur = it -%}{%- assign cur_phase = ph -%}{%- assign is_answer = true -%}{%- assign prev = last -%}{%- assign take_next = true -%}
+    {%- endif -%}
+    {%- assign last = it -%}
+  {%- endfor -%}
+{%- endfor -%}
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if page.title %}{{ page.title }} | {% endif %}{{ site.title }}</title>
+  <meta name="description" content="{{ page.description | default: site.description }}">
+  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+  <script>
+    /* サイドバーの開閉状態（スマホ以外）を、ページを移っても保つ */
+    try { if (localStorage.getItem('sidebar') === 'closed') document.documentElement.classList.add('sidebar-closed'); } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へスキップ</a>
+
+  <header class="site-header">
+    <button class="icon-button" id="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="メニューを開く・閉じる">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <a class="site-title" href="{{ '/' | relative_url }}">
+      <span class="site-title-mark" aria-hidden="true">仕</span>
+      <span class="site-title-text">ITエンジニアの仕事の基礎<span class="site-title-sub">学習カリキュラム</span></span>
+    </a>
+    <nav class="header-nav" aria-label="サイト">
+      <a href="{{ '/' | relative_url }}" aria-label="カリキュラムTOP"{% if cur_path == "/" %} aria-current="page"{% endif %}>
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <span>カリキュラムTOP</span>
+      </a>
+      <a class="header-nav-ext" href="{{ site.repository_url }}"><span>GitHub</span></a>
+    </nav>
+  </header>
+
+  <div class="page-wrap">
+    <nav class="sidebar" id="sidebar" aria-label="カリキュラムの目次">
+      <div class="sidebar-inner">
+        <a class="sidebar-top{% if cur_path == '/' %} is-current{% endif %}" href="{{ '/' | relative_url }}">カリキュラムTOP（概要）</a>
+        {%- for ph in site.data.curriculum.phases %}
+        <details class="sidebar-phase phase-{{ ph.id }}"{% if cur_phase == nil or cur_phase.id == ph.id %} open{% endif %}>
+          <summary><span class="phase-badge">{{ ph.name }}</span>{{ ph.title | split: "（" | first }}</summary>
+          <ul>
+            {%- for it in ph.items %}
+            {%- assign here = false -%}{%- if cur and cur.url == it.url -%}{%- assign here = true -%}{%- endif %}
+            {%- if it.ready == false %}
+            <li class="is-draft">
+              <span class="sidebar-link">
+                {%- if it.day %}<span class="day-num">Day {{ it.day }}</span>{% endif -%}
+                <span class="day-label">{{ it.short }}<span class="draft-label">準備中</span></span>
+              </span>
+            </li>
+            {%- continue -%}
+            {%- endif %}
+            <li class="{% if here %}is-current{% endif %}">
+              <a class="sidebar-link{% if here and is_answer == false %} is-active{% endif %}" href="{{ it.url | relative_url }}"{% if here and is_answer == false %} aria-current="page"{% endif %}>
+                {%- if it.day %}<span class="day-num">Day {{ it.day }}</span>{% endif -%}
+                <span class="day-label">{{ it.short }}</span>
+              </a>
+              {%- if it.answer %}
+              <a class="sidebar-answer{% if here and is_answer %} is-active{% endif %}" href="{{ it.answer | relative_url }}"{% if here and is_answer %} aria-current="page"{% endif %} title="Day {{ it.day }} の回答例">回答例</a>
+              {%- endif %}
+            </li>
+            {%- endfor %}
+          </ul>
+        </details>
+        {%- endfor %}
+        <a class="sidebar-ext" href="https://kj-saito-com.github.io/">← 教材一覧（サイトトップ）</a>
+      </div>
+    </nav>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+    <div class="content-wrap">
+      <main id="main" class="main{% if cur_path == '/' %} is-home{% endif %}">
+        {%- unless cur_path == "/" %}
+        <nav class="breadcrumb" aria-label="パンくずリスト">
+          <ol>
+            <li><a href="{{ '/' | relative_url }}">カリキュラムTOP</a></li>
+            {%- if cur %}
+            <li><span class="phase-badge phase-{{ cur_phase.id }}">{{ cur_phase.name }}</span>{{ cur_phase.title | split: "（" | first }}</li>
+            {%- if is_answer %}
+            <li><a href="{{ cur.url | relative_url }}">Day {{ cur.day }}</a></li>
+            <li aria-current="page">回答例</li>
+            {%- else %}
+            <li aria-current="page">{% if cur.day %}Day {{ cur.day }}{% else %}{{ cur.short }}{% endif %}</li>
+            {%- endif %}
+            {%- else %}
+            <li aria-current="page">{{ page.title }}</li>
+            {%- endif %}
+          </ol>
+        </nav>
+        {%- endunless %}
+
+        {%- if cur and cur.answer %}
+        <div class="tabs" role="navigation" aria-label="問題と回答例の切り替え">
+          <a class="tab{% unless is_answer %} is-active{% endunless %}" href="{{ cur.url | relative_url }}"{% unless is_answer %} aria-current="page"{% endunless %}>問題</a>
+          <a class="tab{% if is_answer %} is-active{% endif %}" href="{{ cur.answer | relative_url }}"{% if is_answer %} aria-current="page"{% endif %}>回答例</a>
+        </div>
+        {%- endif %}
+
+        <details class="page-toc" id="page-toc" hidden>
+          <summary>このページの目次</summary>
+          <ol id="page-toc-list"></ol>
+        </details>
+
+        <article class="markdown-body" id="article">
+          {{ content }}
+        </article>
+
+        {%- if cur %}
+        <nav class="pager" aria-label="前後のページ">
+          {%- if is_answer %}
+          <a class="pager-link pager-prev" href="{{ cur.url | relative_url }}">
+            <span class="pager-dir">← 問題に戻る</span>
+            <span class="pager-title">Day {{ cur.day }}: {{ cur.short }}</span>
+          </a>
+          {%- elsif prev %}
+          <a class="pager-link pager-prev" href="{{ prev.url | relative_url }}">
+            <span class="pager-dir">← 前へ</span>
+            <span class="pager-title">{% if prev.day %}Day {{ prev.day }}: {% endif %}{{ prev.short }}</span>
+          </a>
+          {%- else %}
+          <span class="pager-spacer"></span>
+          {%- endif %}
+
+          {%- if is_answer == false and cur.answer %}
+          <a class="pager-link pager-answer" href="{{ cur.answer | relative_url }}">
+            <span class="pager-dir">回答例を見る</span>
+            <span class="pager-title">Day {{ cur.day }}</span>
+          </a>
+          {%- endif %}
+
+          {%- if next %}
+          <a class="pager-link pager-next" href="{{ next.url | relative_url }}">
+            <span class="pager-dir">次へ →</span>
+            <span class="pager-title">{% if next.day %}Day {{ next.day }}: {% endif %}{{ next.short }}</span>
+          </a>
+          {%- else %}
+          <a class="pager-link pager-next" href="{{ '/' | relative_url }}">
+            <span class="pager-dir">カリキュラムTOPへ →</span>
+            <span class="pager-title">全体の概要に戻る</span>
+          </a>
+          {%- endif %}
+        </nav>
+        {%- elsif cur_path != "/" %}
+        <nav class="pager" aria-label="前後のページ">
+          <span class="pager-spacer"></span>
+          <a class="pager-link pager-next" href="{{ '/' | relative_url }}">
+            <span class="pager-dir">カリキュラムTOPへ →</span>
+            <span class="pager-title">全体の概要に戻る</span>
+          </a>
+        </nav>
+        {%- endif %}
+      </main>
+
+      <footer class="site-footer">
+        <a href="{{ '/' | relative_url }}">カリキュラムTOP</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://kj-saito-com.github.io/">教材一覧</a>
+        <span aria-hidden="true">·</span>
+        <a href="{{ site.repository_url }}">GitHub</a>
+      </footer>
+    </div>
+  </div>
+
+  <a class="back-to-top" id="back-to-top" href="#" aria-label="ページの先頭へ戻る" hidden>
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+
+  <script src="{{ '/assets/js/site.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+</body>
+</html>

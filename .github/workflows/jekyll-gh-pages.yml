@@ -53,6 +53,12 @@ jobs:
         with:
           source: ./object_memory
           destination: ./_site/object_memory
+      # サブサイト4: engineering_work_basics
+      - name: Build engineering_work_basics
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./engineering_work_basics
+          destination: ./_site/engineering_work_basics
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 

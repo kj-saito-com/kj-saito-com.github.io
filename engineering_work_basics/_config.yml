@@ -1,0 +1,7 @@
+title: ITエンジニアの仕事の基礎
+description: 仕事の話をどう受け取り、まとめ、図と会話で相手と認識をそろえて、次に渡すかを学ぶ教材
+baseurl: "/engineering_work_basics"
+# ヘッダーとフッターの「GitHub」リンク先
+repository_url: "https://github.com/kj-saito-com/kj-saito-com.github.io"
+# テーマは使わず、_layouts/default.html と assets/css/style.scss で見た目を決める。
+# 図を作るスクリプトは _tools に置く（先頭が _ のフォルダは Jekyll が出力しない）
