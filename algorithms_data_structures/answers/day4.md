@@ -13,7 +13,7 @@ title: "Day 4: ハッシュ：HashMap を自分で作る - 解答例"
 | (a) | O(1) | `HashMap` の `get` は、キーから場所を計算して1か所だけを見る（平均） |
 | (b) | O(n) | ループは n 回。中の `computeIfAbsent` は平均 O(1)、`ArrayList` の末尾への `add` はならして O(1) |
 | (c) | O(m + n) | 会員を入れるループが n 回、注文のループが m 回。`put` も `get` も平均 O(1)。ループは並んでいるだけなので足し算 |
-| (d) | O(m × n) | `containsValue` は値から探すので、場所を計算できず、全部を見る。容量は件数に合わせて増えているので、空の場所も含めて O(n)。それを m 回 |
+| (d) | O(m × n) | `containsValue` は値から探すので、場所を計算できない。会員名が見つからないので、毎回最後まで全部を見る。容量は件数に合わせて増えているので、空の場所も含めて O(n)。それを m 回 |
 | (e) | O(n²) | 全部が同じ場所に集まるので、`add` のたびに、それまでに入れたキーと比べる（O(n)）。それを n 回 |
 | (f) | O(c) | `HashMap` を順に見るときは、空の場所も含めて配列を全部見る。件数は10件のままでも、容量 c に比例する |
 
@@ -131,7 +131,7 @@ title: "Day 4: ハッシュ：HashMap を自分で作る - 解答例"
 <!-- code-check: solutions/src/main/java/com/example/algo/day4/SalesSummary.java -->
 ```java
         // LinkedHashMap は、キーを最初に入れた順を覚えている（HashMap は覚えていない）
-        Map<SalesKey, Integer> totals = new LinkedHashMap<>();
+        Map<SalesKey, Long> totals = new LinkedHashMap<>();
 ```
 
 ファイルの先頭の `import` も、`java.util.HashMap` を `java.util.LinkedHashMap` に変えます。
@@ -141,6 +141,7 @@ title: "Day 4: ハッシュ：HashMap を自分で作る - 解答例"
 - `equals` の引数の型は `Object` です。`equals(SalesKey other)` と書くと、`Object` の `equals` を上書きしたことにならず（別のメソッドが増えるだけ）、`HashMap` からは呼ばれません。`@Override` を付けておくと、このまちがいはコンパイルエラーになります。
 - `o instanceof SalesKey other` は、`o` が `SalesKey` なら `true` になり、`other` という変数で使えるようにする書き方です（Java 16 から）。`o` が `null` のときは `false` になるので、`null` を別に調べる必要はありません。
 - `hashCode` を `return storeId.hashCode();` としても、約束は守られていて、結果は正しくなります。ただし、同じ店舗の商品が全部同じ場所に集まるので、遅くなります。`equals` で比べるフィールドは、すべて使って計算します。
+- 合計を `Long` で持つのは、売上1件は `int` に収まっても、合計は `int` の上限（約21億）を超えることがあるからです。`int` のまま足すと、例外は出ずに負の数などのまちがった値になります。
 - `SalesKey` のフィールドは `final` で setter もないので、`Map` に入れたあとで書き換えられることはありません。
 
 `SalesKey` は、`record` にすれば、`equals` と `hashCode` を書かずに済みます。新しく作るなら、こちらのほうが短く、書きまちがいもありません（ただし、値を取り出すメソッドは `getStoreId()` ではなく `storeId()` になるので、この演習のテストはそのままでは動きません）。

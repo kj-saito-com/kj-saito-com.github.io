@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,11 +40,12 @@ class SalesSummaryTest {
     }
 
     @Test
-    @DisplayName("演習3-1：hashCode は、店舗と商品の両方から計算する")
-    void hashCodeUsesBothFields() {
-        int hash = new SalesKey("S01", "P001").hashCode();
-        assertNotEquals(hash, new SalesKey("S02", "P001").hashCode(), "店舗だけが違うときも、hashCode が変わるようにします");
-        assertNotEquals(hash, new SalesKey("S01", "P002").hashCode(), "商品だけが違うときも、hashCode が変わるようにします");
+    @DisplayName("演習3-1：hashCode は、Objects.hash で店舗と商品の両方から計算する")
+    void hashCodeFromBothFields() {
+        String message = "hashCode は Objects.hash(storeId, productCode) で計算してください";
+        assertEquals(Objects.hash("S01", "P001"), new SalesKey("S01", "P001").hashCode(), message);
+        assertEquals(Objects.hash("S02", "P001"), new SalesKey("S02", "P001").hashCode(), message);
+        assertEquals(Objects.hash("S01", "P002"), new SalesKey("S01", "P002").hashCode(), message);
     }
 
     @Test
@@ -61,12 +63,22 @@ class SalesSummaryTest {
                 new Sale("S01", "P002", 200),
                 new Sale("S01", "P001", 300),
                 new Sale("S02", "P001", 400));
-        Map<SalesKey, Integer> totals = new SalesSummary().totalByKey(sales);
+        Map<SalesKey, Long> totals = new SalesSummary().totalByKey(sales);
         assertEquals(3, totals.size(), "店舗と商品の組は3つです");
         // 引くときは、新しく作ったキーを使う
-        assertEquals(400, totals.get(new SalesKey("S01", "P001")));
-        assertEquals(200, totals.get(new SalesKey("S01", "P002")));
-        assertEquals(400, totals.get(new SalesKey("S02", "P001")));
+        assertEquals(400L, totals.get(new SalesKey("S01", "P001")));
+        assertEquals(200L, totals.get(new SalesKey("S01", "P002")));
+        assertEquals(400L, totals.get(new SalesKey("S02", "P001")));
+    }
+
+    @Test
+    @DisplayName("演習3-1：合計が int の上限（約21億）を超えても、正しく合計される")
+    void sumsBeyondInt() {
+        List<Sale> sales = List.of(
+                new Sale("S01", "P001", 1_200_000_000),
+                new Sale("S01", "P001", 1_200_000_000));
+        Map<SalesKey, Long> totals = new SalesSummary().totalByKey(sales);
+        assertEquals(2_400_000_000L, totals.get(new SalesKey("S01", "P001")));
     }
 
     @Test

@@ -29,5 +29,7 @@ com.example.algo.day4.MyHashMapTest.sameAsHashMap
 com.example.algo.day4.MyHashMapTest.doublesCapacity
 com.example.algo.day4.MyHashMapTest.fastEnough
 com.example.algo.day4.SalesSummaryTest.sameKey
+com.example.algo.day4.SalesSummaryTest.hashCodeFromBothFields
 com.example.algo.day4.SalesSummaryTest.sumsSameKey
+com.example.algo.day4.SalesSummaryTest.sumsBeyondInt
 com.example.algo.day4.SalesSummaryTest.keepsFirstAppearanceOrder

@@ -15,12 +15,13 @@ public class SalesSummary {
      *
      * @param sales 売上の一覧（DB から ORDER BY で販売日時の順に取ったもの）
      */
-    public Map<SalesKey, Integer> totalByKey(List<Sale> sales) {
+    public Map<SalesKey, Long> totalByKey(List<Sale> sales) {
         // LinkedHashMap は、キーを最初に入れた順を覚えている（HashMap は覚えていない）
-        Map<SalesKey, Integer> totals = new LinkedHashMap<>();
+        Map<SalesKey, Long> totals = new LinkedHashMap<>();
         for (Sale sale : sales) {
-            // merge：キーがなければ金額をそのまま入れ、あれば今の値に足す
-            totals.merge(new SalesKey(sale.storeId(), sale.productCode()), sale.amount(), Integer::sum);
+            // merge：キーがなければ金額をそのまま入れ、あれば今の値に足す。
+            // 合計は int の上限（約21億）を超えることがあるので、long で足す
+            totals.merge(new SalesKey(sale.storeId(), sale.productCode()), (long) sale.amount(), Long::sum);
         }
         return totals;
     }
