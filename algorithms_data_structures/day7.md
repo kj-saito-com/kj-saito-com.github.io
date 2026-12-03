@@ -439,19 +439,6 @@ System.out.println(byAmount.size());    // 3（A003 がない）
 | `TreeSet` の `contains` | 金額が同じだけの、別の注文でも `true` になる |
 | `TreeMap` の `put` | 同じキーとみなして、**値だけ** を上書きする |
 
-`TreeMap` では、もっと分かりにくいことが起きます。注文をキーにして、送り先を入れてみます。
-
-```java
-Map<OrderEntity, String> destinations =
-        new TreeMap<>(Comparator.comparingInt(OrderEntity::getAmount));   // まちがい：金額だけで比べている
-destinations.put(a001, "東京");    // A001（3000円）
-destinations.put(a003, "大阪");    // A003（3000円）
-
-// 中に残るのは1件だけ。キーは A001 のまま、値は「大阪」になる
-```
-
-A001 の注文が、A003 の送り先の大阪に届いてしまいます。
-
 避けるには、次のどちらかにします。
 
 - **最後に、重ならない ID でも比べる**：違う注文の結果が 0 にならない

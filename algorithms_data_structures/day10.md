@@ -253,7 +253,6 @@ LinkedHashMap  → [M-900, M-100, M-500]
 
 - **速さだけをテストする**：速いけれどまちがっているコードも、通ってしまう。結果のテストが先
 - **きれいなデータだけで比べる**：重なりがある、0件、同じ金額、ちょうど境目の値のデータでも、直す前と比べる
-- **何か所もまとめて直す**：結果が変わったとき、どの変更のせいか分からない
 </div>
 
 ## 6. 計算時間を測る <span class="sec-core">★重点</span>
@@ -296,8 +295,6 @@ System.out.printf("突き合わせ %.1f ms%n", (matched - loaded) / 1_000_000.0)
 <span class="box-title">よくある間違い</span>
 
 - **1回だけ測って、数 % の差で決める**：測るたびにばらつく。何回か測り、大きな差だけを見る（Day 1）
-- **`total` だけを測る**：どこが遅いか分からない。部分に分ける
-- **直す前を測らずに、直し始める**：どれだけ速くなったかを、説明できなくなる
 </div>
 
 ## トピック：エンティティを入れるときの落とし穴 <span class="sec-core">★重点</span> {#entity-pitfalls}
@@ -550,7 +547,7 @@ SELECT SUM(o.amount) FROM orders o JOIN order_items i ON i.order_id = o.order_id
 
 **ヒント**：リストの from 番目から to 番目の手前までは、`list.subList(from, to)` で取り出せます。最後のまとまりは1,000個より少ないことがあるので、`to` は `Math.min` で、リストの件数を超えないようにします。
 
-### 演習4：直す前とあとを測る <span class="sec-adv">発展</span>
+### 演習4：直す前とあとを測る <span class="sec-adv" data-about="演習2で直した夜間処理の全体が、どれだけ速くなったかを測る">発展</span>
 
 夜間処理の全体（`run`）の時間を、直す前の `SlowNightlyJob` と、演習2で直した `NightlyJob` で測ります。**`NightlyJobTest` が全件通ってから** 実行します。
 
@@ -578,7 +575,6 @@ SELECT SUM(o.amount) FROM orders o JOIN order_items i ON i.order_id = o.order_id
 </div>
 
 - **演習2の時間や割合は、パソコンによって違います。** 測った結果をそのまま記録し、コードの処理の回数と結びつけて説明できていれば完了です。直した順番も、自分の測った結果に合っていれば、解答例と違ってかまいません。
-- **短縮して実施するときも、JUnit で確かめる完了条件は、演習2の `NightlyJobTest` と演習3の `OrderListServiceTest` が全件通ることです。**
 
 ## 10. まとめ
 
