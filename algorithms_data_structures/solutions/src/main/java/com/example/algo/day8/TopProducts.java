@@ -16,6 +16,14 @@ public class TopProducts {
                     .thenComparing(ProductSales::productCode);
 
     /**
+     * order で一番前に来るものが先に出る、空のキューを作る。
+     * 途中で何件持っているかをテストで確かめるために、分けてある（このメソッドは変更しない）
+     */
+    PriorityQueue<ProductSales> newQueue(Comparator<ProductSales> order) {
+        return new PriorityQueue<>(order);
+    }
+
+    /**
      * 売上の上位 k 件を、報告書に載せる順に並べた新しいリストで返す。k 件より少なければ、全部を返す。
      * 渡されたリストは書き換えない。
      *
@@ -24,7 +32,7 @@ public class TopProducts {
      */
     public List<ProductSales> top(List<ProductSales> sales, int k) {
         // 先頭に来るのは、残した中で一番下の順位のもの。k 件を超えたら、それを取り出して捨てる
-        PriorityQueue<ProductSales> queue = new PriorityQueue<>(BEST_FIRST.reversed());
+        PriorityQueue<ProductSales> queue = newQueue(BEST_FIRST.reversed());
         for (ProductSales item : sales) {
             queue.offer(item);
             if (queue.size() > k) {

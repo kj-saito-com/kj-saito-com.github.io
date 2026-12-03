@@ -49,8 +49,8 @@ title: "Day 8: 二分探索木・ヒープ・B-tree - 解答例"
 | | 答え | 理由 |
 |---|---|---|
 | (d) | O(log n) | `TreeMap` は釣り合いを保つので、段の数は O(log n)。1段につき1回比べて、片方だけに進む |
-| (e) | O(n log n) | `offer` も `poll` も1回 O(log n)。それぞれ n 回 |
-| (f) | O(n log k) | キューの中は、多くても k + 1 件。1回の `offer`・`poll` が O(log k) で、それを n 回 |
+| (e) | O(n log n) | `offer` は、ならして1回 O(log n)（配列が大きくなる回だけは、写すので O(n)）。`poll` は1回 O(log n)。それぞれ n 回 |
+| (f) | O(n log k) | キューの中は、多くても k + 1 件。`offer` はならして1回 O(log k)、`poll` は1回 O(log k) で、それを多くても n 回ずつ |
 | (g) | O(m × n) | `contains` は、ヒープの決まりを使わずに、配列を順に見るので O(n)。それを m 回 |
 | (h) | O(n²) | 小さい順なので、右にだけ伸びる。i 件目を入れるのに、先に入れた i − 1 件を全部通る |
 
@@ -66,7 +66,7 @@ title: "Day 8: 二分探索木・ヒープ・B-tree - 解答例"
 |---|---|---|
 | (i) | `HashMap` | キーで引くだけなので、平均 O(1)。順番が要らないなら、`TreeMap` の O(log n) を払う理由がない |
 | (j) | `TreeMap` | 日付の順に並んでいて、`subMap(4月1日, 5月1日)` で範囲を取り出せる。足し込むのも1回 O(log n) |
-| (k) | `PriorityQueue` | 要るのは、今ある中で期限が一番近い1件だけ。届くたびに入れるのも、取り出すのも O(log n) |
+| (k) | `PriorityQueue` | 要るのは、今ある中で期限が一番近い1件だけ。届くたびに入れるのも（ならして）、取り出すのも O(log n) |
 | (l) | `ArrayList` に入れて1回 `sort` | 全部そろっていて、足すことも、途中で取り出すこともない。1回並べれば終わる |
 
 **解説**
@@ -213,7 +213,7 @@ title: "Day 8: 二分探索木・ヒープ・B-tree - 解答例"
 ```java
     public List<ProductSales> top(List<ProductSales> sales, int k) {
         // 先頭に来るのは、残した中で一番下の順位のもの。k 件を超えたら、それを取り出して捨てる
-        PriorityQueue<ProductSales> queue = new PriorityQueue<>(BEST_FIRST.reversed());
+        PriorityQueue<ProductSales> queue = newQueue(BEST_FIRST.reversed());
         for (ProductSales item : sales) {
             queue.offer(item);
             if (queue.size() > k) {
@@ -233,7 +233,7 @@ title: "Day 8: 二分探索木・ヒープ・B-tree - 解答例"
 
 ### キューに入っている最大の件数
 
-**k + 1 件です。** k 件を超えたら、すぐに1件捨てるからです。n 件を全部並べる方法では、n 件の写しを持つことになり、計算量も O(n log n) です。k が n よりずっと小さいとき、持っておく件数も、比べる回数も少なくなります。
+**n が k より大きければ k + 1 件、k 以下なら n 件です。** k 件を超えたら、すぐに1件捨てるので、商品が何件あっても、k + 1 件より多くはなりません。n 件を全部並べる方法では、n 件の写しを持つことになり、計算量も O(n log n) です。k が n よりずっと小さいとき、持っておく件数も、比べる回数も少なくなります。
 
 **解説**
 

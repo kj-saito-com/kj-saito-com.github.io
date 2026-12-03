@@ -1,10 +1,13 @@
 package com.example.algo.day8;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.PriorityQueue;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
@@ -76,6 +79,47 @@ class TopProductsTest {
         Collections.reverse(expected);
         Collections.shuffle(sales, new Random(1));
         assertEquals(expected, topProducts.top(sales, 100));
+    }
+
+    /** 入っている件数の最大を記録するキュー */
+    private static class RecordingQueue extends PriorityQueue<ProductSales> {
+        private static final long serialVersionUID = 1L;
+        private int maxSize;
+
+        RecordingQueue(Comparator<ProductSales> order) {
+            super(order);
+        }
+
+        @Override
+        public boolean offer(ProductSales item) {
+            boolean added = super.offer(item);
+            maxSize = Math.max(maxSize, size());
+            return added;
+        }
+    }
+
+    @Test
+    @DisplayName("持つ件数：1,000件から上位10件を求めるとき、キューに入っているのは多くても11件")
+    void holdsFewItems() {
+        List<RecordingQueue> queues = new ArrayList<>();
+        TopProducts recording = new TopProducts() {
+            @Override
+            PriorityQueue<ProductSales> newQueue(Comparator<ProductSales> order) {
+                RecordingQueue queue = new RecordingQueue(order);
+                queues.add(queue);
+                return queue;
+            }
+        };
+        List<ProductSales> sales = new ArrayList<>();
+        for (int i = 0; i < 1_000; i++) {
+            sales.add(new ProductSales(String.format("P%05d", i), i));
+        }
+        Collections.shuffle(sales, new Random(1));
+        assertEquals(10, recording.top(sales, 10).size());
+        assertEquals(1, queues.size(), "キューは、newQueue で1つだけ作ります");
+        int maxSize = queues.get(0).maxSize;
+        assertTrue(maxSize == 10 || maxSize == 11, "キューに入っていた件数の最大が " + maxSize + " 件でした。"
+                + "1件ずつ入れて、10件を超えたら1件取り出します");
     }
 
     @Test

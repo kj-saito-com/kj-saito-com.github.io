@@ -16,6 +16,14 @@ public class TopProducts {
                     .thenComparing(ProductSales::productCode);
 
     /**
+     * order で一番前に来るものが先に出る、空のキューを作る。
+     * 途中で何件持っているかをテストで確かめるために、分けてある（このメソッドは変更しない）
+     */
+    PriorityQueue<ProductSales> newQueue(Comparator<ProductSales> order) {
+        return new PriorityQueue<>(order);
+    }
+
+    /**
      * 売上の上位 k 件を、報告書に載せる順に並べた新しいリストで返す。k 件より少なければ、全部を返す。
      * 渡されたリストは書き換えない。
      *
@@ -25,7 +33,7 @@ public class TopProducts {
     public List<ProductSales> top(List<ProductSales> sales, int k) {
         // TODO: 演習3-2 このメソッドには、まちがいが2つある。見つけて直す。
         //       「1件入れて、k 件を超えたら1件取り出す」という for 文の形は、このままでよい。
-        PriorityQueue<ProductSales> queue = new PriorityQueue<>(BEST_FIRST);
+        PriorityQueue<ProductSales> queue = newQueue(BEST_FIRST);
         for (ProductSales item : sales) {
             queue.offer(item);
             if (queue.size() > k) {
