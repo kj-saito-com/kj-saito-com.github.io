@@ -1,0 +1,46 @@
+package com.example.objmem.day7;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 編集中の注文を取っておくキャッシュ。アプリに1つだけ作り、すべての画面で使う。
+ *
+ * <p>条件：
+ * <ul>
+ *   <li>show は、編集画面を開いたときの内容を返す。そのあとで注文を編集しても変わらない</li>
+ *   <li>編集画面を閉じたら、その注文はキャッシュに残らない。ほかの編集中の注文は残る</li>
+ *   <li>同じ注文を編集するのは、一度に1人だけとする</li>
+ * </ul>
+ */
+public class OrderCache {
+
+    private static final OrderCache INSTANCE = new OrderCache();
+
+    // TODO: 演習1 上の条件を満たすように、このクラスと EditScreen を直す
+    private final Map<String, Order> orders = new ConcurrentHashMap<>();   // 注文番号 → 注文
+
+    private OrderCache() {
+    }
+
+    /** アプリに1つだけの OrderCache を返す。 */
+    public static OrderCache getInstance() {
+        return INSTANCE;
+    }
+
+    /** 編集中の注文を取っておく。 */
+    public void put(Order order) {
+        orders.put(order.getOrderId(), order);
+    }
+
+    /** 編集中の注文の内容を、一覧画面に出す形で返す。 */
+    public String show(String orderId) {
+        Order order = orders.get(orderId);
+        return order == null ? "編集中ではありません" : order.toString();
+    }
+
+    /** 取っておいている注文の件数を返す。 */
+    public int size() {
+        return orders.size();
+    }
+}

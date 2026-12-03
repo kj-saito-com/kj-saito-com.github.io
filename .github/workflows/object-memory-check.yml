@@ -98,6 +98,12 @@ jobs:
           # 2つのスレッドで同時に動かしても、間違った案内が出ない
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day6.ThreadMain > /tmp/day6-4.txt
           printf '%s\n' '同時に　　　：間違った案内は 0回' '1人ずつ順に：間違った案内は 0回' | diff - /tmp/day6-4.txt
+      - name: 動きを確かめるプログラム（Day7 演習1・2）の結果が、解答例のとおりになる
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise1Main > /tmp/day7-1.txt
+          printf '%s\n' '開いたとき　　　：A001[ノート×2, ペン×1]' '数量を変えたあと：A001[ノート×2, ペン×1]' 'A001の編集を終えました' '閉じたあと　　　：キャッシュに0件' | diff - /tmp/day7-1.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise2Main > /tmp/day7-2.txt
+          printf '%s\n' '(a) 回収された' '(b) 残っている' '(c) 回収された' '(d) 残っている' '(e) 回収された' | diff - /tmp/day7-2.txt
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}
@@ -173,6 +179,12 @@ jobs:
           # 「同時に」の回数は毎回変わるので、最後まで動くことと、「1人ずつ順に」が0回になることだけを確かめる
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day6.ThreadMain > /tmp/day6-4.txt
           grep -qx '1人ずつ順に：間違った案内は 0回' /tmp/day6-4.txt
+      - name: 雛形の動き（Day7 演習1・2）が、問題ページと解答例に載せた結果のとおりになる
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise1Main > /tmp/day7-1.txt
+          printf '%s\n' '開いたとき　　　：A001[ノート×2, ペン×1]' '数量を変えたあと：A001[ノート×5, ペン×1]' 'A001の編集を終えました' '閉じたあと　　　：キャッシュに1件' | diff - /tmp/day7-1.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise2Main > /tmp/day7-2.txt
+          printf '%s\n' '(a) 回収された' '(b) 残っている' '(c) 回収された' '(d) 残っている' '(e) 回収された' | diff - /tmp/day7-2.txt
 
   consistency:
     if: ${{ !github.event.pull_request.draft }}
