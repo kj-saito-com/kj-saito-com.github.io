@@ -6,9 +6,9 @@ title: "Day 7: 複雑なJOINとサブクエリの活用 - 解答例"
 <!-- sql-check: setup ../books-sample.sql -->
 # Day 7: 複雑なJOINとサブクエリの活用 - 解答例
 
-## 課題1: 複雑なJOIN操作の実践
+## 課題1: JOINで一覧を作る
 
-### 1. 各出版社ごとに、出版した書籍の数、著者の数（重複なし）、カテゴリの数（重複なし）を取得するクエリ
+### 1. 出版社ごとの取り扱い状況
 
 ```sql
 SELECT 
@@ -34,7 +34,11 @@ ORDER BY
     book_count DESC, publisher_name;
 ```
 
-### 2. 各著者ごとに、執筆した書籍のタイトル一覧と、共著者の名前一覧を取得するクエリ
+このクエリでは、LEFT JOINを使用して、書籍が存在しない出版社も結果に含めています。COUNT(DISTINCT ...)を使用することで、重複を排除しています。例えば、同じ著者が複数の書籍を執筆している場合でも、その著者は1人としてカウントされます。
+
+`DISTINCT` がないと、1冊に著者が4人・カテゴリが2つある本は 4 × 2 = 8行に増え、8冊と数えられてしまいます。多対多の中間テーブルを2つ以上つなぐときは、行が増えることを前提にします。
+
+### 2. 著者フェアのための、著者と共著者の一覧
 
 ```sql
 SELECT 
@@ -60,34 +64,12 @@ ORDER BY
     author_name;
 ```
 
-### 3. 書籍と著者と出版社とカテゴリを全て結合し、書籍が存在しない著者や、書籍が存在しないカテゴリも含めて取得するクエリ
+このクエリでは、自己結合（著者テーブルを2回参照）を使用して、各著者とその共著者を関連付けています。STRING_AGG関数を使用して、書籍タイトルと共著者名を連結しています。`FILTER (WHERE co.id <> a.id)` で、著者自身が共著者リストに含まれないようにしています。
 
-```sql
-SELECT 
-    b.title AS book_title,
-    a.first_name || ' ' || a.last_name AS author_name,
-    p.name AS publisher_name,
-    c.name AS category_name
-FROM 
-    books b
-FULL JOIN 
-    book_authors ba ON b.id = ba.book_id
-FULL JOIN 
-    authors a ON ba.author_id = a.id
-FULL JOIN 
-    publishers p ON b.publisher_id = p.id
-FULL JOIN 
-    book_categories bc ON b.id = bc.book_id
-FULL JOIN 
-    categories c ON bc.category_id = c.id
-ORDER BY 
-    book_title NULLS LAST, 
-    author_name NULLS LAST, 
-    publisher_name NULLS LAST, 
-    category_name NULLS LAST;
-```
+**注意：`DISTINCT` と `ORDER BY` を一緒に使うとき**
+`STRING_AGG(DISTINCT 式, ', ' ORDER BY …)` の `ORDER BY` には、`DISTINCT` を付けた式と **同じ式** しか書けません。`STRING_AGG(DISTINCT 姓名, ', ' ORDER BY 名, 姓)` のように別の列で並べようとすると、`in an aggregate with DISTINCT, ORDER BY expressions must appear in argument list` というエラーになります。重複を取り除いたあとの値の並べ方が決まらないためです。
 
-### 4. 自己結合を使用して、同じ出版社から出版された他の書籍のリストを各書籍ごとに取得するクエリ
+### 3. 商品ページの「同じ出版社の本」
 
 ```sql
 SELECT 
@@ -98,7 +80,7 @@ FROM
     books b1
 JOIN 
     publishers p ON b1.publisher_id = p.id
-JOIN 
+LEFT JOIN 
     books b2 ON b1.publisher_id = b2.publisher_id AND b1.id != b2.id
 GROUP BY 
     b1.id, b1.title, p.name
@@ -106,9 +88,13 @@ ORDER BY
     p.name, b1.title;
 ```
 
-## 課題2: サブクエリの活用
+このクエリでは、自己結合（書籍テーブルを2回参照）を使用して、同じ出版社の他の書籍を関連付けています。`b1.id != b2.id` の条件により、書籍自身が入らないようにしています。
 
-### 1. 平均価格より高い書籍を、カテゴリごとに取得するクエリ（サブクエリを使用）
+`books b2` は `LEFT JOIN` にします。`JOIN` にすると、IT Revolution の本は1冊しかないので、相手のない The DevOps Handbook 2nd Edition が一覧から消え、20行になります。
+
+## 課題2: サブクエリで絞り込む
+
+### 1. カバーを付ける本の一覧
 
 ```sql
 SELECT 
@@ -127,7 +113,9 @@ ORDER BY
     c.name, b.price DESC;
 ```
 
-### 2. 3冊以上の書籍を執筆している著者の一覧と、その著者が執筆した最新の書籍を取得するクエリ
+このクエリでは、WHERE句でスカラーサブクエリを使用して、全体の平均価格を計算し、その値より高い価格の書籍のみを抽出しています。このサブクエリは、外側の行の値を使わないので、1回計算すれば済みます（**非相関サブクエリ**）。
+
+### 2. 著者フェアの候補と、目立たせる本
 
 ```sql
 WITH prolific_authors AS (
@@ -172,7 +160,11 @@ ORDER BY
     pa.book_count DESC, pa.author_name;
 ```
 
-### 3. 各カテゴリにおいて、最も高価な書籍と最も安価な書籍を取得するクエリ
+このクエリでは、共通テーブル式（CTE）を2つ使用しています。1つ目のCTEでは、3冊以上の書籍を執筆している著者を特定し、2つ目のCTEでは、ウィンドウ関数（ROW_NUMBER）を使用して各著者の書籍を出版年の降順でランク付けしています。最後に、ランクが1の書籍（最新の書籍）のみを選択しています。
+
+`ORDER BY b.publication_year DESC, b.title` の `b.title` が、「いちばん新しい年の本が2冊以上あるときは、タイトル順で最初の1冊」という決まりに当たります。これがないと、どちらが出るかが決まりません。
+
+### 3. 棚の案内に書く価格の範囲
 
 ```sql
 WITH category_books AS (
@@ -216,16 +208,18 @@ ORDER BY
     cb.category_name;
 ```
 
-### 4. 書籍を1冊も出版していない出版社を取得するクエリ（EXISTS演算子を使用）
+このクエリでは、共通テーブル式（CTE）を2つ使っています。`category_books` でカテゴリと書籍を結合し、`price_range` でカテゴリごとの最安値・最高値を求めます。最後に2つを結合し、価格が最安値（最高値）と同じ書籍のタイトルを `FILTER` 付きの `STRING_AGG` でまとめています。
+
+**同じ価格の書籍が複数あるとき（同率）に注意**
+サンプルデータの Programming には、最安値 39.99 の本が2冊、最高値 59.99 の本が2冊あります。「最安の本の一覧」と「最高値の本の一覧」をそれぞれ別の行として結合すると、2 × 2 = 4 行に増えてしまいます。この解答例では、同じ価格の本を1つのセルにまとめて、カテゴリごとに1行になるようにしています。最大・最小を求める問題では、「同率があったらどうするか」を必ず確認しましょう。
+
+### 4. 連絡する出版社
 
 ```sql
 SELECT 
-    p.id,
     p.name,
-    p.address,
     p.phone,
-    p.email,
-    p.website
+    p.email
 FROM 
     publishers p
 WHERE 
@@ -238,19 +232,49 @@ ORDER BY
     p.name;
 ```
 
-### 5. 各出版社の平均書籍価格と、全体の平均価格との差を計算するクエリ
+このクエリでは、NOT EXISTS演算子と相関サブクエリを使用して、関連する書籍が存在しない出版社を特定しています。EXISTS演算子は、サブクエリが少なくとも1行を返す場合にtrueとなります。外側の行の値（`p.id`）を内側で使うので、**相関サブクエリ** といいます。
+
+## 課題3: 構文の確認
+
+### 1. FULL JOIN
+
+```sql
+SELECT 
+    b.title AS book_title,
+    a.first_name || ' ' || a.last_name AS author_name,
+    p.name AS publisher_name,
+    c.name AS category_name
+FROM 
+    books b
+FULL JOIN 
+    book_authors ba ON b.id = ba.book_id
+FULL JOIN 
+    authors a ON ba.author_id = a.id
+FULL JOIN 
+    publishers p ON b.publisher_id = p.id
+FULL JOIN 
+    book_categories bc ON b.id = bc.book_id
+FULL JOIN 
+    categories c ON bc.category_id = c.id
+ORDER BY 
+    book_title NULLS LAST, 
+    author_name NULLS LAST, 
+    publisher_name NULLS LAST, 
+    category_name NULLS LAST;
+```
+
+このクエリでは、FULL JOINを使用して、関連するレコードが存在しない場合でも全てのエンティティを結果に含めています。ORDER BY句のNULLS LAST指定により、NULL値を持つレコードを最後に表示しています。
+
+書籍のない著者・出版社・カテゴリだけを知りたいときは、全部つなぐより、課題2の「4. 連絡する出版社」のように `NOT EXISTS` で1つずつ調べる方が、読みやすくなります。
+
+### 2. SELECT句のサブクエリ
 
 ```sql
 SELECT 
     p.name AS publisher_name,
     COUNT(b.id) AS book_count,
     ROUND(AVG(b.price)::numeric, 2) AS avg_price,
-    ROUND((AVG(b.price) - (SELECT AVG(price) FROM books))::numeric, 2) AS diff_from_overall_avg,
-    CASE 
-        WHEN AVG(b.price) > (SELECT AVG(price) FROM books) THEN 'Above Average'
-        WHEN AVG(b.price) < (SELECT AVG(price) FROM books) THEN 'Below Average'
-        ELSE 'Average'
-    END AS price_category
+    ROUND((AVG(b.price) - (SELECT AVG(price) FROM books))::numeric, 2) AS diff_from_overall_avg
 FROM 
     publishers p
 JOIN 
@@ -261,7 +285,9 @@ ORDER BY
     diff_from_overall_avg DESC;
 ```
 
-参考：HAVING句でサブクエリを使うと、「平均価格が全体の平均より高い出版社」だけに絞り込めます。
+SELECT句のサブクエリで全体の平均価格を計算し、各出版社の平均価格から引いています。
+
+### 3. HAVING句のサブクエリ
 
 ```sql
 SELECT
@@ -279,66 +305,9 @@ ORDER BY
     avg_price DESC;
 ```
 
-## 解答の解説
+`WHERE` はまとめる前の行を、`HAVING` はまとめたあとの出版社を絞り込みます。平均価格はまとめたあとに決まるので、`HAVING` に書きます。
 
-### 課題1の解説
-
-#### 1. 各出版社ごとの書籍数、著者数、カテゴリ数
-
-このクエリでは、LEFT JOINを使用して、書籍が存在しない出版社も結果に含めています。COUNT(DISTINCT ...)を使用することで、重複を排除しています。例えば、同じ著者が複数の書籍を執筆している場合でも、その著者は1人としてカウントされます。
-
-#### 2. 各著者ごとの書籍タイトル一覧と共著者一覧
-
-このクエリでは、自己結合（著者テーブルを2回参照）を使用して、各著者とその共著者を関連付けています。STRING_AGG関数を使用して、書籍タイトルと共著者名を連結しています。`FILTER (WHERE co.id <> a.id)` で、著者自身が共著者リストに含まれないようにしています。
-
-**注意：`DISTINCT` と `ORDER BY` を一緒に使うとき**
-`STRING_AGG(DISTINCT 式, ', ' ORDER BY …)` の `ORDER BY` には、`DISTINCT` を付けた式と **同じ式** しか書けません。`STRING_AGG(DISTINCT 姓名, ', ' ORDER BY 名, 姓)` のように別の列で並べようとすると、`in an aggregate with DISTINCT, ORDER BY expressions must appear in argument list` というエラーになります。重複を取り除いたあとの値の並べ方が決まらないためです。
-
-#### 3. 書籍、著者、出版社、カテゴリの完全外部結合
-
-このクエリでは、FULL JOINを使用して、関連するレコードが存在しない場合でも全てのエンティティを結果に含めています。ORDER BY句のNULLS LAST指定により、NULL値を持つレコードを最後に表示しています。
-
-#### 4. 同じ出版社の他の書籍リスト
-
-このクエリでは、自己結合（書籍テーブルを2回参照）を使用して、同じ出版社から出版された他の書籍を関連付けています。b1.id != b2.idの条件により、書籍自身が結果に含まれないようにしています。STRING_AGG関数を使用して、他の書籍タイトルを連結しています。
-
-### 課題2の解説
-
-#### 1. 平均価格より高い書籍
-
-このクエリでは、WHERE句でスカラーサブクエリを使用して、全体の平均価格を計算し、その値より高い価格の書籍のみを抽出しています。
-
-#### 2. 3冊以上執筆している著者と最新書籍
-
-このクエリでは、共通テーブル式（CTE）を2つ使用しています。1つ目のCTEでは、3冊以上の書籍を執筆している著者を特定し、2つ目のCTEでは、ウィンドウ関数（ROW_NUMBER）を使用して各著者の書籍を出版年の降順でランク付けしています。最後に、ランクが1の書籍（最新の書籍）のみを選択しています。
-
-#### 3. 各カテゴリの最高価格と最低価格の書籍
-
-このクエリでは、共通テーブル式（CTE）を2つ使っています。`category_books` でカテゴリと書籍を結合し、`price_range` でカテゴリごとの最安値・最高値を求めます。最後に2つを結合し、価格が最安値（最高値）と同じ書籍のタイトルを `FILTER` 付きの `STRING_AGG` でまとめています。
-
-**同じ価格の書籍が複数あるとき（同率）に注意**
-サンプルデータの Programming には、最安値 39.99 の本が2冊、最高値 59.99 の本が2冊あります。「最安の本の一覧」と「最高値の本の一覧」をそれぞれ別の行として結合すると、2 × 2 = 4 行に増えてしまいます。この解答例では、同じ価格の本を1つのセルにまとめて、カテゴリごとに1行になるようにしています。最大・最小を求める問題では、「同率があったらどうするか」を必ず確認しましょう。
-
-#### 4. 書籍を出版していない出版社
-
-このクエリでは、NOT EXISTS演算子と相関サブクエリを使用して、関連する書籍が存在しない出版社を特定しています。EXISTS演算子は、サブクエリが少なくとも1行を返す場合にtrueとなります。
-
-#### 5. 出版社ごとの平均価格と全体平均との差
-
-このクエリでは、SELECT句でスカラーサブクエリを使用して、全体の平均価格を計算し、各出版社の平均価格との差を計算しています。CASE式を使用して、平均価格が全体平均より高いか低いかを示す分類も追加しています。
-
-### 制約条件との対応
-
-| 制約条件 | 使っている場所 |
-|---|---|
-| WHERE句のサブクエリ | 課題2-1（全体の平均価格）、課題2-2（`IN (SELECT …)`）、課題2-4（`NOT EXISTS`） |
-| FROM句のサブクエリ | 課題2-2・2-3（`WITH` で名前を付けたサブクエリ。FROM句にそのまま書いても同じ意味） |
-| SELECT句のサブクエリ | 課題2-5（全体の平均価格との差） |
-| HAVING句のサブクエリ | 課題2-5 の参考クエリ |
-| 相関サブクエリ | 課題2-4（外側の `p.id` を内側で使っている） |
-| 非相関サブクエリ | 課題2-1・2-5（外側の値を使わず、1回計算すれば済む） |
-
-### A5M2での実行のポイント
+## A5M2での実行のポイント
 
 1. **複雑なクエリの段階的な構築**
    - 複雑なクエリは、まず基本的な部分から始めて、徐々に機能を追加していくと理解しやすくなります
