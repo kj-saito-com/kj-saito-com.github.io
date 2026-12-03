@@ -1020,6 +1020,33 @@ html.sidebar-closed .sidebar { display: none; }
   .back-to-top { right: 14px; bottom: 14px; }
 }
 
+/* ---------- 図（_includes/figure.html） ---------- */
+.markdown-body .fig {
+  margin: 24px 0 28px;
+  padding: 16px 16px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: center;
+}
+.markdown-body .fig img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+/* 狭い画面では、図の文字が読める大きさを保って、図だけを横にスクロールする（印刷ではスクロールできないので、用紙の幅に収める） */
+.markdown-body .fig-scroll { overflow-x: auto; }
+@media screen and (max-width: 720px) {
+  .markdown-body .fig img { width: 660px; max-width: none; }
+}
+.markdown-body .fig figcaption {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
