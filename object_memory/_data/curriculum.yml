@@ -52,7 +52,6 @@ phases:
         answer: /answers/day5
         short: "生成"
         title: "誰が作るか：new と Factory、DI コンテナ"
-        ready: false
       - day: 6
         url: /day6
         answer: /answers/day6

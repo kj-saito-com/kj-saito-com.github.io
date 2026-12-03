@@ -18,3 +18,5 @@ com.example.objmem.day3.OrderTest.returnedListCannotBeChanged
 com.example.objmem.day4.OrderCopyTest.changingCopiedItemDoesNotChangeOriginal
 com.example.objmem.day4.OrderCopyTest.changingOriginalItemDoesNotChangeCopy
 com.example.objmem.day4.OrderCopyTest.itemCopyConstructorCopiesAllValues
+com.example.objmem.day5.DailyReceptionTest.desksUseGivenGenerator
+com.example.objmem.day5.DailyReceptionTest.numbersAreUniqueAcrossDesks
