@@ -155,6 +155,8 @@
       var box = document.createElement('details');
       var boxSummary = document.createElement('summary');
       boxSummary.textContent = '発展の内容を開く・閉じる';
+      /* 1ページにいくつもあるので、読み上げでは、どの見出しの中身かも伝える */
+      boxSummary.setAttribute('aria-label', boxSummary.textContent + '：' + heading.textContent.replace(/\s*発展\s*#?$/, '').trim());
       box.appendChild(boxSummary);
       var next = heading.nextSibling;
       while (next && !(/^H[1-6]$/.test(next.nodeName) && next.nodeName <= heading.nodeName)) {
