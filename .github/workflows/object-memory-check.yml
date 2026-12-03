@@ -108,6 +108,10 @@ jobs:
           grep -qx '(d) 残っている' /tmp/day7-2.txt
           sed -E 's/ (回収の対象になった|残っている)$//' /tmp/day7-2.txt > /tmp/day7-2-labels.txt
           printf '%s\n' '(a)' '(b)' '(c)' '(d)' '(e)' | diff - /tmp/day7-2-labels.txt
+      - name: 動きを確かめるプログラム（Day8 演習1）の結果が、解答例のとおりになる
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day8.Exercise1Main > /tmp/day8-1.txt
+          printf '%s\n' '「ノート」を2回検索：データベースを読んだのは1回' '1000人が違う言葉で検索：キャッシュに100種類' | diff - /tmp/day8-1.txt
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}
@@ -193,6 +197,10 @@ jobs:
           grep -qx '(d) 残っている' /tmp/day7-2.txt
           sed -E 's/ (回収の対象になった|残っている)$//' /tmp/day7-2.txt > /tmp/day7-2-labels.txt
           printf '%s\n' '(a)' '(b)' '(c)' '(d)' '(e)' | diff - /tmp/day7-2-labels.txt
+      - name: 雛形の動き（Day8 演習1）が、問題ページに載せた結果のとおりになる
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day8.Exercise1Main > /tmp/day8-1.txt
+          printf '%s\n' '「ノート」を2回検索：データベースを読んだのは1回' '1000人が違う言葉で検索：キャッシュに1001種類' | diff - /tmp/day8-1.txt
 
   consistency:
     if: ${{ !github.event.pull_request.draft }}
