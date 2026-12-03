@@ -1,6 +1,6 @@
 # アルゴリズムとデータ構造 カリキュラム 設計メモ
 
-最終更新: 2026-12-03（Day1〜9（落とし穴のトピックを含む）、「アルゴリズムとデータ構造とは」「進め方」公開済み。次は Day10）
+最終更新: 2026-12-03（Day1〜10（落とし穴のトピックを含む）、「アルゴリズムとデータ構造とは」「進め方」公開済み）
 
 書き方の決まり・図の決まり・CI の決まりは、リポジトリ直下の `AGENTS.md` にまとめている。ここには教材の設計を書く。
 
@@ -31,7 +31,7 @@
 | | 7 | ソートと Comparator（挿入ソート・マージソート、安定ソート）（公開済み） |
 | | ★8 | 二分探索木・ヒープ → TreeMap / PriorityQueue / B-tree（DBインデックス）（公開済み） |
 | 3 応用 | 9 | グラフ（BFS/DFS、前提の順に並べる）、貪欲法・DP入門（公開済み） |
-| | ★10 | 総合演習：遅い業務コードを計測して改善 |
+| | ★10 | 総合演習：遅い業務コードを計測して直す（直す手順、時間の割合、N+1 問題）（公開済み） |
 
 ## ページ構成
 - TOP：紹介・目的・対象者・全体図（下に★の短い説明）・はじめる前に・Day の一覧・参考図書（石畑清『アルゴリズムとデータ構造』岩波。良さ（実装者目線、誤った実装例まで扱う）を型として参考にし、本文・例題は独自に書く）
@@ -59,10 +59,11 @@
 - Day10 で使う知識：Day1（見積もりと計測）、Day2（ArrayList）、Day3★節（ArrayDeque）、Day4（HashMap）、Day6★節と Day8（並び順・B-tree・PriorityQueue）。Day5・7・9 の知識がなくても解けるようにする
 
 ## 次にやること
-1. **Day10（総合演習：遅い業務コードを計測して直す）**
-   - どの Day にも「エンティティを入れるときの落とし穴」（★）を、本編の最後（「他の言語では」の直前）に、番号を付けないトピックとして入れる（見出しは `## トピック：…`、ID は `entity-pitfalls`。中の図にも番号を付けない）。通常 Day では `curriculum.yml` の `core_sections` にも足す
+- 全10 Day を公開した。新しい Day の予定はない
+- 「オブジェクトとメモリ」が公開されたら、各 Day のトピックと「アルゴリズムとデータ構造とは」にある「準備中」の案内を、リンクに変える（`object-memory-design.md` の「次にやること」）
+- どの Day にも「エンティティを入れるときの落とし穴」（★）を、本編の最後（「他の言語では」の直前）に、番号を付けないトピックとして入れてある（見出しは `## トピック：…`、ID は `entity-pitfalls`。中の図にも番号を付けない）。通常 Day では `curriculum.yml` の `core_sections` にも入れてある
 
-## エンティティを入れるときの落とし穴（Day1〜9 で扱ったこと）
+## エンティティを入れるときの落とし穴（Day1〜10 で扱ったこと）
 作例は、Day1 のトピックで示す `OrderEntity`（注文番号・会員 ID・金額。equals は書いていない）で通す。参照・複製の詳しい説明はオブジェクトとメモリに回し、要点だけ書く。
 - Day1：`List.contains` は `equals` で先頭から比べるので O(n)。`equals` を書いていないと、同じ ID の別インスタンスは見つからない → `Set<ID>` で判定する。探す速さと「何を同じとみなすか」の両方を教える
 - Day2：List の中のエンティティは参照。取り出して書き換えるとリストの中も変わる（basics の参照の図へリンク）。`remove(Object)` も `equals` 頼み → ID の条件で `removeIf`
@@ -73,18 +74,19 @@
 - Day7：金額だけで比べる `Comparator` を `TreeSet` に使うと、同じ金額の別の注文が消える（図 `day7/treeset-lost.svg`）。`TreeMap` では、キーは元の注文のまま、値だけが上書きされる → 最後に ID でも比べるか、`List` に入れて並べる。「同じとは何か」はオブジェクトとメモリに回す
 - Day8：`PriorityQueue` に入れたあとで金額を書き換えると、取り出す順番が崩れる（図 `day8/queue-changed.svg`）→ 取り除いてから書き換え、入れ直す。`TreeSet`・`TreeMap` では、書き換えたものが見つからず、取り除くこともできなくなる
 - Day9：探索の「調べた印」を `Set<OrderEntity>` で覚えると、データベースから取り直した別のインスタンスを見分けられず、探索が終わらない（図 `day9/visited-entity.svg`）→ ID の `Set` で覚える。つながりの `Map` も ID どうしで持つ
+- Day10：SQL を減らすために `Map` に入れて使い回したエンティティを書き換えると、次に使うときの金額が変わる（図 `day10/cached-entity.svg`）→ 使い回すものは読むだけにし、計算した結果は別の変数に入れる。受け取った実体が新しいか使い回しかは、オブジェクトとメモリに回す
 
-## 今後の Day に入れる話題（決定・候補）
+## Day に入れた話題（決定）
 - Day4（ハッシュ。公開済み）：「並び順」の落とし穴を★の4節で扱った（ユーザーの実体験：DB の取得結果を Java でループしたら順番に並んでいなかった）
   - `HashMap` / `HashSet` は並び順を覚えていない。入れた順なら `LinkedHashMap`、キーの順なら `TreeMap`（Day8）
   - SQL も `ORDER BY` がなければ順番は保証されない。取得結果を `HashMap` に入れ直すと、`ORDER BY` を付けていても順番が崩れる
   - たまたま順番どおりに見えて、件数やデータが変わると崩れる（テストで気づきにくい）
 
-- Day10：Day8 の6節で、複合インデックスは「左の列から順に使う」、インデックスを足すと追加・更新が遅くなる、まで扱った。実行計画（`EXPLAIN`）は名前だけ紹介した。Day9 の5節で、SQL を1件ずつ送ると遅いこと（まとめて取り出す、1段につき1回にする）を扱った
+- Day10：Day8 の6節で、複合インデックスは「左の列から順に使う」、インデックスを足すと追加・更新が遅くなる、まで扱った。実行計画（`EXPLAIN`）は名前だけ紹介した。Day9 の5節で、SQL を1件ずつ送ると遅いこと（まとめて取り出す、1段につき1回にする）を扱った。Day10 の4節で、N+1 問題（`IN` でまとめて `Map` から引く、`JOIN`）と、SQL の回数・1回の時間を分けて見ることを扱った。`EXPLAIN` の読み方は、データベースごとに違うので扱わない
 
 ## 完了判定（決定）
 - コードの演習は JUnit、答え・考察を書く演習は講師が記録ファイル `exercises/notes/dayN.md` で確認する
-- Day1：演習1・3は講師、演習2は JUnit（`OrderMatcherTest`）。Day2：演習1・4は講師、演習2・3は JUnit（`MyArrayListTest`・`OrderCleanerTest`）。Day3：演習1・4は講師、演習2★・3は JUnit（`PrintQueueTest`・`BracketCheckerTest`）。Day4：演習1・4は講師、演習2・3は JUnit（`MyHashMapTest`・`SalesSummaryTest`）。Day5：演習1は講師、演習2★・3は JUnit（`CategoryTreeTest`・`BreadcrumbTest`）、演習4は JUnit（`FibonacciTest`。時間ではなく呼び出しの回数で確かめる）と講師。Day6：演習1・4は講師、演習2★・3は JUnit（`ProductFinderTest`・`PriceHistoryTest`。時間ではなく、`CountingList` で数えた `get` の回数で確かめる。止まらない二分探索でも、上限の回数でテストが終わる）。Day7：演習1は講師、演習2★・3は JUnit（`OrderSorterTest`・`BranchRankingTest`）、演習4は JUnit（`MergeSorterTest`。標準の `sort` に任せていないことは比べた回数で、途中への差し込みで O(n²) になっていないことは時間で確かめる）と講師。Day8（すべて★）：演習1・4は講師、演習2・3は JUnit（`MyTreeMapTest`。木を正しくたどっていることは、`compareTo` の回数でも確かめる。演習3は `ShippingFeeTableTest`・`TopProductsTest`。上位 k 件だけを持っていることは、`newQueue` をテストで差し替えて確かめる）。Day9：演習1は講師、演習2・3は JUnit（`RouteFinderTest`。印を付けない探索でも、行ける駅を調べた回数の上限でテストが終わる。`JobOrderTest`）、演習4は JUnit（`BoxPlannerTest`）と講師
+- Day1：演習1・3は講師、演習2は JUnit（`OrderMatcherTest`）。Day2：演習1・4は講師、演習2・3は JUnit（`MyArrayListTest`・`OrderCleanerTest`）。Day3：演習1・4は講師、演習2★・3は JUnit（`PrintQueueTest`・`BracketCheckerTest`）。Day4：演習1・4は講師、演習2・3は JUnit（`MyHashMapTest`・`SalesSummaryTest`）。Day5：演習1は講師、演習2★・3は JUnit（`CategoryTreeTest`・`BreadcrumbTest`）、演習4は JUnit（`FibonacciTest`。時間ではなく呼び出しの回数で確かめる）と講師。Day6：演習1・4は講師、演習2★・3は JUnit（`ProductFinderTest`・`PriceHistoryTest`。時間ではなく、`CountingList` で数えた `get` の回数で確かめる。止まらない二分探索でも、上限の回数でテストが終わる）。Day7：演習1は講師、演習2★・3は JUnit（`OrderSorterTest`・`BranchRankingTest`）、演習4は JUnit（`MergeSorterTest`。標準の `sort` に任せていないことは比べた回数で、途中への差し込みで O(n²) になっていないことは時間で確かめる）と講師。Day8（すべて★）：演習1・4は講師、演習2・3は JUnit（`MyTreeMapTest`。木を正しくたどっていることは、`compareTo` の回数でも確かめる。演習3は `ShippingFeeTableTest`・`TopProductsTest`。上位 k 件だけを持っていることは、`newQueue` をテストで差し替えて確かめる）。Day9：演習1は講師、演習2・3は JUnit（`RouteFinderTest`。印を付けない探索でも、行ける駅を調べた回数の上限でテストが終わる。`JobOrderTest`）、演習4は JUnit（`BoxPlannerTest`）と講師。Day10（すべて★）：演習1・4は講師、演習2は JUnit（`NightlyJobTest`。直す前の `SlowNightlyJob` と結果を比べる）と講師、演習3は JUnit（`OrderListServiceTest`。本物の DB は使わず、`MemberTable` で数えた SQL の回数で確かめる）
 - 実測の演習は、倍率が目安からずれても、測定結果を記録し、コードの処理回数と結びつけて説明できていれば完了
 - 短縮受講の JUnit 完了条件は、★の演習のテストクラスが全件通ること。プロジェクト全体の緑は求めない
 

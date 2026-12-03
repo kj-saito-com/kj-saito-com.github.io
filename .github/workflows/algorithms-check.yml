@@ -43,7 +43,7 @@ jobs:
           cache: maven
       - name: 完成版のテストがすべて通る
         run: mvn -B verify
-      - name: 計測の演習（Day1 演習3・Day2 演習4・Day3 演習4・Day4 演習4・Day5 演習4・Day6 演習4・Day7 演習4・Day8 演習4・Day9 演習4）が最後まで動く
+      - name: 計測の演習（Day1 演習3・Day2 演習4・Day3 演習4・Day4 演習4・Day5 演習4・Day6 演習4・Day7 演習4・Day8 演習4・Day9 演習4・Day10 演習2と演習4）が最後まで動く
         run: |
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day1.Exercise3Main
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day2.Exercise4Main
@@ -54,6 +54,8 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day7.Exercise4Main
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day8.Exercise4Main
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day9.Exercise4Main
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day10.Exercise2Main
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day10.Exercise4Main
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}

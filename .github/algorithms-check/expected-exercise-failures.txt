@@ -105,3 +105,12 @@ com.example.algo.day9.BoxPlannerTest.largestFirstIsNotBest
 com.example.algo.day9.BoxPlannerTest.largestFirstGetsStuck
 com.example.algo.day9.BoxPlannerTest.sameAsSlow
 com.example.algo.day9.BoxPlannerTest.fastEnough
+com.example.algo.day10.NightlyJobTest.removeDuplicatesFast
+com.example.algo.day10.NightlyJobTest.totalByMemberFast
+com.example.algo.day10.NightlyJobTest.shipmentsFast
+com.example.algo.day10.NightlyJobTest.topOrdersFast
+com.example.algo.day10.NightlyJobTest.toCsvFast
+com.example.algo.day10.OrderListServiceTest.oneSql
+com.example.algo.day10.OrderListServiceTest.distinctMembers
+com.example.algo.day10.OrderListServiceTest.splitIds
+com.example.algo.day10.OrderListServiceTest.exactlyTwo
