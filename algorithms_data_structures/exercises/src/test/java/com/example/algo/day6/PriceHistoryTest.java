@@ -39,7 +39,7 @@ class PriceHistoryTest {
     @DisplayName("最初の適用開始日より前なら IllegalArgumentException（メッセージに日付が入る）")
     void beforeFirst() {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> history.priceAt(revisions, LocalDate.of(2024, 3, 31)));
+                () -> history.priceAt(new CountingList<>(revisions, 100), LocalDate.of(2024, 3, 31)));
         assertTrue(e.getMessage().contains("2024-03-31"), "メッセージに、調べた日付を入れます");
     }
 
