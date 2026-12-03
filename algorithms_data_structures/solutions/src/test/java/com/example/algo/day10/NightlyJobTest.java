@@ -1,12 +1,14 @@
 package com.example.algo.day10;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
+import java.util.RandomAccess;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,9 @@ class NightlyJobTest {
         assertEquals(List.of(first, order("O-1", "M-2", 200), order("O-2", "M-1", 300)), job.removeDuplicates(orders));
         List<SalesOrder> distinct = distinctOrders(3);
         assertNotSame(distinct, job.removeDuplicates(distinct), "重なりがないときも、新しいリストを返します");
+        // RandomAccess は、ArrayList のように、get(i) が速いリストに付いている目印
+        assertInstanceOf(RandomAccess.class, job.removeDuplicates(distinct),
+                "あとのメソッドに渡すので、ArrayList のように、get(i) が O(1) のリストを返します");
     }
 
     @Test

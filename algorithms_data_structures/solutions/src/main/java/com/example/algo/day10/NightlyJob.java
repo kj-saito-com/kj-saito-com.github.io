@@ -35,7 +35,7 @@ public class NightlyJob {
                 topOrders(orders, TOP_SIZE), toCsv(orders));
     }
 
-    /** 同じ注文番号の注文が2回以上あれば、最初の1件だけを残し、元の順番のまま、新しいリストで返す */
+    /** 同じ注文番号の注文が2回以上あれば、最初の1件だけを残し、元の順番のまま、新しいリスト（get(i) が O(1) のもの）で返す */
     public List<SalesOrder> removeDuplicates(List<SalesOrder> orders) {
         List<SalesOrder> result = new ArrayList<>();
         Set<String> seen = new HashSet<>();    // もう見た注文番号
