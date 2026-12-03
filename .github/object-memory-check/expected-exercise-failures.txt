@@ -18,3 +18,6 @@ com.example.objmem.day3.OrderTest.returnedListCannotBeChanged
 com.example.objmem.day4.OrderCopyTest.changingCopiedItemDoesNotChangeOriginal
 com.example.objmem.day4.OrderCopyTest.changingOriginalItemDoesNotChangeCopy
 com.example.objmem.day4.OrderCopyTest.itemCopyConstructorCopiesAllValues
+com.example.objmem.day5.OrderImportTest.checkersUseGivenErrorList
+com.example.objmem.day5.OrderImportTest.collectsErrorsFromAllCheckers
+com.example.objmem.day5.OrderImportTest.twoImportsKeepOwnErrors
