@@ -4,11 +4,11 @@
 使い方: python3 .github/engineering-work-basics-check/check_site.py 組み立てたサイトのフォルダ
 （公開の手順で組み立てた _site/engineering_work_basics などを渡す。Python 3 の標準ライブラリだけで動く）
 
-1. ページと図がそろい、図を作るスクリプトが入っていない
+1. ページと、BudouX のライセンスがそろい、図を作るスクリプトが入っていない
 2. ページの中のリンク・図・CSS・JS の行き先（#見出し も）が、すべてある
 3. ページのある Day だけにリンクしている。講師用の手引きへのリンクは TOP だけにある
 4. 折りたたみ（details）と囲みの中が HTML になっている
-5. 折りたたみの決まり：中に見出し（h2・h3）と、別の折りたたみを置かない。summary は文字だけ。
+5. 折りたたみの決まり：初めは閉じておく。中に見出し（h2・h3）と、別の折りたたみを置かない。summary は文字だけ。
    答えの図は、折りたたみの中にだけ置く
 """
 import os
@@ -46,6 +46,8 @@ class Article(HTMLParser):
         inside = 'details' in self.stack
         if tag == 'details':
             self.details += 1
+            if 'open' in attrs:
+                self.errors.append('初めから開いている折りたたみがある（書く前に答えが見えてしまう）')
             if inside:
                 self.errors.append('折りたたみの中に、別の折りたたみがある')
         if inside and tag in ('h2', 'h3'):
@@ -81,6 +83,9 @@ def main(site):
     missing = [p for p in PAGES if p not in pages]
     if missing:
         sys.exit(f'NG: ページがない: {missing}')
+
+    if not os.path.isfile(os.path.join(site, 'assets', 'js', 'vendor', 'budoux-LICENSE.txt')):
+        errors.append('BudouX のライセンスの全文（assets/js/vendor/budoux-LICENSE.txt）がない')
 
     # リンク・図・CSS・JS の行き先
     checked = 0
