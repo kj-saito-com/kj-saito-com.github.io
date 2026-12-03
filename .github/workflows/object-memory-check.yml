@@ -73,6 +73,12 @@ jobs:
           printf '%s\n' 'copied には足せない' 'copied：[ノート×5, ペン×1]' 'original：[ノート×5, ペン×1]' | diff - /tmp/day3-2.txt
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day3.Exercise3Main > /tmp/day3-3.txt
           printf '%s\n' '(a) 2件' '(b) view は 0件、copy は 3件' '(c) 2件' '(d) 2026-04-01' '(e) {A001=[ノート, 定規]}' | diff - /tmp/day3-3.txt
+      - name: 動きを確かめるプログラム（Day4 演習1・2）の結果が、解答例のとおりになる
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day4.Exercise1Main > /tmp/day4-1.txt
+          printf '%s\n' '編集の前：A001 納品日2026-04-10 [ノート×2, ペン×1（包装）]' '下書き　：A001 納品日2026-04-20 [ノート×5, ペン×1（包装）, 消しゴム×1]' '元の注文：A001 納品日2026-04-10 [ノート×2, ペン×1（包装）]' | diff - /tmp/day4-1.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day4.Exercise2Main > /tmp/day4-2.txt
+          printf '%s\n' '(a) [発注：未]' '(b) [見積もり：未, 発注：済]' '(c) [見積もり：未, 発注：済]' '(d) [見積もり：未, 発注：未]' '(e) [見積もり：未, 発注：未]' '(f) 99 と 3' | diff - /tmp/day4-2.txt
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}
@@ -123,6 +129,12 @@ jobs:
           printf '%s\n' 'copied には足せない' 'copied：[ノート×5, ペン×1]' 'original：[ノート×5, ペン×1]' | diff - /tmp/day3-2.txt
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day3.Exercise3Main > /tmp/day3-3.txt
           printf '%s\n' '(a) 2件' '(b) view は 0件、copy は 3件' '(c) 2件' '(d) 2026-04-01' '(e) {A001=[ノート, 定規]}' | diff - /tmp/day3-3.txt
+      - name: 雛形の動き（Day4 演習1・2）が、問題ページと解答例に載せた結果のとおりになる
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day4.Exercise1Main > /tmp/day4-1.txt
+          printf '%s\n' '編集の前：A001 納品日2026-04-10 [ノート×2, ペン×1（包装）]' '下書き　：A001 納品日2026-04-20 [ノート×5, ペン×1（包装）, 消しゴム×1]' '元の注文：A001 納品日2026-04-10 [ノート×5, ペン×1（包装）]' | diff - /tmp/day4-1.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day4.Exercise2Main > /tmp/day4-2.txt
+          printf '%s\n' '(a) [発注：未]' '(b) [見積もり：未, 発注：済]' '(c) [見積もり：未, 発注：済]' '(d) [見積もり：未, 発注：未]' '(e) [見積もり：未, 発注：未]' '(f) 99 と 3' | diff - /tmp/day4-2.txt
 
   consistency:
     if: ${{ !github.event.pull_request.draft }}
