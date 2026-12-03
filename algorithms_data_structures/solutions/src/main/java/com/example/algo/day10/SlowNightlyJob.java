@@ -9,7 +9,7 @@ import java.util.List;
  *
  * <p>どのメソッドも、渡されたリストを書き換えない。リストと、その中の注文に null は渡せない。
  * run と removeDuplicates に渡すリストには、同じ注文番号の注文が2回以上入っていることがある。
- * ほかのメソッドに渡すリストでは、注文番号は重ならない。リストは、ArrayList とはかぎらない。
+ * ほかのメソッドに渡すリストでは、注文番号は重ならない。リストは、ArrayList のように get(i) が O(1) のもの。
  */
 public class SlowNightlyJob {
 

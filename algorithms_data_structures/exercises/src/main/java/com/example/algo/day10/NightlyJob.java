@@ -4,13 +4,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-// TODO: 演習2 Exercise2Main で測って、遅いメソッドから順に直す（メソッドの名前・引数・戻り値の型は変えない）
+// TODO: 演習2 Exercise2Main で測り、遅いメソッドから1つずつ直す。20万件で10秒に収まったら終わり（メソッドの名前・引数・戻り値の型は変えない）
 /**
  * 演習2：注文の夜間処理。結果は正しいが、件数が増えるととても遅い。
  *
  * <p>どのメソッドも、渡されたリストを書き換えない。リストと、その中の注文に null は渡せない。
  * run と removeDuplicates に渡すリストには、同じ注文番号の注文が2回以上入っていることがある。
- * ほかのメソッドに渡すリストでは、注文番号は重ならない。リストは、ArrayList とはかぎらない。
+ * ほかのメソッドに渡すリストでは、注文番号は重ならない。リストは、ArrayList のように get(i) が O(1) のもの。
  */
 public class NightlyJob {
 
