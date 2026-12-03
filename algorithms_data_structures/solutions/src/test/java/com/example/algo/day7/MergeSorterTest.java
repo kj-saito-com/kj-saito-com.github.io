@@ -1,8 +1,11 @@
 package com.example.algo.day7;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -57,10 +60,15 @@ class MergeSorterTest {
     }
 
     @Test
-    @DisplayName("merge：片方が0件なら、もう片方と同じ並びになる")
+    @DisplayName("merge：片方が0件なら、もう片方と同じ並びの、新しいリストになる")
     void mergeEmpty() {
-        assertEquals(List.of(100, 200), amounts(sorter.merge(orders("L", 100, 200), List.of(), BY_AMOUNT)));
-        assertEquals(List.of(100, 200), amounts(sorter.merge(List.of(), orders("R", 100, 200), BY_AMOUNT)));
+        List<DeliveryOrder> orders = orders("A", 100, 200);
+        List<DeliveryOrder> leftOnly = sorter.merge(orders, List.of(), BY_AMOUNT);
+        assertEquals(orders, leftOnly);
+        assertNotSame(orders, leftOnly, "left をそのまま返さずに、新しいリストを返します");
+        List<DeliveryOrder> rightOnly = sorter.merge(List.of(), orders, BY_AMOUNT);
+        assertEquals(orders, rightOnly);
+        assertNotSame(orders, rightOnly, "right をそのまま返さずに、新しいリストを返します");
     }
 
     @Test
@@ -98,6 +106,26 @@ class MergeSorterTest {
         }
         assertTrue(count[0] <= 1_999, "比べた回数が " + count[0] + " 回でした。"
                 + "先頭どうしを1回比べるごとに、1件を merged に入れます（標準の sort は使わずに、自分で書いてください）");
+    }
+
+    @Test
+    @DisplayName("merge：50万件どうしでも、3秒以内に終わる")
+    void mergeFastEnough() {
+        int n = 500_000;
+        List<DeliveryOrder> left = new ArrayList<>(n);
+        List<DeliveryOrder> right = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            left.add(new DeliveryOrder("L", 2 * i, null));
+            right.add(new DeliveryOrder("R", 2 * i + 1, null));
+        }
+        List<DeliveryOrder> merged = assertTimeoutPreemptively(Duration.ofSeconds(3),
+                () -> sorter.merge(left, right, BY_AMOUNT),
+                "3秒以内に終わりませんでした。リストの途中に入れたり、先頭から取り除いたりすると、そのたびに後ろがずれます。"
+                        + "merged の末尾に足していきます");
+        assertEquals(2 * n, merged.size(), "件数が違います");
+        for (int i = 0; i < 2 * n; i++) {
+            assertEquals(i, merged.get(i).amount(), "添字 " + i + " の注文の金額が違います");
+        }
     }
 
     @Test

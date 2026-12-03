@@ -66,4 +66,5 @@ com.example.algo.day7.MergeSorterTest.mergeRightRemains
 com.example.algo.day7.MergeSorterTest.mergeTie
 com.example.algo.day7.MergeSorterTest.mergeFollowsComparator
 com.example.algo.day7.MergeSorterTest.mergeFewCompares
+com.example.algo.day7.MergeSorterTest.mergeFastEnough
 com.example.algo.day7.MergeSorterTest.sortSameAsStandard

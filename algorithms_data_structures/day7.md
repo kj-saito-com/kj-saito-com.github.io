@@ -156,6 +156,8 @@ static int[] merge(int[] left, int[] right) {
 | A003 | M-00001 | 3000 |
 | A004 | M-00002 | 5000 |
 
+`sort` は、渡したリストの順番を書き換えます。この節のどの例も、上の表の順に入れ直したリストから始めるものとします。
+
 ### 2つを比べて、負・0・正を返す
 
 数なら、大小は決まっています。でも注文は、金額の順にも、会員 ID の順にも並べられます。どの順かを伝えるのが **`Comparator`**（コンパレーター。「比べるもの」という意味）です。2つを受け取って `int` を返す、`compare` メソッドを持っています。
@@ -408,12 +410,18 @@ Java で並べるのは、次のようなときです。
 
 `Comparator` は、`sort` のほかに、**いつも順番どおりに並んでいる入れ物** にも使います。`TreeSet`（重なりのない集まり）と、`TreeMap`（キーの順に並ぶ `Map`）です。しくみは Day 8 で学びますが、エンティティを入れると、Day 7 のまちがいが、もっと困った形で出てきます。
 
-3節「Comparator で並べる決まりを書く」の4件の注文を、金額の順に並べておきたいので、`TreeSet` に入れました。
+3節「Comparator で並べる決まりを書く」と同じ4件の注文を、金額の順に並べておきたいので、`TreeSet` に入れました。
 
 ```java
+OrderEntity a001 = new OrderEntity("A001", "M-00002", 3000);
+OrderEntity a002 = new OrderEntity("A002", "M-00001", 1000);
+OrderEntity a003 = new OrderEntity("A003", "M-00001", 3000);
+OrderEntity a004 = new OrderEntity("A004", "M-00002", 5000);
+List<OrderEntity> orders = List.of(a001, a002, a003, a004);
+
 // まちがい：金額だけで比べている
 Set<OrderEntity> byAmount = new TreeSet<>(Comparator.comparingInt(OrderEntity::getAmount));
-byAmount.addAll(orders);            // A001（3000）、A002（1000）、A003（3000）、A004（5000）
+byAmount.addAll(orders);                // A001 から順に入れる
 
 System.out.println(orders.size());      // 4
 System.out.println(byAmount.size());    // 3（A003 がない）
@@ -432,7 +440,7 @@ System.out.println(byAmount.size());    // 3（A003 がない）
 | `TreeSet` の `contains` | 金額が同じだけの、別の注文でも `true` になる |
 | `TreeMap` の `put` | 同じキーとみなして、**値だけ** を上書きする |
 
-`TreeMap` では、もっと分かりにくいことが起きます。注文をキーにして、送り先を入れてみます（`a001`・`a003` は、A001 と A003 の注文です）。
+`TreeMap` では、もっと分かりにくいことが起きます。注文をキーにして、送り先を入れてみます。
 
 ```java
 Map<OrderEntity, String> destinations =
@@ -616,13 +624,13 @@ insertionSort(values);
 - **書き換える場所**：`merge` メソッドと、`Exercise4Main` の `main` メソッドの、`// TODO: 演習4` の部分
 - **テスト**：`src/test/java/com/example/algo/day7/MergeSorterTest.java`
 
-`merge` に渡される `left` と `right` は、それぞれ `comparator` の順に並んでいて、`get(i)` は O(1) です。どちらも書き換えてはいけません（テストでは、書き換えられないリストを渡すので、`remove` を呼ぶと `UnsupportedOperationException` になります）。同じ順位のときは、`left` の注文を先にします。
+`merge` に渡される `left` と `right` は、それぞれ `comparator` の順に並んでいて、`get(i)` は O(1) です。どちらも書き換えてはいけません（テストでは、書き換えられないリストを渡すので、`remove` を呼ぶと `UnsupportedOperationException` になります）。同じ順位のときは、`left` の注文を先にします。片方が0件のときも、もう片方をそのまま返さずに、新しいリストを返します。
 
 **手順**
 
-1. `MergeSorterTest` を実行します。9件のうち、`merge：片方が0件なら…` と `sort：0件・1件なら…` 以外の7件が赤になることを確かめます。
+1. `MergeSorterTest` を実行します。10件のうち、`merge：片方が0件なら…` と `sort：0件・1件なら…` 以外の8件が赤になることを確かめます。
 2. `merge` を書き換えます。標準の `sort` は使わずに、自分で書きます。2節の `merge` の配列をリストに、`left[i] <= right[j]` を `comparator.compare(…) <= 0` に変えた形です。
-3. もう一度 `MergeSorterTest` を実行し、9件すべて緑になることを確かめます。
+3. もう一度 `MergeSorterTest` を実行し、10件すべて緑になることを確かめます。
 4. 時間を測る前に、件数を2倍にすると時間が何倍になるはずかを、コードから見積もって、`notes/day7.md` の「予想」に書きます。
 5. `Exercise4Main` の `// TODO: 演習4` の部分に、マージソートの計測を書き足します。件数は 8,000件から始めて、6段階（256,000件まで）です。上にある挿入ソートの計測の書き方をまねします。
 6. `Exercise4Main` を実行して、`notes/day7.md` の「実測」に結果を書きます。
@@ -638,7 +646,7 @@ Day 7 は通常 Day です。全部をやるときは、次の4つがそろえ�
 - 演習1（講師が確認）：**合わせる動きを追った表**、(a)〜(c) の **注文番号の順**、(d)〜(f) の **計算量と、その理由**、(g)〜(i) の **選んだ方法と、その理由** が `notes/day7.md` に書いてある
 - ★ 演習2（JUnit で確認）：**`OrderSorterTest` が7件すべて緑** になった。実装前の2つの問いにも答えてある
 - 演習3（JUnit で確認）：**`BranchRankingTest` が5件すべて緑** になった。実装前の2つの問いと、2つのまちがいが何だったか、なぜ気づけなかったかも書いてある
-- 演習4（JUnit と講師が確認）：**`MergeSorterTest` が9件すべて緑** になった。**コードからの予想・実測の結果・両者を比べた考察** が `notes/day7.md` に書いてある
+- 演習4（JUnit と講師が確認）：**`MergeSorterTest` が10件すべて緑** になった。**コードからの予想・実測の結果・両者を比べた考察** が `notes/day7.md` に書いてある
 </div>
 
 - **短縮して実施するときは、「この日の要点」と、★の付いた3節「Comparator で並べる決まりを書く」・トピック「エンティティを入れるときの落とし穴」を読み、演習2をやります。** JUnit で確かめる完了条件は、`OrderSorterTest` が全件通ることです。

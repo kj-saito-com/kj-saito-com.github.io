@@ -85,7 +85,7 @@
 
 ## 完了判定（決定）
 - コードの演習は JUnit、答え・考察を書く演習は講師が記録ファイル `exercises/notes/dayN.md` で確認する
-- Day1：演習1・3は講師、演習2は JUnit（`OrderMatcherTest`）。Day2：演習1・4は講師、演習2・3は JUnit（`MyArrayListTest`・`OrderCleanerTest`）。Day3：演習1・4は講師、演習2★・3は JUnit（`PrintQueueTest`・`BracketCheckerTest`）。Day4：演習1・4は講師、演習2・3は JUnit（`MyHashMapTest`・`SalesSummaryTest`）。Day5：演習1は講師、演習2★・3は JUnit（`CategoryTreeTest`・`BreadcrumbTest`）、演習4は JUnit（`FibonacciTest`。時間ではなく呼び出しの回数で確かめる）と講師。Day6：演習1・4は講師、演習2★・3は JUnit（`ProductFinderTest`・`PriceHistoryTest`。時間ではなく、`CountingList` で数えた `get` の回数で確かめる。止まらない二分探索でも、上限の回数でテストが終わる）。Day7：演習1は講師、演習2★・3は JUnit（`OrderSorterTest`・`BranchRankingTest`）、演習4は JUnit（`MergeSorterTest`。標準の `sort` に任せていないことを、比べた回数で確かめる）と講師
+- Day1：演習1・3は講師、演習2は JUnit（`OrderMatcherTest`）。Day2：演習1・4は講師、演習2・3は JUnit（`MyArrayListTest`・`OrderCleanerTest`）。Day3：演習1・4は講師、演習2★・3は JUnit（`PrintQueueTest`・`BracketCheckerTest`）。Day4：演習1・4は講師、演習2・3は JUnit（`MyHashMapTest`・`SalesSummaryTest`）。Day5：演習1は講師、演習2★・3は JUnit（`CategoryTreeTest`・`BreadcrumbTest`）、演習4は JUnit（`FibonacciTest`。時間ではなく呼び出しの回数で確かめる）と講師。Day6：演習1・4は講師、演習2★・3は JUnit（`ProductFinderTest`・`PriceHistoryTest`。時間ではなく、`CountingList` で数えた `get` の回数で確かめる。止まらない二分探索でも、上限の回数でテストが終わる）。Day7：演習1は講師、演習2★・3は JUnit（`OrderSorterTest`・`BranchRankingTest`）、演習4は JUnit（`MergeSorterTest`。標準の `sort` に任せていないことは比べた回数で、途中への差し込みで O(n²) になっていないことは時間で確かめる）と講師
 - 実測の演習は、倍率が目安からずれても、測定結果を記録し、コードの処理回数と結びつけて説明できていれば完了
 - 短縮受講の JUnit 完了条件は、★の演習のテストクラスが全件通ること。プロジェクト全体の緑は求めない
 
