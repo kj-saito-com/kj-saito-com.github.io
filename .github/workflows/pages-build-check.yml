@@ -42,6 +42,11 @@ jobs:
         with:
           source: ./algorithms_data_structures
           destination: ./_site/algorithms_data_structures
+      - name: Build object_memory
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./object_memory
+          destination: ./_site/object_memory
 
       - name: 成果物に reference-app が入っていないことを確認する
         run: |
@@ -66,6 +71,7 @@ jobs:
           test -f _site/index.html
           grep -q 'href="https://kj-saito-com.github.io/java_sql_spring_curriculum/"' _site/index.html
           grep -q 'href="https://kj-saito-com.github.io/algorithms_data_structures/"' _site/index.html
+          grep -q 'href="https://kj-saito-com.github.io/object_memory/"' _site/index.html
           echo "OK  トップページに教材へのリンクがある"
 
       - name: 作業の決まり・設計メモ・手元用のスクリプト（AGENTS.md・CLAUDE.md・docs・script）を公開していないことを確認する
@@ -207,6 +213,84 @@ jobs:
           m = re.search(r'<li><strong>書き換える前に</strong>.*?</li>', html, re.S)
           assert m and '<ul>' in m.group(0), '演習2の手順1の中の問いが、入れ子の箇条書きになっていません'
           print('OK  手順の中の箇条書きは入れ子になっている')
+          PY
+          echo "OK  演習のソースは入っておらず、ページ・図・ナビゲーションがある"
+
+      - name: オブジェクトとメモリ：演習のソースが入っておらず、ページと図があることを確認する
+        run: |
+          d=_site/object_memory
+          echo "成果物の object_memory 直下:"
+          ls -1 $d
+          # 演習（exercises）と完成版（solutions）のソースと、図を作るスクリプトは公開しない
+          found=$(find $d \( -name '*.java' -o -name 'pom.xml' -o -name '*.py' -o -path '*exercises*' -o -path '*solutions*' -o -path '*_tools*' \) | head -20)
+          if [ -n "$found" ]; then
+            echo "NG: 公開してはいけないファイルが成果物に入っています"
+            echo "$found"
+            exit 1
+          fi
+          for f in index.html guide.html setup.html day1.html answers/day1.html assets/css/style.css assets/js/site.js; do
+            test -f "$d/$f" || { echo "NG: $f がない"; exit 1; }
+          done
+          # TOP に、扱う範囲の一文があること
+          grep -q 'この教材では、参照・共有・複製を図で追い、オブジェクトがいつまで保持されるかを学びます' $d/index.html
+          # ナビゲーション：TOP へのリンク、問題⇔解答の切り替え、重点 Day の印
+          grep -q 'class="site-title" href="/object_memory/"' $d/day1.html
+          grep -q 'href="/object_memory/answers/day1"' $d/day1.html
+          grep -q 'class="core-badge"' $d/day1.html
+          # 短縮ルートの表（進め方のページ）に、通常 Day の★の節（Day3・Day7）が出ていること
+          grep -q 'class="short-route"' $d/guide.html
+          grep -q '入れ物を変えられないことと、中身が変わらないことは別' $d/guide.html
+          grep -q 'GC ルートからたどれる間は、回収されない' $d/guide.html
+          python3 - $d object_memory/_data/curriculum.yml <<'PY'
+          import os, re, sys
+          from urllib.parse import unquote, urljoin, urlsplit
+          site, data = sys.argv[1:]
+          BASE = '/object_memory/'
+          pages = {}
+          for folder, _, names in os.walk(site):
+              for name in names:
+                  if name.endswith('.html'):
+                      path = os.path.join(folder, name)
+                      pages[os.path.relpath(path, site)] = open(path, encoding='utf-8').read()
+
+          # ページの中のリンク・図・CSS・JS の行き先（#見出し も）が、すべてあること
+          checked = 0
+          for page, html in pages.items():
+              for target in re.findall(r'(?:href|src)="([^"]*)"', html):
+                  url = urlsplit(urljoin(BASE + page, target))
+                  if url.scheme or url.netloc:
+                      continue
+                  assert url.path.startswith(BASE), f'{page}: 教材の外を指すリンク {target}'
+                  rel = unquote(url.path[len(BASE):]) or 'index.html'
+                  if rel not in pages and rel + '.html' in pages:
+                      rel += '.html'
+                  assert os.path.isfile(os.path.join(site, rel)), f'{page}: リンク切れ {target}'
+                  if url.fragment and rel in pages:
+                      assert f'id="{unquote(url.fragment)}"' in pages[rel], f'{page}: 行き先の見出しがない {target}'
+                  checked += 1
+          assert checked, 'リンクを1つも確かめていない'
+          print(f'OK  リンク・図 {checked} か所の行き先がある')
+
+          # まだページがない Day（curriculum.yml で ready: false）にはリンクしない。ページがある Day にはリンクする
+          items = []
+          for line in open(data, encoding='utf-8'):
+              if re.match(r'\s*- day:', line):
+                  items.append({'day': line.split(':')[1].strip(), 'ready': True})
+              elif items and re.match(r'\s*url:', line):
+                  items[-1]['url'] = line.split(':', 1)[1].strip()
+              elif items and re.match(r'\s*ready:\s*false', line):
+                  items[-1]['ready'] = False
+          assert len(items) == 8, f'Day の数が {len(items)}'
+          for it in items:
+              linked = f'href="/object_memory{it["url"]}"' in pages['index.html']
+              assert linked == it['ready'], f'Day {it["day"]}: ready={it["ready"]} なのに、リンクが{"ある" if linked else "ない"}'
+          print('OK  ページのある Day だけにリンクしている')
+
+          # 囲み（markdown="1"）の中が HTML になっていること
+          for name, tag in (('key-points', '<ol>'), ('done-check', '<ul>')):
+              m = re.search(rf'<div class="{name}">(.*?)</div>', pages['day1.html'], re.S)
+              assert m and tag in m.group(1), f'day1.html の {name} の中が {tag} になっていません'
+          print('OK  囲みの中は HTML になっている')
           PY
           echo "OK  演習のソースは入っておらず、ページ・図・ナビゲーションがある"
 

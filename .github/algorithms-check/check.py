@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""「アルゴリズムとデータ構造」の教材を確かめる。
+"""演習のある教材（アルゴリズムとデータ構造、オブジェクトとメモリ）を確かめる。
 
-使い方: python3 .github/algorithms-check/check.py
+使い方: python3 .github/algorithms-check/check.py [教材のフォルダ名]
+（フォルダ名を省くと algorithms_data_structures。オブジェクトとメモリは object_memory と書く）
 
 1. 演習（exercises）と完成版（solutions）で、同じでなければならないファイルが同じこと
    - テスト（src/test 以下）はすべて同じ
@@ -19,7 +20,8 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'algorithms_data_structures'))
+COURSE = sys.argv[1].rstrip('/') if len(sys.argv) > 1 else 'algorithms_data_structures'
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..', COURSE))
 EX = os.path.join(ROOT, 'exercises')
 SOL = os.path.join(ROOT, 'solutions')
 
@@ -40,6 +42,8 @@ def check_projects():
     ex, sol = files_under(EX), files_under(SOL)
     for rel in sorted(ex ^ sol):
         errors.append(f'片方にしかないファイル: {rel}')
+    if not ex:
+        errors.append(f'演習のファイルがない: {EX}')
     same = 0
     for rel in sorted(ex & sol):
         a = open(os.path.join(EX, rel), encoding='utf-8').read()

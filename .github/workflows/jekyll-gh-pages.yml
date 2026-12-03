@@ -47,6 +47,12 @@ jobs:
         with:
           source: ./algorithms_data_structures
           destination: ./_site/algorithms_data_structures
+      # サブサイト3: object_memory
+      - name: Build object_memory
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./object_memory
+          destination: ./_site/object_memory
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 

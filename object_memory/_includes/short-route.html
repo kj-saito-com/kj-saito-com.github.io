@@ -1,0 +1,22 @@
+{%- comment -%} トップページの「短縮ルート」の表。_data/curriculum.yml の core・core_sections・uses から作る {%- endcomment -%}
+<table class="short-route">
+  <thead><tr><th>Day</th><th>短縮して実施するときにやること</th></tr></thead>
+  <tbody>
+  {%- for ph in site.data.curriculum.phases %}{%- for it in ph.items %}
+    <tr{% if it.core %} class="is-core"{% endif %}>
+      <td class="nowrap">{% if it.core %}<span class="core-star">★</span>{% endif %}Day {{ it.day }}</td>
+      <td>
+        {%- if it.core -%}
+          <strong>★の節と★の演習までやる</strong>（{{ it.short }}。発展の節・演習は任意）
+        {%- elsif it.core_sections -%}
+          要点と、次の★の節の図・確認の問いだけ：
+          {%- for sec in it.core_sections %}<br>「{{ sec.name }}」{% if sec.exercise %}＋ <strong>{{ sec.exercise }}</strong>{% endif %}<span class="route-why">… {{ sec.why }}</span>{% endfor -%}
+        {%- else -%}
+          要点だけ読む（{{ it.short }}）
+        {%- endif -%}
+        {%- if it.uses %}<br><span class="route-why">使う知識：{{ it.uses }}</span>{% endif -%}
+      </td>
+    </tr>
+  {%- endfor %}{%- endfor %}
+  </tbody>
+</table>
