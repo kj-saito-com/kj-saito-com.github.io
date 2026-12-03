@@ -8,6 +8,7 @@ package com.example.objmem.day5;
  *   <li>1日の受付処理の中では、どの窓口で受け付けても、注文番号は重複しない。受け付けた順に 1 から続く番号になる</li>
  *   <li>別の日の受付処理の番号には影響しない。どの日も 001 から始まる</li>
  *   <li>同じ受付日の DailyReception は、1つだけ作るものとする</li>
+ *   <li>注文は、1件ずつ順に受け付けるものとする（同時には呼ばない）</li>
  * </ul>
  */
 public class DailyReception {

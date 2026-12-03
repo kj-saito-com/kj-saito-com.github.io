@@ -76,8 +76,11 @@ public class Exercise2Main {
         System.out.println("(e) " + counterOf("web").next());
 
         Counter f = new Counter();
-        new Clerk(f).serve();
-        new Clerk(create()).serve();
-        System.out.println("(f) " + new Clerk(f).serve());
+        Clerk f1 = new Clerk(f);
+        Clerk f2 = new Clerk(create());
+        Clerk f3 = new Clerk(f);
+        f1.serve();
+        f2.serve();
+        System.out.println("(f) " + f3.serve());
     }
 }

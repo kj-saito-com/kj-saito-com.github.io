@@ -23,7 +23,7 @@ title: "Day 5: 誰が作るか：new と Factory、DI コンテナ"
 
 ## 1. どこもおかしく見えないコード
 
-注文を受け付けて、注文番号を付けます。番号は `0410-001` のように、「受付日-その日の何番目か」の形です。番号を作ることを **採番**（さいばん）と言い、次のクラスが受け持ちます。
+注文を受け付けて、注文番号を付けます。番号は `0325-012`（3月25日の12番目）のように、「受付日-その日の何番目か」の形です。番号を作ることを **採番**（さいばん）と言い、次のクラスが受け持ちます。
 
 ```java
 public class OrderNumberGenerator {
@@ -38,10 +38,12 @@ public class OrderNumberGenerator {
     /** 次の注文番号を返す。呼ぶたびに、番号が1つ進む。 */
     public String next() {
         lastNumber++;
-        return String.format("%s-%03d", receptionDate, lastNumber);
+        return String.format(Locale.ROOT, "%s-%03d", receptionDate, lastNumber);
     }
 }
 ```
+
+`String.format` の `%03d` は、数を3けたにそろえ、足りないけたを 0 で埋めます。`Locale.ROOT` は、パソコンの国や言語の設定に関係なく、いつも同じ形で書くための指定です。
 
 注文は、Web と電話の2つの窓口で受け付けます。Web の窓口は次のとおりです。電話の窓口 `PhoneDesk` も、`"Web"` が `"電話"` になるだけで、同じ作りです。
 
@@ -93,7 +95,7 @@ System.out.println("2件目：" + reception.acceptFromPhone("ペン"));
 System.out.println("3件目：" + reception.acceptFromWeb("消しゴム"));
 ```
 
-注文は、`0410-001 ノート（Web）` のように「番号 商品名（窓口）」の形で表示されます。
+注文は、`0325-012 電卓（Web）` のように「番号 商品名（窓口）」の形で表示されます。
 
 **動かす前に**、記録ファイル `notes/day5.md` の「演習1：予想」に、次の2つの予想と、そう考えた理由を書いてください。
 
@@ -226,7 +228,7 @@ TicketShop east = new TicketShop(stock);
 TicketShop west = new TicketShop(stock);
 ```
 
-引数で渡るのは矢印なので、`east` と `west` は同じ `stock` を指します（Day 1）。Day 4 では、共有していたものを複製して別々にしました。この日は逆に、別々だったものを、**わざと共有** しています。
+`east` と `west` は、別々の売り場を指しています。引数で渡るのは矢印なので（Day 1）、**それぞれの売り場の中の `stock` フィールド** が、同じ1つの `TicketStock` を指します。Day 4 では、共有していたものを複製して別々にしました。この日は逆に、別々だったものを、**わざと共有** しています。
 
 注文の受付処理も同じように直すと、図は次のように変わります。
 
@@ -328,6 +330,7 @@ Spring Boot の **自動設定** は、入れたライブラリなどを見て�
    - 1日の受付処理の中では、どの窓口で受け付けても、番号は重複せず、受け付けた順に 1 から続く
    - 別の日の受付処理の番号には影響しない。どの日も 001 から始まる
    - 同じ受付日の `DailyReception` は、1つだけ作るものとする
+   - 注文は、1件ずつ順に受け付けるものとする（同時に受け付けると、1つの採番器でも番号が重複することがある。同時に呼ばれたときの話は Day 6）
 6. もう一度 `DailyReceptionTest` を実行し、4件すべて緑になれば完成です。
 7. `Exercise1Main` をもう一度実行し、番号が 001、002、003 と続くことを確かめます。
 
@@ -409,15 +412,18 @@ System.out.println(counterOf("web").next());
 
 // (f)
 Counter f = new Counter();
-new Clerk(f).serve();
-new Clerk(create()).serve();
-System.out.println(new Clerk(f).serve());
+Clerk f1 = new Clerk(f);
+Clerk f2 = new Clerk(create());
+Clerk f3 = new Clerk(f);
+f1.serve();
+f2.serve();
+System.out.println(f3.serve());
 ```
 
 **手順**
 
 1. (a)〜(f) の予想と理由を、`notes/day5.md` の表に書きます。
-2. (f) は、最後の行まで実行したときの矢印の図も描きます。紙に描いて講師に見せるか、記録ファイルに「受付係 → 実体」の形で書きます。
+2. (f) は、最後の行まで実行したときの矢印の図も描きます。紙に描いて講師に見せるか、記録ファイルに「変数 → 実体」の形で書きます。
 3. `Exercise2Main` を実行して、結果を表に書きます。
 4. 予想と違っていたものがあれば、理由を図で確かめて、記録ファイルに書きます。
 5. 最後に、次の問いに答えます。`create()`・`shared()`・`counterOf(…)` のうち、DI コンテナの「作って、取っておいて、渡す」にいちばん近いのはどれですか。なぜですか。

@@ -1,5 +1,7 @@
 package com.example.objmem.day5;
 
+import java.util.Locale;
+
 /**
  * 採番器。注文番号を「受付日-3けたの番号」の形で、1から順に作る（このファイルは変更しない）。
  */
@@ -18,6 +20,6 @@ public class OrderNumberGenerator {
     /** 次の注文番号を返す。呼ぶたびに、番号が1つ進む。 */
     public String next() {
         lastNumber++;
-        return String.format("%s-%03d", receptionDate, lastNumber);
+        return String.format(Locale.ROOT, "%s-%03d", receptionDate, lastNumber);
     }
 }
