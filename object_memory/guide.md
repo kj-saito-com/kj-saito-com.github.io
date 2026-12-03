@@ -88,4 +88,5 @@ title: 進め方
 - 全8日間
 - 言語：Java 21（説明と図は、ほかの言語を使う人にも通じる書き方にしています）
 - テスト：JUnit 6
+- フレームワーク：Spring Framework 7（Day 6 の演習2で、DI コンテナだけを使います）
 - 開発環境：Eclipse（Pleiades All in One）。準備のしかたは[演習の準備](setup)を見てください

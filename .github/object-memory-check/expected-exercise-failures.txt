@@ -21,3 +21,8 @@ com.example.objmem.day4.OrderCopyTest.itemCopyConstructorCopiesAllValues
 com.example.objmem.day5.OrderImportTest.checkersUseGivenErrorList
 com.example.objmem.day5.OrderImportTest.collectsErrorsFromAllCheckers
 com.example.objmem.day5.OrderImportTest.twoImportsKeepOwnErrors
+com.example.objmem.day6.InquiryScreenTest.serviceHasNoState
+com.example.objmem.day6.InquiryScreenTest.twoMembers
+com.example.objmem.day6.InquiryScreenTest.twoScreensOfSameMember
+com.example.objmem.day6.OrderScreenTest.serviceHasNoState
+com.example.objmem.day6.OrderScreenTest.twoMembers

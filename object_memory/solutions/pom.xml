@@ -15,9 +15,16 @@
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <junit.version>6.0.2</junit.version>
+        <spring.version>7.0.3</spring.version>
     </properties>
 
     <dependencies>
+        <!-- Spring の DI コンテナ。Day 6 の演習2だけで使う -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
