@@ -21,11 +21,12 @@ com.example.objmem.day4.OrderCopyTest.itemCopyConstructorCopiesAllValues
 com.example.objmem.day5.OrderImportTest.checkersUseGivenErrorList
 com.example.objmem.day5.OrderImportTest.collectsErrorsFromAllCheckers
 com.example.objmem.day5.OrderImportTest.twoImportsKeepOwnErrors
-com.example.objmem.day6.InquiryScreenTest.serviceHasNoState
-com.example.objmem.day6.InquiryScreenTest.twoMembers
-com.example.objmem.day6.InquiryScreenTest.twoScreensOfSameMember
-com.example.objmem.day6.OrderScreenTest.serviceHasNoState
-com.example.objmem.day6.OrderScreenTest.twoMembers
+com.example.objmem.day6.CsvDownloadTest.builderIsNotShared
+com.example.objmem.day6.CsvDownloadTest.sameShopTwice
+com.example.objmem.day6.CsvDownloadTest.twoShops
+com.example.objmem.day6.ReportTaskTest.sameShopTwice
+com.example.objmem.day6.ReportTaskTest.twoReports
+com.example.objmem.day6.ReportTaskTest.writerHasNoState
 com.example.objmem.day7.OrderScreenTest.completeRemovesOrder
 com.example.objmem.day7.OrderScreenTest.nextOrderAfterCancel
 com.example.objmem.day7.OrderScreenTest.nextOrderAfterComplete

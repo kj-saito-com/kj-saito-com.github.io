@@ -9,57 +9,74 @@ def _slot(s, x, y):
     return x + 28, y + 15
 
 
-def _screens(s):
-    """2つの画面と2人の会員を描く。それぞれの画面の、サービスの欄の位置を返す"""
+def _tasks(s, ids):
+    """2つの ReportTask を描く。それぞれの writer の欄の位置を返す"""
     out = []
-    for name, y, member_y, service_y, my, where in (
-            ('佐藤', 20, 48, 86, 36, '東京'), ('鈴木', 210, 280, 242, 268, '大阪')):
-        s.rect(20, y, 190, 112 if y == 20 else 116, cls='teal', rx=8)
-        s.text(34, y + 16, f'{name}さんの画面', cls='t tb teal')
-        s.text(34, member_y + 15, '会員', cls='t teal')
-        s.text(34, service_y + 15, 'サービス', cls='t teal')
-        mx, my2 = _slot(s, 136, member_y)
-        out.append(_slot(s, 136, service_y))
-        s.box(570, my, 130, 54, f'会員 {name}', cls='teal', sub=where)
-        s.line(mx, my2, 564, my2, cls='ln ln-purple', arrow=True, sw=1.8)
+    for name, y, number in (('東京店', 20, ids[0]), ('大阪店', 206, ids[1])):
+        h = 124 if number else 88
+        s.rect(20, y, 190, h, cls='teal', rx=8)
+        s.text(34, y + 20, f'{name}の ReportTask', cls='t tb teal')
+        s.text(34, y + 57, 'writer', cls='t mono teal')
+        out.append(_slot(s, 138, y + 42))
+        if number:
+            s.text(34, y + 98, 'documentId', cls='t mono teal')
+            s.box(138, y + 83, 56, 30, number, cls='gray', mono=True, rx=4)
     return out
 
 
+def _store(s, rows):
+    """文書サービス（DocumentStore）と、2つの文書を描く"""
+    s.rect(516, 60, 190, 224, cls='teal', rx=8)
+    s.text(530, 82, 'DocumentStore', cls='t tb teal')
+    s.text(611, 46, '1つだけ', cls='ts', anchor='middle')
+    for i, (title, sub, cls) in enumerate(rows):
+        s.box(530, 104 + i * 86, 162, 72, title, cls=cls, sub=sub, sw=2 if cls == 'amber' else 1.2)
+
+
 def shared():
-    """1つのサービスが、最後に受付を始めた会員を指している"""
-    s = Svg(720, 366, '1つの OrderService を、2つの画面で使っている',
-            '佐藤さんの画面と鈴木さんの画面は、別々の実体で、それぞれの会員を指している。しかし、サービスの欄から出る矢印は、どちらも同じ1つの OrderService を指す。'
-            'OrderService の member の欄は1つしかない。はじめは佐藤さんを指していたが、鈴木さんの画面を開いたときに、鈴木さんへ付け替わった。')
-    a, b = _screens(s)
-    s.rect(300, 122, 190, 84, cls='teal', rx=8)
-    s.text(314, 140, 'OrderService（1つ）', cls='t tb teal')
-    s.text(314, 178, 'member', cls='t mono teal')
-    s.rect(416, 163, 56, 30, cls='amber', rx=4, sw=2)
-    s.raw('<circle class="fill-amber" cx="444" cy="178" r="4"/>')
-    s.line(*a, 294, 146, cls='ln ln-purple', arrow=True, sw=1.8)
-    s.line(*b, 294, 188, cls='ln ln-purple', arrow=True, sw=1.8)
-    s.line(444, 178, 584, 96, cls='ln ln-coral', arrow=True, dashed=True, sw=1.6)
-    s.line(444, 178, 584, 262, cls='ln ln-amber', arrow=True, sw=2)
-    s.text(560, 136, 'はじめに指していた', cls='ts coral')
-    s.text(560, 214, 'いま指している', cls='ts amber')
-    s.text(20, 350, 'member の欄は1つだけ。あとから画面を開いた人の会員に、付け替わる', cls='ts amber')
+    """1つの DocumentWriter が、あとから作った文書の番号だけを覚えている"""
+    s = Svg(720, 372, '1つの DocumentWriter を、2つの ReportTask で使っている',
+            '東京店の ReportTask と大阪店の ReportTask は、別々の実体。しかし、writer の欄から出る矢印は、どちらも同じ1つの DocumentWriter を指す。'
+            'DocumentWriter の documentId の欄は1つしかない。はじめは 1 だったが、大阪店の文書を作ったときに、2 で上書きされた。'
+            'DocumentWriter は、1つの DocumentStore を指している。DocumentStore の1番の文書は題名だけで、2番の文書に、東京店と大阪店の売上が両方入っている。')
+    a, b = _tasks(s, (None, None))
+    s.rect(270, 112, 190, 128, cls='teal', rx=8)
+    s.text(284, 133, 'DocumentWriter', cls='t tb teal')
+    s.text(365, 98, '1つだけ', cls='ts', anchor='middle')
+    s.text(284, 172, 'documentId', cls='t mono teal')
+    s.box(388, 157, 56, 30, '2', cls='amber', mono=True, rx=4, sw=2)
+    s.text(284, 212, 'store', cls='t mono teal')
+    c = _slot(s, 388, 197)
+    s.line(*a, 264, 140, cls='ln ln-purple', arrow=True, sw=1.8)
+    s.line(*b, 264, 216, cls='ln ln-purple', arrow=True, sw=1.8)
+    s.line(*c, 510, 212, cls='ln ln-purple', arrow=True, sw=1.8)
+    _store(s, (('1番の文書', '東京店の題名だけ', 'teal'), ('2番の文書', '両方の店の売上', 'amber')))
+    s.text(284, 262, 'はじめは 1', cls='ts amber')
+    s.text(284, 284, '→ 大阪店が 2 で上書き', cls='ts amber')
+    s.text(20, 350, 'documentId の欄は1つだけ。どちらの ReportTask が書き足しても、2番の文書に入る', cls='ts amber')
     return s
 
 
 def passed():
-    """会員は画面が持ち、呼び出しごとに引数で渡す"""
-    s = Svg(720, 366, '会員は画面が持ち、呼び出しごとに引数で渡す',
-            '佐藤さんの画面と鈴木さんの画面は、どちらも同じ1つの OrderService を指す。OrderService には、会員を入れる欄がない。'
-            '会員を指しているのは、それぞれの画面だけ。画面は、OrderService を呼ぶたびに、自分の会員を引数で渡す。')
-    a, b = _screens(s)
-    s.rect(300, 122, 190, 84, cls='teal', rx=8)
-    s.text(314, 140, 'OrderService（1つ）', cls='t tb teal')
-    s.text(314, 178, '会員の欄はない', cls='t teal')
-    s.line(*a, 294, 146, cls='ln ln-purple', arrow=True, sw=1.8)
-    s.line(*b, 294, 188, cls='ln ln-purple', arrow=True, sw=1.8)
-    s.text(228, 96, '佐藤さんを引数で渡す', cls='ts')
-    s.text(228, 244, '鈴木さんを引数で渡す', cls='ts')
-    s.text(20, 350, 'サービスは1つのまま。会員は、画面ごとに別々に持っている', cls='ts amber')
+    """文書の番号は ReportTask が持ち、書き足すときに引数で渡す"""
+    s = Svg(720, 372, '文書の番号は ReportTask が持ち、書き足すときに引数で渡す',
+            '東京店の ReportTask と大阪店の ReportTask は、どちらも同じ1つの DocumentWriter を指す。DocumentWriter には、番号を入れる欄がない。'
+            '番号は、それぞれの ReportTask の documentId の欄にあり、東京店は 1、大阪店は 2。書き足すたびに、自分の番号を引数で渡す。'
+            'DocumentStore の1番の文書には東京店の売上、2番の文書には大阪店の売上が入っている。')
+    a, b = _tasks(s, ('1', '2'))
+    s.rect(270, 112, 190, 128, cls='teal', rx=8)
+    s.text(284, 133, 'DocumentWriter', cls='t tb teal')
+    s.text(365, 98, '1つだけ', cls='ts', anchor='middle')
+    s.text(284, 172, '番号の欄はない', cls='t teal')
+    s.text(284, 212, 'store', cls='t mono teal')
+    c = _slot(s, 388, 197)
+    s.line(*a, 264, 140, cls='ln ln-purple', arrow=True, sw=1.8)
+    s.line(*b, 264, 216, cls='ln ln-purple', arrow=True, sw=1.8)
+    s.line(*c, 510, 212, cls='ln ln-purple', arrow=True, sw=1.8)
+    _store(s, (('1番の文書', '東京店の売上', 'teal'), ('2番の文書', '大阪店の売上', 'teal')))
+    s.text(224, 72, '1 を引数で渡す', cls='ts')
+    s.text(240, 264, '2 を引数で渡す', cls='ts')
+    s.text(20, 350, 'DocumentWriter は1つのまま。番号は、レポートごとに別々に持っている', cls='ts amber')
     return s
 
 
@@ -94,18 +111,18 @@ def summary():
     """Day6 のまとめ図"""
     s = Svg(720, 400, 'Day6 のまとめ',
             '4つのまとめ。1：1回の呼び出しの間だけ使うもの。引数とローカル変数に置く。呼び出しごとに別々になる。'
-            '2：利用者ごとに覚えておくもの。画面など、利用者ごとの実体に置き、サービスを呼ぶときに引数で渡す。'
+            '2：1回の処理や、利用者ごとに覚えておくもの。そのために作った実体に置き、みんなで使う部品には引数で渡す。'
             '3：みんなで使うもの。1つの実体のフィールドに置ける。変わらないものは、そのまま置く。変わるものは、同時に使える作りにする。'
-            '4：ときどき起きる間違い。再現しなくても、フィールドを見て、人や処理で違うものがないかを確かめる。2人が交互に使うテストを書く。')
+            '4：ときどき起きる間違い。再現しなくても、フィールドを見て、人や処理で違うものがないかを確かめる。2つの処理を交互に進めるテストを書く。')
     cards = [
         (20, 20, 'gray', '① 1回の呼び出しの間だけ',
          ['引数と、ローカル変数に置く', '呼び出しごとに、別々になる', '例：計算中の合計']),
-        (370, 20, 'teal', '② 利用者ごとに覚えておく',
-         ['画面など、利用者ごとの実体に置く', 'サービスには、引数で渡す', '例：注文する会員']),
+        (370, 20, 'teal', '② 1回の処理・利用者ごと',
+         ['そのために作った実体に置く', '1つの部品には、引数で渡す', '例：作った文書の番号']),
         (20, 210, 'purple', '③ みんなで使う',
-         ['1つの実体のフィールドに置ける', '変わるなら、同時に使える作りに', '例：全員の受付件数']),
+         ['1つの実体のフィールドに置ける', '変わるなら、同時に使える作りに', '例：作ったレポートの数']),
         (370, 210, 'amber', '④ ときどき起きる間違い',
-         ['再現しなくても、フィールドを見る', '人や処理で違うものはないか', '2人が交互に使うテストを書く']),
+         ['再現しなくても、フィールドを見る', '人や処理で違うものはないか', '2つの処理を交互に進めて試す']),
     ]
     for x, y, ramp, title, rows in cards:
         s.rect(x, y, 330, 170, cls=ramp, rx=10, sw=1.5)

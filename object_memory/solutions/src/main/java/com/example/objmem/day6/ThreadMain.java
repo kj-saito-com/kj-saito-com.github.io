@@ -1,31 +1,51 @@
 package com.example.objmem.day6;
 
+import java.util.List;
+
 /**
- * 4節：2人の注文を、2つのスレッドで同時に動かしたときと、1人ずつ順に動かしたときを比べる（このファイルは変更しない）。
+ * 4節：2つの店のレポートを、2つのスレッドで同時に作ったときと、1つずつ順に作ったときを比べる（このファイルは変更しない）。
  * 実行する前に、予想を notes/day6.md に書く。3回実行して、結果を比べる。
  * 右クリック →「実行」→「Java アプリケーション」で実行する。
  */
 public class ThreadMain {
 
-    private static final int TIMES = 100_000;   // 1人が注文する回数
+    private static final int TIMES = 50_000;   // 1つの店が作るレポートの数
 
     public static void main(String[] args) throws InterruptedException {
-        // 同時に：2つのスレッドが、1人分ずつ受け持つ
-        OrderTask sato1 = new OrderTask(new Member("佐藤", "東京"), TIMES);
-        OrderTask suzuki1 = new OrderTask(new Member("鈴木", "大阪"), TIMES);
-        Thread satoThread = new Thread(sato1);
-        Thread suzukiThread = new Thread(suzuki1);
-        satoThread.start();    // 新しいスレッドで、sato1 の run を始める（終わるのを待たずに、次の行へ進む）
-        suzukiThread.start();
-        satoThread.join();     // スレッドが終わるまで待つ
-        suzukiThread.join();
-        System.out.println("同時に　　　：間違った案内は " + (sato1.getWrongCount() + suzuki1.getWrongCount()) + "回");
+        // 同時に：2つのスレッドが、1つの店ずつ受け持つ。DocumentWriter は1つ
+        DocumentStore store1 = new DocumentStore();
+        DocumentWriter writer1 = new DocumentWriter(store1);
+        Thread tokyoThread = new Thread(new ReportLoop(writer1, "東京店", TIMES));
+        Thread osakaThread = new Thread(new ReportLoop(writer1, "大阪店", TIMES));
+        tokyoThread.start();   // 新しいスレッドで、東京店の run を始める（終わるのを待たずに、次の行へ進む）
+        osakaThread.start();
+        tokyoThread.join();    // スレッドが終わるまで待つ
+        osakaThread.join();
+        System.out.println("同時に　　　：間違った文書は " + countWrong(store1) + "件");
 
-        // 1人ずつ順に：佐藤さんの処理がすべて終わってから、鈴木さんの処理を始める
-        OrderTask sato2 = new OrderTask(new Member("佐藤", "東京"), TIMES);
-        OrderTask suzuki2 = new OrderTask(new Member("鈴木", "大阪"), TIMES);
-        sato2.run();
-        suzuki2.run();
-        System.out.println("1人ずつ順に：間違った案内は " + (sato2.getWrongCount() + suzuki2.getWrongCount()) + "回");
+        // 1つずつ順に：東京店の処理がすべて終わってから、大阪店の処理を始める
+        DocumentStore store2 = new DocumentStore();
+        DocumentWriter writer2 = new DocumentWriter(store2);
+        new ReportLoop(writer2, "東京店", TIMES).run();
+        new ReportLoop(writer2, "大阪店", TIMES).run();
+        System.out.println("1つずつ順に：間違った文書は " + countWrong(store2) + "件");
+    }
+
+    /** 中身が正しくない文書の数を数える。 */
+    private static int countWrong(DocumentStore store) {
+        if (store.size() != TIMES * 2) {
+            // 途中で例外が起きて終わったときに、少ない件数を表示しないようにする
+            throw new IllegalStateException("レポートが、最後まで作られていません");
+        }
+        List<String> tokyo = List.of("東京店の売上レポート", "東京店の今月：120万円", "東京店の先月：100万円");
+        List<String> osaka = List.of("大阪店の売上レポート", "大阪店の今月：80万円", "大阪店の先月：90万円");
+        int wrong = 0;
+        for (int id = 1; id <= store.size(); id++) {
+            List<String> document = store.read(id);
+            if (!document.equals(tokyo) && !document.equals(osaka)) {
+                wrong++;
+            }
+        }
+        return wrong;
     }
 }

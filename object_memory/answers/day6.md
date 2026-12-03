@@ -6,49 +6,68 @@ title: "Day 6: いくつあり、誰と共有しているか：シングルト�
 
 完成版のプロジェクトは `object_memory/solutions` にあります。下のコードは、そこから取ったものです。
 
-## 演習1：ほかの会員の情報が出ないようにする
+## 演習1：ほかの店の文書に書き込まないようにする
 
 ### 予想と実行結果
 
-1. 3行目は `佐藤さんの画面：鈴木さんの注文（ノート）を、大阪へお届けします`、4行目は `鈴木さんの画面：鈴木さんの注文（ペン）を、大阪へお届けします` です。
-2. `OrderScreen` は **2つ**、`OrderService` は **1つ**、`Member` は **2つ** です。
+1. 1番の文書には、題名の `東京店の売上レポート` だけが入っています。2番の文書には、題名の `大阪店の売上レポート` と、東京店の売上、大阪店の売上が入っています。
+2. `ReportTask` は **2つ**、`DocumentWriter` は **1つ**、`DocumentStore` は **1つ** です。
 
-**書けていればよいこと**：予想は外れていてかまいません。「画面が2つあるので、サービスも別々だと思っていた」「サービスが1つなのは分かっていたが、`member` も1つになるとは思わなかった」のように、**いくつあると思っていたか** と、図6-1 のどこが違ったかが書けていれば完了です。
+**書けていればよいこと**：予想は外れていてかまいません。「`ReportTask` が2つあるので、`DocumentWriter` も別々だと思っていた」「`DocumentWriter` が1つなのは分かっていたが、番号も1つになるとは思わなかった」のように、**いくつあると思っていたか** と、図6-1 のどこが違ったかが書けていれば完了です。
 
 ### 4節の `ThreadMain`
 
-1. 「同時に」は、ふつうは間違った案内が出ます。「1人ずつ順に」は、0回です。佐藤さんの処理がすべて終わってから鈴木さんの処理を始めるので、`start` と `finish` の間に、ほかの人が入らないからです。
-2. 「同時に」の回数は、ふつう、動かすたびに変わります。どこまで進んだところで、ほかのスレッドが割り込むかが変わるからです。3回とも0回だった人も、コードが正しいとは言えません。割り込まれても、`finish` が終わったあとなら、間違いにはなりません。0回は、「今回は、間違った案内が出なかった」ことしか表していません。
+1. 「同時に」は、ふつうは間違った文書ができます。「1つずつ順に」は、0件です。東京店の処理がすべて終わってから大阪店の処理を始めるので、`create` と `append` の間に、ほかの処理が入らないからです。
+2. 「同時に」の件数は、ふつう、動かすたびに変わります。どこまで進んだところで、ほかのスレッドが割り込むかが変わるからです。3回とも0件だった人も、コードが正しいとは言えません。0件は、「今回は、間違った文書ができなかった」ことしか表していません。
 
 ### 書き換える前の問い
 
-1. 1人で使っている間は、`member` に入っているのが、**いつも自分** だからです。2人目が、1人目の「画面を開く」と「注文ボタンを押す」の間に画面を開いたときに、初めて混ざります。
-2. **正しくなりません。** `synchronized` で待たせるのは、1つのメソッドが動いている間だけです。佐藤さんの `start` が終わってから、佐藤さんの `finish` が始まるまでの間は、誰でも `start` を呼べます。`Exercise1Main` は、もともとメソッドを1つずつ順に呼んでいるので、結果は変わりません。
+1. 1人で使っている間は、`documentId` に入っているのが、**いつも、自分が今作った文書の番号** だからです。1人目が文書を作ってから書き終わるまでの間に、2人目が文書を作ったときに、初めて混ざります。
+2. **正しくなりません。** `synchronized` で待たせるのは、1つのメソッドが動いている間だけです。東京店の `create` が終わってから、東京店の `append` が始まるまでの間は、誰でも `create` を呼べます。`Exercise1Main` は、もともとメソッドを1つずつ順に呼んでいるので、結果は変わりません。
 
-### `OrderService.java` の `start` と `finish`
+### `DocumentWriter.java`
 
-`member` フィールドは消します。
+`documentId` フィールドは消します。作った文書の番号は戻り値で返し、書き足すときに引数で受け取ります。
 
-<!-- code-check: solutions/src/main/java/com/example/objmem/day6/OrderService.java -->
+<!-- code-check: solutions/src/main/java/com/example/objmem/day6/DocumentWriter.java -->
 ```java
-    /** 会員の注文の受付を始め、画面の見出しを返す。 */
-    public String start(Member member) {
-        return member.name() + "さんの注文画面";
+    /** 新しい文書を作り、文書の番号を返す。 */
+    public int create(String title) {
+        return store.create(title);
     }
 
-    /** 注文を受け付け、お届けの案内を返す。 */
-    public String finish(Member member, String productName) {
-        return member.name() + "さんの注文（" + productName + "）を、" + member.address() + "へお届けします";
+    /** 番号で選んだ文書に、1行を書き足す。 */
+    public void append(int documentId, String line) {
+        store.append(documentId, line);
     }
 ```
 
-### `OrderScreen.java` の `order`
+### `ReportTask.java`
 
-<!-- code-check: solutions/src/main/java/com/example/objmem/day6/OrderScreen.java -->
+`documentId` フィールドを足して、`begin` と `writeSales` を直します。
+
+<!-- code-check: solutions/src/main/java/com/example/objmem/day6/ReportTask.java -->
 ```java
-    /** 注文ボタンを押す（先に画面を開いているものとする）。お届けの案内を返す。 */
-    public String order(String productName) {
-        return service.finish(member, productName);
+    private final DocumentWriter writer;
+    private final SalesTable sales;
+    private final String shopName;
+    private int documentId;   // このレポートの文書の番号
+
+    public ReportTask(DocumentWriter writer, SalesTable sales, String shopName) {
+        this.writer = writer;
+        this.sales = sales;
+        this.shopName = shopName;
+    }
+
+    /** レポートの文書を作る。 */
+    public void begin() {
+        documentId = writer.create(shopName + "の売上レポート");
+    }
+
+    /** 作った文書に、売上を書き足す（先に begin を呼んでいるものとする）。 */
+    public void writeSales() {
+        writer.append(documentId, shopName + "の今月：" + sales.thisMonth(shopName) + "万円");
+        writer.append(documentId, shopName + "の先月：" + sales.lastMonth(shopName) + "万円");
     }
 ```
 
@@ -56,91 +75,91 @@ title: "Day 6: いくつあり、誰と共有しているか：シングルト�
 
 <!-- code-check: skip 実行結果 -->
 ```
-佐藤さんの画面：佐藤さんの注文画面
-鈴木さんの画面：鈴木さんの注文画面
-佐藤さんの画面：佐藤さんの注文（ノート）を、東京へお届けします
-鈴木さんの画面：鈴木さんの注文（ペン）を、大阪へお届けします
+1番の文書：[東京店の売上レポート, 東京店の今月：120万円, 東京店の先月：100万円]
+2番の文書：[大阪店の売上レポート, 大阪店の今月：80万円, 大阪店の先月：90万円]
 ```
 
-`ThreadMain` は、何度動かしても、「同時に」も「1人ずつ順に」も0回になります。
+`ThreadMain` は、何度動かしても、「同時に」も「1つずつ順に」も0件になります。
 
 ### 最後の問い
 
-**`OrderService` から、会員を入れるフィールドがなくなったこと** を確かめたからです。会員は引数で受け取るので、`finish` を呼んでいる間、ほかのスレッドが付け替えられる矢印がありません。どこで割り込まれても、結果は変わりません。「0回だった」だけでは、今回たまたま間違いが出なかったのか、どこで割り込まれても間違わないのかを、区別できません。
+**`DocumentWriter` から、レポートごとに違うフィールドがなくなったこと** を確かめたからです。残っている `store` は、誰が使っても同じです。番号は、レポートごとに別の `ReportTask` が持ち、引数で渡すので、ほかのスレッドが上書きできる番号がありません。どこで割り込まれても、結果は変わりません。「0件だった」だけでは、今回たまたま間違いが出なかったのか、どこで割り込まれても間違わないのかを、区別できません。
 
 **解説**
 
-- 雛形でも、`1人だけが使うなら、その会員の案内が出る` と `1人ずつ順に使うなら、それぞれの会員の案内が出る` は、最初から緑でした。共有の間違いを見つけるには、**2人が交互に使うテスト** が必要です。
-- `order` の中で、`finish` の直前にもう一度 `start(member)` を呼ぶと、`Exercise1Main` の結果は正しくなります。しかし、同時に呼ばれると、その2行の間に、ほかの人の `start` が入ることがあります。`OrderService のフィールドは、INSTANCE だけ` のテストは、この直し方では赤のままです。
-- `getInstance` で毎回 `new` しても、会員は混ざらなくなります。この演習では、1つのものを安全に使う練習のために、実体は1つのままにしました。会員をフィールドに持たないようにすれば、`OrderService` は、1つでも、たくさんあっても、同じように動きます。
+- `ReportTask` の `documentId` は、あとから変わるフィールドです。それでも困らないのは、`ReportTask` がレポートごとに1つだからです。フィールドに状態を持つことが悪いのではなく、**みんなで使うものに、処理ごとに違う状態を持つこと** が問題です。
+- 雛形でも、`レポートを1つだけ作るなら、その文書に売上が入る` と `1つずつ順に作るなら、それぞれの文書に売上が入る` は、最初から緑でした。共有の間違いを見つけるには、**2つの処理を交互に進めるテスト** が必要です。
+- `ReportTask` の `documentId` を `static` にすると、クラスに1つになるので、`2つのレポートを同じころに作っても、それぞれの文書に売上が入る` が赤のままです。
 
-## 演習2：Spring の Bean でも確かめる
+## 演習2：1つにしてよい部品を見分ける
 
 ### 予想と実行結果
 
 <!-- code-check: skip 実行結果 -->
 ```
-佐藤さんの画面：佐藤さん、この内容で送りますか：ノートはいつ届きますか
-鈴木さんの画面：鈴木さん、この内容で送りますか：ペンを返品したいです
-佐藤さんの画面：鈴木さんの問い合わせを受け付けました：ペンを返品したいです
-鈴木さんの画面：鈴木さんの問い合わせを受け付けました：ペンを返品したいです
+佐藤さんのファイル
+店,今月,先月
+東京店,120,100
+鈴木さんのファイル
+店,今月,先月
+東京店,120,100
+店,今月,先月
+大阪店,80,90
 ```
 
-`InquiryService` の実体は **1つ** です。`getBean` を2回呼んでいますが、Spring は、何も指定しなければ、Bean の定義ごとに1つを使い回すので、どちらも同じ実体が返ります。`static` も `getInstance` もないので、`InquiryService` のクラスだけを見ても、1つを使い回していることは分かりません。
+`CsvBuilder` の実体は **1つ** です。Spring は、何も指定しなければ、登録した部品ごとに1つを使い回します。`static` も `getInstance` もないので、`CsvBuilder` のクラスだけを見ても、1つを使い回していることは分かりません。
 
-佐藤さんの問い合わせは、どこにも受け付けられず、鈴木さんの問い合わせが2回受け付けられています。
+佐藤さんのダウンロードで足した行が、`CsvBuilder` に残っていました。演習1と違い、2人の処理は重なっていません。**順番に使っただけで**、鈴木さんのファイルに東京店の売上が入りました。
 
-### 書き換える前の問い
+### 書き換える前の表
 
-**`InquiryScreen`** に置きます。確認した内容は、確認ボタンから送信ボタンまで、利用者ごとに覚えておくものだからです。`InquiryScreen` は、会員が画面を開くたびに1つ作るので、ほかの人と共有しません。
+| クラス | 1つをみんなで使ってよいか | 理由 |
+|---|---|---|
+| `SalesTable` | よい | フィールドは2つの売上の表で、作ったあとに変わらない。誰が使っても同じ |
+| `CsvBuilder` | **よくない** | フィールドの `text` に、足した行がたまっていく。1回のダウンロードごとに違う |
+| `CsvDownload` | `CsvBuilder` をフィールドに持つ間は、よくない。持たなければ、よい | 残るフィールドは `SalesTable` だけになり、誰が使っても同じ |
 
-### `InquiryService.java`
+`CsvDownload` は、「自分では状態を持っていないから、よい」と書いた人もいるかもしれません。`csv` は `final` で、ほかの実体に付け替わることもありません。しかし、指している先の `CsvBuilder` の中身が変わるので、状態を持っているのと同じです（Day 3）。
 
-2つのフィールドは消します。
+### `CsvDownload.java`
 
-<!-- code-check: solutions/src/main/java/com/example/objmem/day6/InquiryService.java -->
+`CsvBuilder` のフィールドとコンストラクタの引数は消し、`download` の中で作ります。
+
+<!-- code-check: solutions/src/main/java/com/example/objmem/day6/CsvDownload.java -->
 ```java
-    /** 確認画面に出す文を返す。 */
-    public String confirm(Member member, String text) {
-        return member.name() + "さん、この内容で送りますか：" + text;
+    private final SalesTable sales;
+
+    public CsvDownload(SalesTable sales) {
+        this.sales = sales;
     }
 
-    /** 問い合わせを受け付け、受付の結果を返す。 */
-    public String send(Member member, String text) {
-        return member.name() + "さんの問い合わせを受け付けました：" + text;
+    /** 店の売上の CSV を返す。 */
+    public String download(String shopName) {
+        CsvBuilder csv = new CsvBuilder();
+        csv.addRow("店", "今月", "先月");
+        csv.addRow(shopName, sales.thisMonth(shopName), sales.lastMonth(shopName));
+        return csv.build();
     }
 ```
 
-### `InquiryScreen.java`
+### `AppConfig.java`
 
-<!-- code-check: solutions/src/main/java/com/example/objmem/day6/InquiryScreen.java -->
+`csvBuilder` のメソッドは消します。
+
+<!-- code-check: solutions/src/main/java/com/example/objmem/day6/AppConfig.java -->
 ```java
-    private final InquiryService service;
-    private final Member member;
-    private String text;   // この画面で最後に確認した内容
-
-    public InquiryScreen(InquiryService service, Member member) {
-        this.service = service;
-        this.member = member;
-    }
-
-    /** 確認ボタンを押す。確認画面に出す文を返す。 */
-    public String confirm(String text) {
-        this.text = text;
-        return service.confirm(member, text);
-    }
-
-    /** 送信ボタンを押す（先に確認ボタンを押しているものとする）。受付の結果を返す。 */
-    public String send() {
-        return service.send(member, text);
+    @Bean
+    public CsvDownload csvDownload(SalesTable salesTable) {
+        return new CsvDownload(salesTable);
     }
 ```
 
 **解説**
 
-- 演習1では、会員はもともと画面が持っていたので、渡すだけで直りました。演習2の `text` は、サービスだけが持っていたので、**置く場所を、サービスから画面へ移しました**。
-- `InquiryScreen` の `text` は、あとから変わるフィールドです。それでも困らないのは、画面が利用者ごとに1つだからです。フィールドに状態を持つことが悪いのではなく、**みんなで使うものに、利用者ごとの状態を持つこと** が問題です。
-- `text` を `static` にすると、クラスに1つになるので、`2人が続けて確認しても、それぞれの問い合わせを受け付ける` が赤になります。
+- 演習1では、番号を外に出して、`DocumentWriter` を1つのまま使いました。演習2の `CsvBuilder` は、行をためることが仕事なので、状態を外に出すと、仕事がなくなります。こちらは、**1回のダウンロードごとに作ります**。
+- `download` のはじめに、`CsvBuilder` を空に戻す直し方では足りません。順番に使えば正しくなりますが、同時に呼ばれると、行を足している途中で、ほかの人が空に戻したり、行を足したりします。
+- `CsvBuilder` の Bean を prototype（受け取るたびに新しく作る設定。6節「フレームワークでは」）にするだけでも、直りません。`CsvDownload` が `CsvBuilder` を受け取るのは、`CsvDownload` が作られるときの1回だけだからです。
+- `new CsvBuilder()` をたくさん作っても、ふつうは困りません。作るのに手間がかからず、`download` が終われば、どこからも使われなくなるからです（Day 7）。
 
 ## 演習3：どこまで共有しているかを読む
 
