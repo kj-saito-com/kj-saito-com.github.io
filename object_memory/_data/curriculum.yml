@@ -63,7 +63,6 @@ phases:
         answer: /answers/day7
         short: "寿命"
         title: "いつまで生きるか：オブジェクトの寿命"
-        ready: false
         core_sections:
           - name: "GC ルートからたどれる間は、回収されない"
             why: "Day 8 で、メモリがあふれる原因の参照を探すときに使う"
