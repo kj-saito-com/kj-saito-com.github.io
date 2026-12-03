@@ -23,7 +23,7 @@ title: "Day 4: どう複製するか：シャローコピーとディープコ�
 1. **直りません。** `stream().toList()` も、同じ明細を指す矢印を、新しいリストに入れるだけです。入れ物を作る回数が増えただけで、明細は1つも複製されていません。
 2. **どちらも不変だからです。** `String` と `LocalDate` は、作ったあとで中身を変えられません。元の注文と下書きが同じ実体を指していても、片方から変えることはできないので、困りません。`setDeliveryDate` は、下書きの矢印を別の日付に付け替えるだけです。
 
-### `OrderItem.java` に足すコピーコンストラクタ
+### `OrderItem.java` のコピーコンストラクタ
 
 <!-- code-check: solutions/src/main/java/com/example/objmem/day4/OrderItem.java -->
 ```java

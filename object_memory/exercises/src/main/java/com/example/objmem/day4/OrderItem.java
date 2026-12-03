@@ -20,7 +20,11 @@ public class OrderItem {
         this.quantity = quantity;
     }
 
-    // TODO: 演習1 ここに、other と同じ内容の明細を作るコピーコンストラクタ OrderItem(OrderItem other) を足す
+    /** other と同じ内容の、別の明細を作る。 */
+    public OrderItem(OrderItem other) {
+        // TODO: 演習1 まだ商品名しか写していない。ほかのフィールドも写す
+        this.productName = other.productName;
+    }
 
     public String getProductName() {
         return productName;

@@ -27,6 +27,15 @@ class OrderCopyTest {
     }
 
     @Test
+    @DisplayName("明細のコピーコンストラクタは、商品名・数量・包装の指定をすべて写す")
+    void itemCopyConstructorCopiesAllValues() {
+        OrderItem item = new OrderItem("定規", 3);
+        item.setGiftWrap(true);
+        assertEquals("定規×3（包装）", new OrderItem(item).toString(),
+                "OrderItem のコピーコンストラクタが、すべてのフィールドを写しているかを確かめてください");
+    }
+
+    @Test
     @DisplayName("複製した注文は、元の注文と同じ内容になる")
     void copiesAllValues() {
         assertEquals(BEFORE, new Order(original).toString(),
