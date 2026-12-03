@@ -71,6 +71,14 @@ class MergeSorterTest {
     }
 
     @Test
+    @DisplayName("merge：金額の大きい順の Comparator を渡せば、大きい順に混ざる")
+    void mergeFollowsComparator() {
+        List<DeliveryOrder> merged = sorter.merge(
+                orders("L", 900, 500), orders("R", 800, 100), BY_AMOUNT.reversed());
+        assertEquals(List.of(900, 800, 500, 100), amounts(merged), "順番は、渡された comparator で決めます");
+    }
+
+    @Test
     @DisplayName("merge：1,000件どうしなら、比べるのは1,999回以内")
     void mergeFewCompares() {
         int[] even = new int[1_000];
