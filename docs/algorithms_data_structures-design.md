@@ -65,7 +65,7 @@
 - Day2：List の中のエンティティは参照。取り出して書き換えるとリストの中も変わる（basics の参照の図へリンク）。`remove(Object)` も `equals` 頼み → ID の条件で `removeIf`
 - Day3：Undo のスタックに書き換え中のエンティティをそのまま積むと履歴まで変わる → 積むときに複製する（図 `day3/undo-copy.svg`）
 - Day4：`equals` だけ書いて `hashCode` を書かないと `HashSet` で見つからない（図 `day4/entity-hash.svg`）。入れたあとでキーのフィールドを書き換えると引けなくなる（図 `day4/mutable-key.svg`）→ ID か、変わらないキー（record など）を使う。「エンティティにとって同じとは何か」はオブジェクトとメモリに回す
-- Day5：注文と明細が互いに参照し合うと、`toString` が止まらない再帰になる（図 `day5/tostring-cycle.svg`）→ 片方は ID だけを出す。`hashCode`・`equals`・JSON への変換も同じ。参照の向きの決め方はオブジェクトとメモリに回す
+- Day5：注文と明細が互いに参照し合うと、`toString` が止まらない再帰になる（図 `day5/tostring-cycle.svg`）→ 片方は ID だけを出す。`hashCode`・`equals`・JSON への変換も同じ。同じとは何か、互いに参照し合うものがいつ回収されるかは、オブジェクトとメモリ（Day 2・8）に回す
 
 ## 今後の Day に入れる話題（決定・候補）
 - Day4（ハッシュ。公開済み）：「並び順」の落とし穴を★の4節で扱った（ユーザーの実体験：DB の取得結果を Java でループしたら順番に並んでいなかった）

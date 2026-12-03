@@ -69,15 +69,15 @@ class BreadcrumbTest {
     @DisplayName("カテゴリや、その親が見つからなければ IllegalStateException")
     void notFound() {
         Map<String, CategoryRow> rows = rows(new CategoryRow("C2", "C1", "パソコン"));
-        assertThrows(IllegalStateException.class, () -> breadcrumb.path("C9", rows));
-        assertThrows(IllegalStateException.class, () -> breadcrumb.path("C2", rows));
+        assertFailsWithId("C9", "C9", rows, "見つからないカテゴリの ID");
+        assertFailsWithId("C1", "C2", rows, "見つからないカテゴリの ID");
     }
 
     @Test
     @DisplayName("自分が自分の親になっていたら IllegalStateException")
     void ownParent() {
         Map<String, CategoryRow> rows = rows(new CategoryRow("C1", "C1", "家電"));
-        assertCycleFoundAt("C1", "C1", rows);
+        assertFailsWithId("C1", "C1", rows, "もう一度来たカテゴリの ID");
     }
 
     @Test
@@ -86,7 +86,7 @@ class BreadcrumbTest {
         Map<String, CategoryRow> rows = rows(
                 new CategoryRow("C1", "C2", "家電"),
                 new CategoryRow("C2", "C1", "パソコン"));
-        assertCycleFoundAt("C1", "C1", rows);
+        assertFailsWithId("C1", "C1", rows, "もう一度来たカテゴリの ID");
     }
 
     @Test
@@ -97,14 +97,14 @@ class BreadcrumbTest {
                 new CategoryRow("C1", "C2", "家電"),
                 new CategoryRow("C2", "C1", "パソコン"),
                 new CategoryRow("C3", "C2", "ノート"));
-        assertCycleFoundAt("C2", "C3", rows);
+        assertFailsWithId("C2", "C3", rows, "もう一度来たカテゴリの ID");
     }
 
-    /** startId から始めると IllegalStateException になり、メッセージに、もう一度来た ID（foundId）が入っていることを確かめる */
-    private void assertCycleFoundAt(String foundId, String startId, Map<String, CategoryRow> rows) {
+    /** startId から始めると IllegalStateException になり、メッセージに expectedId が入っていることを確かめる */
+    private void assertFailsWithId(String expectedId, String startId, Map<String, CategoryRow> rows, String what) {
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> breadcrumb.path(startId, rows));
-        assertTrue(String.valueOf(e.getMessage()).contains(foundId),
-                "例外のメッセージに、もう一度来たカテゴリの ID（" + foundId + "）を入れてください。今のメッセージ：" + e.getMessage());
+        assertTrue(String.valueOf(e.getMessage()).contains(expectedId),
+                "例外のメッセージに、" + what + "（" + expectedId + "）を入れてください。今のメッセージ：" + e.getMessage());
     }
 
     private static Map<String, CategoryRow> rows(CategoryRow... rows) {

@@ -10,7 +10,7 @@ public class CategoryTree {
 
     /**
      * category と、その下にあるすべてのカテゴリ（子、子の子、…）の、商品の数の合計を返す。
-     * category に null は渡せない。
+     * category に null は渡せない。階層は100段以内で、合計は int に収まるものとする。
      */
     public int totalItems(Category category) {
         int total = category.itemCount();
@@ -25,7 +25,7 @@ public class CategoryTree {
      * root と、その下にあるすべてのカテゴリの名前を、画面に出す順に並べて返す。
      * 親のすぐ下に、その子を children の順に並べる。1段深くなるごとに、名前の前に半角の空白を2つ足す。
      * 例：["家電", "  パソコン", "    ノート", "    デスクトップ", "  テレビ"]
-     * root に null は渡せない。
+     * root に null は渡せない。階層は100段以内とする。
      */
     public List<String> toLines(Category root) {
         List<String> lines = new ArrayList<>();
