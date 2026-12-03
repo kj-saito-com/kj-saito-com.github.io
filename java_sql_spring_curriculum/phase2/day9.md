@@ -279,75 +279,167 @@ SELECT pg_terminate_backend(12345);
 
 ### 課題1: 実行計画の分析
 
-書籍管理データベース（データを増やしたもの）を使用して、以下のクエリの実行計画を分析してください。
+書籍の一覧を出すクエリが遅いので、同僚から「`price` で絞り込んでいるから、`price` にインデックスを足せば速くなるのでは」と相談されました。インデックスを足す前と後の実行計画を比べて、この案に答えてください。
 
-**要件:**
-1. 以下のクエリの実行計画を取得し、分析してください。
+```sql
+SELECT b.title, p.name AS publisher, STRING_AGG(a.first_name || ' ' || a.last_name, ', ') AS authors
+FROM books b
+JOIN publishers p ON b.publisher_id = p.id
+LEFT JOIN book_authors ba ON b.id = ba.book_id
+LEFT JOIN authors a ON ba.author_id = a.id
+WHERE b.price > 30
+GROUP BY b.id, b.title, p.name
+ORDER BY b.title;
+```
+
+**手順:**
+1. 上のクエリの先頭に `EXPLAIN ANALYZE` を付けて実行し、次の3つを記録します。
+   - `books` の読み方（`Seq Scan`、`Bitmap Heap Scan` など）
+   - `books` から条件に合った行数（`actual` の側の `rows`）と、捨てた行数（`Rows Removed by Filter`）
+   - 全体の時間（`Execution Time`）
+2. `price` のインデックスを作ります。課題2でも使うので、終わっても消さずに残します。
    ```sql
-   SELECT b.title, p.name AS publisher, STRING_AGG(a.first_name || ' ' || a.last_name, ', ') AS authors
-   FROM books b
-   JOIN publishers p ON b.publisher_id = p.id
-   LEFT JOIN book_authors ba ON b.id = ba.book_id
-   LEFT JOIN authors a ON ba.author_id = a.id
-   WHERE b.price > 30
-   GROUP BY b.id, b.title, p.name
-   ORDER BY b.title;
+   CREATE INDEX idx_books_price ON books(price);
+   ```
+3. もう一度、手順1と同じクエリの実行計画を取り、同じ3つを記録します。
+4. 次のクエリの実行計画も取り、`books` の読み方と行数を、手順3と比べます。
+   ```sql
+   SELECT id, title, price FROM books WHERE price > 99;
    ```
 
-2. 上記クエリのパフォーマンスを向上させるために、適切なインデックスを作成してください。
+**完了の条件:**
+- 手順1・3・4の記録がある
+- `idx_books_price` が使われたかどうかを、手順3と手順4のそれぞれについて、実行計画のどの行から分かるかを示して書いてある
+- 使われた・使われなかった理由を、`books` 全体の行数（約20万行）のうち、条件に合う行がどのくらいあるかを使って説明してある
+- 同僚の案への返事（この一覧のために足すか、足さないか）を、理由と一緒に1〜2文で書いてある
 
-3. インデックス作成後に再度実行計画を取得し、変化を分析してください。
+クエリが速くなったかどうかは、完了の条件に入れません。実行計画をもとに説明できれば完了です。
 
-**制約条件:**
-- EXPLAIN ANALYZEを使用して、実際の実行時間も含めた詳細な実行計画を取得すること
-- インデックスの作成理由を説明すること
-- 実行計画の変化を詳細に分析すること
+**余裕があれば:** 一覧の画面で、1ページに20冊だけ（タイトル順の先頭から）表示することにしたら、どう書き換えられるかを考え、実行計画を確かめてください。
 
 ### 課題2: クエリの最適化
 
-書籍管理データベース（データを増やしたもの）を使用して、以下のクエリを最適化してください。
+3つのクエリを直します。**先に正しい結果を決め、結果が合っていることを確かめてから、速くします。** 結果が変わってしまうと、どんなに速くても使えないからです。
 
-**要件:**
-1. 以下のクエリのパフォーマンスを分析し、最適化してください。
-   ```sql
-   SELECT c.name AS category, COUNT(*) AS book_count
-   FROM categories c
-   LEFT JOIN book_categories bc ON c.id = bc.category_id
-   LEFT JOIN books b ON bc.book_id = b.id
-   WHERE b.publication_year >= 2020 OR b.publication_year IS NULL
-   GROUP BY c.id, c.name
-   HAVING COUNT(*) > 0
-   ORDER BY book_count DESC;
-   ```
+3つに共通する決まりは、次のとおりです。
 
-2. 以下のクエリのパフォーマンスを分析し、最適化してください。
-   ```sql
-   SELECT a.first_name || ' ' || a.last_name AS author_name,
-          COUNT(DISTINCT b.id) AS book_count,
-          AVG(b.price) AS avg_price,
-          STRING_AGG(b.title, ', ' ORDER BY b.publication_year) AS book_titles
-   FROM authors a
-   LEFT JOIN book_authors ba ON a.id = ba.author_id
-   LEFT JOIN books b ON ba.book_id = b.id
-   WHERE UPPER(a.last_name) LIKE 'S%'
-   GROUP BY a.id, a.first_name, a.last_name
-   ORDER BY book_count DESC;
-   ```
+- 速くする方法は、インデックスの作成、クエリの書き換え、その両方のどれでもかまいません
+- 速くする前と後の実行計画を取り、どの行が変わったかを記録します
 
-3. 以下のクエリのパフォーマンスを分析し、最適化してください。
-   ```sql
-   SELECT b1.title, b1.price,
-          (SELECT AVG(b2.price) FROM books b2 WHERE b2.publisher_id = b1.publisher_id) AS publisher_avg_price,
-          (SELECT MAX(b3.price) FROM books b3 WHERE b3.publisher_id = b1.publisher_id) AS publisher_max_price
-   FROM books b1
-   WHERE b1.price > (SELECT AVG(price) * 1.5 FROM books)
-   ORDER BY b1.price DESC;
-   ```
+#### 1. カテゴリごとの書籍数（結果を直してから、速くする）
 
-**制約条件:**
-- 各クエリの最適化前後の実行計画を比較すること
-- インデックスの作成、クエリの書き換え、またはその両方を検討すること
-- 最適化の理由と効果を説明すること
+カテゴリごとに、2020年以降に出版された書籍の数を一覧にするクエリです。「本をまだ登録していないカテゴリが、0冊ではなく1冊と表示される」と連絡がありました。
+
+```sql
+SELECT c.name AS category, COUNT(*) AS book_count
+FROM categories c
+LEFT JOIN book_categories bc ON c.id = bc.category_id
+LEFT JOIN books b ON bc.book_id = b.id
+WHERE b.publication_year >= 2020 OR b.publication_year IS NULL
+GROUP BY c.id, c.name
+HAVING COUNT(*) > 0
+ORDER BY book_count DESC;
+```
+
+**正しい結果の決まり:**
+- 2020年以降に出版された書籍だけを数える。出版年が登録されていない（NULL の）書籍は数えない
+- すべてのカテゴリを表示する。数える書籍がないカテゴリは 0 と表示する
+- 書籍数の多い順に並べる（同じ冊数のカテゴリどうしの順番は、決めない）
+
+**手順1：結果を直す**
+
+今のデータには、本のないカテゴリも、出版年のない書籍もないので、間違いが結果に表れません。確かめるために、1つずつ足します。
+
+```sql
+-- 本をまだ登録していないカテゴリ
+INSERT INTO categories (name) VALUES ('Cloud');
+
+-- 出版年が登録されていない書籍（カテゴリは Security）
+INSERT INTO books (title, isbn, publication_year, price, publisher_id)
+VALUES ('Year Unknown Book', '9799999999998', NULL, 50.00, 1);
+
+INSERT INTO book_categories (book_id, category_id)
+SELECT b.id, c.id
+FROM books b CROSS JOIN categories c
+WHERE b.isbn = '9799999999998' AND c.name = 'Security';
+```
+
+元のクエリを実行して、下の正しい結果と違うところを見つけます。違う理由を考えてから、この結果になるようにクエリを直してください。
+
+| category | book_count |
+|---|---|
+| Programming | 5557 |
+| Software Engineering | 5557 |
+| Database | 5556 |
+| DevOps | 5556 |
+| Web Development | 5556 |
+| Security | 5555 |
+| Cloud | 0 |
+
+直せたら、足したデータを消します。
+
+```sql
+DELETE FROM book_categories WHERE book_id = (SELECT id FROM books WHERE isbn = '9799999999998');
+DELETE FROM books WHERE isbn = '9799999999998';
+DELETE FROM categories WHERE name = 'Cloud';
+```
+
+**手順2：速くする**
+
+手順1で直したクエリの実行計画を取り、速くしてください。最後に、手順1のデータをもう一度足して、正しい結果のままかを確かめます（確かめたら、また消します）。
+
+**完了の条件:**
+- 手順1で直したクエリも、手順2で速くしたクエリも、上の表と同じ結果になる
+- 元のクエリの結果が違っていた理由を、カテゴリ `Cloud` と `Security` のそれぞれについて説明してある
+- 手順2の前と後の実行計画を比べ、結合する行数か `books` の読み方がどう変わったかを書いてある
+
+#### 2. 姓が S で始まる著者の一覧（結果を変えずに、速くする）
+
+姓が S で始まる著者（大文字・小文字は区別しない）ごとに、書籍数・平均価格・書籍のタイトルを出すクエリです。書籍がまだない著者も、0冊として表示します。結果は今のままで正しいので、変えずに速くしてください。
+
+```sql
+SELECT a.first_name || ' ' || a.last_name AS author_name,
+       COUNT(DISTINCT b.id) AS book_count,
+       AVG(b.price) AS avg_price,
+       STRING_AGG(b.title, ', ' ORDER BY b.publication_year) AS book_titles
+FROM authors a
+LEFT JOIN book_authors ba ON a.id = ba.author_id
+LEFT JOIN books b ON ba.book_id = b.id
+WHERE UPPER(a.last_name) LIKE 'S%'
+GROUP BY a.id, a.first_name, a.last_name
+ORDER BY book_count DESC;
+```
+
+**完了の条件:**
+- 速くする前も後も、252行が返る（書籍がまだない著者1人も残っている）
+- 速くする前の実行計画から、少しの行しか使わないのにテーブルを全部読んでいるところを、2つ見つけてある
+- その2つが、速くした後の実行計画でどう変わったかを書いてある
+
+#### 3. 価格の高い書籍と、出版社の平均・最高価格（結果を変えずに、速くする）
+
+全体の平均価格の1.5倍より高い書籍を、同じ出版社の平均価格・最高価格と並べて出すクエリです。出版社が登録されていない（`publisher_id` が NULL の）書籍も、条件に合えば表示し、出版社の平均・最高は NULL にします。結果は今のままで正しいので、変えずに速くしてください。
+
+```sql
+SELECT b1.title, b1.price,
+       (SELECT AVG(b2.price) FROM books b2 WHERE b2.publisher_id = b1.publisher_id) AS publisher_avg_price,
+       (SELECT MAX(b3.price) FROM books b3 WHERE b3.publisher_id = b1.publisher_id) AS publisher_max_price
+FROM books b1
+WHERE b1.price > (SELECT AVG(price) * 1.5 FROM books)
+ORDER BY b1.price DESC;
+```
+
+> **注意**：このクエリは、終わるまでに数十秒〜数分かかります。途中で止めたいときは、A5M2 の「中断」ボタン（pgAdmin では「Cancel」）を押します。`EXPLAIN`（`ANALYZE` なし）なら、実行せずに計画だけを見られます。
+
+**完了の条件:**
+- 速くする前も後も、38,922行が返る
+- 出版社が登録されていない書籍を1冊足しても、その書籍が結果に残る（次の INSERT で足し、確かめたら DELETE で消す）
+  ```sql
+  INSERT INTO books (title, isbn, publication_year, price, publisher_id)
+  VALUES ('Publisher Unknown Book', '9799999999999', 2024, 99.90, NULL);
+
+  DELETE FROM books WHERE isbn = '9799999999999';
+  ```
+- 元のクエリが遅い理由を、実行計画の `loops` の数を使って説明してある
 
 ### 課題3: データベース設計の最適化
 

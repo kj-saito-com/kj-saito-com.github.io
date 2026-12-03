@@ -9,7 +9,7 @@ title: "Day 9: SQLパフォーマンスチューニングの実践 - 解答例"
 
 この解答例は、Day9の「演習の準備」で [books-sample.sql](../books-sample.sql) と [books-bulk.sql](../books-bulk.sql) を実行し、書籍が約20万冊ある状態で実行しています。
 
-実行計画は、GitHub Actions 上の PostgreSQL 18 で実際に取ったものです。`cost` や `actual time` の数値はパソコンの性能やデータの状態で変わりますが、**どの読み方（Seq Scan / Index Scan など）が選ばれるか** は、同じデータならほぼ同じになります。自分の結果と見比べてください。
+実行計画は、PostgreSQL 18 で実際に取ったものです（課題2の「1. カテゴリごとの書籍数」は手元のパソコン、ほかは GitHub Actions 上で取りました。別の課題どうしで時間は比べられません）。`cost` や `actual time` の数値はパソコンの性能やデータの状態で変わりますが、**どの読み方（Seq Scan / Index Scan など）が選ばれるか** は、同じデータならほぼ同じになります。自分の結果と見比べてください。
 
 > PostgreSQL 18 の `EXPLAIN ANALYZE` は、何もしなくても `Buffers:`（読んだデータの量）や `Index Searches:` の行を表示します。このページでは読みやすくするため、それらの行を省略して載せています。また、`rows=155511.00` のように実際の行数に小数が付くのも PostgreSQL 18 からの表示です。
 
@@ -73,7 +73,7 @@ ORDER BY b.title;
 
 全体の時間は `Execution Time` で分かります。このクエリは **約15万行を全部まとめて並べ替えて返す** ので、どこか1か所が遅いのではなく、扱う行数そのものが多いことが分かります。
 
-### 2. 適切なインデックスの作成
+### 2. price のインデックスの作成
 
 まず、すでにあるインデックスを確認します。Day6の解答例で、`books(title)` と `books(publisher_id)` にインデックスを作ってあります。主キー（`books.id` など）と `UNIQUE` 制約（`books.isbn`）には、PostgreSQLが自動でインデックスを作ります。中間テーブル `book_authors` の主キーは `(book_id, author_id)` なので、`book_id` で探すときはこの主キーのインデックスが使えます。
 
@@ -85,7 +85,7 @@ WHERE schemaname = 'public'
 ORDER BY tablename, indexname;
 ```
 
-WHERE句の条件 `price > 30` に使えるよう、`price` にインデックスを作ってみます。
+相談された案のとおり、`price` にインデックスを作ってみます。
 
 ```sql
 CREATE INDEX idx_books_price ON books(price);
@@ -163,7 +163,11 @@ SELECT id, title, price FROM books WHERE price > 99;
 
 `Bitmap Index Scan on idx_books_price` で条件に合う行の場所を集め、`Bitmap Heap Scan` でその行だけを読んでいます。
 
-**では、課題1のクエリはどうすれば速くなるか**
+**同僚への返事の例**
+
+> 足さない方がよいと思います。`price > 30` に合う本は約20万冊のうち約15万5千冊（8割近く）あり、インデックスを作っても実行計画は `Seq Scan on books` のままで、使われませんでした。`price > 99` のように少しの本だけを探す画面があるなら、そのときに役に立ちます。
+
+**余裕があれば：20冊ずつ表示するなら**
 
 15万行を全部画面に出すことは、実際のアプリではまずありません。一覧画面なら「20件ずつ表示する（ページング）」のが普通です。先に「表示する20冊」をタイトル順に決めてから、著者などを結合するように書き換えます。
 
@@ -222,16 +226,33 @@ ORDER BY pg.title;
 | `idx_books_price` | 課題1のクエリでは使われない（`price > 99` なら使われる） | 条件に合う行が多すぎると、全部読む方が速い |
 | `idx_books_title`（Day6で作成済み） | ページングすると使われる | 「タイトル順の先頭から20件」をインデックスの並び順のまま取れる |
 
-インデックスを作ったら、**必ず実行計画で使われているかを確かめる** ことが大切です。使われないインデックスは、追加・更新のたびに更新の手間がかかるだけなので、消すことも検討します。
+インデックスを作ったら、**必ず実行計画で使われているかを確かめる** ことが大切です。使われないインデックスは、追加・更新のたびに更新の手間がかかるだけなので、消すことも検討します（この教材では、`idx_books_price` を課題2の「3. 価格の高い書籍と、出版社の平均・最高価格」で使うので、残しておきます）。
 
 ## 課題2: クエリの最適化
 
-### 1. カテゴリと書籍数のクエリの最適化
+### 1. カテゴリごとの書籍数
 
-**元のクエリ（実行計画）:**
+#### 手順1：結果を直す
+
+確かめるためのデータを足します。
 
 ```sql
-EXPLAIN ANALYZE
+-- 本をまだ登録していないカテゴリ
+INSERT INTO categories (name) VALUES ('Cloud');
+
+-- 出版年が登録されていない書籍（カテゴリは Security）
+INSERT INTO books (title, isbn, publication_year, price, publisher_id)
+VALUES ('Year Unknown Book', '9799999999998', NULL, 50.00, 1);
+
+INSERT INTO book_categories (book_id, category_id)
+SELECT b.id, c.id
+FROM books b CROSS JOIN categories c
+WHERE b.isbn = '9799999999998' AND c.name = 'Security';
+```
+
+**元のクエリ:**
+
+```sql
 SELECT c.name AS category, COUNT(*) AS book_count
 FROM categories c
 LEFT JOIN book_categories bc ON c.id = bc.category_id
@@ -243,42 +264,101 @@ ORDER BY book_count DESC;
 ```
 
 ```
- Sort  (cost=14851.88..14851.89 rows=2 width=24) (actual time=138.690..138.693 rows=6.00 loops=1)
-   Sort Key: (count(*)) DESC
-   Sort Method: quicksort  Memory: 25kB
-   ->  HashAggregate  (cost=14851.80..14851.87 rows=2 width=24) (actual time=138.678..138.682 rows=6.00 loops=1)
-         Group Key: c.id
-         Filter: (count(*) > 0)
-         Batches: 1  Memory Usage: 32kB
-         ->  Hash Right Join  (cost=7753.61..14686.31 rows=33098 width=16) (actual time=43.751..134.163 rows=33337.00 loops=1)
-               Hash Cond: (bc.category_id = c.id)
-               Filter: ((b.publication_year >= 2020) OR (b.publication_year IS NULL))
-               Rows Removed by Filter: 166693
-               ->  Hash Left Join  (cost=7752.47..13705.86 rows=200030 width=8) (actual time=43.671..109.472 rows=200030.00 loops=1)
-                     Hash Cond: (bc.book_id = b.id)
-                     ->  Seq Scan on book_categories bc  (cost=0.00..3082.30 rows=200030 width=8) (actual time=0.003..15.825 rows=200030.00 loops=1)
-                     ->  Hash  (cost=4470.21..4470.21 rows=200021 width=8) (actual time=43.519..43.519 rows=200021.00 loops=1)
-                           Buckets: 262144  Batches: 2  Memory Usage: 5966kB
-                           ->  Seq Scan on books b  (cost=0.00..4470.21 rows=200021 width=8) (actual time=0.004..17.290 rows=200021.00 loops=1)
-               ->  Hash  (cost=1.06..1.06 rows=6 width=16) (actual time=0.007..0.007 rows=6.00 loops=1)
-                     Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                     ->  Seq Scan on categories c  (cost=0.00..1.06 rows=6 width=16) (actual time=0.004..0.005 rows=6.00 loops=1)
- Planning Time: 0.409 ms
- Execution Time: 138.730 ms
+       category       | book_count
+----------------------+------------
+ Software Engineering |       5557
+ Programming          |       5557
+ Web Development      |       5556
+ Database             |       5556
+ Security             |       5556
+ DevOps               |       5556
+ Cloud                |          1
 ```
 
-**まず、クエリの意味を確認する**
+正しい結果と違うのは、次の2か所です。
 
-速くする前に、このクエリが何を数えているのかを確かめます。`LEFT JOIN` したあとで `WHERE b.publication_year >= 2020` と書くと、書籍がつながらなかった行（`b` の列がすべて NULL の行）は条件に合わず消えてしまいます。それを残すために `OR b.publication_year IS NULL` が付いていますが、こう書くと次の2つが区別できません。
+- **`Cloud` が 0 ではなく 1**：本のないカテゴリも、`LEFT JOIN` すると、書籍の列がすべて NULL の行が1行できます。その行は `OR b.publication_year IS NULL` に合うので残り、`COUNT(*)` は行の数を数えるので 1 になります。
+- **`Security` が 5555 ではなく 5556**：出版年が登録されていない書籍も `b.publication_year IS NULL` に合うので、2020年以降の書籍と一緒に数えられています。
 
-- 書籍が1冊もないカテゴリ（`b` が NULL）
-- 出版年が登録されていない書籍（`publication_year` が NULL）
+`b.publication_year IS NULL` という条件では、「本がつながらなかった行」と「出版年のない書籍」を区別できません。また、`HAVING COUNT(*) > 0` は、`COUNT(*)` が 0 になるグループがないので、意味がありません。
 
-どちらも1件として数えられるので、本のないカテゴリが「1冊」と表示されてしまいます。また、`HAVING COUNT(*) > 0` は、`COUNT(*)` が 0 になるグループがそもそも存在しないので意味がありません。
+**結果を直したクエリ:**
 
-ここでは「**カテゴリごとに、2020年以降に出版された書籍の数を数える（0冊のカテゴリも0と出す）**」という意図だと考えて書き直します。
+```sql
+SELECT c.name AS category, COUNT(b.id) AS book_count
+FROM categories c
+LEFT JOIN book_categories bc ON c.id = bc.category_id
+LEFT JOIN books b ON bc.book_id = b.id AND b.publication_year >= 2020
+GROUP BY c.id, c.name
+ORDER BY book_count DESC;
+```
 
-**最適化したクエリ:**
+```
+       category       | book_count
+----------------------+------------
+ Software Engineering |       5557
+ Programming          |       5557
+ Web Development      |       5556
+ Database             |       5556
+ DevOps               |       5556
+ Security             |       5555
+ Cloud                |          0
+```
+
+1. 出版年の条件を、`WHERE` から `LEFT JOIN` の `ON` に移しました。`ON` の条件に合わない書籍は「つながらなかった」ことになるだけで、カテゴリの行は消えません。
+2. `COUNT(*)` を `COUNT(b.id)` に変えました。`COUNT(列)` は NULL を数えないので、書籍がつながらなかった行は 0 になります。
+
+同じ冊数のカテゴリの順番は、実行するたびに変わることがあります。
+
+確かめたら、足したデータを消します。
+
+```sql
+DELETE FROM book_categories WHERE book_id = (SELECT id FROM books WHERE isbn = '9799999999998');
+DELETE FROM books WHERE isbn = '9799999999998';
+DELETE FROM categories WHERE name = 'Cloud';
+```
+
+#### 手順2：速くする
+
+**速くする前（手順1で直したクエリ）の実行計画:**
+
+```sql
+EXPLAIN ANALYZE
+SELECT c.name AS category, COUNT(b.id) AS book_count
+FROM categories c
+LEFT JOIN book_categories bc ON c.id = bc.category_id
+LEFT JOIN books b ON bc.book_id = b.id AND b.publication_year >= 2020
+GROUP BY c.id, c.name
+ORDER BY book_count DESC;
+```
+
+```
+ Sort  (cost=10891.91..10891.93 rows=6 width=24) (actual time=47.268..47.271 rows=6.00 loops=1)
+   Sort Key: (count(b.id)) DESC
+   Sort Method: quicksort  Memory: 25kB
+   ->  HashAggregate  (cost=10891.78..10891.84 rows=6 width=24) (actual time=47.258..47.261 rows=6.00 loops=1)
+         Group Key: c.id
+         Batches: 1  Memory Usage: 32kB
+         ->  Hash Left Join  (cost=5388.27..9891.63 rows=200030 width=20) (actual time=8.117..37.992 rows=200030.00 loops=1)
+               Hash Cond: (bc.book_id = b.id)
+               ->  Hash Right Join  (cost=1.14..3979.40 rows=200030 width=20) (actual time=0.011..17.249 rows=200030.00 loops=1)
+                     Hash Cond: (bc.category_id = c.id)
+                     ->  Seq Scan on book_categories bc  (cost=0.00..3082.30 rows=200030 width=8) (actual time=0.002..5.007 rows=200030.00 loops=1)
+                     ->  Hash  (cost=1.06..1.06 rows=6 width=16) (actual time=0.004..0.005 rows=6.00 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                           ->  Seq Scan on categories c  (cost=0.00..1.06 rows=6 width=16) (actual time=0.002..0.003 rows=6.00 loops=1)
+               ->  Hash  (cost=4970.26..4970.26 rows=33350 width=4) (actual time=7.999..7.999 rows=33336.00 loops=1)
+                     Buckets: 65536  Batches: 1  Memory Usage: 1684kB
+                     ->  Seq Scan on books b  (cost=0.00..4970.26 rows=33350 width=4) (actual time=0.002..6.078 rows=33336.00 loops=1)
+                           Filter: (publication_year >= 2020)
+                           Rows Removed by Filter: 166685
+ Planning Time: 0.287 ms
+ Execution Time: 47.354 ms
+```
+
+`Hash Left Join` の `rows=200030.00` に注目してください。数えるのは約3万3千冊なのに、カテゴリと書籍の組を約20万行すべて残したまま、集計（`HashAggregate`）まで運んでいます。
+
+**速くしたクエリ:**
 
 ```sql
 -- 出版年で絞り込むためのインデックス
@@ -301,38 +381,45 @@ ORDER BY book_count DESC;
 ```
 
 ```
- Sort  (cost=7592.62..7592.64 rows=6 width=24) (actual time=49.247..49.251 rows=6.00 loops=1)
+ Sort  (cost=7607.32..7607.34 rows=6 width=24) (actual time=23.917..23.919 rows=6.00 loops=1)
    Sort Key: (count(bc.book_id)) DESC
    Sort Method: quicksort  Memory: 25kB
-   ->  HashAggregate  (cost=7592.48..7592.54 rows=6 width=24) (actual time=49.240..49.244 rows=6.00 loops=1)
+   ->  HashAggregate  (cost=7607.19..7607.25 rows=6 width=24) (actual time=23.907..23.909 rows=6.00 loops=1)
          Group Key: c.id
          Batches: 1  Memory Usage: 32kB
-         ->  Hash Right Join  (cost=3671.36..7426.99 rows=33098 width=20) (actual time=9.767..44.771 rows=33337.00 loops=1)
+         ->  Hash Right Join  (cost=3683.64..7440.43 rows=33352 width=20) (actual time=5.813..22.199 rows=33337.00 loops=1)
                Hash Cond: (bc.category_id = c.id)
-               ->  Hash Join  (cost=3670.22..7277.61 rows=33098 width=8) (actual time=9.754..39.856 rows=33337.00 loops=1)
+               ->  Hash Join  (cost=3682.51..7289.90 rows=33352 width=8) (actual time=5.803..20.220 rows=33337.00 loops=1)
                      Hash Cond: (bc.book_id = b.id)
-                     ->  Seq Scan on book_categories bc  (cost=0.00..3082.30 rows=200030 width=8) (actual time=0.004..10.158 rows=200030.00 loops=1)
-                     ->  Hash  (cost=3256.51..3256.51 rows=33097 width=4) (actual time=9.727..9.728 rows=33336.00 loops=1)
+                     ->  Seq Scan on book_categories bc  (cost=0.00..3082.30 rows=200030 width=8) (actual time=0.003..5.092 rows=200030.00 loops=1)
+                     ->  Hash  (cost=3265.63..3265.63 rows=33350 width=4) (actual time=5.679..5.680 rows=33336.00 loops=1)
                            Buckets: 65536  Batches: 1  Memory Usage: 1684kB
-                           ->  Bitmap Heap Scan on books b  (cost=372.80..3256.51 rows=33097 width=4) (actual time=1.283..6.567 rows=33336.00 loops=1)
+                           ->  Bitmap Heap Scan on books b  (cost=378.76..3265.63 rows=33350 width=4) (actual time=0.651..4.024 rows=33336.00 loops=1)
                                  Recheck Cond: (publication_year >= 2020)
                                  Heap Blocks: exact=2470
-                                 ->  Bitmap Index Scan on idx_books_publication_year  (cost=0.00..364.52 rows=33097 width=0) (actual time=0.985..0.985 rows=33336.00 loops=1)
+                                 ->  Bitmap Index Scan on idx_books_publication_year  (cost=0.00..370.42 rows=33350 width=0) (actual time=0.502..0.502 rows=33336.00 loops=1)
                                        Index Cond: (publication_year >= 2020)
-               ->  Hash  (cost=1.06..1.06 rows=6 width=16) (actual time=0.010..0.010 rows=6.00 loops=1)
+               ->  Hash  (cost=1.06..1.06 rows=6 width=16) (actual time=0.005..0.005 rows=6.00 loops=1)
                      Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                     ->  Seq Scan on categories c  (cost=0.00..1.06 rows=6 width=16) (actual time=0.007..0.007 rows=6.00 loops=1)
- Planning Time: 0.370 ms
- Execution Time: 49.296 ms
+                     ->  Seq Scan on categories c  (cost=0.00..1.06 rows=6 width=16) (actual time=0.003..0.003 rows=6.00 loops=1)
+ Planning Time: 0.327 ms
+ Execution Time: 24.004 ms
 ```
 
 **最適化の説明:**
 
-1. **意味を正しくした**：2020年以降の書籍だけを先に絞り込み、それをカテゴリに `LEFT JOIN` しています。書籍がないカテゴリは `rb` が NULL になり、`COUNT(rb.book_id)`（NULL は数えない）で 0 になります。
-2. **結合する行数を減らした**：元のクエリは、20万冊すべてを結合してから絞り込んでいました。書き直したクエリは、先に2020年以降の約3万冊に絞ってから結合するので、扱う行が少なくなります。
-3. **インデックス**：`idx_books_publication_year` を `Bitmap Index Scan` で使い、2020年以降の書籍だけを読んでいます。全体の約6分の1なので、インデックスを使う方が速いと判断されています。
+1. **集計する行数を減らした**：先に2020年以降の書籍とカテゴリの組だけに絞ってから、カテゴリに `LEFT JOIN` しています。結合した後の行数が、約20万行（`rows=200030.00`）から約3万3千行（`rows=33337.00`）に減りました。
+2. **インデックス**：`idx_books_publication_year` を `Bitmap Index Scan` で使い、2020年以降の書籍だけを読んでいます。全体の約6分の1なので、インデックスを使う方が速いと判断されています。
+3. **効いたのは書き換えの方**：手元で、2つを別々に試した時間は次のとおりです。書き換えでは時間が半分近くになりましたが、インデックスだけでは、ほとんど変わりませんでした。時間がかかっていたのは、`books` を読むところよりも、その後の結合と集計だったからです。
 
-### 2. 著者と書籍のクエリの最適化
+   | クエリ | インデックスなし | インデックスあり |
+   |---|---|---|
+   | 手順1で直したクエリ | 約47ミリ秒 | 約45ミリ秒 |
+   | 絞ってから結合するクエリ | 約26ミリ秒 | 約24ミリ秒 |
+
+4. **結果は同じ**：書籍がないカテゴリは `rb` が NULL になり、`COUNT(rb.book_id)` で 0 になります。手順1のデータをもう一度足して実行すると、`Cloud` は 0、`Security` は 5555 のままです。
+
+### 2. 姓が S で始まる著者の一覧
 
 **元のクエリ（実行計画）:**
 
@@ -440,9 +527,9 @@ ORDER BY book_count DESC;
 3. **残っている時間**：それでも約1万3千冊分の書籍を `books_pkey` で1冊ずつ引いているので（`loops=13334`）、時間は半分程度にしかなっていません。結果に必要な行なので、ここはこれ以上減らせません。インデックスで速くなるのは「読まなくてよい行を読まずに済む」部分だけ、ということも覚えておきましょう。
 4. **見積もりのずれ**：`Bitmap Index Scan on idx_authors_upper_last_name` の見積もりは `rows=25` ですが、実際は `252.00` 行です。式インデックスを作った直後は、式の値（`UPPER(last_name)`）の統計情報がまだないためです。`ANALYZE authors;` を実行すると、見積もりが実際に近づきます。
 5. **`text_pattern_ops` を付ける理由**：データベースの照合順序（文字の並べ方のルール）が `C` 以外（日本語の Windows など）だと、普通のインデックスは `LIKE 'S%'` に使えません。`text_pattern_ops` を付けると、照合順序に関係なく前方一致に使えます。なお、`LIKE '%S'`（後方一致）や `LIKE '%S%'`（部分一致）には、このインデックスは使えません（部分一致には Day6 で使った `pg_trgm` を使います）。
-6. **元のクエリの `LEFT JOIN` について**：書籍が1冊もない S の著者も0冊として出したいなら `LEFT JOIN` のままにします。書籍がある著者だけでよいなら `JOIN` に変えても構いませんが、それは「結果が変わる」書き換えなので、速さのためだけに変えてはいけません。
+6. **元のクエリの `LEFT JOIN` について**：書籍がまだない著者も0冊として出す決まりなので、`LEFT JOIN` のままにします。`JOIN` に変えると、書籍のない著者1人が消えて251行になります。「結果が変わる」書き換えを、速さのためだけにしてはいけません。
 
-### 3. 書籍と出版社の平均価格のクエリの最適化
+### 3. 価格の高い書籍と、出版社の平均・最高価格
 
 **元のクエリ（実行計画）:**
 
