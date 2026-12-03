@@ -125,27 +125,18 @@ title: "Day 9: グラフ（BFS・DFS）と貪欲法・動的計画法の入口 -
                 }
             }
         }
-        return List.of();
+        return new ArrayList<>();    // 着けない
     }
 ```
 
-<!-- code-check: solutions/src/main/java/com/example/algo/day9/RouteFinder.java -->
-```java
-    private static List<String> pathTo(String to, Map<String, String> previous) {
-        List<String> path = new ArrayList<>();
-        for (String station = to; station != null; station = previous.get(station)) {
-            path.add(station);
-        }
-        Collections.reverse(path);    // to から from の順に入っているので、逆にする
-        return path;
-    }
-```
+`pathTo` は、雛形に書いてあるものをそのまま使います。
 
 **解説**
 
 - `fewestMoves` では、`to` を見つけてキューに入れるときに返しても正解です。ただし、`from` と `to` が同じときに 0 を返すことを、別に書く必要があります。
 - `route` で、駅ごとに「ここまでの道順のリスト」を写して持つ書き方もありますが、長い道では、写す手間とメモリが大きくなります。1つ前の駅だけを覚えて、最後にたどれば、道順の長さの分の手間で済みます。
-- `path.add(0, station)` で先頭に入れていくと、毎回後ろをずらすので、道順が m 駅なら O(m²) になります（Day 2）。最後に入れていって、`Collections.reverse` で逆にします。
+- 印があるかどうかを `previous.get(next) == null` で調べると、出発した駅も「印がない」とみなされ、1つ前の駅が書き換わります。`pathTo` でたどると輪になるので、`containsKey` で調べます。
+- `pathTo` が、先頭に入れる `path.add(0, station)` を使わないのは、毎回後ろをずらすので、道順が m 駅なら O(m²) になるからです（Day 2）。最後に入れていって、`Collections.reverse` で逆にしています。
 
 ## 演習3：バッチの実行順の、まちがいを直す
 

@@ -211,6 +211,9 @@ class RouteFinderTest {
     @DisplayName("道順：着けなければ、0件のリスト")
     void routeUnreachable() {
         assertEquals(List.of(), finder(pageMap()).route("A", "G"));
+        List<String> route = finder(pageMap()).route("G", "A");
+        assertEquals(List.of(), route);
+        route.add("X");    // 着けないときも、呼び出した側で足せる、新しいリストを返す
         assertEquals(List.of(), finder(pageMap()).route("G", "A"));
     }
 

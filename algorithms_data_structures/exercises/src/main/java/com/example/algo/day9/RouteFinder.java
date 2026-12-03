@@ -1,5 +1,7 @@
 package com.example.algo.day9;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -35,12 +37,31 @@ public class RouteFinder {
     /**
      * from から to まで、一番少ない移動で着く道順を、from と to も含めて、通る順に並べた新しいリストで返す。
      * 同じ回数の道順がいくつかあれば、どれを返してもよい。from と to が同じ駅なら、その駅だけのリスト、
-     * 着けなければ、0件のリストを返す。from と to は、neighbors のキーにある駅とする。
+     * 着けなければ、0件の新しいリストを返す。from と to は、neighbors のキーにある駅とする。
      */
     public List<String> route(String from, String to) {
         // TODO: 演習2-2 ここを書く。
-        //       fewestMoves と同じ探し方で、回数の代わりに「駅 → 1つ前の駅」を Map に覚える。
-        //       to に着いたら、to から1つ前の駅を from までたどり、逆の順にすると道順になる
-        return List.of();
+        //       fewestMoves と同じ探し方で、回数の代わりに「駅 → 1つ前の駅」を Map に覚える（from の1つ前は null）。
+        //       to に着いたら、下の pathTo に渡すと道順になる
+        return new ArrayList<>();
+    }
+
+    /**
+     * to から1つ前の駅を順にたどり、出発した駅から to までの順に並べた新しいリストを返す（このメソッドは変更しない）。
+     *
+     * @param previous 駅 → 1つ前の駅。出発した駅の値は null
+     * @throws IllegalStateException 1つ前の駅をたどると、同じ駅に戻ってくるとき（印の付け方のまちがい）
+     */
+    private static List<String> pathTo(String to, Map<String, String> previous) {
+        List<String> path = new ArrayList<>();
+        for (String station = to; station != null; station = previous.get(station)) {
+            if (path.size() == previous.size()) {
+                throw new IllegalStateException("1つ前の駅をたどると、同じ駅に戻ってきます。"
+                        + "印のある駅（出発した駅も含む）の、1つ前の駅を書き換えていないか見直してください");
+            }
+            path.add(station);
+        }
+        Collections.reverse(path);    // to から順に入っているので、逆にする
+        return path;
     }
 }
