@@ -43,11 +43,24 @@ def read_builds():
     return builds
 
 
+def run_container(name, options):
+    """コンテナを動かして終わりを待つ。途中で止められたら、コンテナも止めてから抜ける。"""
+    try:
+        return subprocess.run(['docker', 'run', '--rm', '--name', name, *options],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace')
+    except BaseException:
+        # docker コマンドだけが止まると、コンテナは動き続けて、消すはずの一時フォルダに書き込む
+        subprocess.run(['docker', 'rm', '--force', name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        raise
+
+
 def build(site):
+    # Linux では、指定しないと結果が root のものになり、書き換えも削除もできない（Windows では指定しない）
+    user = ['--user', f'{os.getuid()}:{os.getgid()}', '-e', 'HOME=/tmp'] if hasattr(os, 'getuid') else []
     for source, destination in read_builds():
         print(f'組み立て中：{source or "トップページ"}', flush=True)
-        result = subprocess.run([
-            'docker', 'run', '--rm', '--platform', 'linux/amd64',
+        result = run_container(site.name, [
+            '--platform', 'linux/amd64', *user,
             # 元のファイルは読み取り専用で渡す（組み立てで書き換わらないように）
             '--mount', f'type=bind,source={ROOT},target=/work/src,readonly',
             '--mount', f'type=bind,source={site},target=/work/site',
@@ -62,7 +75,7 @@ def build(site):
             '-e', f'INPUT_SOURCE=src/{source}',
             '-e', f'INPUT_DESTINATION=site/{destination}',
             IMAGE,
-        ], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace')
+        ])
         if result.returncode != 0:
             print(result.stdout)
             fail(f'組み立てに失敗しました：{source or "トップページ"}')
@@ -144,7 +157,8 @@ def main():
             return Handler(*a, directory=str(site), **kw)
 
         # 組み立てを待ったあとで「使用中」と分かることがないように、先にポートを取る
-        ports = [int(args[0])] if args else range(FIRST_PORT, FIRST_PORT + 20)
+        # 番号の指定がなく、候補がすべて使えなければ、0 を渡して OS に空いている番号を選んでもらう
+        ports = [int(args[0])] if args else [*range(FIRST_PORT, FIRST_PORT + 20), 0]
         server = next((s for s in (open_server(p, handler) for p in ports) if s), None)
         if server is None:
             fail(f'ポート {ports[0]} は使用中です' if args else '空いているポートが見つかりませんでした')
