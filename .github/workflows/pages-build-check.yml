@@ -223,8 +223,9 @@ jobs:
           grep -q 'day5/tostring-cycle.svg' $d/day5.html
           # Day6：★の節（Day8 の前提）と、★の演習（進め方の表・Day の冒頭）、落とし穴のトピックのリンクと図があること
           grep '<h2' $d/day6.html | grep '二分探索（並んだデータを半分ずつ絞る）' | grep -q 'class="sec-core"'
-          grep -q '演習2（ProductFinderTest が全件通る）' $d/guide.html
-          grep -q '演習2（ProductFinderTest が全件通る）' $d/day6.html
+          grep '<h2' $d/day6.html | grep '境目を探す二分探索' | grep -q 'class="sec-core"'
+          grep -q '演習3（PriceHistoryTest が全件通る。探し方を選んだ理由は講師が確認）' $d/guide.html
+          grep -q '演習3（PriceHistoryTest が全件通る。探し方を選んだ理由は講師が確認）' $d/day6.html
           grep -q 'href="day1#entity-pitfalls"' $d/day6.html
           grep -q 'href="day4#entity-pitfalls"' $d/day6.html
           grep -q 'day6/changed-amount.svg' $d/day6.html
