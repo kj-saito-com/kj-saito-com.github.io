@@ -17,7 +17,7 @@ title: "Day 2: 同じとは何か：== と equals - 解答例"
 
 ### 実装する前の問い
 
-1. **見つかりません。** 今の `OrderId` には `equals` が書かれていないので、`Object` の `equals` が使われます。それは `==` と同じで、同じ実体かどうかを比べます。`equals` という名前のメソッドを呼んでも、中身を比べるとは限りません。
+1. **見つかりません。** 今の `OrderId` には `equals` が書かれていない（親クラスもない）ので、`Object` の `equals` が使われます。それは `==` と同じで、同じ実体かどうかを比べます。`equals` という名前のメソッドを呼んでも、中身を比べるとは限りません。
 2. **見つかりません。** `record` が用意するのは `equals` の中身です。`==` は、`record` でも矢印の先が同じ実体かを比べます。
 
 つまり、**「中身を比べる `equals` があること」と「それを呼ぶこと」の両方** が必要です。
@@ -107,7 +107,7 @@ public record OrderId(String value) {
 
 - `this == o` は、**`==` を使うのが正しい場面** です。知りたいのは、同じ実体かどうかだからです。この行がないと、番号がない注文は、自分自身とも「別」と判定されます。すると、一覧に入っている新規の注文を `indexOf` や `remove` で探しても、見つかりません。
 - `orderId != null` を確かめてから `orderId.equals(…)` を呼ぶので、`NullPointerException` は起きません。相手の番号だけが `null` のときは、`orderId.equals(null)` が `false` を返します。
-- 番号がない注文の `hashCode` は、すべて `0` です。`equals` で別と判定される2つが、同じ `hashCode` になるのは、かまいません。守る必要があるのは、「`equals` で同じなら、`hashCode` も同じ」のほうです。
+- `hashCode` を `orderId.hashCode()` と書くと、番号がない注文を `HashSet` に入れたときなどに `NullPointerException` になります。`Objects.hashCode(orderId)` なら、番号がない注文では `0` を返します。`equals` で別と判定される2つが、同じ `hashCode` になるのは、かまいません。守る必要があるのは、「`equals` で同じなら、`hashCode` も同じ」のほうです。
 - `OrderBoard` は、1行も直していません。`indexOf` がどう比べるかは、要素のクラスの `equals` で決まります。
 
 ## 演習3：何を比べているかを読む
@@ -116,7 +116,7 @@ public record OrderId(String value) {
 |---|---|---|
 | (a) | `false` | `typed` は、実行中に文字列をつないで作った、新しい実体。`saved` とは中身が同じでも、別の実体 |
 | (b) | `true` | `String` の `equals` は、中身を比べる |
-| (c) | `true` | -128〜127 の値は、同じ値なら同じ `Integer` の実体を使い回すと決まっている |
+| (c) | `true` | コードに直接書いた -128〜127 の数を `Integer` に入れると、同じ値なら同じ実体を使い回すと決まっている |
 | (d) | `false` | `new` を2回しているので、実体は2つ。`OrderId` が `record` でもクラスでも、`==` の結果は同じ |
 | (e) | `true` | `r = p` は矢印のコピー。`p` と `r` は、同じ実体を指す |
 | (f) | `false` | `Long` の `equals` は、相手が `Long` でなければ `false` を返す。`1` は `int` なので、`Integer` に変わってから渡される。中身の数は同じでも、型が違う |
