@@ -70,7 +70,7 @@ jobs:
 
       - name: 作業の決まり・設計メモ・手元用のスクリプト（AGENTS.md・CLAUDE.md・docs・script）を公開していないことを確認する
         run: |
-          found=$(find _site \( -path '_site/docs' -o -path '_site/script' -o -name 'new-work*' -o -name 'AGENTS*' -o -name 'CLAUDE*' \) | head -20)
+          found=$(find _site \( -path '_site/docs' -o -path '_site/script' -o -name 'new-work*' -o -name 'preview.py' -o -name 'AGENTS*' -o -name 'CLAUDE*' \) | head -20)
           if [ -n "$found" ]; then
             echo "NG: 公開してはいけないファイルが成果物に入っています"
             echo "$found"
