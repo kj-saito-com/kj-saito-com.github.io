@@ -644,7 +644,3 @@ INSERT INTO account SELECT 'hanako', password, 'Hanako', 'Sato' FROM account WHE
 | 方法 | `version` 列。`UPDATE … WHERE version = ?` | `SELECT … FOR UPDATE` |
 | ぶつかったとき | あとの人がエラー（やり直してもらう） | あとの人が待つ |
 | 向いている場面 | 画面を開いてから送信するまで時間がかかる更新 | 1回のリクエストの中で、数えてから登録するような処理 |
-
-## 解答例
-
-<a href="answers/day17">解答例はこちら</a>
