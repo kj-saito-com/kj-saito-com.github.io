@@ -103,7 +103,9 @@ phases:
         answer: /answers/day9
         short: "グラフ"
         title: "グラフ（BFS・DFS）と貪欲法・動的計画法の入口"
-        ready: false
+        core_sections:
+          - name: "エンティティを入れるときの落とし穴"
+            why: "調べたかどうかをエンティティで覚えると、取り直した注文を見分けられず、処理が終わらなくなる"
       - day: 10
         url: /day10
         answer: /answers/day10
