@@ -41,7 +41,6 @@ phases:
         short: "複製"
         title: "どう複製するか：シャローコピーとディープコピー"
         core: true
-        ready: false
 
   - id: phase2
     name: "後半"

@@ -250,7 +250,7 @@ jobs:
             echo "$found"
             exit 1
           fi
-          for f in index.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html assets/css/style.css assets/js/site.js; do
+          for f in index.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html day4.html answers/day4.html assets/css/style.css assets/js/site.js; do
             test -f "$d/$f" || { echo "NG: $f がない"; exit 1; }
           done
           # TOP に、扱う範囲の一文があること
@@ -311,7 +311,7 @@ jobs:
           print('OK  ページのある Day だけにリンクしている')
 
           # 囲み（markdown="1"）の中が HTML になっていること
-          for page in ('day1.html', 'day2.html', 'day3.html'):
+          for page in ('day1.html', 'day2.html', 'day3.html', 'day4.html'):
               for name, tag in (('key-points', '<ol>'), ('done-check', '<ul>')):
                   m = re.search(rf'<div class="{name}">(.*?)</div>', pages[page], re.S)
                   assert m and tag in m.group(1), f'{page} の {name} の中が {tag} になっていません'
