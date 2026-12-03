@@ -74,6 +74,7 @@ com.example.algo.day8.MyTreeMapTest.sameKeyByCompareTo
 com.example.algo.day8.MyTreeMapTest.nullValue
 com.example.algo.day8.MyTreeMapTest.sameAsTreeMap
 com.example.algo.day8.MyTreeMapTest.fewCompares
+com.example.algo.day8.MyTreeMapTest.skewedWhenSorted
 com.example.algo.day8.MyTreeMapTest.fastEnough
 com.example.algo.day8.MyTreeMapTest.keysInOrder
 com.example.algo.day8.MyTreeMapTest.keysWithoutCompare

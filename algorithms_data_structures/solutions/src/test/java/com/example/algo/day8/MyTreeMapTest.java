@@ -151,6 +151,20 @@ class MyTreeMapTest {
     }
 
     @Test
+    @DisplayName("小さい順に100件入れると、最後のキーを引くのに、100件すべてと比べる（釣り合いを保つ工夫は入れない）")
+    void skewedWhenSorted() {
+        int[] count = {0};
+        MyTreeMap<CountingKey, Integer> map = new MyTreeMap<>();
+        for (int i = 0; i < 100; i++) {
+            map.put(new CountingKey(i, count), i);
+        }
+        count[0] = 0;
+        assertEquals(99, map.get(new CountingKey(99, count)));
+        assertTrue(count[0] >= 100, "compareTo を " + count[0] + " 回しか呼んでいません。"
+                + "java.util.TreeMap などに任せずに、Node をつないで木を作ります");
+    }
+
+    @Test
     @DisplayName("ばらばらの順に20万件を入れて全部引いても、3秒以内に終わる")
     void fastEnough() {
         int n = 200_000;
