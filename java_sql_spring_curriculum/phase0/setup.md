@@ -16,7 +16,7 @@ title: "Phase0: 開発環境の準備"
 > |---|---|
 > | コマンドプロンプト | ターミナル |
 > | パスの区切りの `\`（例：`（リポジトリ）\todo`） | `/`（例：`（リポジトリ）/todo`） |
-> | A5:SQL Mk-2 | pgAdmin 4（5章で入れます） |
+> | A5:SQL Mk-2 | pgAdmin 4（5節「データベースを画面で操作するツールを入れる」で入れます） |
 > | `startup.bat`・`shutdown.bat` などの `.bat` | `startup.sh`・`shutdown.sh` などの `.sh` |
 > | Eclipse の `Ctrl` を使うショートカット（例：`Ctrl + Shift + O`、`Ctrl + 1`） | `Command`（例：`Command + Shift + O`、`Command + 1`）。ただし、入力の候補を出す `Ctrl + Space` だけは Mac でも `Ctrl + Space` のまま |
 >
@@ -125,7 +125,7 @@ PostgreSQLは、データを保存・検索するためのソフト（データ�
 
 「Postgres.app」で検索して公式サイトを開き、**PostgreSQL 18 を含む版** をダウンロードします。アプリケーションフォルダに入れて起動し、「Initialize」を押すとPostgreSQLが起動します。
 
-続けて、ターミナルで `psql` や `pg_dump`（Phase3で使うコマンド）を使えるようにします。Postgres.app を入れただけでは、ターミナルからこれらのコマンドが見つかりません（`command not found` になります）。2章の `JAVA_HOME` と同じやり方で、コマンドのあるフォルダを `PATH` に足します。
+続けて、ターミナルで `psql` や `pg_dump`（Phase3で使うコマンド）を使えるようにします。Postgres.app を入れただけでは、ターミナルからこれらのコマンドが見つかりません（`command not found` になります）。2節「コマンドでJavaを使えるようにする」の `JAVA_HOME` と同じやり方で、コマンドのあるフォルダを `PATH` に足します。
 
 ```
 echo 'export PATH="/Applications/Postgres.app/Contents/Versions/latest/bin:$PATH"' >> ~/.zshrc
@@ -179,7 +179,7 @@ Mavenは、Javaのプロジェクトを作ったり、必要なライブラリ�
 
 1. 「Apache Maven download」で検索して公式サイトを開き、**3.9系** の「Binary zip archive」（Macは「Binary tar.gz archive」）をダウンロードします。
 2. 展開して、`C:\pleiades\maven` などの短いパスに置きます（Macは `~/tools/maven` など）。
-3. 2章と同じやり方で、`MAVEN_HOME` に展開したフォルダを設定し、`Path` に `%MAVEN_HOME%\bin`（Macは `$MAVEN_HOME/bin`）を追加します。
+3. 2節「コマンドでJavaを使えるようにする」と同じやり方で、`MAVEN_HOME` に展開したフォルダを設定し、`Path` に `%MAVEN_HOME%\bin`（Macは `$MAVEN_HOME/bin`）を追加します。
    - Macでは、Homebrewを使っているなら `brew install maven` でも入れられます。
 4. 新しいコマンドプロンプト／ターミナルで確認します。
 
@@ -216,8 +216,8 @@ Tomcatは、作ったWebアプリを動かすサーバです。Spring 7（TERASO
 `psql` が見つからないと言われる場合は、次のようにします。
 
 - **Windows**：PostgreSQLのインストール先の `bin` フォルダ（例：`C:\Program Files\PostgreSQL\18\bin`）を `Path` に追加します。
-- **Mac**：4章のMacの手順の最後にある、`PATH` に Postgres.app のフォルダを足す設定をしたか確認します。設定したあとは、新しいターミナルを開き直します。
+- **Mac**：4節「PostgreSQLを入れる」のMacの手順の最後にある、`PATH` に Postgres.app のフォルダを足す設定をしたか確認します。設定したあとは、新しいターミナルを開き直します。
 
-表示されないものがあれば、その章の手順をもう一度確認してください。それでも解決しないときは、**表示されたメッセージをそのままコピーして** 講師に相談してください。エラーメッセージは、問題を解決するための一番の手がかりです。
+表示されないものがあれば、そのソフトを入れた節の手順をもう一度確認してください。それでも解決しないときは、**表示されたメッセージをそのままコピーして** 講師に相談してください。エラーメッセージは、問題を解決するための一番の手がかりです。
 
 次は [Gitによる資産管理](git) に進みます。
