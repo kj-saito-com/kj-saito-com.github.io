@@ -15,7 +15,7 @@ Day 1 の前に、演習で使う Java のプロジェクトを Eclipse に取�
 |---|---|---|
 | Eclipse（Pleiades All in One） | Java 21 が入っているもの | Eclipse が起動できればOK |
 | JDK | 21 | Pleiades に入っている JDK 21 を使う |
-| Git | どれでもよい（2の方法Aで使う） | コマンドプロンプトで `git --version` |
+| Git | 2.25 以上（2の方法Aで使う） | コマンドプロンプトで `git --version` |
 
 Maven は Eclipse に組み込まれているので、別に入れる必要はありません。
 
@@ -27,19 +27,31 @@ Maven は Eclipse に組み込まれているので、別に入れる必要は�
 
 自分の書いたコードを Git で管理できるので、こちらがおすすめです。
 
-1. コマンドプロンプトを開き、作業用のフォルダに移動します。
+演習のプロジェクトは、教材サイトのリポジトリ（ほかの教材やサイトの部品も入っている）の中にあります。全部を持ってくる必要はないので、**sparse checkout**（スパースチェックアウト。リポジトリの中の、指定したフォルダだけを取り出す Git の機能）で、演習の `exercises` フォルダだけを取り出します。
+
+1. コマンドプロンプトを開き、作業用のフォルダに移動します。`C:\work` がなければ、先に作ります（すでにある場合、`mkdir` は「既に存在します」（Mac では「File exists」）と表示されますが、そのまま次に進んでかまいません）。
    ```
+   mkdir C:\work
    cd C:\work
    ```
 2. リポジトリを clone（自分のパソコンにコピー）します。
    ```
-   git clone https://github.com/kj-saito-com/kj-saito-com.github.io.git
+   git clone --filter=blob:none --sparse https://github.com/kj-saito-com/kj-saito-com.github.io.git
    ```
-3. 自分用のブランチを作ります。演習のコードは、このブランチにコミットしていきます。
+   - `--sparse`：この時点では、リポジトリの一番上にあるファイル（`README.md` など）だけを取り出し、フォルダの中身は取り出しません。
+   - `--filter=blob:none`：ファイルの中身は、取り出すときに必要な分だけダウンロードします。ほかの教材のファイルまでダウンロードしないので、早く終わります。
+3. 演習のフォルダだけを取り出します。
    ```
    cd kj-saito-com.github.io
+   git sparse-checkout set algorithms_data_structures/exercises
+   ```
+   `C:\work\kj-saito-com.github.io\algorithms_data_structures\exercises` ができれば成功です。ほかの教材のフォルダは、手元にはできません（なくて正しい状態です）。
+4. 自分用のブランチを作ります。演習のコードは、このブランチにコミットしていきます。
+   ```
    git switch -c my-algorithms
    ```
+
+> このブランチは、GitHub には push しません（教材のリポジトリには書き込めないので、push しても失敗します）。講師の確認は、自分のパソコンで受けます（[進め方](guide#done)）。
 
 ### 方法B：ZIP でダウンロードする
 
