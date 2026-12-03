@@ -103,10 +103,11 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise1Main > /tmp/day7-1.txt
           printf '%s\n' '開いたとき　　　：A001[ノート×2, ペン×1]' '数量を変えたあと：A001[ノート×2, ペン×1]' 'A001の編集を終えました' '閉じたあと　　　：キャッシュに0件' | diff - /tmp/day7-1.txt
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise2Main > /tmp/day7-2.txt
-          # いつ回収するかは Java が決めるので、たどれる注文（b・d）が必ず残ることと、最後まで動くことだけを確かめる
+          # いつ回収するかは Java が決めるので、5つとも結果が1行ずつ出ることと、たどれる注文（b・d）が残ることだけを確かめる
           grep -qx '(b) 残っている' /tmp/day7-2.txt
           grep -qx '(d) 残っている' /tmp/day7-2.txt
-          grep -q '^(e) ' /tmp/day7-2.txt
+          sed -E 's/ (回収の対象になった|残っている)$//' /tmp/day7-2.txt > /tmp/day7-2-labels.txt
+          printf '%s\n' '(a)' '(b)' '(c)' '(d)' '(e)' | diff - /tmp/day7-2-labels.txt
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}
@@ -187,10 +188,11 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise1Main > /tmp/day7-1.txt
           printf '%s\n' '開いたとき　　　：A001[ノート×2, ペン×1]' '数量を変えたあと：A001[ノート×5, ペン×1]' 'A001の編集を終えました' '閉じたあと　　　：キャッシュに1件' | diff - /tmp/day7-1.txt
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day7.Exercise2Main > /tmp/day7-2.txt
-          # いつ回収するかは Java が決めるので、たどれる注文（b・d）が必ず残ることと、最後まで動くことだけを確かめる
+          # いつ回収するかは Java が決めるので、5つとも結果が1行ずつ出ることと、たどれる注文（b・d）が残ることだけを確かめる
           grep -qx '(b) 残っている' /tmp/day7-2.txt
           grep -qx '(d) 残っている' /tmp/day7-2.txt
-          grep -q '^(e) ' /tmp/day7-2.txt
+          sed -E 's/ (回収の対象になった|残っている)$//' /tmp/day7-2.txt > /tmp/day7-2-labels.txt
+          printf '%s\n' '(a)' '(b)' '(c)' '(d)' '(e)' | diff - /tmp/day7-2-labels.txt
 
   consistency:
     if: ${{ !github.event.pull_request.draft }}
