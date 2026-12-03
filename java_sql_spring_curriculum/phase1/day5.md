@@ -473,7 +473,7 @@ public class BasicStreamDemo {
 #### 進め方
 1. 雛形の `// TODO:` を埋めます。`main` と、結果を確かめる `check`・`checkSmallLists`・`checkSameResults` は、そのまま使います。
 2. 実行します。小さいリストの結果が正しい値と違うと、`結果が違います` と表示されて止まるので、メソッドを直します。
-3. 最後まで動いたら、表示された時間を見て、考察を書きます。
+3. 最後まで動いたら、表示された時間を見て、クラスのいちばん下に、考察をコメントで書きます。
 
 小さいリストでは、次の結果になれば正解です。
 
@@ -498,6 +498,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -584,7 +585,7 @@ public class StreamPerformanceDemo {
         // TODO: ここにループ処理を使用したコードを実装
         // ヒント1: リストのコピーを作成
         // ヒント2: CollectionsクラスのsortメソッドにComparator.reverseOrder()を渡して、大きい順にソート
-        // ヒント3: サブリストを作成して上位N個の要素を抽出
+        // ヒント3: 上位N個の部分だけを、新しいリストにコピーして返す
         
         return null; // 仮の戻り値
     }
@@ -606,18 +607,25 @@ public class StreamPerformanceDemo {
     }
     
     /**
-     * 処理の実行時間を測定します。
-     * 
-     * @param operation 実行する処理
-     * @return 実行時間（ミリ秒）
+     * 測った結果です。処理の結果と、実行時間（ミリ秒）をまとめて持ちます。
      */
-    public static long measureExecutionTime(Runnable operation) {
-        long startTime = System.currentTimeMillis();
-        operation.run();
-        long endTime = System.currentTimeMillis();
-        return endTime - startTime;
+    private record Measured<T>(T result, long millis) {
     }
-    
+
+    /**
+     * 処理を1回実行して、結果と実行時間を返します。
+     * 測るのは処理だけです（結果の表示にかかる時間は入れません）。
+     *
+     * @param operation 実行する処理
+     * @return 処理の結果と実行時間
+     */
+    private static <T> Measured<T> measure(Supplier<T> operation) {
+        long startTime = System.currentTimeMillis();
+        T result = operation.get();
+        long endTime = System.currentTimeMillis();
+        return new Measured<>(result, endTime - startTime);
+    }
+
     /**
      * 結果が正しい値と同じかを確かめます。違うときは、例外を投げて止めます。
      *
@@ -681,17 +689,15 @@ public class StreamPerformanceDemo {
         System.out.println("\n===== 偶数の合計計算のパフォーマンス比較 =====");
         
         // Stream APIを使用した場合
-        long streamTime = measureExecutionTime(() -> {
-            long sum = sumEvenNumbersWithStream(numbers);
-            System.out.println("Stream APIの結果: " + sum);
-        });
+        Measured<Long> stream = measure(() -> sumEvenNumbersWithStream(numbers));
+        long streamTime = stream.millis();
+        System.out.println("Stream APIの結果: " + stream.result());
         System.out.println("Stream APIの実行時間: " + streamTime + "ms");
         
         // ループ処理を使用した場合
-        long loopTime = measureExecutionTime(() -> {
-            long sum = sumEvenNumbersWithLoop(numbers);
-            System.out.println("ループ処理の結果: " + sum);
-        });
+        Measured<Long> loop = measure(() -> sumEvenNumbersWithLoop(numbers));
+        long loopTime = loop.millis();
+        System.out.println("ループ処理の結果: " + loop.result());
         System.out.println("ループ処理の実行時間: " + loopTime + "ms");
         
         // 比率を計算
@@ -702,17 +708,15 @@ public class StreamPerformanceDemo {
         System.out.println("\n===== ソートと上位N個の要素抽出のパフォーマンス比較 =====");
         
         // Stream APIを使用した場合
-        long streamSortTime = measureExecutionTime(() -> {
-            List<Integer> topN = topNWithStream(numbers, n);
-            System.out.println("Stream APIの結果（先頭3つ）: " + topN.subList(0, Math.min(3, topN.size())));
-        });
+        Measured<List<Integer>> streamSort = measure(() -> topNWithStream(numbers, n));
+        long streamSortTime = streamSort.millis();
+        System.out.println("Stream APIの結果（先頭3つ）: " + streamSort.result().subList(0, Math.min(3, streamSort.result().size())));
         System.out.println("Stream APIの実行時間: " + streamSortTime + "ms");
         
         // ループ処理を使用した場合
-        long loopSortTime = measureExecutionTime(() -> {
-            List<Integer> topN = topNWithLoop(numbers, n);
-            System.out.println("ループ処理の結果（先頭3つ）: " + topN.subList(0, Math.min(3, topN.size())));
-        });
+        Measured<List<Integer>> loopSort = measure(() -> topNWithLoop(numbers, n));
+        long loopSortTime = loopSort.millis();
+        System.out.println("ループ処理の結果（先頭3つ）: " + loopSort.result().subList(0, Math.min(3, loopSort.result().size())));
         System.out.println("ループ処理の実行時間: " + loopSortTime + "ms");
         
         // 比率を計算
@@ -723,17 +727,15 @@ public class StreamPerformanceDemo {
         System.out.println("\n===== 並列処理と逐次処理のパフォーマンス比較 =====");
         
         // 逐次Stream APIを使用した場合
-        long sequentialStreamTime = measureExecutionTime(() -> {
-            long sum = sumEvenNumbersWithStream(numbers);
-            System.out.println("逐次Stream APIの結果: " + sum);
-        });
+        Measured<Long> sequentialStream = measure(() -> sumEvenNumbersWithStream(numbers));
+        long sequentialStreamTime = sequentialStream.millis();
+        System.out.println("逐次Stream APIの結果: " + sequentialStream.result());
         System.out.println("逐次Stream APIの実行時間: " + sequentialStreamTime + "ms");
         
         // 並列Stream APIを使用した場合
-        long parallelStreamTime = measureExecutionTime(() -> {
-            long sum = sumEvenNumbersWithParallelStream(numbers);
-            System.out.println("並列Stream APIの結果: " + sum);
-        });
+        Measured<Long> parallelStream = measure(() -> sumEvenNumbersWithParallelStream(numbers));
+        long parallelStreamTime = parallelStream.millis();
+        System.out.println("並列Stream APIの結果: " + parallelStream.result());
         System.out.println("並列Stream APIの実行時間: " + parallelStreamTime + "ms");
         
         // 比率を計算
@@ -756,10 +758,9 @@ public class StreamPerformanceDemo {
         System.out.println("   - 逐次Stream API: " + sequentialStreamTime + "ms");
         System.out.println("   - 並列Stream API: " + parallelStreamTime + "ms");
         System.out.printf("   - 比率（逐次Stream API / 並列Stream API）: %.2f%n", ratio3);
-        
-        System.out.println("\n===== 考察 =====");
-        // TODO: ここに測定結果の考察を記述
-    }
+            }
+
+    // TODO: 考察（測った時間と、自分ならどちらの書き方を選ぶか、その理由）を、ここにコメントで書く
 }
 ```
 
@@ -767,7 +768,7 @@ public class StreamPerformanceDemo {
 1. `sumEvenNumbersWithStream`メソッドでは、`stream()`メソッドを使用してStreamを作成し、`filter(n -> n % 2 == 0)`を使用して偶数のみをフィルタリングし、`mapToLong(n -> n)`を使用してLongStreamに変換し、`sum()`を使用して合計を計算します。
 2. `sumEvenNumbersWithLoop`メソッドでは、forループを使用してリストを走査し、if文を使用して偶数のみをフィルタリングし、`long`型の変数で合計を計算します。
 3. `topNWithStream`メソッドでは、`stream()`メソッドを使用してStreamを作成し、`sorted(Comparator.reverseOrder())`を使用して大きい順にソートし、`limit(n)`を使用して上位N個の要素を抽出し、`collect(Collectors.toList())`を使用して結果をリストに変換します。
-4. `topNWithLoop`メソッドでは、リストのコピーを作成し、`Collections.sort(コピー, Comparator.reverseOrder())`を使用して大きい順にソートし、`subList(0, Math.min(n, list.size()))`を使用して上位N個の要素を抽出します。
+4. `topNWithLoop`メソッドでは、リストのコピーを作成し、`Collections.sort(コピー, Comparator.reverseOrder())`を使用して大きい順にソートし、`subList(0, Math.min(n, コピー.size()))`で上位N個の部分を取り出し、`new ArrayList<>(…)`で新しいリストにして返します（`subList`は元のリストの一部を見せるだけなので、そのまま返すと、1,000万件のコピーがメモリに残り続けます）。
 5. `sumEvenNumbersWithParallelStream`メソッドでは、`parallelStream()`メソッドを使用して並列Streamを作成し、それ以外は`sumEvenNumbersWithStream`メソッドと同様に実装します。
 
 ### 演習3: 可読性と保守性の観点からの選択（難易度：応用）
