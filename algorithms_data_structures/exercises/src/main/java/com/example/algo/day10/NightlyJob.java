@@ -9,7 +9,8 @@ import java.util.List;
  * 演習2：注文の夜間処理。結果は正しいが、件数が増えるととても遅い。
  *
  * <p>どのメソッドも、渡されたリストを書き換えない。リストと、その中の注文に null は渡せない。
- * removeDuplicates 以外に渡すリストでは、注文番号は重ならない。
+ * run と removeDuplicates に渡すリストには、同じ注文番号の注文が2回以上入っていることがある。
+ * ほかのメソッドに渡すリストでは、注文番号は重ならない。リストは、ArrayList とはかぎらない。
  */
 public class NightlyJob {
 

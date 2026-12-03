@@ -3,13 +3,17 @@ package com.example.algo.day10;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Locale;
 import java.util.Random;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -70,16 +74,49 @@ class NightlyJobTest {
             return super.get(index);
         }
 
-        private static void checkNotStopped() {
-            if (Thread.currentThread().isInterrupted()) {
-                throw new IllegalStateException("時間切れなので、途中で止めました");
-            }
+    }
+
+    /** 中身はふつうの LinkedList。StoppableList と同じように、時間切れのあとに添字で読もうとすると、例外を投げる */
+    private static class StoppableLinkedList extends LinkedList<SalesOrder> {
+
+        private static final long serialVersionUID = 1L;
+
+        StoppableLinkedList(List<SalesOrder> orders) {
+            super(orders);
+        }
+
+        @Override
+        public SalesOrder get(int index) {
+            checkNotStopped();
+            return super.get(index);
+        }
+
+        @Override
+        public ListIterator<SalesOrder> listIterator(int index) {
+            checkNotStopped();
+            return super.listIterator(index);
         }
     }
 
-    private static <T> T within(int seconds, ThrowingSupplier<T> task) {
-        return assertTimeoutPreemptively(Duration.ofSeconds(seconds), task,
-                seconds + "秒以内に終わりませんでした。ループの中に、件数に比例する処理が隠れていないか見直してください");
+    private static void checkNotStopped() {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new IllegalStateException("時間切れなので、途中で止めました");
+        }
+    }
+
+    /** method が、ArrayList を渡しても LinkedList を渡しても、2秒以内に同じ結果を返すことを確かめ、その結果を返す */
+    private static <T> T fast(List<SalesOrder> orders, Function<List<SalesOrder>, T> method) {
+        T result = within2Seconds(() -> method.apply(orders),
+                "2秒以内に終わりませんでした。ループの中に、件数に比例する処理が隠れていないか見直してください");
+        List<SalesOrder> linked = new StoppableLinkedList(orders);
+        T linkedResult = within2Seconds(() -> method.apply(linked),
+                "LinkedList を渡すと、2秒以内に終わりませんでした。渡されたリストを get(i) や subList で読んでいたら、拡張 for 文に直してください");
+        assertTrue(result.equals(linkedResult), "ArrayList を渡したときと、LinkedList を渡したときで、結果が違います");
+        return result;
+    }
+
+    private static <T> T within2Seconds(ThrowingSupplier<T> task, String message) {
+        return assertTimeoutPreemptively(Duration.ofSeconds(2), task, message);
     }
 
     @Test
@@ -162,14 +199,14 @@ class NightlyJobTest {
     @DisplayName("速さ：removeDuplicates は、10万件でも2秒以内")
     void removeDuplicatesFast() {
         List<SalesOrder> orders = distinctOrders(N);
-        assertEquals(orders, within(2, () -> job.removeDuplicates(orders)));
+        assertEquals(orders, fast(orders, job::removeDuplicates));
     }
 
     @Test
     @DisplayName("速さ：totalByMember は、会員が10万人でも2秒以内")
     void totalByMemberFast() {
         List<SalesOrder> orders = distinctOrders(N);
-        List<MemberTotal> totals = within(2, () -> job.totalByMember(orders));
+        List<MemberTotal> totals = fast(orders, job::totalByMember);
         assertEquals(N, totals.size());
         assertEquals(new MemberTotal("M-0099999", 99_999), totals.get(N - 1));
     }
@@ -179,21 +216,21 @@ class NightlyJobTest {
     void shipmentsFast() {
         // 遅い版は、はじめに注文を写すので、StoppableList では止まらない。時間切れのあとも長く動き続けないように、件数を抑えている
         List<SalesOrder> orders = distinctOrders(500_000);
-        assertEquals(50_000, within(2, () -> job.shipments(orders)).size());
+        assertEquals(50_000, fast(orders, job::shipments).size());
     }
 
     @Test
     @DisplayName("速さ：topOrders は、10万件でも2秒以内")
     void topOrdersFast() {
         List<SalesOrder> orders = distinctOrders(N);
-        assertEquals(orders.get(N - 1), within(2, () -> job.topOrders(orders, 10)).get(0));
+        assertEquals(orders.get(N - 1), fast(orders, list -> job.topOrders(list, 10)).get(0));
     }
 
     @Test
     @DisplayName("速さ：toCsv は、20万件でも2秒以内")
     void toCsvFast() {
         List<SalesOrder> orders = distinctOrders(200_000);
-        String csv = within(2, () -> job.toCsv(orders));
+        String csv = fast(orders, job::toCsv);
         assertEquals("O-0199999,M-0199999,199999\n", csv.substring(csv.length() - 27));
     }
 }
