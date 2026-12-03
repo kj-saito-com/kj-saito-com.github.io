@@ -26,7 +26,8 @@ class OrderTest {
     @DisplayName("番号が同じなら、明細が違っても同じ注文")
     void sameIdIsSameOrder() {
         Order saved = new Order(id(2), ONE_PEN);
-        Order edited = new Order(id(2), THREE_PENS);
+        // 数量を変え、明細の行も1つ足した
+        Order edited = new Order(id(2), List.of(new OrderItem("ペン", 3), new OrderItem("ノート", 1)));
         assertEquals(saved, edited, "番号が同じ注文が、別の注文と判定されました（演習1がまだなら、先に演習1を終えてください）");
         assertEquals(saved.hashCode(), edited.hashCode(),
                 "equals で同じなら、hashCode も同じ値にします。equals で比べるフィールドだけから計算してください");

@@ -112,7 +112,7 @@ Day 1 で見たとおり、`int` などの基本型の変数は値を、参照�
 | 比べるもの | `==` が `true` になるとき |
 |---|---|
 | 基本型どうし（`int` など） | 値が同じ |
-| 参照型どうし（`OrderId`・`String`・`List` など） | 矢印の先が、同じ実体 |
+| 参照型どうし（`OrderId`・`String`・`List` など） | 矢印の先が、同じ実体（または、どちらも `null`） |
 
 ### equals は、クラスごとに比べ方が決まっている
 
@@ -386,7 +386,7 @@ public class Member {
 | 文字列の中身を比べる | `a.equals(b)` | `a === b`（文字列は値なので、中身を比べる） | `a == b` |
 | オブジェクトの中身を比べる | `a.equals(b)`（`record` など、`equals` があるクラス） | 標準の演算子はない。番号や項目を取り出して比べる | `a == b`（`__eq__` があるクラス） |
 | 中身で比べるクラスを作る | `record` | なし | `@dataclass` を付ける |
-| 番号で比べるクラスを作る | `equals` と `hashCode` を書く | `a.id === b.id` のように比べる | `__eq__` と `__hash__` を書く |
+| 番号で比べるクラスを作る | `equals` と `hashCode` を書く | `a === b \|\| (a.id != null && a.id === b.id)` のように比べる（番号がまだないものどうしを、同じにしないため） | `__eq__` と `__hash__` を書く |
 
 <div class="callout pitfall" markdown="1">
 <span class="box-title">よくある間違い（JavaScript・Python）</span>
@@ -401,7 +401,7 @@ public class Member {
 
 ### 演習1：番号で注文を探すメソッドを直す
 
-1節「どこもおかしく見えないコード」の `findById` と `OrderId` を直します。
+1節「どこもおかしく見えないコード」の `findById` と `OrderId` を直します。一覧の注文には、どれも番号が付いていて、探す番号も `null` ではないものとします。
 
 - **ファイル**：`src/main/java/com/example/objmem/day2/OrderId.java` と `OrderFinder.java`
 - **書き換える場所**：それぞれの `// TODO: 演習1` の部分
