@@ -37,12 +37,15 @@ def shared():
     """1つの DocumentWriter が、あとから作った文書の番号だけを覚えている"""
     s = Svg(720, 372, '1つの DocumentWriter を、2つの ReportTask で使っている',
             '東京店の ReportTask と大阪店の ReportTask は、別々の実体。しかし、writer の欄から出る矢印は、どちらも同じ1つの DocumentWriter を指す。'
+            'static フィールドの AppParts.WRITER も、同じ DocumentWriter を指す。'
             'DocumentWriter の documentId の欄は1つしかない。はじめは 1 だったが、大阪店の文書を作ったときに、2 で上書きされた。'
             'DocumentWriter は、1つの DocumentStore を指している。DocumentStore の1番の文書は題名だけで、2番の文書に、東京店と大阪店の売上が両方入っている。')
     a, b = _tasks(s, (None, None))
     s.rect(270, 112, 190, 128, cls='teal', rx=8)
     s.text(284, 133, 'DocumentWriter', cls='t tb teal')
-    s.text(365, 98, '1つだけ', cls='ts', anchor='middle')
+    s.text(412, 94, '1つだけ', cls='ts', anchor='middle')
+    s.text(365, 18, 'AppParts.WRITER', cls='t mono', anchor='middle')
+    s.line(*_slot(s, 337, 32), 365, 106, cls='ln ln-purple', arrow=True, sw=1.8)
     s.text(284, 172, 'documentId', cls='t mono teal')
     s.box(388, 157, 56, 30, '2', cls='amber', mono=True, rx=4, sw=2)
     s.text(284, 212, 'store', cls='t mono teal')
@@ -60,13 +63,15 @@ def shared():
 def passed():
     """文書の番号は ReportTask が持ち、書き足すときに引数で渡す"""
     s = Svg(720, 372, '文書の番号は ReportTask が持ち、書き足すときに引数で渡す',
-            '東京店の ReportTask と大阪店の ReportTask は、どちらも同じ1つの DocumentWriter を指す。DocumentWriter には、番号を入れる欄がない。'
+            '東京店の ReportTask と大阪店の ReportTask は、どちらも、AppParts.WRITER と同じ1つの DocumentWriter を指す。DocumentWriter には、番号を入れる欄がない。'
             '番号は、それぞれの ReportTask の documentId の欄にあり、東京店は 1、大阪店は 2。書き足すたびに、自分の番号を引数で渡す。'
             'DocumentStore の1番の文書には東京店の売上、2番の文書には大阪店の売上が入っている。')
     a, b = _tasks(s, ('1', '2'))
     s.rect(270, 112, 190, 128, cls='teal', rx=8)
     s.text(284, 133, 'DocumentWriter', cls='t tb teal')
-    s.text(365, 98, '1つだけ', cls='ts', anchor='middle')
+    s.text(412, 94, '1つだけ', cls='ts', anchor='middle')
+    s.text(365, 18, 'AppParts.WRITER', cls='t mono', anchor='middle')
+    s.line(*_slot(s, 337, 32), 365, 106, cls='ln ln-purple', arrow=True, sw=1.8)
     s.text(284, 172, '番号の欄はない', cls='t teal')
     s.text(284, 212, 'store', cls='t mono teal')
     c = _slot(s, 388, 197)

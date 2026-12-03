@@ -79,6 +79,25 @@ class ReportTaskTest {
     }
 
     @Test
+    @DisplayName("文書を作った直後に、ほかの文書が作られても、自分の文書に売上が入る")
+    void anotherDocumentIsCreatedJustAfter() {
+        // create が番号を返す前に、ほかの店の文書も作られる DocumentStore
+        DocumentStore busyStore = new DocumentStore() {
+            @Override
+            public synchronized int create(String title) {
+                int documentId = super.create(title);
+                super.create("ほかの店の売上レポート");
+                return documentId;
+            }
+        };
+        ReportTask tokyo = new ReportTask(new DocumentWriter(busyStore), sales, "東京店");
+        tokyo.begin();
+        tokyo.writeSales();
+        assertEquals(TOKYO, busyStore.read(1), "1番の文書の中身が正しくありません。DocumentStore の create が返した番号を、そのまま使ってください");
+        assertEquals(List.of("ほかの店の売上レポート"), busyStore.read(2), "ほかの店の文書に、書き込んでいます");
+    }
+
+    @Test
     @DisplayName("DocumentWriter のフィールドは、store だけ")
     void writerHasNoState() {
         List<String> names = Arrays.stream(DocumentWriter.class.getDeclaredFields())
@@ -97,6 +116,6 @@ class ReportTaskTest {
                 .map(field -> field.getName())
                 .toList();
         assertEquals(List.of(), names,
-                "ReportTask に、static フィールドがあります。static フィールドはクラスに1つなので、すべてのレポートで共有してしまいます");
+                "ReportTask に、static フィールドがあります。この演習では、static フィールドを使わずに直してください（クラスに1つなので、番号を入れると、すべてのレポートで共有してしまいます）");
     }
 }

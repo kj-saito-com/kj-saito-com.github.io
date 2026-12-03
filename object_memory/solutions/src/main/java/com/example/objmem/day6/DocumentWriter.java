@@ -9,6 +9,7 @@ package com.example.objmem.day6;
  *   <li>DocumentWriter は、1つのまま、みんなで使う</li>
  *   <li>DocumentWriter のフィールドは、store だけにする</li>
  *   <li>ReportTask に、static フィールドは作らない</li>
+ *   <li>DocumentStore の create が返した番号を、そのまま使う</li>
  * </ul>
  */
 public class DocumentWriter {
