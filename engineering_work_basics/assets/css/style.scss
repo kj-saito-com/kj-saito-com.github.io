@@ -1158,4 +1158,14 @@ html.sidebar-closed .sidebar { display: none; }
 @media (max-width: 720px) {
   /* 図を少しでも大きく見せる */
   .markdown-body .fig { padding: 12px 6px 8px; }
+  /* 折りたたみの中では、左右の余白を使って、枠いっぱいに広げる */
+  .markdown-body details > .fig {
+    margin-left: -16px;
+    margin-right: -16px;
+    padding: 12px 0 8px;
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+  }
+  .markdown-body details > summary + .fig { margin-top: -12px; border-top: 0; }
 }

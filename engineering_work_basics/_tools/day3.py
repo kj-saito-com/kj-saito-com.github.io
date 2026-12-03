@@ -91,15 +91,16 @@ def two_readings():
 
 
 def redrawn():
-    s = Svg(W, 148, '直した図の例',
-            '部署の担当者から、自分の部署の過去の申請へ、「見る」の矢印。'
-            '過去の申請には、点線で「何か月前まで？ 未確認」が付いている。')
+    s = Svg(W, 152, '直した図の例',
+            '部署の担当者から、自分の部署の先月の申請へ、「見る」の矢印。'
+            '部署の担当者から、自分の部署のそれより前の申請へは、点線の矢印と「？ 未確認」。')
     _person(s, 10, 12, 124, '部署の担当者')
     s.line(136, 35, 198, 35, arrow=True)
     s.text(167, 21, '見る', cls='ts', anchor='middle')
-    _thing(s, 202, 12, 188, '自分の部署の過去の申請')
-    s.line(296, 60, 296, 90, cls='ln ln-coral', dashed=True)
-    _unknown(s, 202, 92, 188, '何か月前まで？', '？ 未確認')
+    _thing(s, 202, 10, 188, '先月の申請', '自分の部署の分だけ', h=50)
+    s.path('M72 60 V117 H198', cls='ln ln-coral', arrow=True, dashed=True)
+    s.text(135, 101, '？ 未確認', cls='t tb coral', anchor='middle')
+    _thing(s, 202, 92, 188, 'それより前の申請', '自分の部署の分だけ', h=50)
     return s
 
 

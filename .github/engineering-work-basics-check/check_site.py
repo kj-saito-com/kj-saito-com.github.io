@@ -133,6 +133,8 @@ def main(site):
         errors += [f'{page}: {e}' for e in a.errors]
         if 'markdown="1"' in pages[page]:
             errors.append(f'{page}: markdown="1" が残っている（中が HTML になっていない）')
+        if re.search(r'\|\s*[-—–]+\s*\|', pages[page]):
+            errors.append(f'{page}: 表が文字のまま出ている（表のあとに空行を入れる）')
         if page in HIDDEN_FIGURES:
             if a.shown & HIDDEN_FIGURES[page] or not HIDDEN_FIGURES[page] <= a.hidden:
                 errors.append(f'{page}: 答えの図が、折りたたみの中だけに入っていない')
