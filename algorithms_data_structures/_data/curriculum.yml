@@ -71,7 +71,7 @@ phases:
         title: "線形探索と二分探索"
         core_sections:
           - name: "二分探索（並んだデータを半分ずつ絞る）"
-            why: "Day 8 の二分探索木と B-tree（DB のインデックス）の土台になる"
+            why: "Day 8 の二分探索木と B-tree（DB のインデックス）の土台になる。線形探索・HashMap・SQL との選び方もここで学ぶ"
             exercise: "演習2（ProductFinderTest が全件通る）"
           - name: "エンティティを入れるときの落とし穴"
             why: "並べたあとで値を書き換えると、書き換えていない注文まで見つからなくなる。例外が出ないので気づきにくい"
@@ -103,9 +103,6 @@ phases:
         answer: /answers/day9
         short: "グラフ"
         title: "グラフ（BFS・DFS）と貪欲法・動的計画法の入口"
-        core_sections:
-          - name: "エンティティを入れるときの落とし穴"
-            why: "調べたかどうかをエンティティで覚えると、取り直した注文を見分けられず、処理が終わらなくなる"
       - day: 10
         url: /day10
         answer: /answers/day10
