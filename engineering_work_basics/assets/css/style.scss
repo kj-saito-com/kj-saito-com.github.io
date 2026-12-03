@@ -1011,7 +1011,6 @@ html.sidebar-closed .sidebar { display: none; }
    ========================================================== */
 :root {
   --write: #b45309;         /* 先に書く（琥珀） */
-  --write-soft: #fef3c7;
   --important: #5b4bc4;     /* 重要（紫。図の「データ構造」の色に合わせる） */
   --important-soft: #efedfd;
   --pitfall: #c2410c;       /* よくある間違い（オレンジ。図の点線の「注意」に合わせる） */
@@ -1020,7 +1019,6 @@ html.sidebar-closed .sidebar { display: none; }
 @media (prefers-color-scheme: dark) {
   :root {
     --write: #fbbf24;
-    --write-soft: rgba(251, 191, 36, 0.12);
     --important: #a99ff0;
     --important-soft: rgba(169, 159, 240, 0.12);
     --pitfall: #fb923c;
@@ -1125,12 +1123,23 @@ html.sidebar-closed .sidebar { display: none; }
 
 /* ---------- 先に書く（開く前に、受講者が自分で書く・描くところ） ---------- */
 .markdown-body .callout.write-first {
-  border: 1px solid var(--write);
-  border-left-width: 5px;
-  border-radius: 0 10px 10px 0;
-  background: var(--write-soft);
+  border: 1.5px solid var(--write);
+  background: var(--surface);
 }
 .markdown-body .callout.write-first .box-title { color: var(--write); }
+$pen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4'/%3E%3C/svg%3E");
+/* 鉛筆の印（飾り。意味は「先に書く」の文字で伝える） */
+.markdown-body .callout.write-first .box-title::before {
+  content: "";
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.4em;
+  vertical-align: -0.2em;
+  background: currentColor;
+  -webkit-mask: $pen center / contain no-repeat;
+  mask: $pen center / contain no-repeat;
+}
 
 /* 表の1列目（項目の名前）が、スマートフォンで1文字ずつ折り返さないようにする */
 .markdown-body td:first-child { min-width: 6.5em; }
