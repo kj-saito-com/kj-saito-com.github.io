@@ -48,7 +48,6 @@ phases:
         url: /day6
         short: "分けて報告する"
         title: "依頼を作業に分け、見積もり、目的に照らして報告する"
-        ready: false
       - day: 7
         url: /day7
         short: "一次対応"
