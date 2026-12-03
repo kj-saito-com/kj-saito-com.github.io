@@ -1,0 +1,89 @@
+# 「オブジェクトとメモリ」の教材を確かめる
+#   - 完成版（solutions）のテストがすべて通る
+#   - 演習（exercises）の雛形がコンパイルでき、一覧ファイルで想定したテストだけが失敗し、エラーとスキップがない
+#   - exercises と solutions で同じでなければならないファイルが同じで、解答例のページのコードが完成版と一致する
+#   - 図（SVG）が、図を作るスクリプトから作った結果と同じ
+# 確かめるスクリプトは、アルゴリズムとデータ構造と同じもの（.github/algorithms-check）を使う。
+# PR のときに加えて、毎月1回も動かす（Actions のランナーや JDK が変わって動かなくなったことに気づくため）
+name: オブジェクトとメモリの確認
+
+on:
+  pull_request:
+    # draft の間はジョブを動かさない（各ジョブの if）。「Ready for review」にしたとき（ready_for_review）と、そのあとの push で動かす
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'object_memory/**'
+      - '.github/object-memory-check/**'
+      - '.github/algorithms-check/*.py'
+      - '.github/workflows/object-memory-check.yml'
+  schedule:
+    # 毎月1日 9:33（日本時間）
+    - cron: '33 0 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同じ PR に続けて push したら、古い実行を止めて最後の1回だけにする（定期実行・手動実行は止めない）
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  solutions:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: object_memory/solutions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: 完成版のテストがすべて通る
+        run: mvn -B verify
+      - name: 動きを確かめるプログラム（Day1 演習1）の結果が、解答例のとおりになる
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day1.Exercise1Main | tee /tmp/day1.txt
+          grep -qx '注文一覧：4件' /tmp/day1.txt
+          grep -qx '注文一覧の合計：24500円' /tmp/day1.txt
+
+  exercises:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: object_memory/exercises
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: 雛形がコンパイルできる
+        run: mvn -B test-compile
+      - name: 雛形では、想定したテストだけが失敗する
+        run: |
+          # 雛形には、わざとおかしな動きをするコードを入れてあるので、mvn test は失敗する。結果は Surefire の XML で確かめる
+          mvn -B test || true
+          python3 "$GITHUB_WORKSPACE/.github/algorithms-check/check_exercise_results.py" \
+            target/surefire-reports "$GITHUB_WORKSPACE/.github/object-memory-check/expected-exercise-failures.txt"
+      - name: 雛形の動き（Day1 演習1）が、問題ページに載せた結果のとおりになる
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day1.Exercise1Main | tee /tmp/day1.txt
+          grep -qx '注文一覧：2件' /tmp/day1.txt
+          grep -qx '注文一覧の合計：20000円' /tmp/day1.txt
+
+  consistency:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: exercises と solutions の共通ファイル、解答例のコードを確かめる
+        run: python3 .github/algorithms-check/check.py object_memory
+      - name: 図がスクリプトから作った結果と同じ
+        run: python3 object_memory/_tools/figures.py --check

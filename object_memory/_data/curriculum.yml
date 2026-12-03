@@ -1,0 +1,82 @@
+# サイト全体のナビゲーション（サイドバー、パンくず、前へ・次へ、トップページの一覧）の元データ。
+# ページを増やしたり、タイトルを変えたりしたときは、ここも直す。
+# url / answer はサイト内のパス（baseurl を除き、拡張子 .html なし）。
+# short はサイドバーに出す短い名前。title はトップページの一覧に出す名前（各ページの見出しと合わせる）。
+# core: true は重点 Day（★）。短縮して実施するときも必ずやる Day。
+# ready: false はまだページがない Day。一覧には「準備中」として名前だけ出し、リンクしない。
+# core_sections は、通常 Day の中で★重点にする節（重点 Day の前提）。短縮して実施するときも必ずやる。
+#   各 Day のページの節の見出しにも、同じ名前で <span class="sec-core">★重点</span> を付ける。
+#   why には、どの重点 Day で使うかを書く（進め方のページの「短縮ルート」の表に出す）。
+#   exercise には、その★の節とあわせて短縮時もやることを書く（「短縮ルート」の表と、Day の冒頭に出す）。
+
+phases:
+  - id: phase1
+    name: "前半"
+    title: "どの実体を指し、変更がどこまで見えるか（Day 1〜4）"
+    summary: "変数が持っているものを図で追い、比べる・変える・複製するときに何が起きるかを学びます。"
+    items:
+      - day: 1
+        url: /day1
+        answer: /answers/day1
+        short: "参照"
+        title: "変数は何を持っているか：値と参照"
+        core: true
+      - day: 2
+        url: /day2
+        answer: /answers/day2
+        short: "同一性"
+        title: "同じとは何か：== と equals"
+        ready: false
+      - day: 3
+        url: /day3
+        answer: /answers/day3
+        short: "可変と不変"
+        title: "変わるのか：可変と不変"
+        ready: false
+        core_sections:
+          - name: "入れ物を変えられないことと、中身が変わらないことは別"
+            why: "Day 4 で、どこまで深く複製するかを決めるときに使う"
+            exercise: "確認の問い"
+      - day: 4
+        url: /day4
+        answer: /answers/day4
+        short: "複製"
+        title: "どう複製するか：シャローコピーとディープコピー"
+        core: true
+        ready: false
+
+  - id: phase2
+    name: "後半"
+    title: "誰が作り、誰と共有し、いつまで保持するか（Day 5〜8）"
+    summary: "オブジェクトを作る場所・共有する範囲・生きる長さを学び、メモリがあふれる原因までつなげます。"
+    items:
+      - day: 5
+        url: /day5
+        answer: /answers/day5
+        short: "生成"
+        title: "誰が作るか：new と Factory、DI コンテナ"
+        ready: false
+      - day: 6
+        url: /day6
+        answer: /answers/day6
+        short: "共有"
+        title: "いくつあり、誰と共有しているか：シングルトンと状態"
+        core: true
+        ready: false
+      - day: 7
+        url: /day7
+        answer: /answers/day7
+        short: "寿命"
+        title: "いつまで生きるか：オブジェクトの寿命"
+        ready: false
+        core_sections:
+          - name: "GC ルートからたどれる間は、回収されない"
+            why: "Day 8 で、メモリがあふれる原因の参照を探すときに使う"
+            exercise: "確認の問い"
+      - day: 8
+        url: /day8
+        answer: /answers/day8
+        short: "回収とあふれ"
+        title: "いつ消え、いつあふれるか：GC とメモリリーク"
+        core: true
+        ready: false

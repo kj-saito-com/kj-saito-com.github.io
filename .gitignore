@@ -7,3 +7,9 @@ algorithms_data_structures/**/target/
 algorithms_data_structures/**/.project
 algorithms_data_structures/**/.classpath
 algorithms_data_structures/**/.settings/
+
+# オブジェクトとメモリの演習プロジェクト（上と同じ）
+object_memory/**/target/
+object_memory/**/.project
+object_memory/**/.classpath
+object_memory/**/.settings/
