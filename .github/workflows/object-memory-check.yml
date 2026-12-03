@@ -85,6 +85,16 @@ jobs:
           printf '%s\n' 'エラー：2件' '2行目：商品名がありません' '3行目：数量は1以上にしてください' '取り込みを中止しました' | diff - /tmp/day5-1.txt
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day5.Exercise2Main > /tmp/day5-2.txt
           printf '%s\n' '(a) 1' '(b) 1' '(c) 3' '(d) 3' '(e) 2' '(f) 2' | diff - /tmp/day5-2.txt
+      - name: 動きを確かめるプログラム（Day6 演習1〜3）の結果が、解答例のとおりになる
+        run: |
+          # 演習2は Spring を使うので、ライブラリの場所（クラスパス）も渡す
+          mvn -B -q dependency:build-classpath -Dmdep.outputFile=/tmp/classpath.txt
+          java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise1Main > /tmp/day6-1.txt
+          printf '%s\n' '佐藤さんの画面：佐藤さんの注文画面' '鈴木さんの画面：鈴木さんの注文画面' '佐藤さんの画面：佐藤さんの注文（ノート）を、東京へお届けします' '鈴木さんの画面：鈴木さんの注文（ペン）を、大阪へお届けします' | diff - /tmp/day6-1.txt
+          java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise2Main > /tmp/day6-2.txt
+          printf '%s\n' '佐藤さんの画面：佐藤さん、この内容で送りますか：ノートはいつ届きますか' '鈴木さんの画面：鈴木さん、この内容で送りますか：ペンを返品したいです' '佐藤さんの画面：佐藤さんの問い合わせを受け付けました：ノートはいつ届きますか' '鈴木さんの画面：鈴木さんの問い合わせを受け付けました：ペンを返品したいです' | diff - /tmp/day6-2.txt
+          java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise3Main > /tmp/day6-3.txt
+          printf '%s\n' '(a) 1' '(b) 3' '(c) 2' '(d) 600' '(e) 300' '(f) 15' | diff - /tmp/day6-3.txt
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}
@@ -147,6 +157,16 @@ jobs:
           printf '%s\n' 'エラー：0件' '3行を取り込みました' | diff - /tmp/day5-1.txt
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day5.Exercise2Main > /tmp/day5-2.txt
           printf '%s\n' '(a) 1' '(b) 1' '(c) 3' '(d) 3' '(e) 2' '(f) 2' | diff - /tmp/day5-2.txt
+      - name: 雛形の動き（Day6 演習1〜3）が、問題ページと解答例に載せた結果のとおりになる
+        run: |
+          # 演習2は Spring を使うので、ライブラリの場所（クラスパス）も渡す
+          mvn -B -q dependency:build-classpath -Dmdep.outputFile=/tmp/classpath.txt
+          java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise1Main > /tmp/day6-1.txt
+          printf '%s\n' '佐藤さんの画面：佐藤さんの注文画面' '鈴木さんの画面：鈴木さんの注文画面' '佐藤さんの画面：鈴木さんの注文（ノート）を、大阪へお届けします' '鈴木さんの画面：鈴木さんの注文（ペン）を、大阪へお届けします' | diff - /tmp/day6-1.txt
+          java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise2Main > /tmp/day6-2.txt
+          printf '%s\n' '佐藤さんの画面：佐藤さん、この内容で送りますか：ノートはいつ届きますか' '鈴木さんの画面：鈴木さん、この内容で送りますか：ペンを返品したいです' '佐藤さんの画面：鈴木さんの問い合わせを受け付けました：ペンを返品したいです' '鈴木さんの画面：鈴木さんの問い合わせを受け付けました：ペンを返品したいです' | diff - /tmp/day6-2.txt
+          java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise3Main > /tmp/day6-3.txt
+          printf '%s\n' '(a) 1' '(b) 3' '(c) 2' '(d) 600' '(e) 300' '(f) 15' | diff - /tmp/day6-3.txt
 
   consistency:
     if: ${{ !github.event.pull_request.draft }}

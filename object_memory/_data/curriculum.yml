@@ -58,7 +58,6 @@ phases:
         short: "共有"
         title: "いくつあり、誰と共有しているか：シングルトンと状態"
         core: true
-        ready: false
       - day: 7
         url: /day7
         answer: /answers/day7
