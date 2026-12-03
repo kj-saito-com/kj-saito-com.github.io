@@ -65,3 +65,4 @@ title: ITエンジニアの仕事の基礎 学習カリキュラム概要
 - [Day 1 の講師用の手引き](teacher/day1)
 - [Day 2 の講師用の手引き](teacher/day2)
 - [Day 3 の講師用の手引き](teacher/day3)
+- [Day 4 の講師用の手引き](teacher/day4)
