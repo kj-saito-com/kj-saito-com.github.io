@@ -40,11 +40,16 @@
 │   ├── exercises/                演習の Java プロジェクト（雛形と JUnit テスト。サイトには公開しない）
 │   └── solutions/                演習の完成版（サイトには公開しない）
 ├── object_memory/                オブジェクトとメモリのサイト（/object_memory/ で公開。フォルダの構成は algorithms_data_structures/ と同じ）
+├── engineering_work_basics/      ITエンジニアの仕事の基礎のサイト（作成中。Day 1〜3 がそろったら、上の表に載せる）
+│   ├── index.md  dayN.md         トップページと、各 Day のページ（答えの例も、この中の折りたたみに置く）
+│   ├── teacher/                  講師用の手引き
+│   └── _tools/                   図を作るスクリプト（サイトには公開しない）
 └── .github/
     ├── workflows/                GitHub Actions（デプロイと、教材の確認）
     ├── curriculum-check/         Phase1〜3 の解答例を確かめるスクリプト
     ├── algorithms-check/         演習と解答例を確かめるスクリプト（アルゴリズムとデータ構造、オブジェクトとメモリで共通）
     ├── object-memory-check/      オブジェクトとメモリの演習で、失敗するはずのテストの一覧
+    ├── engineering-work-basics-check/  ITエンジニアの仕事の基礎の、組み立てたページを確かめるスクリプト
     └── reference-app-e2e/        完成版アプリを起動して画面を確かめるスクリプト
 ```
 
@@ -66,7 +71,7 @@ Phase3 の解答例のコードは、`java_sql_spring_curriculum/reference-app/`
 | ワークフロー | いつ動くか | 何をするか |
 |---|---|---|
 | `jekyll-gh-pages.yml` | main に push したとき | トップページと各教材のサイトをビルドし、GitHub Pages に公開する |
-| `pages-build-check.yml` | PR を作ったとき | 公開と同じ手順でビルドし、公開してはいけないもの（reference-app のソースなど）が含まれていないことを確かめる |
+| `pages-build-check.yml` | PR を作ったとき | 公開と同じ手順でビルドし、公開してはいけないもの（reference-app のソースなど）が含まれていないことを確かめる。ITエンジニアの仕事の基礎は、図とページの決まりもここで確かめる |
 | `curriculum-check.yml` | 教材（Phase1〜3）か reference-app を変えた PR と、main への push。ほかに毎月1日 | Phase1 の解答例の Java が Java 21 でコンパイルできること、Phase2 の SQL が PostgreSQL 18 で実行できること、Phase3 の解答例のコードが完成版アプリのその Day の時点のファイルと同じことを確かめる |
 | `algorithms-check.yml` | アルゴリズムとデータ構造を変えた PR と、main への push。ほかに毎月1日 | 完成版（solutions）のテストが通ること、演習の雛形では速さのテストだけが失敗すること、解答例のコードが完成版と一致すること、図がスクリプトから作った結果と同じことを確かめる |
 | `object-memory-check.yml` | オブジェクトとメモリを変えた PR。ほかに毎月1日 | 完成版（solutions）のテストが通ること、演習の雛形では想定したテストだけが失敗すること、解答例のコードが完成版と一致すること、図がスクリプトから作った結果と同じことを確かめる |

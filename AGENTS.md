@@ -12,6 +12,7 @@
 | `java_sql_spring_curriculum/` | Java・SQL・Spring（TERASOLUNA）20日間 | https://kj-saito-com.github.io/java_sql_spring_curriculum/ |
 | `algorithms_data_structures/` | アルゴリズムとデータ構造 10日間 | https://kj-saito-com.github.io/algorithms_data_structures/ |
 | `object_memory/` | オブジェクトとメモリ 8日間（作成中） | https://kj-saito-com.github.io/object_memory/ |
+| `engineering_work_basics/` | ITエンジニアの仕事の基礎 全8 Day（作成中。Day 1〜3 がそろうまで、トップページの一覧には載せない） | https://kj-saito-com.github.io/engineering_work_basics/ |
 
 設計メモは `docs/` にあります（サイトには公開しません）。作業の前に、関係するものを読んでください。
 
@@ -20,6 +21,7 @@
 | `docs/curriculum-map.md` | 教材全体の地図（6つの教材の層・参照の向き・作る順番） |
 | `docs/algorithms_data_structures-design.md` | アルゴリズムとデータ構造の設計メモ（全体像・★の決まり・書き方の決まり・次にやること） |
 | `docs/object-memory-design.md` | オブジェクトとメモリの設計メモ（構成・各 Day の主演習・作る順番・次にやること） |
+| `docs/engineering-work-basics-design.md` | ITエンジニアの仕事の基礎の設計メモ（到達目標・題材・各 Day の詳細・評価の決まり・次にやること） |
 | `java_sql_spring_curriculum/spec.md` | Java・SQL・Spring の統一仕様と、教材を書くときの決まり（8節「教材を書くときのルール」） |
 
 ## 作業の進め方（必ず守る）
@@ -43,7 +45,7 @@
 - **マージしたら片付ける。** 動かしたままのプレビューも止め、GitHub とローカルのブランチ、worktree を消す
 - ユーザーは PR を P1〜P3 の指摘でレビューする。指摘に対応したら、何をどう直したかを PR に書き、CI が通ったことを確かめる
 - **コミットメッセージや PR の説明文に、Claude のセッションへのリンク（`claude.ai/code/session_…` の行）を入れない。** 公開リポジトリに残るため
-- 文章はすべて日本語。対象は「Java の基礎研修を終えた新人〜若手」。新人が手を止めない細かさで書き、初めて出てくる用語には一言説明を付ける
+- 文章はすべて日本語。対象は「Java の基礎研修を終えた新人〜若手」。新人が手を止めない細かさで書き、初めて出てくる用語には一言説明を付ける（「ITエンジニアの仕事の基礎」だけは、Java の研修も前提にしない）
 - **「章」は Day、「節」は各ページの「## 1.」などの見出しを指す。** 「## 4.」の見出しを「4章」と書かない（Day 4 と紛らわしいため）
 - **節を指すときは、番号に見出しの名前を添える。** 番号だけだと、あとで番号が変わったときに、どこを指していたか分からなくなるため
   - 同じページ：`4節「実装の落とし穴：隠れたループ」`、ほかの Day：`Day 2 の4節「連結リスト（LinkedList）」`、ほかのページ：`「開発環境の準備」の2節「コマンドでJavaを使えるようにする」`
@@ -101,6 +103,24 @@
 - **ファイルの違い**：`basics.md` はない。Java のパッケージは `com.example.objmem.dayN`
 - **CI**：雛形で失敗するはずのテストは `.github/object-memory-check/expected-exercise-failures.txt`、ワークフローは `object-memory-check.yml`。確かめるスクリプトは `.github/algorithms-check/` のものを共用する。問題ページに実行結果を載せたら、ワークフローで同じ結果になることも確かめる
 
+## ITエンジニアの仕事の基礎（`engineering_work_basics/`）
+
+- **対象**：新人〜若手。Java・SQL・ほかの教材の受講歴は前提にしない。技術の教材とは、本文で参照し合わない
+- **構成**：`index.md`（TOP。舞台・登場人物・進め方も書く）、`dayN.md`（題材・答えの例・見る観点）、`teacher/dayN.md`（講師用の手引き）。回答例のページ（`answers/`）は作らず、答えの例と見る観点は `dayN.md` の折りたたみに置く。Java の演習・★重点・短縮ルートはない
+- **講師用の手引き**：講師が見る点・つまずき・教え直し・受け手役のカードを書く。題材の答えが入るので、TOP の「講師の方へ」からだけリンクし、`_data/curriculum.yml` には書かない
+- **ページの型はまだ決まっていない**：Day 3 は試作。研修で使って、この進行で教材として成り立つかを確かめてから、ほかの Day に使う型を決める。Day 3 の構成と開く順番は、設計メモの14節「Day 3 の試作ページの要件」にある。下の決まりのうち、場面・図・開示についてのものも、Day 3 で試しているもの
+- **場面から書く**：図の種類を教える都合で、登場人物に質問させない。「何をしたい人が、何が分からなくて、誰に聞くのか」「答えを受けて何を判断するのか」が読める、短い会話と行動にする。場所や話す相手が変わったら、見出しか地の文で書く。会話は `<div class="talk" markdown="1">` の中に、「話す人」と「: 台詞」を並べる
+- **違いは受講者が見つける**：論点（誰が・何を、など）を教材が先に指定しない。まず思い浮かべたものを描いてもらい、手が止まった人にだけ、手がかりや枠を折りたたみで渡す
+- **先に書いてから開く**：「先に書く」の囲み（`callout write-first`）のあとに、答えや相手の図を `<details markdown="1">` で置く
+  - `<summary>` は文字だけにし、いつ開くか・何が出るかを書く。答えは書かない
+  - `<details>` の中に、見出し（h2・h3。ページの目次に出てしまう）と、別の `<details>` を置かない
+  - 要点・まとめ図・言葉チェックなど、開く前に見えるところに、題材の答えを書かない
+- **図の色と形**：人・役割＝紫の角の丸い箱、もの＝緑（teal）の四角い箱、すること＝灰の四角い箱（流れ図では、誰がするかを横の段で表す。1つの段に1人とし、同じ人がすることは同じ段に並べる）、未確認＝オレンジ（coral）の点線と「？ 未確認」の文字、つながらないと確かめたところ＝途中で止めた線と「× 届かない」などの文字、比べて違うところ＝琥珀の太い枠と「違う」の文字。色だけで区別しない
+- **矢印**：関係図では、箱とつなげて読める言葉を書く（「通知メールが、上長に、届く」）。矢印がないだけで「つながらない」を表さない。流れ図では「次に進む」だけに使い、分かれ道には条件を書く。1枚の図に混ぜない
+- **図の読み方は、その図を最初に使う直前に、読むのに要る分だけ書く**
+- **図の幅は 400px**（スマートフォンでも文字が読めるように）。図のすぐ下に、同じ内容を文でも書き、図が見られない人も同じ問いに取り組めるようにする
+- **CI**：`pages-build-check.yml` で確かめる。決まりを確かめるスクリプトは `.github/engineering-work-basics-check/check_site.py`。ページや、折りたたみの中にだけ置く図を増やしたら、このスクリプトの一覧にも足す
+
 ## 手元で確かめるコマンド
 
 どれもリポジトリ直下で、上から順に実行できます。bash 用の書き方です（Windows では Git Bash で実行します。`|| true` と行末の `\` はコマンドプロンプトでは使えません）。
@@ -145,6 +165,13 @@ python3 .github/algorithms-check/check.py object_memory
 
 python3 object_memory/_tools/figures.py
 python3 object_memory/_tools/figures.py --check
+```
+
+ITエンジニアの仕事の基礎は、次のとおりです。ページの確認（`check_site.py`）は、組み立てたサイトが要るので CI で行います。
+
+```
+python3 engineering_work_basics/_tools/figures.py
+python3 engineering_work_basics/_tools/figures.py --check
 ```
 
 Jekyll の本番どおりのビルドは GitHub Actions（`pages-build-check.yml`）で確かめます。手元に Ruby がなくてもかまいません。
