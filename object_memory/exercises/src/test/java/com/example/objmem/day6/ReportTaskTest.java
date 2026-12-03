@@ -61,6 +61,9 @@ class ReportTaskTest {
         ReportTask osaka = newTask("大阪店");
         tokyo.begin();
         osaka.begin();
+        assertEquals(2, store.size(), "begin を2回呼んだのに、文書が2つできていません。文書は、begin の中で作ってください");
+        assertEquals(TOKYO.subList(0, 1), store.read(1), "begin のあとの1番の文書は、東京店の題名だけのはずです。売上は、writeSales の中で書き足してください");
+        assertEquals(OSAKA.subList(0, 1), store.read(2), "begin のあとの2番の文書は、大阪店の題名だけのはずです。売上は、writeSales の中で書き足してください");
         tokyo.writeSales();
         osaka.writeSales();
         assertDocuments(List.of(TOKYO, OSAKA));

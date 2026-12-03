@@ -42,12 +42,19 @@ public class ThreadMain {
         }
         List<String> tokyo = List.of("東京店の売上レポート", "東京店の今月：120万円", "東京店の先月：100万円");
         List<String> osaka = List.of("大阪店の売上レポート", "大阪店の今月：80万円", "大阪店の先月：90万円");
+        int tokyoCount = 0;
         int wrong = 0;
         for (int id = 1; id <= store.size(); id++) {
             List<String> document = store.read(id);
+            if (document.get(0).equals(tokyo.get(0))) {
+                tokyoCount++;
+            }
             if (!document.equals(tokyo) && !document.equals(osaka)) {
                 wrong++;
             }
+        }
+        if (tokyoCount != TIMES) {
+            throw new IllegalStateException("東京店と大阪店のレポートが、同じ数だけ作られていません");
         }
         return wrong;
     }
