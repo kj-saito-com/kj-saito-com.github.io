@@ -6,10 +6,6 @@ def _arrow(s, a, b, cls='purple'):
     s.line(*a, *b, cls=f'ln ln-{cls}', arrow=True, sw=1.8)
 
 
-def _gone(s, a, b):
-    s.line(*a, *b, cls='ln', arrow=True, dashed=True, sw=1.6)
-
-
 def _dot(s, x, y):
     s.raw(f'<circle class="fill-purple" cx="{x:g}" cy="{y:g}" r="4"/>')
     return x, y
@@ -27,7 +23,7 @@ def scene():
     """通販サイトのアプリが、商品 API を呼び出し、かかった時間を記録する"""
     s = Svg(720, 250, '通販サイトのアプリが、商品 API を呼び出す',
             '左から、利用者のブラウザ、通販サイトのアプリ、商品 API の順に並んでいる。利用者が商品ページを開くと、通販サイトのアプリが、商品 API を呼び出す。'
-            '通販サイトのアプリのメモリの中に、記録カードがある。カードには、呼び出し先、回数、合計の時間を書く欄がある。')
+            '通販サイトのアプリのメモリの中に、記録カードがある。カードには、パス、回数、合計の時間を書く欄がある。')
     s.box(20, 60, 130, 64, '利用者', cls='gray', sub='ブラウザ')
     s.rect(240, 20, 250, 200, cls='teal', rx=8)
     s.text(365, 44, '通販サイトのアプリ', cls='t tb teal', anchor='middle')
@@ -39,7 +35,7 @@ def scene():
     s.text(537, 74, '呼び出す', cls='ts', anchor='middle')
     s.rect(262, 124, 206, 80, cls='amber', rx=4)
     s.text(274, 144, '記録カード', cls='t tb amber')
-    s.text(274, 166, '呼び出し先', cls='ts amber')
+    s.text(274, 166, 'パス', cls='ts amber')
     s.text(274, 188, '回数・合計の時間', cls='ts amber')
     s.text(506, 164, 'メモリの中にある', cls='ts')
     s.text(506, 184, '呼び出すたびに書き足す', cls='ts')
@@ -75,10 +71,10 @@ def cards():
 def after():
     """showPage の実行中と、終わったあと。商品は消え、Timer は残る"""
     s = Svg(720, 400, 'showPage が終わると、商品への道のりだけがなくなる',
-            '商品2のページを表示する showPage の、実行中と、終わったあとの、2つの場面。実行中：ローカル変数 product は、商品2を指している。static フィールド REGISTRY から、登録簿を通って、商品2の Timer へたどれる。商品2も Timer も、たどれるので残る。'
+            '商品2のページを表示する showPage の、実行中と、終わったあとの、2つの場面。商品と在庫を取得して、ページを作っているところ：ローカル変数 product は、商品2を指している。static フィールド REGISTRY から、登録簿を通って、パスが /products/2 の Timer へたどれる。商品2も Timer も、たどれる。在庫の Timer は省いている。'
             '終わったあと：ローカル変数 product はなくなり、商品2へは、たどれなくなった。商品2は、回収の対象になる。REGISTRY からの矢印は変わらないので、Timer は、たどれるまま残っている。')
     for y, live in ((20, True), (214, False)):
-        s.text(20, y + 4, 'showPage(2) の実行中' if live else 'showPage(2) が終わったあと', cls='t tb')
+        s.text(20, y + 4, 'showPage(2) が、商品と在庫を取得して、ページを作っているところ' if live else 'showPage(2) が終わったあと', cls='t tb')
         s.text(20, y + 46, 'product', cls='t tb mono')
         s.text(20, y + 66, 'ローカル変数', cls='ts')
         s.rect(126, y + 40, 40, 30, cls='purple' if live else 'gray', rx=4, dashed=not live)
@@ -90,7 +86,7 @@ def after():
         s.text(20, y + 138, 'static', cls='ts')
         s.rect(126, y + 112, 40, 30, cls='purple', rx=4)
         s.box(236, y + 106, 120, 42, '登録簿', cls='teal')
-        s.box(430, y + 106, 130, 42, '商品2の Timer', cls='teal' if live else 'amber', sw=1.2 if live else 2)
+        s.box(430, y + 104, 130, 46, 'Timer', sub='/products/2', cls='teal' if live else 'amber', sw=1.2 if live else 2)
         _arrow(s, _dot(s, 146, y + 127), (230, y + 127))
         _arrow(s, (356, y + 127), (424, y + 127))
         s.text(580, y + 127, 'たどれる' if live else 'たどれるまま残る', cls='ts' if live else 'ts amber')
@@ -102,7 +98,7 @@ def cycle():
     """互いに指し合っていても、GC ルートからたどれなければ回収の対象"""
     s = Svg(720, 236, '互いに指し合っていても、GC ルートからたどれなければ、回収の対象になる',
             '2つの場面。メソッドの実行中：ローカル変数 product から商品へ、商品からレビューへ矢印があり、レビューからも商品へ矢印が戻っている。どちらもたどれるので、残る。'
-            'メソッドが終わったあと：変数 product はなくなった。商品とレビューは、互いに指し合ったままだが、GC ルートからはどちらにもたどれないので、両方とも回収の対象になる。')
+            'メソッドが終わったあと：変数 product と、そこから商品への矢印がなくなった。商品とレビューの間の2本の矢印は、前と同じように残っているが、GC ルートからはどちらにもたどれないので、両方とも回収の対象になる。')
     for y, live in ((20, True), (128, False)):
         s.text(20, y + 8, 'メソッドの実行中' if live else 'メソッドが終わったあと', cls='t tb')
         s.text(20, y + 46, 'product', cls='t tb mono')
@@ -113,11 +109,8 @@ def cycle():
         s.box(470, y + 28, 120, 54, 'レビュー', cls=cls, dashed=not live)
         if live:
             _arrow(s, _dot(s, 146, y + 55), (244, y + 55))
-            _arrow(s, (370, y + 45), (464, y + 45))
-            _arrow(s, (470, y + 65), (376, y + 65))
-        else:
-            _gone(s, (370, y + 45), (464, y + 45))
-            _gone(s, (470, y + 65), (376, y + 65))
+        _arrow(s, (370, y + 45), (464, y + 45))
+        _arrow(s, (470, y + 65), (376, y + 65))
     s.text(606, 75, 'たどれる', cls='ts')
     s.text(606, 183, '回収の対象', cls='ts')
     return s
@@ -125,15 +118,15 @@ def cycle():
 
 def memory():
     """使っているメモリの移り変わり。正常なときと、リークしているとき"""
-    s = Svg(720, 300, '使っているメモリの移り変わり',
-            '横軸は時間、縦軸は使っているメモリの、2つのグラフ。どちらも、処理が進むと増え、GC が動くと減るので、のこぎりの歯の形になる。'
-            '正常なときの例：同じくらいの忙しさが続く間、GC のあとに残る量は、ほぼ同じである。リークしているときの例：同じくらいの忙しさなのに、GC のあとに残る量が、長い間増え続ける。上限まで届くと、OutOfMemoryError になる。')
+    s = Svg(720, 300, '使っているヒープの移り変わり',
+            '横軸は時間、縦軸は使っているヒープの量の、2つのグラフ。どちらも、処理が進むと増え、GC が動くと減るので、のこぎりの歯の形になる。'
+            '正常なときの例：同じくらいの忙しさが続く間、GC のあとに残る量は、ほぼ同じである。リークしているときの例：同じくらいの忙しさなのに、GC のあとに残る量が、長い間増え続ける。このまま増え続けると、新しい実体を置けなくなり、OutOfMemoryError になる。')
     for x0, title, cls, lows in ((40, '正常なときの例', 'teal', (180, 180, 180, 180, 180, 180)), (390, 'リークしているときの例', 'coral', (180, 160, 138, 114, 90, 66))):
-        s.text(x0, 18, title, cls=f't tb {cls}')
+        s.text(x0, 11, title, cls=f't tb {cls}')
         s.line(x0, 210, x0 + 296, 210, cls='axis', arrow=True)
         s.line(x0, 210, x0, 40, cls='axis', arrow=True)
         s.line(x0, 58, x0 + 290, 58, cls='grid', dashed=True, sw=1.5)
-        s.text(x0 + 290, 46, '使えるメモリの上限', cls='ts', anchor='end')
+        s.text(x0 + 290, 46, 'ヒープの上限', cls='ts', anchor='end')
         x, d = x0 + 4, f'M{x0 + 4} {lows[0]}'
         for i, low in enumerate(lows[1:], 1):
             x += 46
@@ -146,9 +139,11 @@ def memory():
             s.text(x0 + 296, 80, 'あふれる', cls='ts coral', anchor='end')
         s.path(d, cls=f'ln ln-{cls}', sw=2)
         s.text(x0 + 290, 226, '時間', cls='ts', anchor='end')
+    s.text(48, 34, '使っているヒープ', cls='ts')
+    s.text(398, 34, '使っているヒープ', cls='ts')
     s.text(40, 252, 'GC のあとに残る量は、ほぼ同じ', cls='ts teal')
     s.text(390, 252, 'GC のあとに残る量が、長い間増え続ける', cls='ts coral')
-    s.text(40, 284, 'どちらも、同じくらいの忙しさが続いているとき。見るのは、山の高さではなく、GC のあとの谷の高さ', cls='ts')
+    s.text(40, 284, '同じくらいの忙しさで、ヒープ全体を片付ける GC のあとを比べる。見るのは、山ではなく谷の高さ', cls='ts')
     return s
 
 

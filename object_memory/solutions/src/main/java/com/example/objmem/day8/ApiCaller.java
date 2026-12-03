@@ -6,7 +6,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * 商品 API（商品の情報を返す、別のアプリ）を呼び出す、社内の共通部品の代わり（このファイルは変更しない）。
- * 本物の通信はせず、答えを作って返す。かかった時間は、自動で記録する。
+ * 本物の通信はせず、答えを作って返す。うまく終わった呼び出しの回数と時間を、自動で記録する。
  */
 public class ApiCaller {
 
@@ -47,7 +47,7 @@ public class ApiCaller {
     /** 商品 API に送り、届いた答えを文字にして返す。 */
     private static String send(String path) {
         byte[] data = productApi(path).getBytes(StandardCharsets.UTF_8);
-        byte[] buffer = new byte[BUFFER_SIZE];   // 届いた答えを受け取る場所。メソッドが終われば、要らなくなる
+        byte[] buffer = new byte[BUFFER_SIZE];   // 届いた答えを受け取る場所（本物の通信部品が使う配列の代わり）
         System.arraycopy(data, 0, buffer, 0, data.length);
         return new String(buffer, 0, data.length, StandardCharsets.UTF_8);
     }

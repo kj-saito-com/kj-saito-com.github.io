@@ -112,6 +112,8 @@ jobs:
         run: |
           java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day8.Exercise1Main > /tmp/day8-1.txt
           printf '%s\n' '商品1のページを1000回表示：記録カードは2枚' '商品1〜1000のページを表示：記録カードは2枚' 'GC のあとに残っている商品（Product）は0個' | diff - /tmp/day8-1.txt
+          # 直したあとは、小さいメモリでも最後まで動く（直す前のあふれる様子は、止まる行が環境で変わりうるので、CI では動かさない）
+          java -Xmx16m -XX:+UseSerialGC -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day8.MemoryMain | tail -n 1 | grep -qx '最後まで動きました'
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}
