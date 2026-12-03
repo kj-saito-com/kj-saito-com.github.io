@@ -161,14 +161,14 @@ Exception in thread "main" java.lang.OutOfMemoryError: Java heap space
 
 `Exercise1Main` で、商品1000までのページを表示したあとの図です。
 
-{% include figure.html src="day8/cards.svg" alt="static フィールド REGISTRY から、登録簿、その中の Map とたどれる。Map には、/products/1、/products/1/stock、/products/2、と、商品番号の入ったパスの数だけ欄があり、それぞれが、別の記録カードを指している。カードに書いてある回数は、商品1のものが1001回、ほかは1回である。商品1000まで表示すると、カードは2000枚になる。取得した商品（Product）は、どこからも指されていないので、回収の対象になっている。" caption="図8-2　商品は残らず、記録カードだけが残っている" %}
+{% include figure.html src="day8/cards.svg" alt="static フィールド REGISTRY から、登録簿、その中の Map とたどれる。Map には、/products/1、/products/1/stock、/products/2、と、商品番号の入ったパスの数だけ欄があり、それぞれが、別の記録カード（Timer の実体）を指している。Timer に書いてある回数は、商品1のものが1001回、ほかは1回である。商品1000まで表示すると、Timer は2000個になる。取得した商品（Product）は、どこからも指されていないので、回収の対象になっている。" caption="図8-2　商品は残らず、記録カードだけが残っている" %}
 
 | 実体 | GC ルートからの道のり | 回収の対象か |
 |---|---|---|
 | 取得した商品（`Product`） | なし。指していたローカル変数は、`showPage` が終わるとなくなる | なる |
-| 記録カード（`Timer`） | `REGISTRY` → 登録簿 → `Map` → カード | ならない |
+| 記録カード（`Timer`） | `REGISTRY` → 登録簿 → `Map` → `Timer` | ならない |
 
-登録簿の中の `Map` は、いくつかありますが、図では1つにまとめて描いています。
+`Timer` が、記録カードの実体です。登録簿の中の `Map` は、いくつかありますが、図では1つにまとめて描いています。
 
 **残っていたのは、商品ではなく、記録カードでした。** `ProductClient` は、`"/products/" + productId` のように、商品番号を入れたパスを渡しています。Micrometer から見ると、`/products/1` と `/products/2` は、別の呼び出し先です。そのため、商品ごとに新しいカードを作り、登録簿に足していきます。
 

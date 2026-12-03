@@ -50,7 +50,7 @@ def cards():
     """商品の数だけ、記録カードが残る"""
     s = Svg(720, 350, '商品は残らず、記録カードだけが残っている',
             'static フィールド REGISTRY から、登録簿、その中の Map とたどれる。Map には、/products/1、/products/1/stock、/products/2、と、商品番号の入ったパスの数だけ欄があり、'
-            'それぞれが、別の記録カードを指している。カードに書いてある回数は、商品1のものが1001回、ほかは1回である。商品1000まで表示すると、カードは2000枚になる。'
+            'それぞれが、別の記録カード（Timer の実体）を指している。Timer に書いてある回数は、商品1のものが1001回、ほかは1回である。商品1000まで表示すると、Timer は2000個になる。'
             '取得した商品（Product）は、どこからも指されていないので、回収の対象になっている。')
     a = _static(s, 114, 'REGISTRY')
     s.rect(186, 20, 290, 250, cls='teal', rx=8)
@@ -62,8 +62,9 @@ def cards():
     for k, y, n in rows:
         s.text(256, y, k, cls='t mono purple')
         p = _dot(s, 448, y)
-        s.box(540, y - 16, 160, 32, f'カード：{n}', cls='amber' if '1000/' in k else 'teal', bold=False)
+        s.box(540, y - 16, 160, 32, f'Timer：{n}', cls='amber' if '1000/' in k else 'teal', bold=False)
         _arrow(s, p, (534, y))
+    s.text(620, 40, '記録カード（Timer）', cls='t tb teal', anchor='middle')
     s.text(350, 197, '⋮', cls='t tb purple', anchor='middle')
     s.text(620, 197, '⋮', cls='t tb', anchor='middle')
     s.box(186, 292, 160, 36, '商品（Product）', cls='gray', dashed=True, bold=False)
