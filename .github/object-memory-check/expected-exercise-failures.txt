@@ -4,3 +4,9 @@
 com.example.objmem.day1.DiscountSelectorTest.keepsOriginalList
 com.example.objmem.day1.DiscountSelectorTest.noTargets
 com.example.objmem.day1.DiscountSelectorTest.returnsAnotherList
+com.example.objmem.day2.OrderFinderTest.findsByAnotherInstance
+com.example.objmem.day2.OrderFinderTest.orderIdComparesValue
+com.example.objmem.day2.OrderTest.boardKeepsEachNewOrder
+com.example.objmem.day2.OrderTest.boardReplacesEditedOrder
+com.example.objmem.day2.OrderTest.newOrderIsSameOnlyAsItself
+com.example.objmem.day2.OrderTest.sameIdIsSameOrder
