@@ -570,7 +570,7 @@ ssl_key_file = 'server.key'
 
 ### 演習の準備：Day10用のデータベースを作る
 
-Day10 の演習では、Day6〜9 の書籍管理データベースとは別のテーブル（従業員、口座、注文など）を作ります。課題3では `books` や `authors` という同じ名前で形の違うテーブルを作るので、**新しいデータベース `day10` を作って、その中で演習します**。
+Day10 の演習では、Day6〜9 の書籍管理データベースとは別のテーブル（従業員、口座など）を作ります。発展課題2では `books` や `authors` という同じ名前で形の違うテーブルを作るので、**新しいデータベース `day10` を作って、その中で演習します**。
 
 1. 管理者ユーザーの接続（データベース `postgres` か `practice`）で、次のSQLを実行します。
 
@@ -645,29 +645,146 @@ GROUP BY department_name;
 2. 修正したクエリを作成してください。
 3. エラーを防ぐためのベストプラクティスを提案してください。
 
-### 課題2: トランザクション管理
+### 課題2: 送金を、2つの接続で観察する
 
-銀行口座間の送金処理を実装するトランザクションを作成してください。
+送金は、「送金元の残高を減らす」「送金先の残高を増やす」の2つの更新でできています。片方だけ更新されたり、残高が足りないのに送れたりすると困ります。それをデータベースがどう防ぐのかを、SQL を1つずつ実行して観察します。ここで見る行ロックは、Day18 で ToDo アプリに使います。
+
+**準備**
+
+この課題では、A5:SQL Mk-2 ではなく **`psql` を2つ** 使います。`psql` は、SQL を1つずつ打って実行する、PostgreSQL 付属のツールです（「開発環境の準備」の4節「PostgreSQLを入れる」で一度使っています）。A5:SQL Mk-2 は、トランザクションをメニューから操作する作りで、`BEGIN` や `ROLLBACK` を SQL として実行すると、途中でエラーになったあとに取り消せないことがあるためです。
+
+1. `psql` を2つ開いて、どちらも `day10` データベースにつなぎます。この2つを A・B と呼び、別の利用者に見立てます。
+   - **Windows**：スタートメニューの「SQL Shell (psql)」を開きます。`Server`・`Port`・`Username` は何も打たずに Enter を押し、`Database` だけ `day10` と打ちます。最後に `postgres` ユーザーのパスワードを打ちます（打っても画面には出ません）。これをもう一度行い、2つ目の画面を開きます。
+   - **Mac**：Postgres.app の画面で `day10` をダブルクリックします。これを2回行います。
+
+   `day10=#` と表示されれば、SQL を打てます。貼り付けるときは、`--` で始まる説明の行は貼らなくてかまいません。
+
+2. A で、口座のテーブルを作ります。
+
+   ```sql
+   CREATE TABLE accounts (
+       id SERIAL PRIMARY KEY,
+       owner_name VARCHAR(100) NOT NULL,
+       balance NUMERIC(15, 2) NOT NULL CHECK (balance >= 0)
+   );
+
+   INSERT INTO accounts (owner_name, balance) VALUES
+   ('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
+   ```
+
+   `CHECK (balance >= 0)` は、残高をマイナスにできないようにする制約です。
+
+3. 次の表を、記録用のファイルに写します。**各観察を動かす前に、「予想」を埋めます。** 予想が外れていてもかまいません。
+
+   | 観察 | 確かめること | 予想 | 実際の結果 |
+   |---|---|---|---|
+   | 1 | ④のあと、Alice の残高はいくらか | | |
+   | 2 | ②の B の結果は、いつ返ってくるか。残高はいくらと出るか | | |
+   | 3 | A が取り消したとき、B の残高はいくらと出るか | | |
+   | 4 | `FOR UPDATE` を付けないと、②の B の残高はいくらと出るか。B の送金はどうなるか | | |
+
+分離レベルは変えずに、初期値の `READ COMMITTED` のまま行います。トランザクションの途中かどうかは、`psql` の行の先頭の表示で分かります。
+
+| 表示 | 意味 |
+|---|---|
+| `day10=#` | トランザクションの外にいる |
+| `day10=*#` | トランザクションの途中（まだ確定していない） |
+| `day10=!#` | トランザクションの途中でエラーになった（`ROLLBACK;` するまで、ほかの SQL は実行できない） |
+
+**観察1：途中で失敗したら、どうなるか**
+
+Charlie（残高 2000）から Alice に、3000 を送ります。A だけを使い、①から順に実行してください。②と③はエラーになります。エラーメッセージも記録します（パソコンの設定によって、英語か日本語で出ます）。
+
+```sql
+-- ① 送金先に足す
+BEGIN;
+UPDATE accounts SET balance = balance + 3000 WHERE owner_name = 'Alice';
+SELECT owner_name, balance FROM accounts ORDER BY id;
+
+-- ② 送金元から引く
+UPDATE accounts SET balance = balance - 3000 WHERE owner_name = 'Charlie';
+
+-- ③ 今の残高を見る
+SELECT owner_name, balance FROM accounts ORDER BY id;
+
+-- ④ 取り消してから、もう一度残高を見る
+ROLLBACK;
+SELECT owner_name, balance FROM accounts ORDER BY id;
+```
+
+**観察2：同じ口座から、同時に送ろうとしたら、どうなるか**
+
+Alice（残高 10000）から、A が Bob に 8000 を、B が Charlie に 5000 を、同時に送ろうとしています。どちらも、先に残高を確かめてから送ります。①から順に、A と B で交互に実行してください。
+
+```sql
+-- ① A：Alice の行をロックして、残高を確かめる
+BEGIN;
+SELECT balance FROM accounts WHERE owner_name = 'Alice' FOR UPDATE;
+
+-- ② B：同じように、Alice の行をロックして、残高を確かめる
+BEGIN;
+SELECT balance FROM accounts WHERE owner_name = 'Alice' FOR UPDATE;
+
+-- ③ A：Bob に 8000 を送る（まだ確定しない）
+UPDATE accounts SET balance = balance - 8000 WHERE owner_name = 'Alice';
+UPDATE accounts SET balance = balance + 8000 WHERE owner_name = 'Bob';
+
+-- ④ A：確定する
+COMMIT;
+```
+
+⑤ B に出た残高を見て、Charlie に 5000 を送ってよいかを判断します。送れないなら `ROLLBACK;`、送れるなら次の2つの `UPDATE` と `COMMIT;` を、B で実行します。
+
+```sql
+UPDATE accounts SET balance = balance - 5000 WHERE owner_name = 'Alice';
+UPDATE accounts SET balance = balance + 5000 WHERE owner_name = 'Charlie';
+```
+
+**観察3：先の送金が取り消されたら、どうなるか**
+
+残高を最初に戻してから（下の SQL）、観察2をもう一度行います。今度は、④で A が `COMMIT;` の代わりに `ROLLBACK;` を実行します。⑤の判断が変わるかを見てください。
+
+```sql
+TRUNCATE accounts RESTART IDENTITY;
+INSERT INTO accounts (owner_name, balance) VALUES
+('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
+```
+
+**観察4：ロックしなかったら、どうなるか**
+
+もう一度、残高を最初に戻します。今度は、①と②の `SELECT` から `FOR UPDATE` を外し、④は `COMMIT;` にします。⑤では、**②で B に出た残高だけを見て** 判断し、送れると思ったら `UPDATE` を実行してください。エラーになったら `ROLLBACK;` を実行します。
+
+**完了の条件**
+
+- 4つの観察の、予想と実際の結果が書いてある
+- 最後に、どの接続にもトランザクションが残っていない（A も B も、表示が `day10=#` に戻っている）
+- 次の3つに、観察した結果を使って答えてある
+  1. 観察1で、Alice の残高が増えたままにならなかったのは、なぜですか。
+  2. 観察2で、B が A の送金のあとの残高を見られたのは、なぜですか。
+  3. 観察4で、残高がマイナスにならなかったのは、何のおかげですか。「残高を確かめてから送る」だけでは足りないのは、なぜですか。
+
+### 発展課題1: 送金のストアドプロシージャ（任意）
+
+> ここから先は、時間に余裕がある人向けです。Phase3 の ToDo アプリでは、ストアドプロシージャもトリガーも使いません（業務の処理は Java で書きます）。配属先でデータベースの中に処理があるシステムを担当するときに、戻ってきて取り組んでもかまいません。
+
+課題2の送金を、口座の持ち主の名前と金額を渡すと動くストアドプロシージャにしてください。
+
+**始める前に**、課題2の続きの残高のままだと、解答例と結果が変わります。`psql` で残高を最初に戻してから、履歴のテーブルを作ってください。
+
+```sql
+TRUNCATE accounts RESTART IDENTITY;
+INSERT INTO accounts (owner_name, balance) VALUES
+('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
+```
 
 **要件:**
-1. 以下のテーブルを作成してください：
-   - accounts: id, account_number, owner_name, balance
-   - transactions: id, from_account, to_account, amount, transaction_date
+1. 送金の履歴のテーブル `transactions`（id, from_account, to_account, amount, transaction_date）を作ります。`from_account` と `to_account` は、`accounts.id` を参照します。
+2. ストアドプロシージャは、次の条件を満たすようにします。
+   - 送金元の残高が不足している場合は、エラーにする（残高と履歴は変わらない）
+   - 送金できたら、履歴を1件記録する
+3. 正常な送金、残高不足の送金、逆向きの同時の送金（Alice → Charlie と Charlie → Alice）を試してください。
 
-2. 送金処理を行うストアドプロシージャを作成してください。以下の条件を満たす必要があります：
-   - 送金元の残高が不足している場合はエラーを返す
-   - 送金処理は原子的に行われる（部分的な更新は許可されない）
-   - 送金履歴がtransactionsテーブルに記録される
-   - エラーが発生した場合は適切なメッセージを返す
-
-3. 以下のシナリオをテストしてください：
-   - 正常な送金処理
-   - 残高不足による送金失敗
-   - 同時実行による競合（2つの送金処理が同じ口座に対して同時に実行される場合）
-
-> 同時実行のテストには、SQLエディタを2つ開き（A5M2なら同じ接続でSQLエディタをもう1つ開く）、それぞれを別の利用者に見立てて交互に実行します。
-
-### 課題3: データ整合性の確保
+### 発展課題2: 制約とトリガーで、データの整合性を守る（任意）
 
 書籍管理システムのデータ整合性を確保するための制約とトリガーを実装してください。
 
