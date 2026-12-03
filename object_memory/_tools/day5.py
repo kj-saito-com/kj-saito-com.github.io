@@ -34,8 +34,9 @@ def separate():
             '商品のチェックは自分で作った別の入れ物を指し、2行目のエラーが入っている。数量のチェックも自分で作った別の入れ物を指し、3行目のエラーが入っている。'
             '入れ物の実体は3つある。')
     own, product, quantity = _import(s)
-    for y, sub in ((20, '0件'), (100, '2行目のエラー'), (180, '3行目のエラー')):
-        s.box(530, y, 170, 56, 'エラーの入れ物', cls='amber', sub=sub, sw=2)
+    s.box(530, 20, 170, 56, 'エラーの入れ物', cls='amber', sub='0件', sw=2)
+    s.box(530, 100, 170, 56, 'エラーの入れ物', cls='teal', sub='2行目のエラー')
+    s.box(530, 180, 170, 56, 'エラーの入れ物', cls='teal', sub='3行目のエラー')
     s.line(*own, 524, 46, cls='ln ln-purple', arrow=True, sw=1.8)
     s.line(*product, 524, 130, cls='ln ln-purple', arrow=True, sw=1.8)
     s.line(*quantity, 524, 210, cls='ln ln-purple', arrow=True, sw=1.8)

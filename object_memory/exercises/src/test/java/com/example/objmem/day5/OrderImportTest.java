@@ -77,10 +77,10 @@ class OrderImportTest {
      */
     private static <T> T create(Class<T> type, ErrorList errors) {
         try {
-            return type.getConstructor(ErrorList.class).newInstance(errors);
+            return type.getDeclaredConstructor(ErrorList.class).newInstance(errors);
         } catch (ReflectiveOperationException e) {
-            return fail(type.getSimpleName() + " を、public " + type.getSimpleName()
-                    + "(ErrorList errors) で作れるようにしてください", e);
+            return fail(type.getSimpleName() + " を、new " + type.getSimpleName()
+                    + "(errors) で作れるようにしてください（errors は ErrorList。コンストラクタは private にしない）", e);
         }
     }
 }

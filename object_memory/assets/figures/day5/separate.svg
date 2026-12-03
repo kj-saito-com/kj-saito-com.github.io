@@ -22,8 +22,8 @@
 <rect class="purple" x="366" y="206" width="56" height="32" rx="4" stroke-width="1.2"/>
 <circle class="fill-purple" cx="394" cy="222" r="4"/>
 <g class="amber"><rect x="530" y="20" width="170" height="56" rx="6" stroke-width="2"/><text class="t tb" x="615" y="39" text-anchor="middle" dy="0.35em">エラーの入れ物</text><text style="font-size:13px" x="615" y="59" text-anchor="middle" dy="0.35em">0件</text></g>
-<g class="amber"><rect x="530" y="100" width="170" height="56" rx="6" stroke-width="2"/><text class="t tb" x="615" y="119" text-anchor="middle" dy="0.35em">エラーの入れ物</text><text style="font-size:13px" x="615" y="139" text-anchor="middle" dy="0.35em">2行目のエラー</text></g>
-<g class="amber"><rect x="530" y="180" width="170" height="56" rx="6" stroke-width="2"/><text class="t tb" x="615" y="199" text-anchor="middle" dy="0.35em">エラーの入れ物</text><text style="font-size:13px" x="615" y="219" text-anchor="middle" dy="0.35em">3行目のエラー</text></g>
+<g class="teal"><rect x="530" y="100" width="170" height="56" rx="6" stroke-width="1.2"/><text class="t tb" x="615" y="119" text-anchor="middle" dy="0.35em">エラーの入れ物</text><text style="font-size:13px" x="615" y="139" text-anchor="middle" dy="0.35em">2行目のエラー</text></g>
+<g class="teal"><rect x="530" y="180" width="170" height="56" rx="6" stroke-width="1.2"/><text class="t tb" x="615" y="199" text-anchor="middle" dy="0.35em">エラーの入れ物</text><text style="font-size:13px" x="615" y="219" text-anchor="middle" dy="0.35em">3行目のエラー</text></g>
 <line class="ln ln-purple" x1="154" y1="76" x2="524" y2="46" stroke-width="1.8" marker-end="url(#arr-purple)"/>
 <line class="ln ln-purple" x1="394" y1="140" x2="524" y2="130" stroke-width="1.8" marker-end="url(#arr-purple)"/>
 <line class="ln ln-purple" x1="394" y1="222" x2="524" y2="210" stroke-width="1.8" marker-end="url(#arr-purple)"/>
