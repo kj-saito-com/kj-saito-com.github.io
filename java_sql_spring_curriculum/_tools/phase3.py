@@ -199,7 +199,7 @@ def login():
             '(b) 入力されたパスワードと、データベースのハッシュ値を PasswordEncoder で照合する。'
             '(c) 合っていれば、ログインした人の情報（AccountUserDetails）をセッションに保存し、セッションIDを新しくする。'
             '成功なら 302 で、①で開こうとした /todo/list へ移る。失敗なら 302 で /login/loginForm?error=true へ移る。'
-            '④GET /todo/list を Cookie の JSESSIONID を付けて送ると、ログイン済みなので Spring Security が通し、TodoController.list() と todo/list.jsp が動いて、一覧画面が表示される。')
+            '④GET /todo/list を Cookie の JSESSIONID を付けて送ると、ログイン済みなので Spring Security が通し、Spring MVC の DispatcherServlet が TodoController.list() を呼ぶ。todo/list.jsp が動いて、一覧画面が表示される。')
     b, f, m = 70, 370, 620
     lanes(s, [(b, 'ブラウザ', 'gray', None, 110), (f, 'Spring Security', 'purple', '自動で行う', 170), (m, '自分で作る部品', 'teal', None, 170)], 14, 1158)
 
@@ -227,7 +227,7 @@ def login():
 
     message(s, b, f, 950, '④ GET /todo/list', ['Cookie: JSESSIONID=…'])
     step(978, ['ログイン済みなので、通す'], w=190)
-    message(s, f, m, 1044, '一覧の処理を呼ぶ')
+    message(s, f, m, 1044, 'Spring MVC を通して呼ぶ', ['DispatcherServlet'])
     step(1056, ['TodoController.list()', '→ todo/list.jsp'], cls='teal', cx=m, w=180)
     message(s, m, b, 1138, '一覧画面が表示される', back=True)
     return s
