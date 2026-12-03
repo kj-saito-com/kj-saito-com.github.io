@@ -72,7 +72,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day3.Exercise2Main > /tmp/day3-2.txt
           printf '%s\n' 'copied には足せない' 'copied：[ノート×5, ペン×1]' 'original：[ノート×5, ペン×1]' | diff - /tmp/day3-2.txt
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day3.Exercise3Main > /tmp/day3-3.txt
-          printf '%s\n' '(a) 2件' '(b) view は 2件、copy は 1件' '(c) 2件' '(d) 2026-04-01' '(e) {A001=[ノート, ペン]}' | diff - /tmp/day3-3.txt
+          printf '%s\n' '(a) 2件' '(b) view は 0件、copy は 3件' '(c) 2件' '(d) 2026-04-01' '(e) {A001=[ノート, 定規]}' | diff - /tmp/day3-3.txt
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}
@@ -122,7 +122,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day3.Exercise2Main > /tmp/day3-2.txt
           printf '%s\n' 'copied には足せない' 'copied：[ノート×5, ペン×1]' 'original：[ノート×5, ペン×1]' | diff - /tmp/day3-2.txt
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day3.Exercise3Main > /tmp/day3-3.txt
-          printf '%s\n' '(a) 2件' '(b) view は 2件、copy は 1件' '(c) 2件' '(d) 2026-04-01' '(e) {A001=[ノート, ペン]}' | diff - /tmp/day3-3.txt
+          printf '%s\n' '(a) 2件' '(b) view は 0件、copy は 3件' '(c) 2件' '(d) 2026-04-01' '(e) {A001=[ノート, 定規]}' | diff - /tmp/day3-3.txt
 
   consistency:
     if: ${{ !github.event.pull_request.draft }}

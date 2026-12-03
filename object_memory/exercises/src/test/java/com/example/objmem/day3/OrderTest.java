@@ -37,6 +37,8 @@ class OrderTest {
                 "getItems で受け取ったリストに、明細を足せてしまいました");
         assertThrows(UnsupportedOperationException.class, () -> order.getItems().remove(0),
                 "getItems で受け取ったリストから、明細を取り除けてしまいました");
+        assertThrows(UnsupportedOperationException.class, () -> order.getItems().set(0, eraser),
+                "getItems で受け取ったリストの明細を、別の明細に入れ替えられてしまいました");
         assertEquals(List.of(note, pen), order.getItems());
     }
 

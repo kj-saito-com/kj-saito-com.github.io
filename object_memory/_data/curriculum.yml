@@ -34,7 +34,7 @@ phases:
         core_sections:
           - name: "変更できないリストの、中の明細は変わるか"
             why: "Day 4 で、どこまで深く複製するかを決めるときに使う"
-            exercise: "確認の問い"
+            exercise: "演習2（予想・実行・確認の問い）"
       - day: 4
         url: /day4
         answer: /answers/day4

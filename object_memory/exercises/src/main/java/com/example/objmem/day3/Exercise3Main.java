@@ -22,10 +22,10 @@ public class Exercise3Main {
         names.add("ペン");
         System.out.println("(a) " + names.size() + "件");
 
-        List<String> base = new ArrayList<>(List.of("ノート"));
+        List<String> base = new ArrayList<>(List.of("ノート", "ペン", "定規"));
         List<String> view = Collections.unmodifiableList(base);
         List<String> copy = List.copyOf(base);
-        base.add("ペン");
+        base.clear();
         System.out.println("(b) view は " + view.size() + "件、copy は " + copy.size() + "件");
 
         List<String> products = new ArrayList<>(List.of("ノート"));
@@ -39,7 +39,9 @@ public class Exercise3Main {
 
         Map<String, List<String>> productsByOrder = new HashMap<>();
         productsByOrder.put("A001", new ArrayList<>(List.of("ノート")));
-        productsByOrder.get("A001").add("ペン");
+        List<String> found = new ArrayList<>(productsByOrder.get("A001"));
+        found.add("ペン");
+        productsByOrder.get("A001").add("定規");
         productsByOrder.getOrDefault("A002", new ArrayList<>()).add("消しゴム");
         System.out.println("(e) " + productsByOrder);
     }

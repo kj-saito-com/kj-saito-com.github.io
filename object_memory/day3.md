@@ -202,7 +202,7 @@ public class Meeting {
     }
 
     public void join(String member) {
-        members.add(member);                       // 変えるのは、このクラスのメソッドからだけ
+        members.add(member);                       // 足し引きするのは、このクラスのメソッドからだけ
     }
 
     public List<String> getMembers() {
@@ -355,7 +355,7 @@ original：[ノート×5, ペン×1]
 3. `OrderTest` を実行します。5件のうち4件が赤になることを確かめます。
 4. `Order` のコンストラクタと `getItems` を直します。条件は次のとおりです。
    - 注文を作ったあとで、渡した側がリストに足し引きしても、注文の明細は変わらない
-   - `getItems` で受け取ったリストに足し引きしようとすると、例外（`UnsupportedOperationException`）になる
+   - `getItems` で受け取ったリストに、足し引きや入れ替え（`add`・`remove`・`set`）をしようとすると、例外（`UnsupportedOperationException`）になる
    - `getItems` で受け取ったリストは、あとで `addItem` しても変わらない
    - `addItem` では、これまでどおり明細を足せる。変更できないリストを渡して作った注文でも、足せる
    - コンストラクタに渡されるリストと、`addItem` に渡される明細は、`null` ではないものとする。リストに `null` の要素も入っていない
@@ -384,10 +384,10 @@ names.add("ペン");
 System.out.println(names.size() + "件");
 
 // (b)
-List<String> base = new ArrayList<>(List.of("ノート"));
+List<String> base = new ArrayList<>(List.of("ノート", "ペン", "定規"));
 List<String> view = Collections.unmodifiableList(base);
 List<String> copy = List.copyOf(base);
-base.add("ペン");
+base.clear();
 System.out.println("view は " + view.size() + "件、copy は " + copy.size() + "件");
 
 // (c) record Cart(String memberId, List<String> products) { }
@@ -404,12 +404,14 @@ System.out.println(date);
 // (e)
 Map<String, List<String>> productsByOrder = new HashMap<>();
 productsByOrder.put("A001", new ArrayList<>(List.of("ノート")));
-productsByOrder.get("A001").add("ペン");
+List<String> found = new ArrayList<>(productsByOrder.get("A001"));
+found.add("ペン");
+productsByOrder.get("A001").add("定規");
 productsByOrder.getOrDefault("A002", new ArrayList<>()).add("消しゴム");
 System.out.println(productsByOrder);
 ```
 
-(e) の `getOrDefault(キー, 代わりの値)` は、キーがあればその値を、なければ「代わりの値」を返すメソッドです。`Map` は変えません。
+(e) の `getOrDefault(キー, 代わりの値)` は、キーがあればその値を、なければ「代わりの値」を返すメソッドです。
 
 **手順**
 
@@ -435,7 +437,7 @@ Day 3 は通常 Day です。次の3つがそろえば完了です。短縮し�
 
 ## 11. まとめ
 
-{% include figure.html src="day3/summary.svg" alt="Day3のまとめ。1：final は、矢印の付け替えを止めるだけ。矢印の先のリストには足せる。2：変更できないリストは、足し引きすると例外になる。copyOf は別のリスト、unmodifiableList は元のリストの見え方。3：外から変えられないようにするには、受け取ったリストは複製して持ち、List.copyOf で返す。変えるのは addItem などからだけ。4：落とし穴。入れ物を変えられなくても、中の明細は変えられる。record も同じ。明細の複製は Day4。" caption="図3-4　Day 3 のまとめ" %}
+{% include figure.html src="day3/summary.svg" alt="Day3のまとめ。1：final は、矢印の付け替えを止めるだけ。矢印の先のリストには足せる。2：変更できないリストは、足し引きすると例外になる。copyOf は別のリスト、unmodifiableList は元のリストの見え方。3：外から変えられないようにするには、受け取ったリストは複製して持ち、List.copyOf で返す。明細を足し引きできるのは、addItem などからだけになる。4：落とし穴。入れ物を変えられなくても、中の明細は変えられる。record も同じ。明細の複製は Day4。" caption="図3-4　Day 3 のまとめ" %}
 
 最後に、ページの先頭の「この日の要点」をもう一度読んでください。
 

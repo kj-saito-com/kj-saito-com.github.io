@@ -40,7 +40,7 @@ public class Order {
      *
      * <p>条件：
      * <ul>
-     *   <li>返したリストに足し引きしようとすると、例外（UnsupportedOperationException）になる</li>
+     *   <li>返したリストに、足し引きや入れ替え（add・remove・set）をしようとすると、例外（UnsupportedOperationException）になる</li>
      *   <li>返したリストは、呼び出したときの明細のまま。あとで addItem しても変わらない</li>
      * </ul>
      */
