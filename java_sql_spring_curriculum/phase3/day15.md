@@ -681,7 +681,3 @@ pom.xml（テスト用のライブラリを2つ追加）
 {% include figure.html src="phase3/todo-create.svg" alt="ブラウザが POST /todo/create を送ると、TodoController.create が動く。①TodoForm にバインドし、@Validated で入力チェックをする。②TodoMapper で Todo に詰め替える。次に TodoServiceImpl.create が動く。@Transactional（AOP）が付いている。③B01 のチェックと、ID・作成日時の設定をする。次に TodoRepository.create が動く。MyBatis が作った実装。④TodoRepository.xml の INSERT を実行し、PostgreSQL に保存する。⑤成功メッセージをフラッシュ属性に入れて、302 で /todo/list へリダイレクトする。" caption="ToDo を作成する流れ" %}
 
 これで、Todoアプリ チュートリアルの範囲が完成しました。明日（Day16）は、ログインを作り、ログインした人だけがこの画面を使えるようにします。
-
-## 解答例
-
-<a href="answers/day15">解答例はこちら</a>

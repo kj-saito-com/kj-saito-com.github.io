@@ -420,7 +420,3 @@ src/test/java/com/example/todo/domain/service/todo/TodoServiceImplTest.java
 | 速さ | 数秒 | 一瞬 |
 
 それぞれの層を、その層の役割に合った方法でテストします。
-
-## 解答例
-
-<a href="answers/day14">解答例はこちら</a>
