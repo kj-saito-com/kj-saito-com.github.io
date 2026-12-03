@@ -305,7 +305,7 @@ TaskService の実際のクラス: com.example.basics.task.TaskService$$SpringCG
 
 ### 手順Aの見方
 
-止まったときのコールスタックは、次のようになっています（`collapsed frames` の数は、JavaやSpringのバージョンで変わります）。
+止まったときのコールスタックは、例えば次のようになっています。どこまでたたまれるかと `collapsed frames` の数は、EclipseやSpringなどのバージョンと設定で変わります。たたまれていないときは、`TaskService$$SpringCGLIB$$0.summary()` が `Main.main` のすぐ上に見えます。
 
 ```
 InMemoryTaskRepository.findUnfinishedTitles()        ← 今いる場所
