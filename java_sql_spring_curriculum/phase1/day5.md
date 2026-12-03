@@ -461,10 +461,31 @@ public class BasicStreamDemo {
 ### 演習2: Stream APIとループ処理のパフォーマンス比較（難易度：応用）
 
 #### 課題
-Stream APIと従来のループ処理のパフォーマンスを比較するプログラムを作成してください。以下の操作について、両者の実行時間を測定し、比較してください：
-1. 大きな整数リストからの偶数のフィルタリングと合計計算
-2. 大きな整数リストのソートと上位N個の要素の抽出
-3. 大きな整数リストの並列処理と逐次処理の比較
+同じ結果を出す処理を、Stream APIとループ処理の両方で書き、実行時間を比べてください。結果が違う処理どうしの速さを比べても意味がないので、**先に結果が正しいことを確かめてから、時間を測ります。**
+
+作る処理は次の2つです。
+
+1. **偶数の合計**：リストの中の偶数だけを足した合計を返す。Stream API・ループ処理・並列Stream APIの3通りで書く
+2. **上位N個**：リストの中の **大きい方から** N個を、大きい順に返す。同じ値が複数あれば、それぞれ1個と数える。Stream API・ループ処理の2通りで書く
+
+合計は `long` で計算します。`int` で表せるのは約21億までなので、大きな数をたくさん足すと上限を超え、エラーにならずに間違った値になるからです（**桁あふれ**、オーバーフローといいます）。
+
+#### 進め方
+1. 雛形の `// TODO:` を埋めます。`main` と、結果を確かめる `check`・`checkSmallLists`・`checkSameResults` は、そのまま使います。
+2. 実行します。小さいリストの結果が正しい値と違うと、`結果が違います` と表示されて止まるので、メソッドを直します。
+3. 最後まで動いたら、表示された時間を見て、考察を書きます。
+
+小さいリストでは、次の結果になれば正解です。
+
+| リスト | 処理 | 正しい結果 |
+|---|---|---|
+| `[5, 12, 8, 3, 20, 7, 12, 1]` | 偶数の合計 | `52` |
+| `[2000000000, 2000000000]` | 偶数の合計 | `4000000000`（`int` の上限を超える） |
+| `[5, 12, 8, 3, 20, 7, 12, 1]` | 上位3個 | `[20, 12, 12]` |
+
+#### 完了の条件
+- 小さいリストと大きいリストの確認が、どちらも `OK` になる
+- 考察に、測った時間と、自分ならどちらの書き方を選ぶか、その理由を書いてある（Stream APIとループ処理のどちらが速くても、完了です）
 
 #### 雛形コード
 以下のクラスを作成してください：
@@ -474,6 +495,7 @@ package streams.performance;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.Collectors;
@@ -486,8 +508,8 @@ public class StreamPerformanceDemo {
     // リストのサイズ
     private static final int LIST_SIZE = 10_000_000;
     
-    // 乱数生成器
-    private static final Random RANDOM = new Random();
+    // 乱数生成器（42 を渡すと、何回実行しても同じ並びの乱数になる）
+    private static final Random RANDOM = new Random(42);
     
     /**
      * 指定されたサイズのランダムな整数リストを生成します。
@@ -498,7 +520,7 @@ public class StreamPerformanceDemo {
     public static List<Integer> generateRandomList(int size) {
         List<Integer> list = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
-            list.add(RANDOM.nextInt(1000));
+            list.add(RANDOM.nextInt(1_000_000_000));
         }
         return list;
     }
@@ -509,14 +531,14 @@ public class StreamPerformanceDemo {
      * @param numbers 整数のリスト
      * @return 偶数の合計
      */
-    public static int sumEvenNumbersWithStream(List<Integer> numbers) {
+    public static long sumEvenNumbersWithStream(List<Integer> numbers) {
         // TODO: ここにStream APIを使用したコードを実装
         // ヒント1: streamメソッドを使用してStreamを作成
         // ヒント2: filterメソッドを使用して偶数のみをフィルタリング
-        // ヒント3: mapToIntメソッドを使用してIntStreamに変換
+        // ヒント3: mapToLongメソッドを使用してLongStreamに変換
         // ヒント4: sumメソッドを使用して合計を計算
         
-        return 0; // 仮の戻り値
+        return 0L; // 仮の戻り値
     }
     
     /**
@@ -525,26 +547,26 @@ public class StreamPerformanceDemo {
      * @param numbers 整数のリスト
      * @return 偶数の合計
      */
-    public static int sumEvenNumbersWithLoop(List<Integer> numbers) {
+    public static long sumEvenNumbersWithLoop(List<Integer> numbers) {
         // TODO: ここにループ処理を使用したコードを実装
         // ヒント1: forループを使用してリストを走査
         // ヒント2: if文を使用して偶数のみをフィルタリング
-        // ヒント3: 合計を計算
+        // ヒント3: long型の変数で合計を計算
         
-        return 0; // 仮の戻り値
+        return 0L; // 仮の戻り値
     }
     
     /**
-     * Stream APIを使用して、リストをソートし、上位N個の要素を抽出します。
+     * Stream APIを使用して、リストを大きい順にソートし、上位N個の要素を抽出します。
      * 
      * @param numbers 整数のリスト
      * @param n 抽出する要素の数
-     * @return 上位N個の要素を含むリスト
+     * @return 大きい方からN個の要素を、大きい順に並べたリスト
      */
     public static List<Integer> topNWithStream(List<Integer> numbers, int n) {
         // TODO: ここにStream APIを使用したコードを実装
         // ヒント1: streamメソッドを使用してStreamを作成
-        // ヒント2: sortedメソッドを使用してソート
+        // ヒント2: sortedメソッドにComparator.reverseOrder()を渡して、大きい順にソート
         // ヒント3: limitメソッドを使用して上位N個の要素を抽出
         // ヒント4: collectメソッドを使用して結果をリストに変換
         
@@ -552,16 +574,16 @@ public class StreamPerformanceDemo {
     }
     
     /**
-     * ループ処理を使用して、リストをソートし、上位N個の要素を抽出します。
+     * ループ処理を使用して、リストを大きい順にソートし、上位N個の要素を抽出します。
      * 
      * @param numbers 整数のリスト
      * @param n 抽出する要素の数
-     * @return 上位N個の要素を含むリスト
+     * @return 大きい方からN個の要素を、大きい順に並べたリスト
      */
     public static List<Integer> topNWithLoop(List<Integer> numbers, int n) {
         // TODO: ここにループ処理を使用したコードを実装
         // ヒント1: リストのコピーを作成
-        // ヒント2: Collectionsクラスのsortメソッドを使用してソート
+        // ヒント2: CollectionsクラスのsortメソッドにComparator.reverseOrder()を渡して、大きい順にソート
         // ヒント3: サブリストを作成して上位N個の要素を抽出
         
         return null; // 仮の戻り値
@@ -573,14 +595,14 @@ public class StreamPerformanceDemo {
      * @param numbers 整数のリスト
      * @return 偶数の合計
      */
-    public static int sumEvenNumbersWithParallelStream(List<Integer> numbers) {
+    public static long sumEvenNumbersWithParallelStream(List<Integer> numbers) {
         // TODO: ここに並列Stream APIを使用したコードを実装
         // ヒント1: parallelStreamメソッドを使用して並列Streamを作成
         // ヒント2: filterメソッドを使用して偶数のみをフィルタリング
-        // ヒント3: mapToIntメソッドを使用してIntStreamに変換
+        // ヒント3: mapToLongメソッドを使用してLongStreamに変換
         // ヒント4: sumメソッドを使用して合計を計算
         
-        return 0; // 仮の戻り値
+        return 0L; // 仮の戻り値
     }
     
     /**
@@ -596,25 +618,78 @@ public class StreamPerformanceDemo {
         return endTime - startTime;
     }
     
+    /**
+     * 結果が正しい値と同じかを確かめます。違うときは、例外を投げて止めます。
+     *
+     * @param name 確かめる処理の名前
+     * @param expected 正しい値
+     * @param actual 実際の結果
+     */
+    private static void check(String name, Object expected, Object actual) {
+        if (!expected.equals(actual)) {
+            throw new IllegalStateException(
+                    "結果が違います：" + name + "（正しい値：" + expected + "、実際の結果：" + actual + "）");
+        }
+        System.out.println("OK  " + name);
+    }
+
+    /**
+     * 正しい値が分かっている小さいリストで、結果を確かめます。
+     */
+    private static void checkSmallLists() {
+        List<Integer> small = List.of(5, 12, 8, 3, 20, 7, 12, 1);
+        check("偶数の合計（Stream API）", 52L, sumEvenNumbersWithStream(small));
+        check("偶数の合計（ループ処理）", 52L, sumEvenNumbersWithLoop(small));
+        check("偶数の合計（並列Stream API）", 52L, sumEvenNumbersWithParallelStream(small));
+
+        // 合計がintの上限（約21億）を超える場合
+        List<Integer> large = List.of(2_000_000_000, 2_000_000_000);
+        check("intの上限を超える合計（Stream API）", 4_000_000_000L, sumEvenNumbersWithStream(large));
+        check("intの上限を超える合計（ループ処理）", 4_000_000_000L, sumEvenNumbersWithLoop(large));
+        check("intの上限を超える合計（並列Stream API）", 4_000_000_000L, sumEvenNumbersWithParallelStream(large));
+
+        check("上位3個（Stream API）", List.of(20, 12, 12), topNWithStream(small, 3));
+        check("上位3個（ループ処理）", List.of(20, 12, 12), topNWithLoop(small, 3));
+    }
+
+    /**
+     * 時間を測る大きいリストで、書き方を変えても同じ結果になることを確かめます。
+     */
+    private static void checkSameResults(List<Integer> numbers, int n) {
+        long sum = sumEvenNumbersWithLoop(numbers);
+        check("偶数の合計（Stream APIとループ処理）", sum, sumEvenNumbersWithStream(numbers));
+        check("偶数の合計（並列Stream APIとループ処理）", sum, sumEvenNumbersWithParallelStream(numbers));
+        check("上位" + n + "個（Stream APIとループ処理）", topNWithLoop(numbers, n), topNWithStream(numbers, n));
+    }
+
     public static void main(String[] args) {
+        // 時間を測る前に、小さいリストで結果を確かめる
+        System.out.println("===== 小さいリストで結果を確かめる =====");
+        checkSmallLists();
+
         // ランダムな整数リストを生成
-        System.out.println("ランダムな整数リストを生成中...");
+        System.out.println("\nランダムな整数リストを生成中...");
         List<Integer> numbers = generateRandomList(LIST_SIZE);
         System.out.println("リストサイズ: " + numbers.size());
+
+        // 大きいリストでも、書き方を変えて同じ結果になることを確かめる
+        final int n = 10;
+        System.out.println("\n===== 大きいリストで同じ結果になることを確かめる =====");
+        checkSameResults(numbers, n);
         
         // 偶数の合計計算のパフォーマンス比較
         System.out.println("\n===== 偶数の合計計算のパフォーマンス比較 =====");
         
         // Stream APIを使用した場合
         long streamTime = measureExecutionTime(() -> {
-            int sum = sumEvenNumbersWithStream(numbers);
+            long sum = sumEvenNumbersWithStream(numbers);
             System.out.println("Stream APIの結果: " + sum);
         });
         System.out.println("Stream APIの実行時間: " + streamTime + "ms");
         
         // ループ処理を使用した場合
         long loopTime = measureExecutionTime(() -> {
-            int sum = sumEvenNumbersWithLoop(numbers);
+            long sum = sumEvenNumbersWithLoop(numbers);
             System.out.println("ループ処理の結果: " + sum);
         });
         System.out.println("ループ処理の実行時間: " + loopTime + "ms");
@@ -625,7 +700,6 @@ public class StreamPerformanceDemo {
         
         // ソートと上位N個の要素抽出のパフォーマンス比較
         System.out.println("\n===== ソートと上位N個の要素抽出のパフォーマンス比較 =====");
-        final int n = 10;
         
         // Stream APIを使用した場合
         long streamSortTime = measureExecutionTime(() -> {
@@ -650,14 +724,14 @@ public class StreamPerformanceDemo {
         
         // 逐次Stream APIを使用した場合
         long sequentialStreamTime = measureExecutionTime(() -> {
-            int sum = sumEvenNumbersWithStream(numbers);
+            long sum = sumEvenNumbersWithStream(numbers);
             System.out.println("逐次Stream APIの結果: " + sum);
         });
         System.out.println("逐次Stream APIの実行時間: " + sequentialStreamTime + "ms");
         
         // 並列Stream APIを使用した場合
         long parallelStreamTime = measureExecutionTime(() -> {
-            int sum = sumEvenNumbersWithParallelStream(numbers);
+            long sum = sumEvenNumbersWithParallelStream(numbers);
             System.out.println("並列Stream APIの結果: " + sum);
         });
         System.out.println("並列Stream APIの実行時間: " + parallelStreamTime + "ms");
@@ -690,10 +764,10 @@ public class StreamPerformanceDemo {
 ```
 
 #### 実装ヒント
-1. `sumEvenNumbersWithStream`メソッドでは、`stream()`メソッドを使用してStreamを作成し、`filter(n -> n % 2 == 0)`を使用して偶数のみをフィルタリングし、`mapToInt(n -> n)`を使用してIntStreamに変換し、`sum()`を使用して合計を計算します。
-2. `sumEvenNumbersWithLoop`メソッドでは、forループを使用してリストを走査し、if文を使用して偶数のみをフィルタリングし、合計を計算します。
-3. `topNWithStream`メソッドでは、`stream()`メソッドを使用してStreamを作成し、`sorted()`を使用してソートし、`limit(n)`を使用して上位N個の要素を抽出し、`collect(Collectors.toList())`を使用して結果をリストに変換します。
-4. `topNWithLoop`メソッドでは、リストのコピーを作成し、`Collections.sort()`を使用してソートし、`subList(0, Math.min(n, list.size()))`を使用して上位N個の要素を抽出します。
+1. `sumEvenNumbersWithStream`メソッドでは、`stream()`メソッドを使用してStreamを作成し、`filter(n -> n % 2 == 0)`を使用して偶数のみをフィルタリングし、`mapToLong(n -> n)`を使用してLongStreamに変換し、`sum()`を使用して合計を計算します。
+2. `sumEvenNumbersWithLoop`メソッドでは、forループを使用してリストを走査し、if文を使用して偶数のみをフィルタリングし、`long`型の変数で合計を計算します。
+3. `topNWithStream`メソッドでは、`stream()`メソッドを使用してStreamを作成し、`sorted(Comparator.reverseOrder())`を使用して大きい順にソートし、`limit(n)`を使用して上位N個の要素を抽出し、`collect(Collectors.toList())`を使用して結果をリストに変換します。
+4. `topNWithLoop`メソッドでは、リストのコピーを作成し、`Collections.sort(コピー, Comparator.reverseOrder())`を使用して大きい順にソートし、`subList(0, Math.min(n, list.size()))`を使用して上位N個の要素を抽出します。
 5. `sumEvenNumbersWithParallelStream`メソッドでは、`parallelStream()`メソッドを使用して並列Streamを作成し、それ以外は`sumEvenNumbersWithStream`メソッドと同様に実装します。
 
 ### 演習3: 可読性と保守性の観点からの選択（難易度：応用）
