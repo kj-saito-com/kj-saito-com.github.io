@@ -144,7 +144,7 @@ jobs:
             echo "$found"
             exit 1
           fi
-          for f in index.html basics.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html day4.html answers/day4.html day5.html answers/day5.html day6.html answers/day6.html day7.html answers/day7.html assets/figures/overview/roadmap.svg assets/figures/overview/shared-refs.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg assets/figures/day3/summary.svg assets/figures/day3/undo-copy.svg assets/figures/day4/summary.svg assets/figures/day4/order.svg assets/figures/day4/entity-hash.svg assets/figures/day4/mutable-key.svg assets/figures/day5/summary.svg assets/figures/day5/department-tree.svg assets/figures/day5/tostring-cycle.svg assets/figures/day6/summary.svg assets/figures/day6/binary.svg assets/figures/day6/changed-amount.svg assets/figures/day7/summary.svg assets/figures/day7/merge-sort.svg assets/figures/day7/treeset-lost.svg; do
+          for f in index.html basics.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html day4.html answers/day4.html day5.html answers/day5.html day6.html answers/day6.html day7.html answers/day7.html day8.html answers/day8.html day9.html answers/day9.html assets/figures/overview/roadmap.svg assets/figures/overview/shared-refs.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg assets/figures/day3/summary.svg assets/figures/day3/undo-copy.svg assets/figures/day4/summary.svg assets/figures/day4/order.svg assets/figures/day4/entity-hash.svg assets/figures/day4/mutable-key.svg assets/figures/day5/summary.svg assets/figures/day5/department-tree.svg assets/figures/day5/tostring-cycle.svg assets/figures/day6/summary.svg assets/figures/day6/binary.svg assets/figures/day6/changed-amount.svg assets/figures/day7/summary.svg assets/figures/day7/merge-sort.svg assets/figures/day7/treeset-lost.svg assets/figures/day8/summary.svg assets/figures/day8/btree.svg assets/figures/day8/queue-changed.svg assets/figures/day9/summary.svg assets/figures/day9/bfs.svg assets/figures/day9/visited-entity.svg; do
             test -f "$d/$f" || { echo "NG: $f がない"; exit 1; }
           done
           # ページから参照している図と画面の切り抜きが、すべて成果物にあること
@@ -192,7 +192,7 @@ jobs:
           grep -q 'id="business"' $d/basics.html
           grep -q 'overview/shared-refs.svg' $d/basics.html
           # 各 Day に「エンティティを入れるときの落とし穴」の★のトピック（番号なし）があり、直後が「7. 他の言語では」であること。Day2 から参照の図へのリンク先と、Day3・Day4 の図があること
-          for n in 1 2 3 4 5 6 7; do
+          for n in 1 2 3 4 5 6 7 8 9; do
             grep '<h2' $d/day$n.html | grep -A1 '<h2 id="entity-pitfalls">トピック：エンティティを入れるときの落とし穴 <span class="sec-core">' | grep -q '>7\. 他の言語では' || { echo "NG: day$n.html の「他の言語では」の直前に、落とし穴のトピックがない"; exit 1; }
           done
           grep -q 'href="day1#entity-pitfalls"' $d/day2.html
@@ -228,6 +228,16 @@ jobs:
           grep -q 'href="day1#entity-pitfalls"' $d/day7.html
           grep -q 'href="day6#entity-pitfalls"' $d/day7.html
           grep -q 'day7/treeset-lost.svg' $d/day7.html
+          # Day8：重点 Day の印と、B-tree の★の節、落とし穴のトピックのリンクと図があること
+          grep -q 'class="core-badge"' $d/day8.html
+          grep '<h2' $d/day8.html | grep 'B-tree とデータベースのインデックス' | grep -q 'class="sec-core"'
+          grep -q 'href="day1#entity-pitfalls"' $d/day8.html
+          grep -q 'href="day7#entity-pitfalls"' $d/day8.html
+          grep -q 'day8/queue-changed.svg' $d/day8.html
+          # Day9：★のトピック（進め方の表にも出る）のリンクと図があること
+          grep -q '調べたかどうかをエンティティで覚えると' $d/guide.html
+          grep -q 'href="day1#entity-pitfalls"' $d/day9.html
+          grep -q 'day9/visited-entity.svg' $d/day9.html
           # 囲み（markdown="1"）の中が HTML になっていること
           python3 - "$d/day1.html" <<'PY'
           import re, sys
@@ -257,7 +267,7 @@ jobs:
             echo "$found"
             exit 1
           fi
-          for f in index.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html day4.html answers/day4.html assets/css/style.css assets/js/site.js; do
+          for f in index.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html day4.html answers/day4.html day5.html answers/day5.html assets/css/style.css assets/js/site.js; do
             test -f "$d/$f" || { echo "NG: $f がない"; exit 1; }
           done
           # TOP に、扱う範囲の一文があること
@@ -318,7 +328,7 @@ jobs:
           print('OK  ページのある Day だけにリンクしている')
 
           # 囲み（markdown="1"）の中が HTML になっていること
-          for page in ('day1.html', 'day2.html', 'day3.html', 'day4.html'):
+          for page in ('day1.html', 'day2.html', 'day3.html', 'day4.html', 'day5.html'):
               for name, tag in (('key-points', '<ol>'), ('done-check', '<ul>')):
                   m = re.search(rf'<div class="{name}">(.*?)</div>', pages[page], re.S)
                   assert m and tag in m.group(1), f'{page} の {name} の中が {tag} になっていません'
