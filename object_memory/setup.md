@@ -7,7 +7,7 @@ title: 演習の準備
 Day 1 の前に、演習で使う Java のプロジェクトを Eclipse に取り込みます。8日分の演習は、すべてこの1つのプロジェクトに入っています。
 
 > **Mac を使う場合**
-> この教材は Windows を前提に書いています。Mac では、`C:\work` のようなパスを `~/work` に（`cd /d C:\work` は `cd ~/work`）、Eclipse のショートカットの `Ctrl` を `Command` に読み替えてください（入力の候補を出す `Ctrl + Space` だけは Mac でも `Ctrl + Space` のままです）。
+> この教材は Windows を前提に書いています。Mac では、`C:\work` のようなパスを `~/work` に、Eclipse のショートカットの `Ctrl` を `Command` に読み替えてください（入力の候補を出す `Ctrl + Space` だけは Mac でも `Ctrl + Space` のままです）。
 
 ## 1. 必要なもの
 
@@ -15,7 +15,7 @@ Day 1 の前に、演習で使う Java のプロジェクトを Eclipse に取�
 |---|---|---|
 | Eclipse（Pleiades All in One） | Java 21 が入っているもの | Eclipse が起動できればOK |
 | JDK | 21 | Pleiades に入っている JDK 21 を使う |
-| Git | どれでもよい（2節「プロジェクトを手に入れる」の方法Aで使う） | コマンドプロンプトで `git --version` |
+| Git | 2.25 以上（2節「プロジェクトを手に入れる」の方法Aで使う） | コマンドプロンプトで `git --version` |
 
 Maven（ライブラリの取得やテストの実行をするツール）は Eclipse に組み込まれているので、別に入れる必要はありません。
 
@@ -27,19 +27,36 @@ Maven（ライブラリの取得やテストの実行をするツール）は Ec
 
 自分の書いたコードを Git で管理できるので、こちらがおすすめです。
 
-1. コマンドプロンプトを開き、作業用のフォルダに移動します（`C:\work` がなければ、先に `mkdir C:\work` で作ります）。`/d` は、別のドライブ（`D:` など）にいるときも移動できるようにする指定です。
+演習のプロジェクトは、教材サイトのリポジトリ（ほかの教材やサイトの部品も入っている）の中にあります。全部を持ってくる必要はないので、**sparse checkout**（スパースチェックアウト。リポジトリの中の、指定したフォルダだけを取り出す Git の機能）で、演習に必要なフォルダだけを取り出します。
+
+1. コマンドプロンプトを開き、作業用のフォルダに移動します。`C:\work` がなければ、先に作ります（すでにある場合、`mkdir` は「既に存在します」と表示されますが、そのまま次に進んでかまいません）。`cd` に `/d` を付けると、コマンドプロンプトを `D:` などほかのドライブで開いていても、`C:` に切り替えて移動できます。
    ```
+   mkdir C:\work
    cd /d C:\work
+   ```
+   Mac では、ターミナルで次を実行します（`-p` を付けると、すでにあってもエラーになりません）。
+   ```
+   mkdir -p ~/work
+   cd ~/work
    ```
 2. リポジトリを clone（自分のパソコンにコピー）します。最後の `object-memory` は、作るフォルダの名前です。
    ```
-   git clone https://github.com/kj-saito-com/kj-saito-com.github.io.git object-memory
+   git clone --filter=blob:none --sparse https://github.com/kj-saito-com/kj-saito-com.github.io.git object-memory
    ```
-3. 自分用のブランチを作ります。演習のコードは、このブランチにコミットしていきます。
+   - `--sparse`：この時点では、リポジトリの一番上にあるファイル（`README.md` など）だけを取り出し、フォルダの中身は取り出しません。
+   - `--filter=blob:none`：ファイルの中身は、取り出すときに必要な分だけダウンロードします。ほかの教材のファイルまでダウンロードしないので、早く終わります。
+3. 演習に必要なフォルダを取り出します。
    ```
    cd object-memory
+   git sparse-checkout set object_memory/exercises
+   ```
+   `C:\work\object-memory\object_memory\exercises` の中に `pom.xml` があれば成功です（3節「Eclipse に取り込む」では、このフォルダを選びます）。リポジトリの一番上の `README.md` や、`object_memory` の中の教材のページ（`day1.md` など）も一緒に取り出されますが、これは sparse checkout の仕組みによるもので、そのままでかまいません。ほかの教材のフォルダは、手元にはできません（なくて正しい状態です）。
+4. 自分用のブランチを作ります。演習のコードは、このブランチにコミットしていきます。
+   ```
    git switch -c my-object-memory
    ```
+
+> このブランチは、GitHub には push しません（教材のリポジトリには書き込めないので、push しても失敗します）。講師の確認は、自分のパソコンで受けます（[進め方](guide#done)）。
 
 <div class="callout" markdown="1">
 **「アルゴリズムとデータ構造」の演習で、同じリポジトリを clone 済みの人へ**：そのフォルダは使わず、上の手順で別のフォルダ（`object-memory`）に clone してください。同じフォルダでブランチを切り替えると、前の教材で書いたコードが、切り替えている間は見えなくなるためです。
@@ -93,4 +110,4 @@ exercises/
 - `Exercise1Main` のように `Main` で終わるクラスは、動きを確かめるためのプログラムです。右クリック →「実行」→「Java アプリケーション」で実行します。
 - 予想や答えは、`notes` フォルダの記録ファイル（`notes/day1.md` など）に書きます。
 - その Day を終えたかどうかは、各 Day のページの末尾の「完了チェック」で判断します。
-- 完成版（解答例）のプロジェクトは `object_memory/solutions` にあります。演習を終えるまでは見ないでください。
+- 完成版（解答例）のプロジェクトは、GitHub の `object_memory/solutions` にあります。演習を終えるまでは見ないでください。
