@@ -21,29 +21,30 @@ public class Exercise2Main {
 
     // (a) ローカル変数だけが指す
     static WeakReference<Order> a() {
-        Order order = new Order("A001");
+        Order order = new Order();
         return new WeakReference<>(order);
     }
 
     // (b) static のリストに足す
     static WeakReference<Order> b() {
-        Order order = new Order("B001");
+        Order order = new Order();
+        WeakReference<Order> ref = new WeakReference<>(order);
         HISTORY.add(order);
         order = null;
-        return new WeakReference<>(HISTORY.get(0));
+        return ref;
     }
 
-    // (c) static フィールドの矢印を、別の注文に付け替える（調べるのは C001）
+    // (c) static フィールドの矢印を、別の注文に付け替える
     static WeakReference<Order> c() {
-        Order order = new Order("C001");
+        Order order = new Order();
         latest = order;
-        latest = new Order("C002");
+        latest = new Order();
         return new WeakReference<>(order);
     }
 
     // (d) static のリストと static フィールドの両方から指し、リストからは取り除く
     static WeakReference<Order> d() {
-        Order order = new Order("D001");
+        Order order = new Order();
         HISTORY.add(order);
         latest = order;
         HISTORY.remove(order);
@@ -52,7 +53,7 @@ public class Exercise2Main {
 
     // (e) 注文の明細だけを、static フィールドから指す（調べるのは注文）
     static WeakReference<Order> e() {
-        Order order = new Order("E001");
+        Order order = new Order();
         order.addItem(new OrderItem("ノート", 2));
         popular = order.getItems().get(0);
         return new WeakReference<>(order);

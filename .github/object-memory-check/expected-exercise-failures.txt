@@ -26,6 +26,6 @@ com.example.objmem.day6.InquiryScreenTest.twoMembers
 com.example.objmem.day6.InquiryScreenTest.twoScreensOfSameMember
 com.example.objmem.day6.OrderScreenTest.serviceHasNoState
 com.example.objmem.day6.OrderScreenTest.twoMembers
-com.example.objmem.day7.EditScreenTest.addItemDoesNotChangeCache
-com.example.objmem.day7.EditScreenTest.changeQuantityDoesNotChangeCache
-com.example.objmem.day7.EditScreenTest.closeRemovesOrder
+com.example.objmem.day7.OrderScreenTest.completeRemovesOrder
+com.example.objmem.day7.OrderScreenTest.nextOrderAfterCancel
+com.example.objmem.day7.OrderScreenTest.nextOrderAfterComplete

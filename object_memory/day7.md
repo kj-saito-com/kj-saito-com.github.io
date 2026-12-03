@@ -7,177 +7,192 @@ title: "Day 7: いつまで生きるか：オブジェクトの寿命"
 <div class="key-points" markdown="1">
 <span class="box-title">この日の要点</span>
 
-1. 実体がいつまで残るかは、**どこから指されているか** で決まる
+1. 変数名を使える範囲（**スコープ**）と、実体が残る長さ（**寿命**）は、別のもの
 2. **GC ルート**（実行中のメソッドのローカル変数や、`static` フィールドなど）から矢印をたどって届く間、実体は回収されない
-3. 長く生きるものに何かを取っておくときは、**何を** 取っておき、**いつ取り除くか** を、一緒に決める
+3. ものを取っておくときは、**どこに置くか** と **いつ取り除くか** を、要る長さに合わせて決める
 </div>
 
 ## この日のゴール
 
-- ローカル変数・フィールド・`static` フィールドが、それぞれいつまで実体を指し続けるかを説明できる
+- スコープと寿命の違いを説明できる
 - GC ルートから矢印をたどって、ある実体が回収の対象になるかどうかを判断できる
-- シングルトンに取っておくものを、必要な内容だけの不変の写しにし、使い終わったら取り除くように書ける
+- 画面で使うものを、リクエストとセッションのどちらに置くか、いつ取り除くかを決められる
 
-**準備**：Day 7 の演習は `com.example.objmem.day7` パッケージにあります。シングルトンは [Day 6](day6) の4節「仕組み：いくつあり、誰と共有しているか」で説明しています。
+**準備**：Day 7 の演習は `com.example.objmem.day7` パッケージにあります。
 
 ## 1. どこもおかしく見えないコード
 
-注文の編集画面を作ります。担当者が編集している間も、ほかの担当者は、注文の一覧画面を見ています。一覧画面には、**編集を始めたときの内容** を出します。まだ保存していない、編集の途中の内容は出しません。
+商品を注文する画面を作ります。商品と数量を入れて「追加」を押すと、明細が1行ずつ増えます。全部入れたら「注文する」、やめるなら「取り消す」を押します。
 
-一覧画面を出すたびにデータベースを読まなくて済むように、編集中の注文を `OrderCache` に取っておきます。このように、あとですぐに取り出せるように取っておく入れ物を、**キャッシュ** と呼びます。
+「追加」を何度か押す間、入力中の注文を、どこかに取っておかなければなりません。ボタンを押すたびに、ブラウザからサーバーへ **リクエスト**（1回ごとの依頼）が届き、1回の処理が終わると、ローカル変数はなくなるからです。
+
+そこで、**セッション** に取っておきます。セッションは、ログインしてからログアウトするまで、サーバーが利用者のために取っておく入れ物です。ブラウザは、リクエストのたびに **セッション ID** という番号を送ります。サーバーは、その番号で入れ物を探します。入力中の注文は、その人だけが使うものなので、置き場所として自然です。
+
+演習では、Web サーバーを使わずに、小さなクラスで同じ動きを作ります。
 
 ```java
-/** 編集中の注文を取っておくキャッシュ。アプリに1つだけ作り、すべての画面で使う */
-public class OrderCache {
+/** ログインしてからログアウトするまで、サーバーが取っておく入れ物 */
+public class Session {
 
-    private static final OrderCache INSTANCE = new OrderCache();
+    private final Map<String, Object> attributes = new ConcurrentHashMap<>();   // 名前 → 取っておくもの
 
-    private final Map<String, Order> orders = new ConcurrentHashMap<>();   // 注文番号 → 注文
-
-    private OrderCache() {
+    public void setAttribute(String name, Object value) {
+        attributes.put(name, value);
     }
 
-    /** アプリに1つだけの OrderCache を返す。 */
-    public static OrderCache getInstance() {
-        return INSTANCE;
+    public Object getAttribute(String name) {   // なければ null
+        return attributes.get(name);
     }
 
-    /** 編集中の注文を取っておく。 */
-    public void put(Order order) {
-        orders.put(order.getOrderId(), order);
-    }
-
-    /** 編集中の注文の内容を、一覧画面に出す形で返す。 */
-    public String show(String orderId) {
-        Order order = orders.get(orderId);
-        return order == null ? "編集中ではありません" : order.toString();
-    }
-
-    /** 取っておいている注文の件数を返す。 */
-    public int size() {
-        return orders.size();
+    public void removeAttribute(String name) {
+        attributes.remove(name);
     }
 }
 ```
 
-編集中の注文は、担当者みんなで見るものなので、シングルトンに1つだけ置きます（Day 6）。`ConcurrentHashMap` は、いくつものスレッドから同時に出し入れできる `Map` です。守られるのは `Map` への出し入れで、中に入れた注文の読み書きまでは守られません。
-
-編集画面を表す `EditScreen` は、担当者が画面を開くたびに、1つ作ります。
-
 ```java
-public class EditScreen {
+/** サーバーが持っている、セッションの一覧 */
+public class SessionStore {
 
-    private final Order order;   // 編集中の注文
+    private static final Map<String, Session> SESSIONS = new ConcurrentHashMap<>();   // セッション ID → セッション
 
-    public EditScreen(Order order) {
-        this.order = order;
+    public static void login(String sessionId, String userName) {
+        Session session = new Session();
+        session.setAttribute("user", userName);
+        SESSIONS.put(sessionId, session);
     }
 
-    /** 画面を開く。 */
-    public void open() {
-        OrderCache.getInstance().put(order);
+    public static Session get(String sessionId) {
+        return SESSIONS.get(sessionId);
     }
-
-    /** index 番目（先頭は 0）の明細の数量を変える。 */
-    public void changeQuantity(int index, int quantity) {
-        order.getItems().get(index).setQuantity(quantity);
-    }
-
-    /** 画面を閉じる。閉じたあとの画面は使わない。 */
-    public String close() {
-        return order.getOrderId() + "の編集を終えました";
-    }
-    // addItem は省略
+    // logout は、SESSIONS から取り除く（省略）
 }
 ```
 
-注文 A001（ノート2冊とペン1本）を編集して、画面を閉じます。
+注文の入力画面の処理は、`OrderScreen` に書きます。`OrderScreen` はアプリに1つだけ作り、みんなで使います。自分のフィールドには何も持たないので、ほかの人の注文とは混ざりません（Day 6）。
 
 ```java
-OrderCache cache = OrderCache.getInstance();
+public class OrderScreen {
 
-EditScreen screen = new EditScreen(loadOrder());   // 注文 A001 を読んで、画面を作る
-screen.open();
-System.out.println("開いたとき　　　：" + cache.show("A001"));
+    /** 「追加」ボタンを押したとき。入力中の注文がなければ作り、明細を1行足す。 */
+    public String addItem(Session session, String productName, int quantity) {
+        Order order = (Order) session.getAttribute("order");
+        if (order == null) {
+            order = new Order();
+            session.setAttribute("order", order);
+        }
+        order.addItem(new OrderItem(productName, quantity));
+        return "入力中：" + order;
+    }
 
-// 数量を変える。まだ保存していない
-screen.changeQuantity(0, 5);
-System.out.println("数量を変えたあと：" + cache.show("A001"));
+    /** 「注文する」ボタンを押したとき。 */
+    public String complete(Session session) {
+        Order order = (Order) session.getAttribute("order");
+        if (order == null) {
+            return "入力中の注文はありません";
+        }
+        // ここで、注文をデータベースに登録する（省略）
+        return "注文しました：" + order;
+    }
 
-// 編集を終えて画面を閉じる。画面は、もう使わない
-System.out.println(screen.close());
-screen = null;
-System.out.println("閉じたあと　　　：キャッシュに" + cache.size() + "件");
+    /** 「取り消す」ボタンを押したとき。 */
+    public String cancel(Session session) {
+        return "注文を取り消しました";
+    }
+}
+```
+
+佐藤さんが、ログインしたまま、続けて2回注文します。
+
+```java
+OrderScreen screen = new OrderScreen();
+SessionStore.login("S001", "佐藤");
+
+// 1回目の注文
+System.out.println(screen.addItem(SessionStore.get("S001"), "ノート", 2));
+System.out.println(screen.complete(SessionStore.get("S001")));
+
+// しばらくして、ログインしたまま、2回目の注文をする
+System.out.println(screen.addItem(SessionStore.get("S001"), "ペン", 1));
+System.out.println(screen.complete(SessionStore.get("S001")));
 ```
 
 **動かす前に**、記録ファイル `notes/day7.md` の「演習1：予想」に、次の2つの予想と、そう考えた理由を書いてください。
 
-1. 「数量を変えたあと」のノートの数量は、いくつと表示されると思いますか
-2. 「閉じたあと」のキャッシュは、何件だと思いますか。そのとき、注文 A001 の実体は、まだ残っていると思いますか
+1. 4行目（2回目の「注文しました」）には、何と表示されると思いますか
+2. 1回目の「注文しました」が表示されたあと、1回目の注文の実体は、まだ残っていると思いますか
 
 ## 2. 動かす
 
 予想を書いたら、`Exercise1Main` を実行します（右クリック →「実行」→「Java アプリケーション」）。
 
 ```
-開いたとき　　　：A001[ノート×2, ペン×1]
-数量を変えたあと：A001[ノート×5, ペン×1]
-A001の編集を終えました
-閉じたあと　　　：キャッシュに1件
+入力中：[ノート×2]
+注文しました：[ノート×2]
+入力中：[ノート×2, ペン×1]
+注文しました：[ノート×2, ペン×1]
 ```
 
-困ったことが、2つ起きています。
-
-- まだ保存していない数量（5）が、**ほかの担当者の一覧画面に出てしまいます**
-- 画面を閉じて、変数も `null` にしたのに、**注文がキャッシュに残っています**。一覧画面では、いつまでも「編集中」のままです
+**2回目の注文に、1回目のノートが入りました。** 佐藤さんには、ノートが2回届きます。例外は出ません。1回だけ注文して確かめると、正しく動いているように見えます。
 
 結果を `notes/day7.md` の「演習1：実行結果」に書いて、次の図に進んでください。
 
 ## 3. 矢印の図で見る
 
-数量を変えたあとの図です。
+2回目の注文で、「追加」を押したあとの図です。
 
-{% include figure.html src="day7/shared.svg" alt="変数 screen は編集画面を、static フィールド INSTANCE は OrderCache を指している。編集画面の order の欄と、OrderCache の Map の欄から出る矢印は、どちらも同じ1つの注文 A001 を指す。画面からノートの数量を 2 から 5 に変えると、キャッシュからたどっても 5 になっている。" caption="図7-1　画面とキャッシュが、同じ注文を指している" %}
+{% include figure.html src="day7/session.svg" alt="2回目の注文で「追加」を押したあとの図。static フィールド SESSIONS から、セッションの一覧、佐藤さんのセッションとたどれる。セッションの order の欄は、1回目に作った注文を指したままである。そのため、2回目に足したペンは、1回目のノートと同じ注文に入った。" caption="図7-1　2回目の「追加」は、1回目の注文に明細を足している" %}
 
-`orders.put(…, order)` が `Map` に入れたのは、注文の複製ではなく、**同じ注文を指す矢印** です（Day 1）。画面から数量を変えれば、キャッシュからたどっても変わっています。
+1回目の「追加」で、注文を作り、セッションに取っておきました。「注文する」を押しても、セッションの `order` の欄は、**1回目の注文を指したまま** です。
 
-この図で、`screen` から出る矢印を消してみてください。編集画面には、どこからも矢印が届かなくなります。しかし、注文 A001 には、**キャッシュからの矢印が、まだ届いています**。`screen = null` で消えるのは、`screen` から出る矢印の1本だけです。
+2回目の「追加」では、`getAttribute("order")` が `null` ではないので、新しい注文を作りません。1回目の注文に、ペンを足しました。
 
-予想と違っていたところを、`notes/day7.md` に書いておきましょう。予想が当たった人は、注文 A001 に届く矢印が何本あり、それぞれコードのどの行でできたのかを確かめてください。
+利用者にとって、1回目の注文は「注文しました」で終わっています。しかし、**画面の上で終わったことと、実体がなくなることは、別** です。
 
-## 4. 仕組み：どこに持つかで、指し続ける長さが決まる
+予想と違っていたところを、`notes/day7.md` に書いておきましょう。予想が当たった人は、1回目の注文を指す矢印が、コードのどの行でできたのかを確かめてください。
 
-「変数の寿命」と「実体の寿命」は、別のものです。
+## 4. 仕組み：スコープと寿命は、別のもの
 
-- **変数の寿命** は、書いた場所で決まります
-- **実体の寿命** は、どこから指されているかで決まります。変数が1つなくなっても、ほかから指されていれば残ります
+### スコープは変数名の話、寿命は実体の話
 
-変数の寿命は、次のとおりです。
+| | 何の話か | 何で決まるか |
+|---|---|---|
+| **スコープ** | その **変数名を、コードのどこで使えるか** | 変数を宣言した場所。ローカル変数なら、宣言したところから、そのブロック（`{ }`）の終わりまで |
+| **寿命** | その **実体が、いつまで残るか** | どこから指されているか |
+
+`addItem` の中だけを見ると、`order` は短い間しか使わないように見えます。
+
+```java
+public String addItem(Session session, String productName, int quantity) {
+    Order order = (Order) session.getAttribute("order");
+    if (order == null) {
+        order = new Order();
+        session.setAttribute("order", order);   // セッションからも指す
+    }
+    // …
+}   // order という名前を使えるのは、ここまで。注文の実体は、まだ残る
+```
+
+メソッドを抜けると、`order` という名前は使えなくなり、変数から出る矢印もなくなります。しかし、セッションからの矢印は残っています。「スコープを抜けたら、実体も消える」と思っていると、ここで間違えます。
+
+### どこに持つかで、指し続ける長さが決まる
 
 | 持つ場所 | いつまで指し続けるか |
 |---|---|
 | ローカル変数・引数 | 長くても、そのメソッドが終わるまで |
-| フィールド | その実体が残っている間。画面のフィールドなら、画面が残っている間 |
-| `static` フィールド | ふつうは、アプリが終わるまで |
-| シングルトンのフィールド | シングルトンが残っている間。ふつうは、アプリが終わるまで |
-| `List` や `Map` の中 | 取り除くか、その `List` や `Map` がなくなるまで |
+| フィールド | その実体が残っている間 |
+| セッション | 取り除くか、セッションが終わるまで |
+| `static` フィールド・シングルトンのフィールド | ふつうは、アプリが終わるまで |
 
 どれも、途中で `null` を入れたり、別の実体に付け替えたりすれば、そこで指すのをやめます。
 
-{% include figure.html src="day7/lifetime.svg" alt="左から右へ時間が進む。アプリの起動から終了まで続くのは、static フィールドとシングルトンのフィールド。画面のフィールドは、画面を使っている間だけ。ローカル変数と引数は、メソッドが動いている間だけで、呼ぶたびに短い区間ができる。" caption="図7-2　持つ場所で、どれだけ長く指し続けるかが決まる" %}
+{% include figure.html src="day7/lifetime.svg" alt="左から右へ時間が進む。セッションは、ログインからログアウトまで続く。1回目の注文と2回目の注文が要るのは、それぞれ入力を始めてから完了するまでの短い間だけである。各リクエストのローカル変数は、もっと短い。ところが、1回目の注文の実体は、セッションが指しているので、入力を始めたときからログアウトまで残っている。" caption="図7-2　要る長さと、実際に残る長さ" %}
 
-気をつけるのは、**寿命の違うものを、矢印でつなぐとき** です。
-
-| 矢印の向き | 起きること |
-|---|---|
-| 短いもの → 長いもの（画面が、シングルトンを指す） | 困らない。画面がなくなれば、矢印もなくなる |
-| **長いもの → 短いもの**（シングルトンが、画面の注文を指す） | 短いはずの注文が、シングルトンと同じだけ長く残る |
-
-1節「どこもおかしく見えないコード」は、2行目の形です。編集が終われば要らなくなる注文を、アプリが終わるまで生きる `OrderCache` が指しています。
+気をつけるのは、**長く生きるものが、短い間だけ使うものを指すとき** です。短い間だけ使うはずの注文も、セッションと同じだけ長く残ります。
 
 ## 5. GC ルートからたどれる間は、回収されない <span class="sec-core">★重点</span>
 
-この節は、Day 8 で、メモリがあふれる原因の参照を探すときの前提になります。短縮して受講している人は、1節「どこもおかしく見えないコード」のコードと、3節「矢印の図で見る」の図7-1 を見てから読んでください。
+この節は、Day 8 で、メモリがあふれる原因の参照を探すときの前提になります。短縮して受講している人は、1節「どこもおかしく見えないコード」から3節「矢印の図で見る」までに、先に目を通してください（予想と実行は、しなくてかまいません）。
 
 ### 実体を片付けるのは、GC
 
@@ -191,26 +206,26 @@ GC は、「もう使わないつもり」かどうかを知りません。見�
 
 ここでたどる矢印は、変数やフィールド、`List` や `Map` に入れた、ふつうの参照です。**強参照** と呼びます。ほかに、回収のじゃまをしない特別な参照もあり、演習2の確認用のプログラムだけで使います。
 
-### 画面を閉じたあとの注文を、たどってみる
+### 完了したあとの注文を、たどってみる
 
-1節「どこもおかしく見えないコード」の、画面を閉じたあとの図です。`main` の変数 `cache` も、`INSTANCE` と同じ `OrderCache` を指していますが、`OrderCache` から先は同じなので、図では省いています。
+1回目の注文の `complete` が終わった、すぐあとの図です。
 
-{% include figure.html src="day7/reachable.svg" alt="画面を閉じたあとの図。変数 screen は null になり、編集画面を指す矢印はなくなった。編集画面は、どこからもたどれないので、回収の対象になる。一方、GC ルートの1つである static フィールド INSTANCE から、OrderCache、その中の Map、注文 A001、明細の順に、矢印をたどれる。たどれる間、注文と明細は回収されない。" caption="図7-3　GC ルートから、キャッシュを経由して、注文までたどれる" %}
+{% include figure.html src="day7/reachable.svg" alt="1回目の注文を完了したあとの図。complete のローカル変数 order は、メソッドが終わって、なくなった。しかし、GC ルートの1つである static フィールド SESSIONS から、セッションの一覧、佐藤さんのセッション、注文、明細の順に、矢印をたどれる。たどれる間、注文と明細は回収されない。" caption="図7-3　GC ルートから、セッションを経由して、注文までたどれる" %}
 
 | 実体 | GC ルートからの道のり | 回収の対象か |
 |---|---|---|
-| 編集画面 | ない（`screen` は `null`） | **なる** |
-| 注文 A001 | `INSTANCE` → `OrderCache` → `Map` → 注文 A001 | ならない |
-| ノートとペンの明細 | `INSTANCE` → `OrderCache` → `Map` → 注文 A001 → 明細のリスト → 明細 | ならない |
+| 注文 | `SESSIONS` → セッションの一覧 → セッション → 注文 | ならない |
+| ノートの明細 | `SESSIONS` → セッションの一覧 → セッション → 注文 → 明細 | ならない |
+
+図と表では、`Session` の中の `Map` と、注文の中の明細のリストを、省いて描いています。
 
 注文から先にあるものは、**明細まで全部** 残ります。1本の矢印が、その先につながるものを、まとめて残しています。
-
-編集画面からも、注文へ矢印が出ています。しかし、編集画面そのものにたどり着けないので、この矢印は、注文を残す理由になりません。大切なのは「どこかから指されているか」ではなく、**GC ルートからたどれるか** です。
 
 <div class="callout important" markdown="1">
 <span class="box-title">重要</span>
 
 - 注文を回収の対象にするには、GC ルートからの道のりを、**すべて** 切ります。1つ切っても、別の道のりがあれば残ります
+- 大切なのは「どこかから指されているか」ではなく、**GC ルートからたどれるか** です。たどれない実体からの矢印は、数えません
 - 回収の対象になっても、**すぐに消えるとは限りません**。いつ回収するかは、Java が決めます
 </div>
 
@@ -218,112 +233,123 @@ GC は、「もう使わないつもり」かどうかを知りません。見�
 
 `notes/day7.md` の「GC ルートからたどれる間は、回収されない：確認の問い」に、答えと理由を書いてください。**GC ルートからの道のりを、`変数 → 実体 → 実体` の形で書きます**。
 
-1. 次の `print` を呼びました。`print` が終わったあと、注文 B001 は、回収の対象になりますか
+1. 次の `print` を呼びました。`print` が終わったあと、この注文は、回収の対象になりますか
 
    ```java
    void print() {
-       Order order = new Order("B001");
+       Order order = new Order();
        System.out.println(order);
    }
    ```
 
-2. 図7-3 の注文 A001 を、回収の対象にするには、どの矢印を外せばよいですか。それは、どんなコードになりますか
-3. `history` は、`static` フィールドの `ArrayList` です。次のコードが終わったあと、注文 C001 は、回収の対象になりますか
+2. 図7-3 の注文を、回収の対象にする方法を、2つ挙げてください。それぞれ、どの矢印が外れますか。佐藤さんが、このあとも買い物を続けるなら、どちらを選びますか
+3. `history` は、`static` フィールドの `ArrayList` です。`session` は、ログイン中の佐藤さんのセッションを指すローカル変数です。次のコードを書いたメソッドが終わったあと、この注文は、回収の対象になりますか
 
    ```java
-   Order order = new Order("C001");
-   OrderCache.getInstance().put(order);   // 1節の OrderCache
+   Order order = new Order();
+   session.setAttribute("order", order);
    history.add(order);
    history.remove(order);
    order = null;
    ```
 
-## 6. 直す：何を、いつまで取っておくか
+## 6. 直す：どこに置き、いつ取り除くか
 
-演習1とは別の例で見てみましょう。会議室の予約画面です。予約を入力している間、ほかの人に「だれが、何という会議の予約を入力しているか」を見せるために、シングルトンの `InputBoard` に取っておきます。同じ会議室の予約画面は、同時に1つしか開かないものとします。
+演習1とは別の例で見てみましょう。商品を検索して、10件ずつ表示する画面です。
 
 ```java
-// 悪い例：入力中の予約を、そのまま取っておく。取り除くところがない
-public class InputBoard {
+// 悪い例：検索結果の一覧を、全件、セッションに取っておく
+public class SearchScreen {
 
-    // 会議室の名前 → 入力中の予約
-    private final Map<String, Booking> inputs = new ConcurrentHashMap<>();
+    private static final int PAGE_SIZE = 10;
 
-    public void start(Booking booking) {
-        inputs.put(booking.getRoomName(), booking);
+    /** 「検索」ボタンを押したとき。1ページ目を返す。 */
+    public List<Product> search(Session session, String keyword) {
+        session.setAttribute("result", productDao.findAll(keyword));   // 当てはまる商品を、全件
+        return page(session, 1);
+    }
+
+    /** ページ番号を押したとき。 */
+    public List<Product> page(Session session, int pageNo) {
+        List<Product> result = (List<Product>) session.getAttribute("result");
+        int from = (pageNo - 1) * PAGE_SIZE;
+        return result.subList(from, Math.min(from + PAGE_SIZE, result.size()));
     }
 }
 ```
 
-`Booking` は、予約する人・会議の名前・参加者の一覧・配る資料などを持つ、可変の大きなオブジェクトです。
+ページをめくるたびにデータベースを読まなくて済むので、よさそうに見えます。ところが、**タブを2つ開く** と困ります。同じブラウザのタブは、ふつう、**同じセッションを使う** からです。
 
-### 何を：必要な内容だけの、不変の写しにする
+1. タブ A で「ノート」を検索する（35件。4ページある）
+2. タブ B で「ペン」を検索する（12件。2ページある）
+3. タブ A に戻って、ページ番号を押す
 
-ほかの人に見せるのは、予約する人と、入力を始めたときの会議の名前だけです。それだけを持つ `record` に写し取って、取っておきます。
+{% include figure.html src="day7/tabs.svg" alt="タブ A で「ノート」を検索し、そのあとタブ B で「ペン」を検索した図。2つのタブは、同じセッションを使う。セッションの result の欄は1つしかないので、はじめはノートの検索結果35件を指していたが、ペンの検索結果12件へ付け替わった。タブ A で2ページ目を開くと、ペンの2ページ目が出る。" caption="図7-4　2つのタブが、同じ result の欄を使っている" %}
+
+| タブ A で押したもの | 起きること |
+|---|---|
+| 2ページ目 | 「ノート」の画面なのに、**ペンの2ページ目** が出る |
+| 4ページ目 | ペンは2ページしかないので、`subList` が **例外を投げ、エラー画面になる** |
+
+しかも、35件や12件で済むとは限りません。何千件もの一覧を置けば、画面を離れたあとも、セッションが終わるまで残ります。
+
+### どこに：要る長さに合う場所を選ぶ
+
+この例は、検索結果を取り除く処理を足しても直りません。**そもそも、セッションに置くものではない** からです。
+
+ページをめくるときに要るのは、「何を検索していて、何ページ目か」だけです。これは、リクエストで送れます。ページ番号のリンクを `/products?keyword=ノート&page=2` のようにしておくと、タブごとに自分の条件を持てます。
 
 ```java
-/** 入力を始めたときの内容の写し */
-public record InputInfo(String userName, String title) {
+// 良い例：条件はリクエストで受け取り、要る10件だけを読む
+public List<Product> page(String keyword, int pageNo) {
+    int offset = (pageNo - 1) * PAGE_SIZE;   // 読み飛ばす件数
+    return productDao.findPage(keyword, PAGE_SIZE, offset);
 }
 ```
 
-```java
-// 良い例：必要な内容だけを写し取り、入力が終わったら取り除く
-public class InputBoard {
+データベースは毎回読みますが、読むのは10件だけです。読んだ一覧は、画面に出したら要らなくなり、セッションには残りません。
 
-    // 会議室の名前 → 写し
-    private final Map<String, InputInfo> inputs = new ConcurrentHashMap<>();
+置き場所は、次の順に考えます。
 
-    public void start(Booking booking) {
-        InputInfo info = new InputInfo(booking.getUserName(), booking.getTitle());
-        inputs.put(booking.getRoomName(), info);
-    }
-
-    /** 入力が終わったら呼ぶ（予約したときも、やめたときも）。 */
-    public void finish(String roomName) {
-        inputs.remove(roomName);
-    }
-}
-```
-
-このように、ある時点の内容を写し取ったものを、**スナップショット** と呼びます（写真に撮ることのたとえです）。写しにすると、よいことが3つあります。
-
-- `Booking` を編集しても、写しは変わらない。`String` は不変なので、矢印を共有していても困らない（Day 4）
-- `InputBoard` から `Booking` への矢印がなくなる。参加者の一覧や資料まで、一緒に残ることもない
-- 不変なので、ほかのスレッドが読んでいる途中で、中身が変わることもない。`ConcurrentHashMap` が守らない「中に入れたもの」も、安全に読める
+1. **リクエストで足りるか**：検索の条件やページ番号のように、画面から送れるなら、リクエストで受け取る
+2. **足りなければ、セッションに置く**：入力中の注文のように、いくつものリクエストにまたがって、その人だけが使うもの。タブの間で共有されることも考える
+3. **みんなで使うものだけを、シングルトンや `static` に置く**：商品の分類の一覧のように、だれが見ても同じもの（Day 6）
 
 ### いつまで：入れる処理と、取り除く処理を対で書く
 
-写しにしても、取り除かなければ、**写しが残り続けます**。`put` を書いたら、「これは、いつ `remove` するか」を決めて、その場で書きます。決められないなら、シングルトンに取っておくものではないかもしれません。
+セッションに置くと決めたら、`setAttribute` を書いたときに、**いつ `removeAttribute` するか** も決めて、その場で書きます。
 
-`OrderCache` も同じように直すと、図は次のように変わります。
+1節「どこもおかしく見えないコード」の注文も、入力が終わったところで取り除けば、道のりが切れます。
 
-{% include figure.html src="day7/snapshot.svg" alt="2つの場面。編集中：変数 screen から編集画面、注文 A001 へとたどれる。キャッシュは、注文ではなく、開いたときの内容の写しを指している。写しのノートの数量は 2 のままで、注文のノートの数量だけが 5 になる。閉じたあと：変数 screen は null で、キャッシュの Map も空になった。編集画面・注文 A001・写しのどれにも、GC ルートからたどる矢印がないので、回収の対象になる。" caption="図7-4　写しを取っておき、閉じたら取り除く" %}
+{% include figure.html src="day7/removed.svg" alt="完了するときに、セッションから order を取り除いたあとの図。static フィールド SESSIONS から、佐藤さんのセッションまではたどれて、ログインした人の名前も残っている。しかし、セッションから注文への矢印はなくなった。注文と明細は、GC ルートからたどれないので、回収の対象になる。" caption="図7-5　セッションから取り除くと、注文までの道のりが切れる" %}
 
 <div class="callout pitfall" markdown="1">
 <span class="box-title">よくある間違い</span>
 
-- **変数に `null` を入れれば、実体が消えると思う**：消えるのは、その変数から出る矢印だけです。メソッドがすぐ終わるなら、ローカル変数に `null` を入れる必要もありません
-- **取り除く処理を、1つの終わり方にしか書かない**：「保存」のときだけ取り除いて、「取り消し」のときに忘れると、取り消した分が残ります。終わり方をすべて書き出して、どれでも取り除かれるかを確かめます
-- **写しの中に、可変の実体を入れる**：`record` に `Booking` や可変の明細をそのまま入れると、矢印がつながったままです。編集も見えてしまい、実体も残ります（Day 3）
+- **変数に `null` を入れれば、実体が消えると思う**：消えるのは、その変数から出る矢印だけです。セッションからの矢印は残ります
+- **取り除く処理を、1つの終わり方にしか書かない**：終わり方は、1つとは限りません。どんな終わり方があるかを、先に書き出します
+- **セッションは、画面やタブごとにあると思う**：同じブラウザのタブは、ふつう、同じセッションを使います。入力中の注文も、2つのタブで同時に入力すると、1つの注文に混ざります。別々に入力できるようにするなら、注文ごとに番号を付けて画面から送り、セッションの中でも番号で分けて取っておきます
 </div>
 
-担当者が「閉じる」を押さずに、ブラウザを閉じてしまうこともあります。そのときは、取り除く処理が呼ばれません。取り除かれないものが増え続けると何が起きるか、どう備えるかは、Day 8 で学びます。
+利用者が、「注文する」も「取り消す」も押さずに、画面を離れることもあります。そのときは、取り除く処理が呼ばれず、セッションが終わるまで注文が残ります。残ったものが増えると何が起きるか、どう備えるかは、Day 8 で学びます。
 
 ## 7. フレームワークでは
 
-使ったことがないものは、「そういう場面がある」と知っておけば十分です。Web アプリでは、次の順に長く生きます。
+使ったことがないものは、「そういう場面がある」と知っておけば十分です。
+
+Spring にも「request スコープ」「session スコープ」という言葉があります。4節「仕組み：スコープと寿命は、別のもの」の、変数名を使える範囲のことでは **ありません**。**Bean をどの単位で1つ作り、いつまで使うか** を表します。同じ「スコープ」でも、こちらは寿命と共有の範囲の話です。
 
 | 持つ場所 | いつまで残るか | 気をつけること |
 |---|---|---|
-| リクエスト（Spring の request スコープの Bean など） | 1つのリクエストの処理が終わるまで | 次の画面では使えない。次の画面でも使うものは、セッションやデータベースに置く |
-| HTTP セッション（session スコープの Bean など） | ログアウトなどでセッションを終わらせるか、決めた時間、使われないまま過ぎるまで | 画面を閉じただけでは、すぐには終わらない。検索結果の一覧のような大きなものを入れると、**セッションの数だけ** 残る。使い終わったら `removeAttribute` などで取り除く |
-| singleton の Bean のフィールド、`static` フィールド | ふつうは、アプリが終わるまで | リクエストやセッションで使う実体を、`List` や `Map` に足したままにしない |
+| リクエスト（`Model`、request スコープの Bean など） | 1つのリクエストの処理が終わるまで | 次のリクエストでは使えない |
+| HTTP セッション（`HttpSession`、session スコープの Bean など） | ログアウトなどでセッションを終わらせるか、決めた時間、使われないまま過ぎるまで | タブの間で共有される。大きなものを入れると、**セッションの数だけ** 残る |
+| singleton の Bean のフィールド、`static` フィールド | ふつうは、アプリが終わるまで | 利用者ごとのものを置かない |
 
 | 場面 | 何が起きるか | 気をつけること |
 |---|---|---|
-| singleton の Bean が、request スコープの Bean を受け取る | 長いものが、短いものを持つ形になる。`@RequestScope` を付けると、Spring は本物の代わりに **代理のオブジェクト**（プロキシ）を渡す。代理は、呼ばれるたびに、今のリクエストの本物につなぐ | singleton が指し続けるのは代理だけなので、リクエストごとの実体は残らない。代理から取り出した値を、singleton のフィールドに入れない |
-| Spring の `@Cacheable` で、メソッドの結果を取っておく | 次に同じ引数で呼ぶと、メソッドを動かさずに、取っておいた結果を返す。アプリのメモリに置く簡単な設定では、**同じ実体** が返り、期限もない | 返ってきたものを書き換えない。元のデータを変えたときは、`@CacheEvict` で取り除く |
+| Spring MVC の `@SessionAttributes` で、入力中のフォームを取っておく | いくつもの画面にまたがって、同じフォームを使える。自動では取り除かれない | 終わったら、`SessionStatus` の `setComplete()` を呼ぶ。完了と取り消しの、どちらでも呼ぶ |
+| session スコープの Bean に、入力中のデータを持つ | Bean は、セッションが終わるまで残る | 入力が終わったら、中のデータを空にするか、Bean をセッションから取り除く |
+| Spring Data の `Pageable` で、一覧をページに分ける | `?page=1&size=10` のようなリクエストの値を受け取り、そのページの分だけを読む（ページ番号は、ふつう0から数える） | 検索の条件も、リンクに付けて送る |
 
 ## 8. 他の言語では
 
@@ -339,60 +365,34 @@ JavaScript にも Python にも、たどれなくなった実体を自動で回�
 <span class="box-title">よくある間違い（JavaScript・Python）</span>
 
 - JavaScript で、`window.addEventListener("resize", () => draw(order))` と書くと、ページを開いている間、`window` が関数を指し、関数が `order` を指し続けます。画面の部品を消しても、`order` は残ります。部品を消すときに、登録したのと **同じ関数** を `removeEventListener` に渡して外します
-- Python で、メソッドに `@functools.lru_cache` を付けると、結果と一緒に、引数の `self` もキャッシュに入ります。キャッシュはクラスの側にあるので、使い終わった実体も、キャッシュから外れるまで残ります
+- Python で、メソッドに `@functools.lru_cache` を付けると、結果と一緒に、引数の `self` もキャッシュ（あとで使うために取っておく入れ物）に入ります。キャッシュはクラスの側にあるので、使い終わった実体も、キャッシュから外れるまで残ります
 </div>
 
 ## 9. 演習
 
 演習は2つです。予想や答えは、記録ファイル `notes/day7.md` に書きます。5節「GC ルートからたどれる間は、回収されない」の確認の問いは<span class="sec-core">★重点</span>で、短縮して実施するときも必ずやります。
 
-### 演習1：写しを取っておき、閉じたら取り除く
+### 演習1：入力が終わった注文を、セッションに残さない
 
-1節「どこもおかしく見えないコード」の `OrderCache` と `EditScreen` を直します。
+1節「どこもおかしく見えないコード」の `OrderScreen` を直します。
 
-- **ファイル**：`src/main/java/com/example/objmem/day7/` の `OrderCache.java` と `EditScreen.java`
-- **書き換える場所**：それぞれの `// TODO: 演習1` の部分（`OrderCache` は、クラス全体を書き換えてかまいません）
-- **テスト**：`src/test/java/com/example/objmem/day7/EditScreenTest.java`
-
-注文の写しには、用意してある `OrderSnapshot` を使います。`OrderSnapshot.of(order)` で、注文の今の内容を写し取れます。明細まで写し取る、不変の `record` です。
-
-```java
-public record OrderSnapshot(String orderId, List<Item> items) {
-
-    /** 明細1行を写し取ったもの。 */
-    public record Item(String productName, int quantity) {
-        // toString は省略
-    }
-
-    public OrderSnapshot {
-        items = List.copyOf(items);
-    }
-
-    /** order の、今の内容を写し取る。 */
-    public static OrderSnapshot of(Order order) {
-        List<Item> items = order.getItems().stream()
-                .map(item -> new Item(item.getProductName(), item.getQuantity()))
-                .toList();
-        return new OrderSnapshot(order.getOrderId(), items);
-    }
-    // toString は省略（注文と同じ形で表示する）
-}
-```
+- **ファイル**：`src/main/java/com/example/objmem/day7/OrderScreen.java`
+- **書き換える場所**：`complete` と `cancel` の中の `// TODO: 演習1` の部分
+- **テスト**：`src/test/java/com/example/objmem/day7/OrderScreenTest.java`
 
 **手順**
 
 1. まだなら、1節「どこもおかしく見えないコード」の予想と、2節「動かす」の実行結果を、`notes/day7.md` に書きます。
 2. **書き換える前に**、次の2つの問いの答えを `notes/day7.md` に書きます。
-   - `OrderCache` に写しを入れるようにしても、`close` を直さないと、画面を閉じたあとに何が残りますか。GC ルートからの道のりも書いてください
-   - 逆に、`close` で取り除くようにしても、注文をそのまま入れていると、編集している間に何が困りますか
-3. `EditScreenTest` を実行します。6件のうち3件が赤になることを確かめます。
-4. `OrderCache` と `EditScreen` を直します。条件は次のとおりです。
-   - `show` は、編集画面を開いたときの内容を返す。そのあとで注文を編集しても変わらない
-   - キャッシュに入れるものは、不変にする（テストでは確かめないので、講師が見て確かめる）
-   - 編集画面を閉じたら、その注文はキャッシュに残らない。ほかの編集中の注文は残る
-   - 同じ注文の編集画面は、同時に1つしか開かないものとする
-5. もう一度 `EditScreenTest` を実行し、6件すべて緑になることを確かめます。そのあと、キャッシュに入れたものの型と、それが不変だといえる理由を、`notes/day7.md` に書きます。
-6. `Exercise1Main` をもう一度実行し、「数量を変えたあと」のノートが 2 のままで、「閉じたあと」が0件になることを確かめます。
+   - `complete` だけを直して、`cancel` を直さないと、利用者がどんな操作をしたときに、何が起きますか
+   - 注文が完了したら `SessionStore.logout` を呼ぶ、という直し方でも、注文はセッションと一緒にたどれなくなります。この直し方だと、利用者は何に困りますか
+3. `OrderScreenTest` を実行します。6件のうち3件が赤になることを確かめます。
+4. `complete` と `cancel` を直します。条件は次のとおりです。
+   - 注文を完了するか、取り消したら、その注文はセッションに残らない。次の注文は、空の状態から始まる
+   - セッションにあるほかのもの（ログインした人の名前など）は残る
+   - 1つのセッションで注文を入力する画面（タブ）は、同時に1つしか開かないものとする
+5. もう一度 `OrderScreenTest` を実行し、6件すべて緑になれば完成です。
+6. `Exercise1Main` をもう一度実行し、2回目の注文がペンだけになることを確かめます。
 
 ### 演習2：GC ルートからたどれるかを読む
 
@@ -407,32 +407,32 @@ private static OrderItem popular;
 ```
 
 ```java
-// (a) 調べるのは A001
-Order order = new Order("A001");
+// (a)
+Order order = new Order();
 
-// (b) 調べるのは B001
-Order order = new Order("B001");
+// (b)
+Order order = new Order();
 HISTORY.add(order);
 order = null;
 
-// (c) 調べるのは C001
-Order order = new Order("C001");
+// (c)
+Order order = new Order();
 latest = order;
-latest = new Order("C002");
+latest = new Order();
 
-// (d) 調べるのは D001
-Order order = new Order("D001");
+// (d)
+Order order = new Order();
 HISTORY.add(order);
 latest = order;
 HISTORY.remove(order);
 
-// (e) 調べるのは E001
-Order order = new Order("E001");
+// (e)
+Order order = new Order();
 order.addItem(new OrderItem("ノート", 2));
 popular = order.getItems().get(0);
 ```
 
-`order` は、どれもメソッドの中のローカル変数です。注文（`Order`）は明細のリストを指し、リストは明細（`OrderItem`）を指しています。明細のフィールドは、商品名と数量だけです。
+調べるのは、どれも **1行目で作った注文** です。`order` は、どれもメソッドの中のローカル変数です。注文（`Order`）は明細のリストを指し、リストは明細（`OrderItem`）を指しています。明細のフィールドは、商品名と数量だけです。
 
 **手順**
 
@@ -450,15 +450,14 @@ Day 7 は通常 Day です。次の項目がそろえば完了です。短縮し
 <span class="box-title">完了チェック</span>
 
 - 演習1（講師が確認）：**動かす前の予想と理由・実行結果・予想と違っていた理由** が `notes/day7.md` に書いてある（予想は外れていてよい）
-- 演習1（JUnit で確認）：**`EditScreenTest` が6件すべて緑** になった。書き換える前の2つの問いにも答えてある
-- 演習1（講師が確認）：**キャッシュに入れたものが不変** で、その理由が `notes/day7.md` に書いてある
+- 演習1（JUnit で確認）：**`OrderScreenTest` が6件すべて緑** になった。書き換える前の2つの問いにも答えてある
 - ★ 5節「GC ルートからたどれる間は、回収されない」の確認の問い（講師が確認）：**3つの答えと、GC ルートからの道のり** が書いてある
 - 演習2（講師が確認）：(a)〜(e) の **予想と道のり・実行結果** が書いてある（予想は外れていてよい）
 </div>
 
 ## 11. まとめ
 
-{% include figure.html src="day7/summary.svg" alt="Day7のまとめ。1：変数と実体は別。変数がなくなっても、別のところから指されていれば、実体は残る。2：GC ルートからたどる。ローカル変数や static から始めて、届くものは回収されず、届かないものは回収の対象になる。3：寿命の長いものに注意する。static やシングルトンが指すと、外すまで残り、画面を閉じただけでは消えない。4：取っておくときに決める。何を（必要な内容の、不変の写し）と、いつまで（取り除くとき）。入れる処理と、対で書く。" caption="図7-5　Day 7 のまとめ" %}
+{% include figure.html src="day7/summary.svg" alt="4つのまとめ。1：スコープと寿命は別。変数名が使えなくなっても、ほかから指されていれば、実体は残る。2：GC ルートからたどる。実行中のメソッドのローカル変数や、static フィールドから矢印をたどり、届くものは回収されない。3：要る長さに合う場所に置く。リクエストで足りるものは、セッションに置かない。セッションは、タブの間で共有される。4：置くなら、取り除くときも決める。完了と取り消しなど、終わり方のすべてで取り除く。" caption="図7-6　Day 7 のまとめ" %}
 
 最後に、ページの先頭の「この日の要点」をもう一度読んでください。
 
