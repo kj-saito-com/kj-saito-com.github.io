@@ -111,6 +111,8 @@ WITH ranked_books AS (
         book_categories bc ON b.id = bc.book_id
     JOIN
         categories c ON bc.category_id = c.id
+    WHERE
+        b.price IS NOT NULL
 )
 SELECT
     category_name,
@@ -128,6 +130,8 @@ ORDER BY
 `RANK()` で、カテゴリごとに（`PARTITION BY c.id`）価格の高い順の順位を付けています。同じ価格の本は同じ順位になり、次の順位は飛びます（1位が2冊なら、次は3位）。飛ばさずに 1, 1, 2 … と付けたいときは `DENSE_RANK()`、同じ価格でも必ず別の番号を付けたいときは `ROW_NUMBER()` を使います。
 
 ウィンドウ関数の結果は、同じ SELECT の `WHERE` では使えません（`WHERE` の方が先に処理されるため）。順位を付けるところまでを `WITH` で作り、その外側で `price_rank <= 3` と絞り込みます。`LIMIT 3` では全体から3行になるだけで、カテゴリごとの3位までにはなりません。
+
+`WHERE b.price IS NOT NULL` で、価格のない本を先に除いています。PostgreSQL の `ORDER BY … DESC` は NULL を **先頭** に並べるので、除かないと、価格のない本が1位になってしまいます。
 
 ### 2. 商品ページの「前の本・次の本」
 

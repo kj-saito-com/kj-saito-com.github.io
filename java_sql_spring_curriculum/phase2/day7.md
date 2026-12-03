@@ -333,7 +333,7 @@ CREATE INDEX idx_departments_department_id ON departments(department_id);
 - 同じ出版社のほかの本がない書籍も、商品ページはあるので表示する。ほかの本のところは空（NULL）でよい
 - 出版社の名前順、同じ出版社の中はタイトル順に並べる
 
-**確かめ方**：21行（全部の書籍）。Clean Architecture のほかの本は The Clean Coder だけ。The DevOps Handbook 2nd Edition のほかの本は空。
+**確かめ方**：21行（全部の書籍）。Clean Code のほかの本は11冊で、Design Patterns（1994年）、Refactoring（1999年）、Patterns of Enterprise Application Architecture（2002年）、Test-Driven Development（2002年）の順に始まる。Clean Architecture のほかの本は The Clean Coder だけ。The DevOps Handbook 2nd Edition のほかの本は空。
 
 **ヒント**：同じテーブルを、別の名前で2回使います（自己結合）。
 
