@@ -330,7 +330,7 @@ CREATE INDEX idx_departments_department_id ON departments(department_id);
 **決まり**
 - 書籍ごとに1行にし、同じ出版社のほかの本のタイトルを `, ` でつないで出す。その本自身は入れない
 - ほかの本は、出版年の古い順に並べる。同じ年なら、タイトル順
-- 同じ出版社のほかの本がない書籍も、商品ページはあるので表示する。ほかの本のところは空（NULL）でよい
+- 同じ出版社のほかの本がない書籍や、出版社が登録されていない書籍も、商品ページはあるので表示する。ほかの本のところは空（NULL）でよい
 - 出版社の名前順、同じ出版社の中はタイトル順に並べる
 
 **確かめ方**：21行（全部の書籍）。Clean Code のほかの本は11冊で、Design Patterns（1994年）、Refactoring（1999年）、Patterns of Enterprise Application Architecture（2002年）、Test-Driven Development（2002年）の順に始まる。Clean Architecture のほかの本は The Clean Coder だけ。The DevOps Handbook 2nd Edition のほかの本は空。

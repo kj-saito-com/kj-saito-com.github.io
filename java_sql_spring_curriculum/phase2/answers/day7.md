@@ -78,7 +78,7 @@ SELECT
     STRING_AGG(b2.title, ', ' ORDER BY b2.publication_year, b2.title) AS other_books_by_same_publisher
 FROM 
     books b1
-JOIN 
+LEFT JOIN 
     publishers p ON b1.publisher_id = p.id
 LEFT JOIN 
     books b2 ON b1.publisher_id = b2.publisher_id AND b1.id != b2.id
@@ -91,6 +91,8 @@ ORDER BY
 このクエリでは、自己結合（書籍テーブルを2回参照）を使用して、同じ出版社の他の書籍を関連付けています。`b1.id != b2.id` の条件により、書籍自身が入らないようにしています。
 
 `books b2` は `LEFT JOIN` にします。`JOIN` にすると、IT Revolution の本は1冊しかないので、相手のない The DevOps Handbook 2nd Edition が一覧から消え、20行になります。
+
+`publishers p` も `LEFT JOIN` です。`books.publisher_id` は NULL でもよい列なので、`JOIN` にすると、出版社が登録されていない書籍が一覧から消えます（サンプルデータには、そのような書籍はありません）。
 
 ## 課題2: サブクエリで絞り込む
 
