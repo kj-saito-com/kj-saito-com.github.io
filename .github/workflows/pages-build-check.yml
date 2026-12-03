@@ -298,9 +298,9 @@ jobs:
           grep -q '<h2.*変更できないリストの、中の明細は変わるか <span class="sec-core">' $d/day3.html
           # Day7 も同じ
           grep -q '<h2.*GC ルートからたどれる間は、回収されない <span class="sec-core">' $d/day7.html
-          # Day8 は重点 Day。Day7 の図を、もう一度使っていること
+          # Day8 は重点 Day。商品は消え、Timer は残る図があること
           grep -q 'class="core-badge"' $d/day8.html
-          grep -q 'day7/reachable.svg' $d/day8.html
+          grep -q 'day8/after.svg' $d/day8.html
           python3 - $d object_memory/_data/curriculum.yml <<'PY'
           import os, re, sys
           from urllib.parse import unquote, urljoin, urlsplit

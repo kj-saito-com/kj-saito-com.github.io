@@ -72,19 +72,45 @@ def cards():
     return s
 
 
+def after():
+    """showPage の実行中と、終わったあと。商品は消え、Timer は残る"""
+    s = Svg(720, 400, 'showPage が終わると、商品への道のりだけがなくなる',
+            '商品2のページを表示する showPage の、実行中と、終わったあとの、2つの場面。実行中：ローカル変数 product は、商品2を指している。static フィールド REGISTRY から、登録簿を通って、商品2の Timer へたどれる。商品2も Timer も、たどれるので残る。'
+            '終わったあと：ローカル変数 product はなくなり、商品2へは、たどれなくなった。商品2は、回収の対象になる。REGISTRY からの矢印は変わらないので、Timer は、たどれるまま残っている。')
+    for y, live in ((20, True), (214, False)):
+        s.text(20, y + 4, 'showPage(2) の実行中' if live else 'showPage(2) が終わったあと', cls='t tb')
+        s.text(20, y + 46, 'product', cls='t tb mono')
+        s.text(20, y + 66, 'ローカル変数', cls='ts')
+        s.rect(126, y + 40, 40, 30, cls='purple' if live else 'gray', rx=4, dashed=not live)
+        s.box(430, y + 34, 130, 42, '商品2', cls='teal' if live else 'gray', dashed=not live)
+        s.text(580, y + 55, 'たどれる' if live else '回収の対象', cls='ts')
+        if live:
+            _arrow(s, _dot(s, 146, y + 55), (424, y + 55))
+        s.text(20, y + 118, 'REGISTRY', cls='t tb mono')
+        s.text(20, y + 138, 'static', cls='ts')
+        s.rect(126, y + 112, 40, 30, cls='purple', rx=4)
+        s.box(236, y + 106, 120, 42, '登録簿', cls='teal')
+        s.box(430, y + 106, 130, 42, '商品2の Timer', cls='teal' if live else 'amber', sw=1.2 if live else 2)
+        _arrow(s, _dot(s, 146, y + 127), (230, y + 127))
+        _arrow(s, (356, y + 127), (424, y + 127))
+        s.text(580, y + 127, 'たどれる' if live else 'たどれるまま残る', cls='ts' if live else 'ts amber')
+    s.line(20, 192, 700, 192, cls='grid')
+    return s
+
+
 def cycle():
     """互いに指し合っていても、GC ルートからたどれなければ回収の対象"""
     s = Svg(720, 236, '互いに指し合っていても、GC ルートからたどれなければ、回収の対象になる',
-            '2つの場面。変数 order があるとき：変数 order から注文へ、注文から明細へ矢印があり、明細からも注文へ矢印が戻っている。どちらもたどれるので、残る。'
-            'メソッドが終わったあと：変数 order はなくなった。注文と明細は、互いに指し合ったままだが、GC ルートからはどちらにもたどれないので、両方とも回収の対象になる。')
+            '2つの場面。メソッドの実行中：ローカル変数 product から商品へ、商品からレビューへ矢印があり、レビューからも商品へ矢印が戻っている。どちらもたどれるので、残る。'
+            'メソッドが終わったあと：変数 product はなくなった。商品とレビューは、互いに指し合ったままだが、GC ルートからはどちらにもたどれないので、両方とも回収の対象になる。')
     for y, live in ((20, True), (128, False)):
         s.text(20, y + 8, 'メソッドの実行中' if live else 'メソッドが終わったあと', cls='t tb')
-        s.text(20, y + 46, 'order', cls='t tb mono')
+        s.text(20, y + 46, 'product', cls='t tb mono')
         s.text(20, y + 66, 'ローカル変数', cls='ts')
         cls = 'teal' if live else 'gray'
         s.rect(126, y + 40, 40, 30, cls='purple' if live else 'gray', rx=4, dashed=not live)
-        s.box(250, y + 28, 120, 54, '注文', cls=cls, dashed=not live)
-        s.box(470, y + 28, 120, 54, '明細', cls=cls, dashed=not live)
+        s.box(250, y + 28, 120, 54, '商品', cls=cls, dashed=not live)
+        s.box(470, y + 28, 120, 54, 'レビュー', cls=cls, dashed=not live)
         if live:
             _arrow(s, _dot(s, 146, y + 55), (244, y + 55))
             _arrow(s, (370, y + 45), (464, y + 45))
@@ -194,6 +220,7 @@ def summary():
 FIGURES = {
     'scene': scene,
     'cards': cards,
+    'after': after,
     'cycle': cycle,
     'memory': memory,
     'quiz': quiz,
