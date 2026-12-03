@@ -49,6 +49,13 @@ class DiscountSelectorTest {
         List<Order> orders = new ArrayList<>(List.of(a001, a004));
         assertEquals(List.of(), selector.selectTargets(orders));
         assertEquals(List.of(a001, a004), orders, CHANGED);
+
+        // 注文が0件のときも、あとで元の注文一覧に足した注文が、戻り値に入ってこない
+        List<Order> empty = new ArrayList<>();
+        List<Order> targets = selector.selectTargets(empty);
+        empty.add(a002);
+        assertEquals(List.of(), targets,
+                "元の注文一覧に足したら、戻り値のリストにも増えました。0件のときも、渡されたリストをそのまま返さないでください");
     }
 
     @Test

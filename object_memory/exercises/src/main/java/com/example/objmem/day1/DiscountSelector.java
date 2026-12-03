@@ -16,7 +16,7 @@ public class DiscountSelector {
      * <p>条件：
      * <ul>
      *   <li>渡された orders は変えない（件数も、中身も、順番も）</li>
-     *   <li>いつも、orders とは別のリストを返す</li>
+     *   <li>あとで orders に足し引きしても、返したリストは変わらない（逆も同じ）</li>
      *   <li>リストに入れる注文は、元と同じ注文にする（注文は複製しない）</li>
      * </ul>
      */
