@@ -722,7 +722,3 @@ src/test/java/com/example/todo/app/todo/TodoControllerTest.java（変更）
 - メッセージが英語で、Service の中に直接書かれている
 
 2周目（Day17〜19）では、これらを1つずつ足していきます。機能を1つ足すたびに、テーブル・Repository・Service・Controller・画面の **全部の層** を直すことになります。1周目で作った各層の役割を思い出しながら進めてください。
-
-## 解答例
-
-<a href="answers/day16">解答例はこちら</a>

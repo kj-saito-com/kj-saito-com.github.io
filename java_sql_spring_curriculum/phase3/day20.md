@@ -460,7 +460,3 @@ class TodoTest {
 - **REST API**（画面ではなく JSON を返す Controller）
 - **バッチ処理**（TERASOLUNA Batch）
 - **Spring Boot**：設定の多くを自動で行う、Spring の使い方の1つ。新しいシステムで多く使われています
-
-## 解答例
-
-<a href="answers/day20">解答例はこちら</a>

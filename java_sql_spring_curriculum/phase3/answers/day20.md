@@ -1240,4 +1240,4 @@ class TodoDueDateControllerTest extends WebTestSupport {
 決まった答えはありません。書いた内容を、講師や先輩と話す材料にしてください。書くときは、次のように **具体的に** 書くと、次に何をすればよいかが見えやすくなります。
 
 - 「Spring が分かった」ではなく、「Controller・Service・Repository に何を書くかを説明できるようになった。Service に業務ルールを書く理由は、画面が変わってもルールは変わらないから」
-- 「SQL が苦手」ではなく、「JOIN は書けるが、GROUP BY と HAVING の違いがあいまい。Day8 の演習2をやり直す」
+- 「SQL が苦手」ではなく、「JOIN は書けるが、GROUP BY と HAVING の違いがあいまい。Day8 の課題1の「3. 専用の棚を作るカテゴリ」をやり直す」
