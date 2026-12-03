@@ -184,27 +184,6 @@
     });
   }
 
-  /* ---------- 日本語の改行（auto-phrase に対応していないブラウザ向け） ----------
-     CSS の word-break: auto-phrase が効かないブラウザでは、BudouX で文節の切れ目にだけ改行の候補を入れる */
-  var phraseSelector = '.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4, .markdown-body h5, ' +
-    '.markdown-body th, .markdown-body summary, .day-label, .day-title, .breadcrumb li, .page-toc a, .pager-title, .phase-card-head p';
-  var supportsAutoPhrase = window.CSS && CSS.supports && CSS.supports('word-break', 'auto-phrase');
-  if (!supportsAutoPhrase && window.customElements) {
-    var s = document.createElement('script');
-    s.src = document.querySelector('script[src*="assets/js/site.js"]').src.replace(/site\.js.*$/, 'vendor/budoux-ja.min.js');
-    s.onload = function () {
-      Array.prototype.forEach.call(document.querySelectorAll(phraseSelector), function (el) {
-        if (el.querySelector('budoux-ja')) return;
-        var wrap = document.createElement('budoux-ja');
-        while (el.firstChild && !(el.firstChild.classList && el.firstChild.classList.contains('heading-anchor'))) {
-          wrap.appendChild(el.firstChild);
-        }
-        el.insertBefore(wrap, el.firstChild);
-      });
-    };
-    document.head.appendChild(s);
-  }
-
   /* ---------- 先頭へ戻る ---------- */
   var backToTop = document.getElementById('back-to-top');
   if (backToTop) {
