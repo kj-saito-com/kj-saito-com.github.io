@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""今のフォルダ（worktree も含む）のサイトを本番と同じ手順で組み立て、手元のブラウザで見られるようにする。
+
+使い方：python3 script/preview.py [ポート番号]
+  - ポート番号を省くと、4000 から順に空いている番号を使う（別の worktree と同時に動かせる）
+  - コミットしていない変更も入る。直したら Ctrl+C で止めて、もう一度実行する
+  - 必要なもの：Docker（起動しておく）と Python 3.9 以上。Ruby は要らない
+
+組み立てた結果は一時フォルダに置き、止めると消す（リポジトリの中には何も作らない）。
+"""
+import http.server
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parent.parent
+# 何をどの順に組み立てるかは、公開用のワークフローから読む（教材が増えても、ここを直さなくてよい）
+WORKFLOW = ROOT / '.github/workflows/jekyll-gh-pages.yml'
+# actions/jekyll-build-pages@v1 が使っているイメージ（同じアクションの action.yml に書いてある）
+IMAGE = 'ghcr.io/actions/jekyll-build-pages:v1.0.13'
+REPOSITORY = 'kj-saito-com/kj-saito-com.github.io'
+SITE_HOST = 'kj-saito-com.github.io'
+FIRST_PORT = 4000
+
+
+def fail(message):
+    sys.exit(f'NG: {message}')
+
+
+def read_builds():
+    """ワークフローの source と destination の組を、書いてある順に返す。"""
+    text = WORKFLOW.read_text(encoding='utf-8')
+    builds = re.findall(r'^ +source: \./(\S*)\n +destination: \./_site(?:/(\S+))?$', text, re.M)
+    if not builds or len(builds) != text.count('uses: actions/jekyll-build-pages@'):
+        fail(f'組み立てるサイトの一覧を読み取れませんでした：{WORKFLOW}')
+    return builds
+
+
+def build(site):
+    for source, destination in read_builds():
+        print(f'組み立て中：{source or "トップページ"}', flush=True)
+        result = subprocess.run([
+            'docker', 'run', '--rm', '--platform', 'linux/amd64',
+            # 元のファイルは読み取り専用で渡す（組み立てで書き換わらないように）
+            '--mount', f'type=bind,source={ROOT},target=/work/src,readonly',
+            '--mount', f'type=bind,source={site},target=/work/site',
+            '-e', 'GITHUB_WORKSPACE=/work',
+            '-e', f'GITHUB_REPOSITORY={REPOSITORY}',
+            # 外につながず組み立てる。つなぐと GitHub の認証が必要になる
+            # （トップページの題名は API ではなく GITHUB_REPOSITORY の所有者名から決まり、本番と同じになる）
+            # --dns は、名前の問い合わせがエラーで止まらず「つながらない」と判定されるようにするため
+            '--network', 'none', '--dns', '127.0.0.1',
+            # github.com のサイトとして、トップページの URL（CSS の場所など）を決める
+            '-e', 'PAGES_ENV=dotcom',
+            '-e', f'INPUT_SOURCE=src/{source}',
+            '-e', f'INPUT_DESTINATION=site/{destination}',
+            IMAGE,
+        ], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace')
+        if result.returncode != 0:
+            print(result.stdout)
+            fail(f'組み立てに失敗しました：{source or "トップページ"}')
+
+
+def keep_links_local(site):
+    """本番の URL を直接書いたリンクを、プレビューの中で開くようにする（気づかずに本番を見ないように）。"""
+    for page in site.rglob('*.html'):
+        html = page.read_bytes()
+        page.write_bytes(re.sub(rf'href="https?://{re.escape(SITE_HOST)}/'.encode(), b'href="/', html))
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    """GitHub Pages と同じように返す：/day1 で day1.html を開く。フォルダの中の一覧は出さない。"""
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        '.html': 'text/html; charset=utf-8',
+        '.sql': 'application/sql',
+    }
+
+    def translate_path(self, path):
+        found = super().translate_path(path)
+        if not os.path.exists(found) and not urlsplit(path).path.endswith('/') and os.path.isfile(found + '.html'):
+            return found + '.html'
+        return found
+
+    def list_directory(self, path):
+        self.send_error(404)
+
+    def end_headers(self):
+        # 組み立て直したあとや、別のブランチに替えたあとに、前の内容が出ないようにする
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
+    def log_request(self, code='-', size='-'):
+        # 見つからないページや図だけを表示する
+        if str(getattr(code, 'value', code)).startswith(('4', '5')):
+            super().log_request(code, size)
+
+
+class Server(http.server.ThreadingHTTPServer):
+    # Windows では、True にすると使用中のポートでも開けてしまう
+    allow_reuse_address = os.name != 'nt'
+
+
+def open_server(port, handler):
+    """ポートが使用中なら None を返す。"""
+    try:
+        # localhost は IPv4 と IPv6 の両方を指す。どちらかで別のソフトが動いていたら使わない
+        socket.create_connection(('localhost', port), timeout=0.5).close()
+        return None
+    except OSError:
+        pass
+    try:
+        # 自分のパソコンからだけ開けるようにする
+        return Server(('127.0.0.1', port), handler)
+    except OSError:
+        return None
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) > 1 or (args and not re.fullmatch(r'[0-9]+', args[0])):
+        print('使い方：python3 script/preview.py [ポート番号]', file=sys.stderr)
+        sys.exit(2)
+    if args and not 1024 <= int(args[0]) <= 65535:
+        fail('ポート番号は 1024〜65535 で指定してください')
+    if not shutil.which('docker'):
+        fail('docker コマンドが見つかりません。Docker Desktop を入れてください')
+    if subprocess.run(['docker', 'info'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+        fail('Docker が動いていません。Docker Desktop を起動してから、もう一度実行してください')
+
+    # kill で止めたときも、一時フォルダを消してから終わる
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    with tempfile.TemporaryDirectory(prefix='site-preview-') as tmp:
+        site = Path(tmp).resolve()
+
+        def handler(*a, **kw):
+            return Handler(*a, directory=str(site), **kw)
+
+        # 組み立てを待ったあとで「使用中」と分かることがないように、先にポートを取る
+        ports = [int(args[0])] if args else range(FIRST_PORT, FIRST_PORT + 20)
+        server = next((s for s in (open_server(p, handler) for p in ports) if s), None)
+        if server is None:
+            fail(f'ポート {ports[0]} は使用中です' if args else '空いているポートが見つかりませんでした')
+        with server:
+            build(site)
+            keep_links_local(site)
+            branch = subprocess.run(['git', '-C', str(ROOT), 'branch', '--show-current'],
+                                    stdout=subprocess.PIPE, encoding='utf-8').stdout.strip()
+            print(f'\nOK  http://localhost:{server.server_port}/ で開けます（止めるときは Ctrl+C）')
+            print(f'    フォルダ：{ROOT}')
+            print(f'    ブランチ：{branch or "（なし）"}', flush=True)
+            server.serve_forever()
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except KeyboardInterrupt:
+        print('\n止めました')
