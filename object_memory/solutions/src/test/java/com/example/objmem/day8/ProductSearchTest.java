@@ -64,6 +64,8 @@ class ProductSearchTest {
     @DisplayName("上限を超えたら、いちばん前に検索したものを1つだけ取り除く")
     void removesOldest() {
         searchMany(MAX + 1);
+        assertEquals(MAX, search.cacheSize(), "上限を超えた直後の件数が、上限と違います。取り除くのは、1つだけです");
+        assertEquals(0, readsFor("商品" + (MAX + 1)), "検索したばかりの言葉が、取っておかれていません");
         assertEquals(0, readsFor("商品2"), "取り除くのは、1つだけです");
         assertEquals(1, readsFor("商品1"), "いちばん前に検索した「商品1」が、残っています");
     }

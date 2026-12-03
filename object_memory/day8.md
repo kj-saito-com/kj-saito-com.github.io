@@ -7,16 +7,16 @@ title: "Day 8: いつ消え、いつあふれるか：GC とメモリリーク"
 <div class="key-points" markdown="1">
 <span class="box-title">この日の要点</span>
 
-1. GC が回収するのは、**GC ルートからたどれないもの** だけ。もう使わないのに、たどれるせいで残り続けることを、**メモリリーク** と呼ぶ
-2. 長く生きる入れ物を見たら、**何種類まで増えうるか** と **いつ減るか** を考える
-3. `OutOfMemoryError` が出たら、エラーの行だけを見ずに、**長く生きる入れ物** を調べる
+1. GC が回収するのは、**GC ルートからたどれないもの** だけ。「もう使わないかどうか」は見ていない
+2. ものを取っておくクラスは、動かし始めた日だけでなく、**何か月も動かしたあと** の姿を考えて作る
+3. 困ったことが起きたら、起きた場所だけを見ずに、**矢印の図** を描いて、何が残っているかをたどる
 </div>
 
 ## この日のゴール
 
 - どんな実体が回収の対象になるかを、互いに指し合っている場合も含めて説明できる
-- 増え続ける入れ物を、コードを読んで見つけられる
-- 上限を付け、長く使われていないものから取り除くキャッシュを書ける
+- 長く動かすと困る書き方を、コードを読んで見つけられる
+- 何を取っておき、何を取り除くかを決めて、みんなで使う入れ物を書ける
 - 参照の図を見て、何が実体を残しているかと、どこで矢印を外すかを説明できる
 
 **準備**：Day 8 の演習は `com.example.objmem.day8` パッケージにあります。短縮して受講している人も、先に [Day 7](day7) の「この日の要点」と、5節「GC ルートからたどれる間は、回収されない」を読んでください。
@@ -118,7 +118,7 @@ System.out.println("1000人が違う言葉で検索：キャッシュに" + SEAR
 Exception in thread "main" java.lang.OutOfMemoryError: Java heap space
 	at com.example.objmem.day8.ProductDao.findByKeyword(ProductDao.java:21)
 	at com.example.objmem.day8.ProductSearch.find(ProductSearch.java:37)
-	at com.example.objmem.day8.MemoryMain.main(MemoryMain.java:18)
+	at com.example.objmem.day8.MemoryMain.main(MemoryMain.java:21)
 ```
 
 途中で止まりました。**`OutOfMemoryError`** は、「新しい実体を置く場所が足りず、GC をしても空けられなかった」というエラーです。何種類まで進むかは、パソコンによって少し違ってかまいません。
