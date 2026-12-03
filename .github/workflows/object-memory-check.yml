@@ -49,6 +49,14 @@ jobs:
         run: |
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day1.Exercise1Main > /tmp/day1.txt
           printf '%s\n' '受け付けた注文：4件' '割引対象：2件' '注文一覧：4件' '注文一覧の合計：24500円' | diff - /tmp/day1.txt
+      - name: 演習2のプログラムが、解答例のとおりに表示し、最後に NullPointerException で終わる
+        run: |
+          if java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day1.Exercise2Main > /tmp/day1-2.txt 2> /tmp/day1-2.err; then
+            echo "NG: 例外が起きずに終わった"
+            exit 1
+          fi
+          printf '%s\n' '(a) 3000' '(b) 3500' '(c) A001' '(d) x は 2件、y は 0件' '(e-1) 3000' | diff - /tmp/day1-2.txt
+          grep -q 'java.lang.NullPointerException' /tmp/day1-2.err
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}
@@ -75,6 +83,14 @@ jobs:
         run: |
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day1.Exercise1Main > /tmp/day1.txt
           printf '%s\n' '受け付けた注文：4件' '割引対象：2件' '注文一覧：2件' '注文一覧の合計：20000円' | diff - /tmp/day1.txt
+      - name: 演習2のプログラムが、解答例のとおりに表示し、最後に NullPointerException で終わる
+        run: |
+          if java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day1.Exercise2Main > /tmp/day1-2.txt 2> /tmp/day1-2.err; then
+            echo "NG: 例外が起きずに終わった"
+            exit 1
+          fi
+          printf '%s\n' '(a) 3000' '(b) 3500' '(c) A001' '(d) x は 2件、y は 0件' '(e-1) 3000' | diff - /tmp/day1-2.txt
+          grep -q 'java.lang.NullPointerException' /tmp/day1-2.err
 
   consistency:
     if: ${{ !github.event.pull_request.draft }}

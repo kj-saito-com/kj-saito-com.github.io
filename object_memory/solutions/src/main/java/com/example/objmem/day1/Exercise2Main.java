@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * 演習2：(a)〜(e) の予想を確かめる（このファイルは変更しない）。
  * 実行する前に、予想と理由を notes/day1.md に書く。
- * (e) の最後で例外が出て終わるのは、正しい動き。
+ * 結果の見方は、問題ページの演習2にある。
  */
 public class Exercise2Main {
 

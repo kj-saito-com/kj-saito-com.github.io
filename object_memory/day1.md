@@ -147,11 +147,13 @@ System.out.println(x.getAmount());   // 3500
 
 {% include figure.html src="day1/null-ref.svg" alt="変数 order は注文 A001 を指しているので、order.getAmount() は 3000 を返す。変数 found には null が入っていて、どの注文も指していない。found.getAmount() は、矢印の先の注文に金額を聞く操作なので、矢印がないと NullPointerException になる。" caption="図1-4　null には矢印がない" %}
 
-`found.getAmount()` は「矢印の先の注文に、金額を聞く」という意味です。矢印がなければ聞く相手がいないので、`NullPointerException` が起きます。例外のメッセージには、どの変数が `null` だったかが書いてあります。
+`found.getAmount()` は「矢印の先の注文に、金額を聞く」という意味です。矢印がなければ聞く相手がいないので、`NullPointerException` が起きます。例外のメッセージを読むと、何が `null` だったかが分かります。たとえば、次のように表示されます。
 
 ```
 Cannot invoke "com.example.objmem.day1.Order.getAmount()" because "found" is null
 ```
+
+コンパイルの設定によっては、`found` の部分が `<local1>` のような表示になることもあります。そのときは、例外が起きた行番号から変数を探します。
 
 `null` と、**空のリスト** は別のものです。空のリストには矢印の先にリストの実体があるので、`size()` を呼べば `0` が返ります。
 
@@ -335,8 +337,14 @@ System.out.println(first.getAmount());    // (e-2)
 
 1. (a)〜(e) の予想と理由を、`notes/day1.md` の表に書きます。(e) は2行あるので、(e-1) と (e-2) に分けて書きます。例外が起きると思ったら、例外の名前を書きます。
 2. (d) は、最後の行まで実行したときの矢印の図も描きます。紙に描いて講師に見せるか、記録ファイルに「変数 → 実体」の形で書きます。
-3. `Exercise2Main` を実行して、結果を表に書きます。**(e-2) で例外が出て終わるのは、正しい動きです。**
+3. `Exercise2Main` を実行して、結果を表に書きます。書けたら、下の「実行したあとに開く」を開きます。
 4. 予想と違っていたものがあれば、理由を図で確かめて、記録ファイルに書きます。
+
+<details markdown="1">
+<summary>実行したあとに開く：結果の見方</summary>
+
+最後の (e-2) で `NullPointerException` が出て、プログラムが途中で終わったように見えるのは、**正しい動き** です。(a) から (e-1) までの5行が、その前に表示されていることを確かめてください。
+</details>
 
 ## 9. Day 1 の完了チェック
 

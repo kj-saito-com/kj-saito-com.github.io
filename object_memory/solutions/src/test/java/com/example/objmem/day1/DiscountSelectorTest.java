@@ -59,5 +59,9 @@ class DiscountSelectorTest {
         assertEquals(List.of(a002, a003), targets);
         assertNotSame(orders, targets,
                 "渡されたリストをそのまま返しています。あとで片方に足し引きすると、もう片方も変わります");
+        // 元の注文一覧を空にしても、受け取った結果は変わらない
+        orders.clear();
+        assertEquals(List.of(a002, a003), targets,
+                "元の注文一覧を変えたら、戻り値のリストも変わりました。新しいリストに入れて返してください");
     }
 }
