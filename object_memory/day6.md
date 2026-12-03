@@ -106,8 +106,10 @@ osaka.begin();   // 2番の文書
 tokyo.writeSales();
 osaka.writeSales();
 
-System.out.println("1番の文書：" + AppParts.STORE.read(1));
-System.out.println("2番の文書：" + AppParts.STORE.read(2));
+System.out.println("--- 1番の文書");
+System.out.println(String.join("\n", AppParts.STORE.read(1)));   // 1行ずつ表示する
+System.out.println("--- 2番の文書");
+System.out.println(String.join("\n", AppParts.STORE.read(2)));   // 1行ずつ表示する
 ```
 
 ボタンが押されると、本当は `begin` と `writeSales` が続けて動きます。売上を集めるのに数秒かかることもあり、その間に、ほかの人の処理も進みます。ここでは、2人の処理が進む順番をコードで決めるために、2つに分けて呼んでいます。
@@ -122,8 +124,14 @@ System.out.println("2番の文書：" + AppParts.STORE.read(2));
 予想を書いたら、`Exercise1Main` を実行します（右クリック →「実行」→「Java アプリケーション」）。
 
 ```
-1番の文書：[東京店の売上レポート]
-2番の文書：[大阪店の売上レポート, 東京店の今月：120万円, 東京店の先月：100万円, 大阪店の今月：80万円, 大阪店の先月：90万円]
+--- 1番の文書
+東京店の売上レポート
+--- 2番の文書
+大阪店の売上レポート
+東京店の今月：120万円
+東京店の先月：100万円
+大阪店の今月：80万円
+大阪店の先月：90万円
 ```
 
 **東京店の売上が、大阪店の文書に書き込まれました。** 佐藤さんのレポートは題名だけです。鈴木さんのレポートには、ほかの店の売上が入っています。例外は出ません。見せてはいけない相手に情報が渡る、業務ではとても重い事故です。

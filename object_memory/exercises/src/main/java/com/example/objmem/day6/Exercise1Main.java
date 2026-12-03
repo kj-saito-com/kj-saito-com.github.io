@@ -19,7 +19,9 @@ public class Exercise1Main {
         tokyo.writeSales();
         osaka.writeSales();
 
-        System.out.println("1番の文書：" + AppParts.STORE.read(1));
-        System.out.println("2番の文書：" + AppParts.STORE.read(2));
+        System.out.println("--- 1番の文書");
+        System.out.println(String.join("\n", AppParts.STORE.read(1)));   // 1行ずつ表示する
+        System.out.println("--- 2番の文書");
+        System.out.println(String.join("\n", AppParts.STORE.read(2)));   // 1行ずつ表示する
     }
 }

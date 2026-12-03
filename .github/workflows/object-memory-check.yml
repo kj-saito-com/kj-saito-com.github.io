@@ -90,7 +90,7 @@ jobs:
           # 演習2は Spring を使うので、ライブラリの場所（クラスパス）も渡す
           mvn -B -q dependency:build-classpath -Dmdep.outputFile=/tmp/classpath.txt
           java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise1Main > /tmp/day6-1.txt
-          printf '%s\n' '1番の文書：[東京店の売上レポート, 東京店の今月：120万円, 東京店の先月：100万円]' '2番の文書：[大阪店の売上レポート, 大阪店の今月：80万円, 大阪店の先月：90万円]' | diff - /tmp/day6-1.txt
+          printf '%s\n' '--- 1番の文書' '東京店の売上レポート' '東京店の今月：120万円' '東京店の先月：100万円' '--- 2番の文書' '大阪店の売上レポート' '大阪店の今月：80万円' '大阪店の先月：90万円' | diff - /tmp/day6-1.txt
           java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise2Main > /tmp/day6-2.txt
           printf '%s\n' '佐藤さんのファイル' '店,今月,先月' '東京店,120,100' '鈴木さんのファイル' '店,今月,先月' '大阪店,80,90' | diff - /tmp/day6-2.txt
           java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise3Main > /tmp/day6-3.txt
@@ -181,7 +181,7 @@ jobs:
           # 演習2は Spring を使うので、ライブラリの場所（クラスパス）も渡す
           mvn -B -q dependency:build-classpath -Dmdep.outputFile=/tmp/classpath.txt
           java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise1Main > /tmp/day6-1.txt
-          printf '%s\n' '1番の文書：[東京店の売上レポート]' '2番の文書：[大阪店の売上レポート, 東京店の今月：120万円, 東京店の先月：100万円, 大阪店の今月：80万円, 大阪店の先月：90万円]' | diff - /tmp/day6-1.txt
+          printf '%s\n' '--- 1番の文書' '東京店の売上レポート' '--- 2番の文書' '大阪店の売上レポート' '東京店の今月：120万円' '東京店の先月：100万円' '大阪店の今月：80万円' '大阪店の先月：90万円' | diff - /tmp/day6-1.txt
           java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise2Main > /tmp/day6-2.txt
           printf '%s\n' '佐藤さんのファイル' '店,今月,先月' '東京店,120,100' '鈴木さんのファイル' '店,今月,先月' '東京店,120,100' '店,今月,先月' '大阪店,80,90' | diff - /tmp/day6-2.txt
           java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise3Main > /tmp/day6-3.txt
