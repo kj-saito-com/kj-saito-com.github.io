@@ -1035,6 +1035,11 @@ html.sidebar-closed .sidebar { display: none; }
   max-width: 720px;
   margin: 0 auto;
 }
+/* 狭い画面では、図の文字が読める大きさを保って、図だけを横にスクロールする */
+.markdown-body .fig-scroll { overflow-x: auto; }
+@media (max-width: 720px) {
+  .markdown-body .fig img { width: 660px; max-width: none; }
+}
 .markdown-body .fig figcaption {
   margin-top: 8px;
   color: var(--text-muted);

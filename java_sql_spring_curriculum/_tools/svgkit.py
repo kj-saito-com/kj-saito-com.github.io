@@ -8,6 +8,8 @@
     coral  : 注意点・落とし穴。枠は点線にする
     amber  : 強調したい1か所・3つ目の区分
 - 画面がダークモードのときは、SVG の中の CSS（prefers-color-scheme）で色を切り替える
+- 背景も SVG の中に描き、文字と一緒に色を切り替える。画像として読み込んだ SVG の prefers-color-scheme が効かないブラウザでも、
+  明るい背景に暗い文字のままになるので読める（背景の色は、style.scss の --surface と合わせる）
 - 文字の大きさは 15px（本文）と 13px（補足）の2つだけ使う
 - 文字の縦の位置は dominant-baseline を使わず、dy="0.35em"（ふつうの基準線から少し下げる）で中央に見せる。
   Safari は dominant-baseline="central" を tspan ごとに、そのフォント（太字・英字など）の高さで計算するため、
@@ -37,6 +39,7 @@ def _style():
         dark.append(f'.{name}>rect,.{name}>circle,rect.{name},circle.{name}{{fill:{df};stroke:{ds}}}'
                     f'.{name}>text,text.{name}{{fill:{dt}}}.ln-{name}{{stroke:{ds}}}.fill-{name}{{fill:{ds}}}')
     return (
+        '.bg{fill:#ffffff}'
         f'text{{font-family:{FONT};fill:#1f2328}}'
         '.t{font-size:15px}.ts{font-size:13px;fill:#59636e}.tb{font-weight:700}'
         f'.mono{{font-family:{MONO}}}'
@@ -44,7 +47,7 @@ def _style():
         '.mk{fill:#59636e}'
         + ''.join(light) +
         '@media (prefers-color-scheme:dark){'
-        'text{fill:#e6edf3}.ts{fill:#9aa7b1}.ln{stroke:#9aa7b1}.axis{stroke:#6e7781}.grid{stroke:#2b3633}.mk{fill:#9aa7b1}'
+        '.bg{fill:#151c1b}text{fill:#e6edf3}.ts{fill:#9aa7b1}.ln{stroke:#9aa7b1}.axis{stroke:#6e7781}.grid{stroke:#2b3633}.mk{fill:#9aa7b1}'
         + ''.join(dark) + '}'
     )
 
@@ -127,6 +130,7 @@ class Svg:
                 f'<path class="{mcls}" d="M1 1L8 5L1 9" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>'
                 for mid, mcls in MARKERS.items()) + '</defs>'
         )
+        head += f'<rect class="bg" width="{self.w}" height="{self.h}" rx="8"/>'
         return head + '\n'.join(self.items) + '</svg>\n'
 
     def save(self, path):

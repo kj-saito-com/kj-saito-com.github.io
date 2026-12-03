@@ -226,7 +226,7 @@ Day14で使う `@Transactional`（メソッドを1つのトランザクション
 
 Springには、MVCのWebアプリを作るための **Spring MVC** という機能があります。Day15で作るToDo一覧画面は、次の流れで動きます。
 
-{% include figure.html src="phase3/spring-mvc.svg" alt="ブラウザが GET /todo/list を送ると、DispatcherServlet（Spring MVC の受付。Servlet の1つ）が受け取る。①URL に合う Controller のメソッドを探し、@GetMapping(list) が付いた TodoController.list() を呼ぶ。②Controller は Service を呼んでデータを取り、Model に入れる。③表示する View の名前 todo/list を返す。todo/list.jsp が、Model のデータを HTML にする。ブラウザに 200 で HTML が返る。" caption="ToDo一覧画面を表示する流れ" %}
+{% include figure.html src="phase3/spring-mvc.svg" alt="ブラウザが GET /todo/list を送ると、DispatcherServlet（Spring MVC の受付。Servlet の1つ）が受け取る。①URL に合う Controller のメソッドを探し、@GetMapping(&quot;list&quot;) が付いた TodoController.list() を呼ぶ。②Controller は Service を呼んでデータを取り、Model に入れる。③表示する View の名前 &quot;todo/list&quot; を返す。todo/list.jsp が、Model のデータを HTML にする。ブラウザに 200 で HTML が返る。" caption="ToDo一覧画面を表示する流れ" %}
 
 - **DispatcherServlet**：すべてのリクエストを最初に受け取るServletです。自分で書く必要はありません。
 - Controller、Service、Repositoryは、どれもDIコンテナのBeanです。`TodoController` は `TodoService` を、`TodoService` は `TodoRepository` を、コンストラクタで受け取ります。
