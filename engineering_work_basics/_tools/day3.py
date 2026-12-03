@@ -87,36 +87,25 @@ def demo_flow():
     return s
 
 
-def _views(s, differ=False):
-    """新人の図と、経理部の担当者の図を上下に並べる"""
-    rows = [(16, '新人の図', '申請者本人', '自分の申請'),
-            (134 if differ else 116, '経理部の担当者の図', '部署の担当者', '自部署の申請')]
-    for y, name, who, what in rows:
-        s.text(12, y, name, cls='t tb')
-        if differ:
-            _differ(s, 15, y + 22, 126, 46, 28)
-            _differ(s, 247, y + 22, 136, 46, 6)
-        _person(s, 15, y + 22, 126, who)
-        s.line(150 if differ else 144, y + 45, 238 if differ else 243, y + 45, arrow=True)
-        s.text(194, y + 31, '見られる', cls='ts', anchor='middle')
-        _thing(s, 247, y + 22, 136, what)
-
-
-def two_views():
-    s = Svg(W, 196, '二人が思い浮かべていた図',
-            '新人の図：申請者本人から、自分の申請へ、「見られる」の矢印。'
-            '経理部の担当者の図：部署の担当者から、自部署の申請へ、「見られる」の矢印。')
-    _views(s)
+def template():
+    """自分の図を描き始めるための、空の枠"""
+    s = Svg(W, 70, '図の枠',
+            '「誰？」と書いた角の丸い箱から、「何？」と書いた四角い箱へ、「見られる」の矢印。')
+    s.box(15, 12, 126, 46, '誰？', cls='coral', dashed=True, rx=23)
+    s.line(144, 35, 243, 35, arrow=True)
+    s.text(194, 21, '見られる', cls='ts', anchor='middle')
+    s.box(247, 12, 136, 46, '何？', cls='coral', dashed=True, rx=2)
     return s
 
 
-def two_views_differ():
-    s = Svg(W, 216, '二人の図の、違うところ',
-            '2つの図で、人の箱（申請者本人と、部署の担当者）と、ものの箱（自分の申請と、自部署の申請）に、「違う」の印の太い枠が付いている。'
-            '矢印の動詞「見られる」は、どちらも同じ。')
-    _views(s, differ=True)
-    s.text(78, 111, '↑ 違う ↓', cls='t tb', anchor='middle')
-    s.text(315, 111, '↑ 違う ↓', cls='t tb', anchor='middle')
+def accounting_view():
+    """経理部の担当者が思い浮かべていた図"""
+    s = Svg(W, 70, '経理部の担当者の図',
+            '部署の担当者から、自部署の過去の申請へ、「見られる」の矢印。')
+    _person(s, 10, 12, 118, '部署の担当者')
+    s.line(130, 35, 218, 35, arrow=True)
+    s.text(174, 21, '見られる', cls='ts', anchor='middle')
+    _thing(s, 222, 12, 168, '自部署の過去の申請')
     return s
 
 
@@ -172,22 +161,8 @@ def receiver_flow():
     return s
 
 
-def first_flow():
-    """回答例：最初の図。メモにないところは未確認"""
-    s = Svg(W, 320, '最初の図の例',
-            '申請者が申請を出す。上長が申請を確認する。承認すると、経理部が内容を確認する。問題がなければ、経理部が申請を完了にする。'
-            '上長が差し戻すと、申請者が直して出し直し、上長の確認へ戻る。'
-            '経理部が差し戻したあと、どこから再開するかは未確認で、点線で描いてある。')
-    _main_flow(s)
-    _return_to_boss(s)
-    s.path('M180 202 H313 V234', cls='ln ln-coral', arrow=True, dashed=True)
-    s.text(216, 190, '差し戻す', cls='ts')
-    s.box(236, 236, 154, 48, 'どこから再開？', cls='coral', sub='未確認', dashed=True, rx=2)
-    return s
-
-
 def fixed_flow():
-    """回答例：確かめて直した図"""
+    """確かめて直した図"""
     s = Svg(W, 320, '直した図の例',
             '申請者が申請を出す。上長が申請を確認する。承認すると、経理部が内容を確認する。問題がなければ、経理部が申請を完了にする。'
             '上長が差し戻しても、経理部が差し戻しても、申請者が直して出し直し、上長の確認へ戻る。')
@@ -218,6 +193,6 @@ def summary():
 
 FIGURES = {
     'legend': legend, 'demo-relation': demo_relation, 'demo-flow': demo_flow,
-    'two-views': two_views, 'two-views-differ': two_views_differ, 'redrawn': redrawn,
-    'receiver-flow': receiver_flow, 'first-flow': first_flow, 'fixed-flow': fixed_flow, 'summary': summary,
+    'template': template, 'accounting-view': accounting_view, 'redrawn': redrawn,
+    'receiver-flow': receiver_flow, 'fixed-flow': fixed_flow, 'summary': summary,
 }

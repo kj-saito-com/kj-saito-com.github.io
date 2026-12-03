@@ -41,8 +41,8 @@
 │   └── solutions/                演習の完成版（サイトには公開しない）
 ├── object_memory/                オブジェクトとメモリのサイト（/object_memory/ で公開。フォルダの構成は algorithms_data_structures/ と同じ）
 ├── engineering_work_basics/      ITエンジニアの仕事の基礎のサイト（作成中。Day 1〜3 がそろったら、上の表に載せる）
-│   ├── index.md  dayN.md         トップページと、各 Day の問題ページ
-│   ├── answers/  teacher/        回答例と、講師用の手引き
+│   ├── index.md  dayN.md         トップページと、各 Day のページ（答えの例も、この中の折りたたみに置く）
+│   ├── teacher/                  講師用の手引き
 │   └── _tools/                   図を作るスクリプト（サイトには公開しない）
 └── .github/
     ├── workflows/                GitHub Actions（デプロイと、教材の確認）

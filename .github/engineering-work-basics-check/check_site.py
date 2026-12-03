@@ -9,7 +9,7 @@
 3. ページのある Day だけにリンクしている。講師用の手引きへのリンクは TOP だけにある
 4. 折りたたみ（details）と囲みの中が HTML になっている
 5. 折りたたみの決まり：初めは閉じておく。中に見出し（h2・h3）と、別の折りたたみを置かない。summary は文字だけ。
-   答えの図は、折りたたみの中にだけ置く。回答例の図は、回答例のページにだけ置く
+   答えの図は、折りたたみの中にだけ置く
 """
 import os
 import re
@@ -20,11 +20,9 @@ from urllib.parse import unquote, urljoin, urlsplit
 HERE = os.path.dirname(os.path.abspath(__file__))
 COURSE = os.path.normpath(os.path.join(HERE, '..', '..', 'engineering_work_basics'))
 BASE = '/engineering_work_basics/'
-PAGES = ['index.html', 'day3.html', 'answers/day3.html', 'teacher/day3.html']
+PAGES = ['index.html', 'day3.html', 'teacher/day3.html']
 # 問題ページで、折りたたみの中にだけ置く図（受講者が書く前に見えると、答えになる）
-HIDDEN_FIGURES = {'day3.html': {'two-views', 'two-views-differ', 'redrawn', 'receiver-flow'}}
-# 回答例にだけ置く図（問題ページに出さず、回答例には必ず出す）
-ANSWER_FIGURES = {'day3.html': {'first-flow', 'fixed-flow'}}
+HIDDEN_FIGURES = {'day3.html': {'accounting-view', 'redrawn', 'receiver-flow', 'fixed-flow'}}
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', 'path'}
 
 
@@ -135,14 +133,9 @@ def main(site):
         errors += [f'{page}: {e}' for e in a.errors]
         if 'markdown="1"' in pages[page]:
             errors.append(f'{page}: markdown="1" が残っている（中が HTML になっていない）')
-        missing = ANSWER_FIGURES.get(page.removeprefix('answers/'), set()) - a.shown
-        if page.startswith('answers/') and missing:
-            errors.append(f'{page}: 回答例の図がない: {sorted(missing)}')
         if page in HIDDEN_FIGURES:
             if a.shown & HIDDEN_FIGURES[page] or not HIDDEN_FIGURES[page] <= a.hidden:
                 errors.append(f'{page}: 答えの図が、折りたたみの中だけに入っていない')
-            if (a.shown | a.hidden) & ANSWER_FIGURES[page]:
-                errors.append(f'{page}: 回答例の図が、問題ページに出ている')
             for name, tag in (('key-points', '<ol>'), ('done-check', '<ul>')):
                 m = re.search(rf'<div class="{name}">(.*?)</div>', pages[page], re.S)
                 if not m or tag not in m.group(1):

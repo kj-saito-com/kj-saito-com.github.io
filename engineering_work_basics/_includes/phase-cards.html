@@ -22,7 +22,6 @@
           <span class="day-num">Day {{ it.day }}</span>
           <span class="day-title">{{ it.title }}</span>
         </a>
-        {%- if it.answer %}<a class="sidebar-answer" href="{{ it.answer | relative_url }}" title="Day {{ it.day }} の回答例">回答例</a>{% endif %}
       </li>
       {%- endif %}
     {%- endfor %}
