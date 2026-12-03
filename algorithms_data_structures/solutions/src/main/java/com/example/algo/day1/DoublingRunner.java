@@ -93,8 +93,17 @@ public final class DoublingRunner {
             previous = ms;
         }
         // 1段ごとの比は、ほかのソフトの動きなどでばらつく。真ん中の値（中央値）を見ると、はずれた値に引きずられない
-        Collections.sort(ratios);
-        double median = ratios.get(ratios.size() / 2);
-        System.out.printf("比の中央値 = ×%.1f（コードから見積もった計算量の倍率と比べる。O(n)・O(n log n) は約 ×2、O(n²) は約 ×4）%n%n", median);
+        System.out.printf("比の中央値 = ×%.1f（コードから見積もった計算量の倍率と比べる。O(n)・O(n log n) は約 ×2、O(n²) は約 ×4）%n%n", median(ratios));
+    }
+
+    /** 中央値（小さい順に並べたときの真ん中の値）を返す。個数が偶数なら真ん中が2つあるので、その2つの平均にする */
+    private static double median(List<Double> values) {
+        List<Double> sorted = new ArrayList<>(values);
+        Collections.sort(sorted);
+        int mid = sorted.size() / 2;
+        if (sorted.size() % 2 == 1) {
+            return sorted.get(mid);
+        }
+        return (sorted.get(mid - 1) + sorted.get(mid)) / 2;
     }
 }
