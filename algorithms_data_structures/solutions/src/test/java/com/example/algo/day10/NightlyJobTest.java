@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 import org.junit.jupiter.api.DisplayName;
@@ -30,11 +32,49 @@ class NightlyJobTest {
 
     /** 注文番号の重ならない注文を n 件作る。会員も金額も、全部違う */
     private static List<SalesOrder> distinctOrders(int n) {
-        List<SalesOrder> orders = new ArrayList<>(n);
+        List<SalesOrder> orders = new StoppableList();
         for (int i = 0; i < n; i++) {
-            orders.add(order(String.format("O-%07d", i), String.format("M-%07d", i), i));
+            orders.add(order(String.format(Locale.ROOT, "O-%07d", i), String.format(Locale.ROOT, "M-%07d", i), i));
         }
         return orders;
+    }
+
+    /**
+     * 中身はふつうの ArrayList。時間切れで割り込まれたあとに次の注文を読もうとすると、例外を投げる。
+     * 時間切れになった遅い処理が、動き続けて、ほかのテストの邪魔をしないようにするため。
+     */
+    private static class StoppableList extends ArrayList<SalesOrder> {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Iterator<SalesOrder> iterator() {
+            Iterator<SalesOrder> iterator = super.iterator();
+            return new Iterator<>() {
+                @Override
+                public boolean hasNext() {
+                    return iterator.hasNext();
+                }
+
+                @Override
+                public SalesOrder next() {
+                    checkNotStopped();
+                    return iterator.next();
+                }
+            };
+        }
+
+        @Override
+        public SalesOrder get(int index) {
+            checkNotStopped();
+            return super.get(index);
+        }
+
+        private static void checkNotStopped() {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new IllegalStateException("時間切れなので、途中で止めました");
+            }
+        }
     }
 
     private static <T> T within(int seconds, ThrowingSupplier<T> task) {
@@ -135,10 +175,11 @@ class NightlyJobTest {
     }
 
     @Test
-    @DisplayName("速さ：shipments は、100万件でも2秒以内")
+    @DisplayName("速さ：shipments は、50万件でも2秒以内")
     void shipmentsFast() {
-        List<SalesOrder> orders = distinctOrders(1_000_000);
-        assertEquals(100_000, within(2, () -> job.shipments(orders)).size());
+        // 遅い版は、はじめに注文を写すので、StoppableList では止まらない。時間切れのあとも長く動き続けないように、件数を抑えている
+        List<SalesOrder> orders = distinctOrders(500_000);
+        assertEquals(50_000, within(2, () -> job.shipments(orders)).size());
     }
 
     @Test

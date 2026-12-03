@@ -2,6 +2,7 @@ package com.example.algo.day10;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 /**
@@ -21,8 +22,8 @@ public final class NightlyData {
             if (i > 0 && random.nextInt(20) == 0) {
                 orders.add(orders.get(random.nextInt(i)));
             } else {
-                orders.add(new SalesOrder(String.format("O-%07d", i),
-                        String.format("M-%07d", random.nextInt(n / 2 + 1)), random.nextInt(100) * 100));
+                orders.add(new SalesOrder(String.format(Locale.ROOT, "O-%07d", i),
+                        String.format(Locale.ROOT, "M-%07d", random.nextInt(n / 2 + 1)), random.nextInt(100) * 100));
             }
         }
         return orders;
