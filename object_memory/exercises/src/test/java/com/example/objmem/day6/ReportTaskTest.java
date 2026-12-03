@@ -2,6 +2,7 @@ package com.example.objmem.day6;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.List;
 
@@ -86,5 +87,16 @@ class ReportTaskTest {
                 .toList();
         assertEquals(List.of("store"), names,
                 "DocumentWriter のフィールドが、store だけになっていません。レポートごとに違うものは、引数で受け取ってください");
+    }
+
+    @Test
+    @DisplayName("ReportTask に、static フィールドはない")
+    void taskHasNoStaticField() {
+        List<String> names = Arrays.stream(ReportTask.class.getDeclaredFields())
+                .filter(field -> !field.isSynthetic() && Modifier.isStatic(field.getModifiers()))
+                .map(field -> field.getName())
+                .toList();
+        assertEquals(List.of(), names,
+                "ReportTask に、static フィールドがあります。static フィールドはクラスに1つなので、すべてのレポートで共有してしまいます");
     }
 }

@@ -74,8 +74,8 @@ def passed():
     s.line(*b, 264, 216, cls='ln ln-purple', arrow=True, sw=1.8)
     s.line(*c, 510, 212, cls='ln ln-purple', arrow=True, sw=1.8)
     _store(s, (('1番の文書', '東京店の売上', 'teal'), ('2番の文書', '大阪店の売上', 'teal')))
-    s.text(224, 72, '1 を引数で渡す', cls='ts')
-    s.text(240, 264, '2 を引数で渡す', cls='ts')
+    s.text(240, 290, '東京店は append(1, …)', cls='ts')
+    s.text(240, 310, '大阪店は append(2, …) と呼ぶ', cls='ts')
     s.text(20, 350, 'DocumentWriter は1つのまま。番号は、レポートごとに別々に持っている', cls='ts amber')
     return s
 

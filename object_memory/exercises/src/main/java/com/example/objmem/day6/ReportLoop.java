@@ -7,11 +7,13 @@ package com.example.objmem.day6;
 public class ReportLoop implements Runnable {
 
     private final DocumentWriter writer;
+    private final SalesTable sales;
     private final String shopName;
     private final int times;
 
-    public ReportLoop(DocumentWriter writer, String shopName, int times) {
+    public ReportLoop(DocumentWriter writer, SalesTable sales, String shopName, int times) {
         this.writer = writer;
+        this.sales = sales;
         this.shopName = shopName;
         this.times = times;
     }
@@ -20,7 +22,7 @@ public class ReportLoop implements Runnable {
     @Override
     public void run() {
         for (int i = 0; i < times; i++) {
-            ReportTask task = new ReportTask(writer, AppParts.SALES, shopName);
+            ReportTask task = new ReportTask(writer, sales, shopName);
             task.begin();
             task.writeSales();
         }

@@ -7,7 +7,8 @@ package com.example.objmem.day6;
  * <ul>
  *   <li>何回、どの順で呼ばれても、頼まれた店の売上だけが入っている</li>
  *   <li>SalesTable と CsvDownload の Bean は、1つのまま</li>
- *   <li>CsvBuilder は、書き換えずに使う。みんなで使う形にはしない</li>
+ *   <li>CsvBuilder は、書き換えずに使う。Bean にはしない</li>
+ *   <li>CsvDownload のフィールドは、sales だけにする</li>
  * </ul>
  */
 public class CsvDownload {

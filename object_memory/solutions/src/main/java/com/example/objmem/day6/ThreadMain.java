@@ -12,11 +12,13 @@ public class ThreadMain {
     private static final int TIMES = 50_000;   // 1つの店が作るレポートの数
 
     public static void main(String[] args) throws InterruptedException {
-        // 同時に：2つのスレッドが、1つの店ずつ受け持つ。DocumentWriter は1つ
+        SalesTable sales = new SalesTable();
+
+        // 同時に：2つのスレッドが、1つの店ずつ受け持つ。どちらにも、同じ writer1 を渡す
         DocumentStore store1 = new DocumentStore();
         DocumentWriter writer1 = new DocumentWriter(store1);
-        Thread tokyoThread = new Thread(new ReportLoop(writer1, "東京店", TIMES));
-        Thread osakaThread = new Thread(new ReportLoop(writer1, "大阪店", TIMES));
+        Thread tokyoThread = new Thread(new ReportLoop(writer1, sales, "東京店", TIMES));
+        Thread osakaThread = new Thread(new ReportLoop(writer1, sales, "大阪店", TIMES));
         tokyoThread.start();   // 新しいスレッドで、東京店の run を始める（終わるのを待たずに、次の行へ進む）
         osakaThread.start();
         tokyoThread.join();    // スレッドが終わるまで待つ
@@ -24,14 +26,15 @@ public class ThreadMain {
         System.out.println("同時に　　　：間違った文書は " + countWrong(store1) + "件");
 
         // 1つずつ順に：東京店の処理がすべて終わってから、大阪店の処理を始める
+        // （比べやすいように、文書の入れ物と DocumentWriter は、新しく作り直す）
         DocumentStore store2 = new DocumentStore();
         DocumentWriter writer2 = new DocumentWriter(store2);
-        new ReportLoop(writer2, "東京店", TIMES).run();
-        new ReportLoop(writer2, "大阪店", TIMES).run();
+        new ReportLoop(writer2, sales, "東京店", TIMES).run();
+        new ReportLoop(writer2, sales, "大阪店", TIMES).run();
         System.out.println("1つずつ順に：間違った文書は " + countWrong(store2) + "件");
     }
 
-    /** 中身が正しくない文書の数を数える。 */
+    /** 間違った文書（ほかの店の行が入っている、行が足りない、など）の数を数える。 */
     private static int countWrong(DocumentStore store) {
         if (store.size() != TIMES * 2) {
             // 途中で例外が起きて終わったときに、少ない件数を表示しないようにする

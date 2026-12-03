@@ -95,7 +95,7 @@ jobs:
           printf '%s\n' '佐藤さんのファイル' '店,今月,先月' '東京店,120,100' '鈴木さんのファイル' '店,今月,先月' '大阪店,80,90' | diff - /tmp/day6-2.txt
           java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day6.Exercise3Main > /tmp/day6-3.txt
           printf '%s\n' '(a) 1' '(b) 3' '(c) 2' '(d) 600' '(e) 300' '(f) 15' | diff - /tmp/day6-3.txt
-          # 2つのスレッドで同時に動かしても、間違った案内が出ない
+          # 2つのスレッドで同時に動かしても、間違った文書ができない
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day6.ThreadMain > /tmp/day6-4.txt
           printf '%s\n' '同時に　　　：間違った文書は 0件' '1つずつ順に：間違った文書は 0件' | diff - /tmp/day6-4.txt
       - name: 動きを確かめるプログラム（Day7 演習1・2）が、解答例のとおりに動く

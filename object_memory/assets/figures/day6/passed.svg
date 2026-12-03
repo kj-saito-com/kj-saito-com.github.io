@@ -27,6 +27,6 @@
 <text class="ts" x="611" y="46" text-anchor="middle" dy="0.35em">1つだけ</text>
 <g class="teal"><rect x="530" y="104" width="162" height="72" rx="6" stroke-width="1.2"/><text class="t tb" x="611" y="131" text-anchor="middle" dy="0.35em">1番の文書</text><text style="font-size:13px" x="611" y="151" text-anchor="middle" dy="0.35em">東京店の売上</text></g>
 <g class="teal"><rect x="530" y="190" width="162" height="72" rx="6" stroke-width="1.2"/><text class="t tb" x="611" y="217" text-anchor="middle" dy="0.35em">2番の文書</text><text style="font-size:13px" x="611" y="237" text-anchor="middle" dy="0.35em">大阪店の売上</text></g>
-<text class="ts" x="224" y="72" text-anchor="start" dy="0.35em">1 を引数で渡す</text>
-<text class="ts" x="240" y="264" text-anchor="start" dy="0.35em">2 を引数で渡す</text>
+<text class="ts" x="240" y="290" text-anchor="start" dy="0.35em">東京店は append(1, …)</text>
+<text class="ts" x="240" y="310" text-anchor="start" dy="0.35em">大阪店は append(2, …) と呼ぶ</text>
 <text class="ts amber" x="20" y="350" text-anchor="start" dy="0.35em">DocumentWriter は1つのまま。番号は、レポートごとに別々に持っている</text></svg>

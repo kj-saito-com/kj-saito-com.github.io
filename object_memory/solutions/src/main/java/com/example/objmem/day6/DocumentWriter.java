@@ -8,6 +8,7 @@ package com.example.objmem.day6;
  *   <li>何人が、どの順で使っても、それぞれが作った文書に書き足す</li>
  *   <li>DocumentWriter は、1つのまま、みんなで使う</li>
  *   <li>DocumentWriter のフィールドは、store だけにする</li>
+ *   <li>ReportTask に、static フィールドは作らない</li>
  * </ul>
  */
 public class DocumentWriter {

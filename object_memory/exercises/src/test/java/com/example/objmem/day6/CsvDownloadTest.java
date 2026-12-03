@@ -68,16 +68,15 @@ class CsvDownloadTest {
     }
 
     @Test
-    @DisplayName("CsvBuilder は、みんなで使わない（Bean にせず、CsvDownload のフィールドにも持たない）")
+    @DisplayName("CsvBuilder は Bean にせず、CsvDownload のフィールドは sales だけ")
     void builderIsNotShared() {
         assertEquals(List.of(), Arrays.asList(context.getBeanNamesForType(CsvBuilder.class)),
                 "CsvBuilder が、Bean として登録されています");
         List<String> names = Arrays.stream(CsvDownload.class.getDeclaredFields())
                 .filter(field -> !field.isSynthetic())
-                .filter(field -> field.getType() != SalesTable.class)
                 .map(field -> field.getName())
                 .toList();
-        assertEquals(List.of(), names,
-                "CsvDownload に、SalesTable のほかのフィールドがあります。1回のダウンロードの間だけ使うものは、download の中で作ってください");
+        assertEquals(List.of("sales"), names,
+                "CsvDownload のフィールドが、sales だけになっていません。1回のダウンロードの間だけ使うものは、download の中で作ってください");
     }
 }
