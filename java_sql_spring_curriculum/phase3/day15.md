@@ -59,6 +59,16 @@ public class TodoController {
 - 引数に `Model` を書くと、Spring MVC が渡してくれます。`model.addAttribute("名前", 値)` で入れた値は、JSP で `${名前}` として使えます。
 - 戻り値の文字列が、表示する JSP の名前です。`"redirect:/todo/list"` のように `redirect:` を付けると、リダイレクト（ブラウザに「このURLを開き直して」と頼む 302 のレスポンス）になります。
 
+> **処理の追い方：入口は Controller のメソッド**
+>
+> 「この画面のこのボタンを押すと、何が動くのか」を調べるときは、URL に合う Controller のメソッドから始めます。例えば `POST /todo/create` なら、`TodoController` の、`@PostMapping("create")` が付いたメソッドです。
+>
+> - そのメソッドの最初の行にブレークポイントを置き、Tomcat をデバッグで起動して（「サーバー」ビューで Tomcat を右クリック →「デバッグ」）、画面のボタンを押します。止まったら「変数」ビューで、引数の Form（次の3節「Form と入力チェック」で作ります）に、画面から送られてきた値が入っているのを確かめられます。
+> - コールスタックで `TodoController` より下（呼び出した側）の、たたまれている行を開くと、`DispatcherServlet` があります。Day11 の2.3節「Spring MVCの流れ」で見た、すべてのリクエストの受付です。
+> - その先の Service を見たいときは、`Ctrl + T`（Mac は `Command + T`）で `TodoServiceImpl` に飛び、そこで止めます。
+>
+> 手順とステップ・フィルターの設定は、[Day11 の2.4節「処理の追い方」](day11#24-処理の追い方) にあります。
+
 ## 3. Form と入力チェック
 
 ### 3.1 Form
