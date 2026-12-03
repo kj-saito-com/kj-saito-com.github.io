@@ -74,11 +74,16 @@ public List<Order> selectTargets(List<Order> orders) {
 public List<Order> selectTargets(List<Order> orders) {
     return orders.stream()
             .filter(order -> order.getAmount() >= DISCOUNT_MIN_AMOUNT)
-            .toList();
+            .collect(Collectors.toCollection(ArrayList::new));
 }
 ```
 
-どの書き方でも、テストはすべて緑になります。ただし、`toList()` が返すのは **変更できないリスト** です。呼び出した側が戻り値に `add` や `sort` をすると、例外（`UnsupportedOperationException`）になります。変更できないリストについては、Day 3 で扱います。
+`Collectors.toCollection(ArrayList::new)` は、新しい `ArrayList` を作り、そこに結果を入れる指定です（`import java.util.stream.Collectors;` が要ります）。どちらの書き方でも、テストはすべて緑になります。
+
+最後を `.toList()` と短く書く方法もよく使われますが、次の2つに注意します。
+
+- 返ってくるのは **変更できないリスト** です。呼び出した側が戻り値に `add` や `sort` をすると、例外（`UnsupportedOperationException`）になります（Day 3 で扱います）
+- **いつも新しいリストとは限りません。** 0件のときなどに、使い回しのリストが返ることがあります。変更できないリストなので、共有しても困ることはふつうありませんが、この演習の「いつも、`orders` とは別のリストを返す」という条件は保証できません
 
 ## 演習2：コードを読んで、矢印を追う
 

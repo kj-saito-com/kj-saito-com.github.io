@@ -39,6 +39,8 @@ class DiscountSelectorTest {
         List<Order> orders = new ArrayList<>(List.of(a001, a002, a003, a004));
         selector.selectTargets(orders);
         assertEquals(List.of(a001, a002, a003, a004), orders, CHANGED);
+        assertEquals(List.of(3000, 8000, 12000, 1500), orders.stream().map(Order::getAmount).toList(),
+                "注文の金額が変わっています。割引対象を抜き出すだけなので、注文の中身は変えません");
     }
 
     @Test

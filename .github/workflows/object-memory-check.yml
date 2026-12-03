@@ -47,9 +47,8 @@ jobs:
         run: mvn -B verify
       - name: 動きを確かめるプログラム（Day1 演習1）の結果が、解答例のとおりになる
         run: |
-          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day1.Exercise1Main | tee /tmp/day1.txt
-          grep -qx '注文一覧：4件' /tmp/day1.txt
-          grep -qx '注文一覧の合計：24500円' /tmp/day1.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day1.Exercise1Main > /tmp/day1.txt
+          printf '%s\n' '受け付けた注文：4件' '割引対象：2件' '注文一覧：4件' '注文一覧の合計：24500円' | diff - /tmp/day1.txt
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}
@@ -74,9 +73,8 @@ jobs:
             target/surefire-reports "$GITHUB_WORKSPACE/.github/object-memory-check/expected-exercise-failures.txt"
       - name: 雛形の動き（Day1 演習1）が、問題ページに載せた結果のとおりになる
         run: |
-          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day1.Exercise1Main | tee /tmp/day1.txt
-          grep -qx '注文一覧：2件' /tmp/day1.txt
-          grep -qx '注文一覧の合計：20000円' /tmp/day1.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day1.Exercise1Main > /tmp/day1.txt
+          printf '%s\n' '受け付けた注文：4件' '割引対象：2件' '注文一覧：2件' '注文一覧の合計：20000円' | diff - /tmp/day1.txt
 
   consistency:
     if: ${{ !github.event.pull_request.draft }}
