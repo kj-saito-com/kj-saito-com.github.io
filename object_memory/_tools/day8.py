@@ -150,13 +150,14 @@ def memory():
 def quiz():
     """演習2：はじめて見る図。何が注文を残しているか"""
     s = Svg(720, 320, '演習2の図：佐藤さんが、注文の詳細画面を閉じたあと',
-            '佐藤さんが、注文の詳細画面を閉じたあとの図。static フィールド NOTIFIER から、お知らせ係を指す矢印がある。お知らせ係の listeners の欄は、閉じた詳細画面を指している。詳細画面の order の欄は、注文を指している。'
+            '佐藤さんが、注文の詳細画面を閉じたあとの図。static フィールド NOTIFIER から、お知らせ係を指す矢印がある。お知らせ係は、listeners という一覧（List）を持っていて、一覧の0番が、閉じた詳細画面を指している。詳細画面の order の欄は、注文を指している。'
             'static フィールド SESSIONS から、セッションの一覧を通って、佐藤さんのセッションへたどれる。セッションの lastOrder の欄も、同じ注文を指している。注文は明細を指し、明細も注文を指している。')
     a = _static(s, 60, 'NOTIFIER')
-    s.rect(186, 34, 140, 82, cls='teal', rx=8)
-    s.text(198, 54, 'お知らせ係', cls='t tb teal')
+    s.rect(186, 12, 140, 104, cls='teal', rx=8)
+    s.text(198, 31, 'お知らせ係', cls='t tb teal')
+    s.text(198, 58, 'listeners（List）', cls='ts teal')
     s.rect(196, 74, 120, 30, cls='purple', rx=4)
-    s.text(204, 89, 'listeners', cls='t mono purple')
+    s.text(206, 89, '0', cls='t mono purple')
     b = _dot(s, 302, 89)
     s.rect(376, 34, 130, 82, cls='teal', rx=8)
     s.text(388, 54, '閉じた詳細画面', cls='t tb teal')

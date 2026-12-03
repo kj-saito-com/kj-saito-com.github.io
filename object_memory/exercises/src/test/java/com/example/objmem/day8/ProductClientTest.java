@@ -33,8 +33,8 @@ class ProductClientTest {
     @Test
     @DisplayName("在庫の数を取得できる")
     void findsStock() {
-        assertEquals(5, client.findStock(5));
-        assertEquals(3, client.findStock(123));
+        assertEquals(15, client.findStock(5));
+        assertEquals(133, client.findStock(123));
     }
 
     @Test
@@ -60,7 +60,7 @@ class ProductClientTest {
     @DisplayName("違う商品の在庫を取得しても、「在庫の取得」の記録カードは1枚")
     void oneCardForStocks() {
         for (int id = 1; id <= COUNT; id++) {
-            assertEquals(id % 10, client.findStock(id), "取得した在庫の数が違います");
+            assertEquals(id + 10, client.findStock(id), "取得した在庫の数が違います");
         }
         assertEquals(1, countsOnCards().size(), "「在庫の取得」の記録カードが、1枚ではありません");
         assertEquals(COUNT, countsOnCards().get(0), "カードの回数に、全部の商品の分が数えられていません");
@@ -71,9 +71,10 @@ class ProductClientTest {
     void separateCards() {
         for (int id = 1; id <= COUNT; id++) {
             client.findProduct(id);
+            client.findProduct(id);   // 商品は2回、在庫は1回。回数の違いで、カードを見分ける
             client.findStock(id);
         }
         assertEquals(2, countsOnCards().size(), "記録カードは、「商品の取得」と「在庫の取得」の2枚にしてください");
-        assertEquals(List.of((long) COUNT, (long) COUNT), countsOnCards(), "カードごとの回数が違います");
+        assertEquals(List.of((long) COUNT, 2L * COUNT), countsOnCards().stream().sorted().toList(), "カードごとの回数が違います");
     }
 }

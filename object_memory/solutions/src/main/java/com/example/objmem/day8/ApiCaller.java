@@ -52,13 +52,13 @@ public class ApiCaller {
         return new String(buffer, 0, data.length, StandardCharsets.UTF_8);
     }
 
-    /** 商品 API の代わり。/products/5 なら商品名を、/products/5/stock なら在庫の数を返す。 */
+    /** 商品 API の代わり。/products/5 なら商品名を、/products/5/stock なら在庫の数（番号に10を足した数）を返す。 */
     private static String productApi(String path) {
         if (path.matches("/products/\\d+")) {
             return "商品" + path.split("/")[2];
         }
         if (path.matches("/products/\\d+/stock")) {
-            return String.valueOf(Integer.parseInt(path.split("/")[2]) % 10);
+            return String.valueOf(Integer.parseInt(path.split("/")[2]) + 10);
         }
         throw new IllegalArgumentException("商品 API に、このパスはありません：" + path);
     }

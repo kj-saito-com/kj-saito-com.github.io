@@ -112,7 +112,7 @@ jobs:
         run: |
           java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day8.Exercise1Main > /tmp/day8-1.txt
           printf '%s\n' '商品1のページを1000回表示：記録カードは2枚' '商品1〜1000のページを表示：記録カードは2枚' 'GC のあとに残っている商品（Product）は0個' | diff - /tmp/day8-1.txt
-          # 直したあとは、小さいメモリでも最後まで動く（直す前のあふれる様子は、止まる行が環境で変わりうるので、CI では動かさない）
+          # 直したあとは、小さいメモリでも最後まで動く
           java -Xmx16m -XX:+UseSerialGC -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day8.MemoryMain | tail -n 1 | grep -qx '最後まで動きました'
 
   exercises:
@@ -203,6 +203,12 @@ jobs:
         run: |
           java -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day8.Exercise1Main > /tmp/day8-1.txt
           printf '%s\n' '商品1のページを1000回表示：記録カードは2枚' '商品1〜1000のページを表示：記録カードは2000枚' 'GC のあとに残っている商品（Product）は0個' | diff - /tmp/day8-1.txt
+          # 小さいメモリでは、途中で OutOfMemoryError になる（止まる行と件数は環境で変わりうるので、確かめない）
+          if java -Xmx16m -XX:+UseSerialGC -Dstdout.encoding=UTF-8 -cp "target/classes:$(cat /tmp/classpath.txt)" com.example.objmem.day8.MemoryMain > /tmp/day8-2.txt 2> /tmp/day8-2.err; then
+            echo "NG: メモリがあふれずに終わった"
+            exit 1
+          fi
+          grep -q 'java.lang.OutOfMemoryError' /tmp/day8-2.err
 
   consistency:
     if: ${{ !github.event.pull_request.draft }}
