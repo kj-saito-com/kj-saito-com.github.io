@@ -20,6 +20,7 @@
 ├── README.md                     このファイル（サイトのトップページ）
 ├── AGENTS.md  CLAUDE.md          AI エージェント向けの作業の決まり（サイトには公開しない）
 ├── docs/                         教材の設計メモ（サイトには公開しない）
+├── script/                       手元で使うスクリプト（new-work.sh は作業用の worktree を作る。サイトには公開しない）
 ├── _config.yml                   トップページの Jekyll 設定
 ├── java_sql_spring_curriculum/   カリキュラムのサイト（/java_sql_spring_curriculum/ で公開）
 │   ├── _config.yml               このサイトの Jekyll 設定（テーマ、公開しないフォルダ）

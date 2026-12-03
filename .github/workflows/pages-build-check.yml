@@ -68,15 +68,15 @@ jobs:
           grep -q 'href="https://kj-saito-com.github.io/algorithms_data_structures/"' _site/index.html
           echo "OK  トップページに教材へのリンクがある"
 
-      - name: 作業の決まりと設計メモ（AGENTS.md・CLAUDE.md・docs）を公開していないことを確認する
+      - name: 作業の決まり・設計メモ・手元用のスクリプト（AGENTS.md・CLAUDE.md・docs・script）を公開していないことを確認する
         run: |
-          found=$(find _site \( -path '_site/docs' -o -name 'AGENTS*' -o -name 'CLAUDE*' \) | head -20)
+          found=$(find _site \( -path '_site/docs' -o -path '_site/script' -o -name 'new-work*' -o -name 'AGENTS*' -o -name 'CLAUDE*' \) | head -20)
           if [ -n "$found" ]; then
             echo "NG: 公開してはいけないファイルが成果物に入っています"
             echo "$found"
             exit 1
           fi
-          echo "OK  AGENTS.md・CLAUDE.md・docs は成果物に入っていない"
+          echo "OK  AGENTS.md・CLAUDE.md・docs・script は成果物に入っていない"
 
       - name: 折りたたみ（details）の中の Markdown が HTML になっていることを確認する
         run: |
