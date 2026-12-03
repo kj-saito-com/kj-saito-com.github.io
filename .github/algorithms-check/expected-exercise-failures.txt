@@ -34,3 +34,15 @@ com.example.algo.day4.SalesSummaryTest.sumsSameKey
 com.example.algo.day4.SalesSummaryTest.sumsBeyondInt
 com.example.algo.day4.SalesSummaryTest.keepsFirstAppearanceOrder
 com.example.algo.day4.SalesSummaryTest.repeatedKeyKeepsPosition
+com.example.algo.day5.CategoryTreeTest.totalWithChildren
+com.example.algo.day5.CategoryTreeTest.totalWithGrandchildren
+com.example.algo.day5.CategoryTreeTest.totalOfDeepTree
+com.example.algo.day5.CategoryTreeTest.totalTwice
+com.example.algo.day5.CategoryTreeTest.linesOfLeaf
+com.example.algo.day5.CategoryTreeTest.linesOfTree
+com.example.algo.day5.CategoryTreeTest.linesOfDeepTree
+com.example.algo.day5.CategoryTreeTest.linesFromMiddle
+com.example.algo.day5.BreadcrumbTest.ownParent
+com.example.algo.day5.BreadcrumbTest.cycle
+com.example.algo.day5.BreadcrumbTest.cycleAbove
+com.example.algo.day5.FibonacciTest.fewCalls
