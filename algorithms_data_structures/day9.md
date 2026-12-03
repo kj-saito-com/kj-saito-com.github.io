@@ -104,7 +104,7 @@ static Map<String, Integer> movesFrom(String start, Map<String, List<String>> ne
 </div>
 
 <div class="callout" markdown="1">
-**ちょっと通な話：カーナビとダイクストラ法**
+**カーナビとダイクストラ法**
 
 カーナビの道順探しも、グラフの探索です。交差点を頂点、道路を辺と考え、辺ごとに「通るのにかかる時間」などの大きさを付けます。時間が一番短い道順を求める基本の方法が、ダイクストラ法です。
 
