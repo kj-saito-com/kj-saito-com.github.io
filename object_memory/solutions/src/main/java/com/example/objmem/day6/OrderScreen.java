@@ -17,7 +17,7 @@ public class OrderScreen {
         return service.start(member);
     }
 
-    /** 注文ボタンを押す。お届けの案内を返す。 */
+    /** 注文ボタンを押す（先に画面を開いているものとする）。お届けの案内を返す。 */
     public String order(String productName) {
         return service.finish(member, productName);
     }

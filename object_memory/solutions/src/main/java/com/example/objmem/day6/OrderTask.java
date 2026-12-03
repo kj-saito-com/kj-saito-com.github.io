@@ -8,7 +8,8 @@ public class OrderTask implements Runnable {
 
     private final Member member;
     private final int times;
-    private int wrongCount = 0;   // 間違った案内が出た回数
+    private int wrongCount = 0;         // 間違った案内が出た回数
+    private boolean finished = false;   // 最後までくり返したか
 
     public OrderTask(Member member, int times) {
         this.member = member;
@@ -26,10 +27,15 @@ public class OrderTask implements Runnable {
                 wrongCount++;
             }
         }
+        finished = true;
     }
 
     /** 間違った案内が出た回数を返す（スレッドが終わってから呼ぶ）。 */
     public int getWrongCount() {
+        if (!finished) {
+            // 途中で例外が起きて終わったときに、「0回」と表示しないようにする
+            throw new IllegalStateException(member.name() + "さんの処理が、最後まで終わっていません");
+        }
         return wrongCount;
     }
 }
