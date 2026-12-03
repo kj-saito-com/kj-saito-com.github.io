@@ -4,7 +4,7 @@
 使い方: python3 .github/engineering-work-basics-check/check_site.py 組み立てたサイトのフォルダ
 （公開の手順で組み立てた _site/engineering_work_basics などを渡す。Python 3 の標準ライブラリだけで動く）
 
-1. ページと、BudouX のライセンスがそろい、図を作るスクリプトが入っていない
+1. ページがそろい、図を作るスクリプトが入っていない
 2. ページの中のリンク・図・CSS・JS の行き先（#見出し も）が、すべてある
 3. ページのある Day だけにリンクしている。講師用の手引きへのリンクは TOP だけにある
 4. 折りたたみ（details）と囲みの中が HTML になっている
@@ -81,9 +81,6 @@ def main(site):
     missing = [p for p in PAGES if p not in pages]
     if missing:
         sys.exit(f'NG: ページがない: {missing}')
-
-    if not os.path.isfile(os.path.join(site, 'assets', 'js', 'vendor', 'budoux-LICENSE.txt')):
-        errors.append('BudouX のライセンスの全文（assets/js/vendor/budoux-LICENSE.txt）がない')
 
     # リンク・図・CSS・JS の行き先
     checked = 0

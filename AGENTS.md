@@ -83,7 +83,6 @@
 - Java・SQL・Spring の図も、同じ部品と決まりで作る（`java_sql_spring_curriculum/_tools/`。`phaseN.py` が図。色の意味は、そのフォルダの `svgkit.py` の先頭に書いてある）
 - 色の意味：灰＝入力、紫＝データ構造（入れ物）、緑（teal）＝格納された要素、点線のオレンジ（coral）＝注意点・落とし穴、琥珀＝今見ている1か所
 - 文字の縦位置は `dominant-baseline` ではなく `dy="0.35em"`（Safari 対策）
-- Safari では `site.js` が見出しなどを `<budoux-ja>` で包むので、要素の間隔は `gap` ではなく各要素の `margin` であける
 - `{% include figure.html ... %}` の `alt` にダブルクォート（`\"`）は使えない（Liquid でエスケープできない）
 
 ### 演習と CI
