@@ -15,3 +15,5 @@ com.example.objmem.day3.OrderTest.addItemDoesNotChangeReturnedList
 com.example.objmem.day3.OrderTest.addItemWorksWithUnmodifiableArgument
 com.example.objmem.day3.OrderTest.constructorCopiesList
 com.example.objmem.day3.OrderTest.returnedListCannotBeChanged
+com.example.objmem.day4.OrderCopyTest.changingCopiedItemDoesNotChangeOriginal
+com.example.objmem.day4.OrderCopyTest.changingOriginalItemDoesNotChangeCopy
