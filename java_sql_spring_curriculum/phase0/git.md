@@ -154,9 +154,14 @@ git log --oneline
 
 ### 6.3 リポジトリをcloneする（最初に1回だけ）
 
-リポジトリのページの緑の「Code」ボタンを押し、「HTTPS」のURLをコピーして、cloneします。パスに日本語や空白を含まないフォルダ（例：`C:\work`）で実行します。
+リポジトリのページの緑の「Code」ボタンを押し、「HTTPS」のURLをコピーしておきます。
+
+cloneは、パスに日本語や空白を含まない作業用のフォルダで実行します。4節「基本の流れ（ひとりで使う）」の `git-practice` の中で実行すると、その中に提出用のリポジトリができてしまうので、必ず作業用のフォルダに移動してから実行してください。
+
+**Windows**（コマンドプロンプト）：`C:\work` を作って移動し、cloneします。`C:\work` がすでにある場合、`mkdir` は「既に存在します」と表示されますが、そのまま次に進んでかまいません。
 
 ```
+mkdir C:\work
 cd C:\work
 git clone https://github.com/（自分のユーザー名）/training.git
 cd training
@@ -164,16 +169,46 @@ cd training
 
 `C:\work\training` ができます。このフォルダが、Day1〜20の提出用のリポジトリです。
 
+**Mac**（ターミナル）：`~/work`（ホームフォルダの中の `work`）を使います。`-p` を付けると、すでにあってもエラーになりません。**Macの人は、先にこの節の最後の「Macのアクセストークンの準備」を済ませてから実行してください。**
+
+```
+mkdir -p ~/work
+cd ~/work
+git clone https://github.com/（自分のユーザー名）/training.git
+cd training
+```
+
+`~/work/training` ができます。
+
 Privateのリポジトリなので、最初のcloneのときにGitHubへのサインインを求められます。
 
-- **Windows**：ブラウザ（またはサインインの画面）が開くので、「Sign in with your browser」を選んでGitHubにサインインし、許可します。一度サインインすると、次からは聞かれません。
-- **Mac**：ターミナルで `Username` と `Password` を聞かれます。`Username` には自分のユーザー名を入れます。**`Password` にはGitHubのパスワードではなく、アクセストークン（パスワードの代わりに使う、長い文字列の鍵）を入れます**（GitHubのパスワードでは失敗します）。アクセストークンは次の手順で作ります。
-  1. GitHubの右上の自分のアイコン →「Settings」→ 左のメニューの一番下の「Developer settings」→「Personal access tokens」→「Tokens (classic)」を開きます。
-  2. 「Generate new token」→「Generate new token (classic)」を選びます。
-  3. 「Note」に用途（例：`training`）を書き、「Expiration」（有効期限）は研修が終わるまでの期間を選び、「Select scopes」で `repo` にチェックを入れて、「Generate token」を押します。
-  4. 表示された文字列（`ghp_` で始まる）をコピーし、ターミナルの `Password` に貼り付けます（貼り付けても画面には何も表示されませんが、そのまま `Enter` を押します）。一度成功すると、Macのキーチェーンに保存され、次からは聞かれません。
+- **Windows**：ブラウザ（またはサインインの画面）が開くので、「Sign in with your browser」を選んでGitHubにサインインし、許可します。一度サインインすると、次からは聞かれません（Git for Windowsに入っている Git Credential Manager という仕組みが覚えておきます）。
+- **Mac**：ターミナルで `Username` と `Password` を聞かれます。`Username` には自分のユーザー名を入れます。**`Password` にはGitHubのパスワードではなく、アクセストークン（パスワードの代わりに使う、長い文字列の鍵）を入れます**（GitHubのパスワードでは失敗します）。cloneの前に、次の「Macのアクセストークンの準備」を済ませてください。
 
-> **アクセストークンはパスワードと同じです。** ファイルに書いたり、コミットしたり、チャットに貼ったりしないでください。画面を閉じると二度と表示されないので、もし分からなくなったら、同じ手順で作り直します。
+#### Macのアクセストークンの準備
+
+アクセストークンは、**`training` リポジトリだけに使える種類（Fine-grained token）** で作ります。ほかのリポジトリには使えないので、もし漏れても影響が小さくて済みます。
+
+1. ターミナルで次を実行します。入力したアクセストークンをMacのキーチェーン（パスワードを保存する仕組み）に保存して、次から聞かれないようにする設定です。
+
+   ```
+   git config --global credential.helper osxkeychain
+   ```
+
+2. GitHubの右上の自分のアイコン →「Settings」→ 左のメニューの一番下の「Developer settings」→「Personal access tokens」→「Fine-grained tokens」を開き、「Generate new token」を押します。
+3. 次のように入力して、「Generate token」を押します。
+
+   | 項目 | 入力する内容 |
+   |---|---|
+   | Token name | 用途が分かる名前（例：`training`） |
+   | Expiration（有効期限） | 研修が終わるまでの期間 |
+   | Resource owner | 自分のユーザー名 |
+   | Repository access | 「Only select repositories」を選び、`training` だけを選ぶ |
+   | Permissions | 「Repository permissions」の「Contents」を「Read and write」にする（cloneとpushに必要。ほかは変えない） |
+
+4. 表示された文字列（`github_pat_` で始まる）をコピーします。上のcloneのコマンドを実行し、`Password` を聞かれたら貼り付けます（貼り付けても画面には何も表示されませんが、そのまま `Enter` を押します）。一度成功すると、キーチェーンに保存され、次からは聞かれません。
+
+> **アクセストークンはパスワードと同じです。** ファイルに書いたり、コミットしたり、チャットに貼ったりしないでください。画面を閉じると二度と表示されないので、もし分からなくなったり、有効期限が切れてpushできなくなったりしたら、同じ手順で作り直します。
 
 ### 6.4 毎日の提出の流れ
 
@@ -198,6 +233,7 @@ git push -u origin day01
    - 右側の「Reviewers」の歯車を押し、**講師をレビュアーに選びます**。これで講師に通知が届きます。選び忘れると、講師がプルリクエストに気づけません。
    - 「Create pull request」を押します。
 5. 講師のレビューで指摘があれば、同じブランチで直してコミットし、`git push` します。プルリクエストに自動で反映されるので、作り直す必要はありません。
+   - 直したら、プルリクエストの画面の右側の「Reviewers」で、講師の名前の横にある矢印が回ったマーク（Re-request review）を押し、**もう一度レビューを依頼します**。押さないと、講師に「直した」ことが伝わりません。
 6. 講師が承認（Approve）したら、プルリクエストの画面の「Merge pull request」→「Confirm merge」を押して、自分で `main` に取り込みます。
 
 次の日は、また 1. から始めます。`git pull` で、マージした前の日の変更が手元の `main` に取り込まれます。
@@ -262,7 +298,7 @@ Thumbs.db
 1. 4節「基本の流れ（ひとりで使う）」の手順で `git-practice` リポジトリを作り、3回以上コミットしてください。`git log --oneline` の結果を確認します。
 2. `git switch -c practice-branch` でブランチを作り、ファイルを変更してコミットしてください。その後 `git switch main` で戻ると、ファイルの中身が変更前に戻っていることを確認します。
 3. `main` に戻った状態で `git merge practice-branch` を実行し、変更が取り込まれることを確認してください。
-4. 6節「このカリキュラムでの提出方法」の手順で、提出用のリポジトリを作り、講師をCollaboratorとして招待して、cloneしてください。講師が招待を承認したら、`day00` ブランチで7節「コミットしてはいけないもの」の `.gitignore` をリポジトリの一番上に追加し、講師をレビュアーに選んでプルリクエストを作ってください。
+4. 6節「このカリキュラムでの提出方法」の手順で、提出用のリポジトリを作り、講師をCollaboratorとして招待して、cloneしてください。講師が招待を承認したら、`day00` ブランチで7節「コミットしてはいけないもの」の `.gitignore` をリポジトリの一番上に追加し、講師をレビュアーに選んでプルリクエストを作ってください。講師が承認したら `main` にマージし、手元でも `git switch main` と `git pull` を実行して、`main` に `.gitignore` が入ったことを確かめてください（ここまでで演習4は完了です。Day1のブランチは、この `main` から作ります）。
 
 ## 確認問題
 
