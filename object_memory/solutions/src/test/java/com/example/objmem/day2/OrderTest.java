@@ -3,6 +3,7 @@ package com.example.objmem.day2;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
@@ -44,7 +45,7 @@ class OrderTest {
     void newOrderIsSameOnlyAsItself() {
         Order first = new Order(null, ONE_PEN);
         Order second = new Order(null, ONE_PEN);
-        assertEquals(first, first, "自分自身とは、番号がなくても同じにしてください");
+        assertTrue(first.equals(first), "自分自身とは、番号がなくても同じにしてください");
         assertNotEquals(first, second, "番号がない注文どうしが、同じ注文と判定されました");
         assertDoesNotThrow(() -> first.hashCode(),
                 "番号がない注文の hashCode で、例外が起きました。番号が null のときも、値を返してください");

@@ -113,6 +113,7 @@ Day 1 で見たとおり、`int` などの基本型の変数は値を、参照�
 |---|---|
 | 基本型どうし（`int` など） | 値が同じ |
 | 参照型どうし（`OrderId`・`String`・`List` など） | 矢印の先が、同じ実体（または、どちらも `null`） |
+| 基本型と、それをオブジェクトにした型（`int` と `Integer` など） | 値が同じ（`Integer` から `int` の値を取り出して比べる。`Integer` が `null` なら `NullPointerException`） |
 
 ### equals は、クラスごとに比べ方が決まっている
 
