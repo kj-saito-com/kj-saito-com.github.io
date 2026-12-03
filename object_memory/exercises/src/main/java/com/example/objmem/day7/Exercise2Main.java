@@ -10,7 +10,8 @@ import java.util.List;
  * 右クリック →「実行」→「Java アプリケーション」で実行する。
  *
  * <p>WeakReference は、実体を指していても、回収のじゃまをしない特別な参照。
- * ここでは、注文が回収されたかを、あとから調べるためだけに使う。
+ * 指している実体が回収の対象になったと GC が判断すると、get() が null を返すようになる。
+ * ここでは、それを調べるためだけに使う。
  */
 public class Exercise2Main {
 
@@ -66,13 +67,13 @@ public class Exercise2Main {
         report("(e)", e());
     }
 
-    /** 回収を頼み、注文が回収されたかを表示する。 */
+    /** 回収を頼み、注文が回収の対象になったかを表示する。 */
     private static void report(String label, WeakReference<Order> order) throws InterruptedException {
         // System.gc() は、回収を「頼む」だけ。すぐに回収されるとは限らないので、何度か待つ（業務のコードでは呼ばない）
         for (int i = 0; i < 20 && order.get() != null; i++) {
             System.gc();
             Thread.sleep(10);
         }
-        System.out.println(label + " " + (order.get() == null ? "回収された" : "残っている"));
+        System.out.println(label + " " + (order.get() == null ? "回収の対象になった" : "残っている"));
     }
 }

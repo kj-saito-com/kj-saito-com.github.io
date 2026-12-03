@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <ul>
  *   <li>show は、編集画面を開いたときの内容を返す。そのあとで注文を編集しても変わらない</li>
  *   <li>編集画面を閉じたら、その注文はキャッシュに残らない。ほかの編集中の注文は残る</li>
- *   <li>同じ注文を編集するのは、一度に1人だけとする</li>
+ *   <li>同じ注文の編集画面は、同時に1つしか開かないものとする</li>
  * </ul>
  */
 public class OrderCache {
