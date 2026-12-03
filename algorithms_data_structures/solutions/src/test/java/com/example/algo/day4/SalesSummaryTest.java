@@ -81,25 +81,52 @@ class SalesSummaryTest {
         assertEquals(2_400_000_000L, totals.get(new SalesKey("S01", "P001")));
     }
 
+    /** 店舗と商品の組がすべて違う売上を20件作る。店舗コードの順でも、商品コードの順でもない */
+    private static List<Sale> distinctSales() {
+        List<Sale> sales = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            String storeId = String.format("S%02d", i % 3 + 1);
+            String productCode = String.format("P%03d", (i * 7 + 4) % 20 + 1);
+            sales.add(new Sale(storeId, productCode, 100));
+        }
+        return sales;
+    }
+
+    /** 売上の一覧を、「店舗/商品」の文字列の一覧にする（比べやすくするため） */
+    private static List<String> keysOf(List<Sale> sales) {
+        List<String> keys = new ArrayList<>();
+        for (Sale sale : sales) {
+            keys.add(sale.storeId() + "/" + sale.productCode());
+        }
+        return keys;
+    }
+
+    /** 集計の結果を順に見て、「店舗/商品」の文字列の一覧にする */
+    private static List<String> keysOf(Map<SalesKey, Long> totals) {
+        List<String> keys = new ArrayList<>();
+        for (SalesKey key : totals.keySet()) {
+            keys.add(key.getStoreId() + "/" + key.getProductCode());
+        }
+        return keys;
+    }
+
     @Test
     @DisplayName("演習3-2：最初に出てきた組から順に並ぶ")
     void keepsFirstAppearanceOrder() {
-        List<Sale> sales = new ArrayList<>();
-        List<String> expected = new ArrayList<>();
-        for (int i = 20; i >= 1; i--) {
-            String storeId = String.format("S%02d", i % 3 + 1);
-            String productCode = String.format("P%03d", i);
-            sales.add(new Sale(storeId, productCode, 100));
-            expected.add(storeId + "/" + productCode);
-        }
-        // 最初の組がもう一度売れても、並び順は変わらない
-        sales.add(new Sale(sales.get(0).storeId(), sales.get(0).productCode(), 100));
+        List<Sale> sales = distinctSales();
+        assertEquals(keysOf(sales), keysOf(new SalesSummary().totalByKey(sales)),
+                "sales に最初に出てきた順に並んでいません。入れた順を覚えている Map を使ってください");
+    }
 
-        List<String> actual = new ArrayList<>();
-        for (SalesKey key : new SalesSummary().totalByKey(sales).keySet()) {
-            actual.add(key.getStoreId() + "/" + key.getProductCode());
-        }
-        assertEquals(expected, actual, "sales に最初に出てきた順に並んでいません。入れた順を覚えている Map を使ってください");
+    @Test
+    @DisplayName("演習3-2：同じ組がもう一度出てきても、並び順は変わらない（演習3-1 もできていると緑になる）")
+    void repeatedKeyKeepsPosition() {
+        List<Sale> sales = distinctSales();
+        List<String> expected = keysOf(sales);
+        // 最初の組が、最後にもう一度売れた
+        sales.add(sales.get(0));
+        assertEquals(expected, keysOf(new SalesSummary().totalByKey(sales)),
+                "同じ組は1つにまとめ、最初に出てきた位置のままにします");
     }
 
     @Test
