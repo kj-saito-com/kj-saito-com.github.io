@@ -547,7 +547,7 @@ SELECT SUM(o.amount) FROM orders o JOIN order_items i ON i.order_id = o.order_id
 
 **ヒント**：リストの from 番目から to 番目の手前までは、`list.subList(from, to)` で取り出せます。最後のまとまりは1,000個より少ないことがあるので、`to` は `Math.min` で、リストの件数を超えないようにします。
 
-### 演習4：直す前とあとを測る <span class="sec-adv">発展</span>
+### 演習4：直す前とあとを測る <span class="sec-adv" data-about="演習2で直した夜間処理の全体が、どれだけ速くなったかを測る">発展</span>
 
 夜間処理の全体（`run`）の時間を、直す前の `SlowNightlyJob` と、演習2で直した `NightlyJob` で測ります。**`NightlyJobTest` が全件通ってから** 実行します。
 
