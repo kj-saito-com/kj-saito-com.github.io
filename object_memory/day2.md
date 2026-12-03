@@ -391,6 +391,7 @@ public class Member {
 <div class="callout pitfall" markdown="1">
 <span class="box-title">よくある間違い（JavaScript・Python）</span>
 
+- JavaScript にも `==` がありますが、Java の `==` とは違います。**型が違うと、変換してから比べる** ので、`1 == "1"` も `0 == ""` も `true` になります。`===` は変換せず、型が違えば `false` です。ふだんは `===` を使います。オブジェクトどうしなら、`==` も `===` も同じ実体かを比べるので、`==` に変えても中身は比べられません
 - JavaScript では、`[1, 2] === [1, 2]` も `{ id: 1 } === { id: 1 }` も `false` です。`orders.includes(order)` や `orders.indexOf(order)` も同じ実体を探すので、番号で探すなら `orders.find(o => o.id === id)` と書きます
 - Python の `==` と `is` は、Java とは役割が違います。Python の `==` は Java の `equals` に、`is` は Java の `==` にあたります。広く使われている Python（CPython）では、小さい整数を使い回すので、`is` で数を比べても `True` に見えることがあります。`is` は、`x is None` のように使います
 </div>
