@@ -14,185 +14,158 @@ def _thing(s, x, y, w, label, sub=None, h=46):
     s.box(x, y, w, h, label, cls='teal', sub=sub, rx=2)
 
 
-def _step(s, x, y, w, label, who=None, h=48):
+def _step(s, x, y, w, label, who, h=48):
     """すること（流れ図の1手）：四角い箱。下の行に、誰がするかを書く"""
     s.box(x, y, w, h, label, cls='gray', sub=who, rx=2)
 
 
-def _differ(s, x, y, w, h, r):
-    """比べて違うところ：外側に太い枠を付ける（中の箱の色と形は残す）"""
-    s.rect(x - 5, y - 5, w + 10, h + 10, cls='amber', rx=r, sw=3)
+def _unknown(s, x, y, w, label, sub, h=48):
+    """未確認：点線の箱と「？」"""
+    s.box(x, y, w, h, label, cls='coral', sub=sub, dashed=True, rx=2)
 
 
-def legend():
-    """箱・線・色の意味"""
-    s = Svg(W, 334, '図の箱と線の読み方',
-            '人・役割は紫で、角の丸い箱。ものは緑で、四角い箱。すること（流れ図の1手）は灰色の四角い箱で、誰がするかも書く。'
-            '関係・順序は矢印で、関係図では動詞を書く。未確認はオレンジの点線と「？」。比べて違うところは琥珀色の太い枠と「違う」の文字。')
-    y = 10
-    _person(s, 14, y, 130, '申請者', h=40)
-    s.text(164, y + 20, '人・役割：角の丸い箱')
-    y += 54
-    _thing(s, 14, y, 130, '申請', h=40)
-    s.text(164, y + 20, 'もの：四角い箱')
-    y += 54
-    _step(s, 14, y, 130, '申請を出す', '申請者', h=44)
-    s.text(164, y + 13, 'すること：四角い箱')
-    s.text(164, y + 34, '誰がするかも書く', cls='ts')
-    y += 60
-    s.text(79, y + 8, '出す', cls='ts', anchor='middle')
-    s.line(18, y + 24, 140, y + 24, arrow=True)
-    s.text(164, y + 10, '関係・順序：矢印')
-    s.text(164, y + 31, '関係図では、動詞を書く', cls='ts')
-    y += 54
-    s.box(14, y, 130, 40, '上長？', cls='coral', dashed=True, rx=20)
-    s.text(164, y + 20, '未確認：点線と「？」')
-    y += 58
-    _differ(s, 19, y, 120, 34, 6)
-    _thing(s, 19, y, 120, '申請', h=34)
-    s.text(164, y + 8, '比べて違うところ：')
-    s.text(164, y + 29, '太い枠と「違う」の文字')
+# ---- 2節：通知メールは、経理部にも届くか ----
+def _notify(s):
+    _thing(s, 10, 44, 130, '通知メール', '備品の申請', h=52)
+    _person(s, 290, 8, 100, '上長', h=44)
+    _person(s, 290, 92, 100, '経理部', h=44)
+    s.line(142, 60, 286, 32, arrow=True)
+    s.text(206, 32, '届く', anchor='middle')
+
+
+def notify_before():
+    s = Svg(W, 146, '確かめる前の図',
+            '備品申請の通知メールから上長へ、「届く」の矢印。通知メールから経理部へは、点線の矢印と「？ 未確認」。')
+    _notify(s)
+    s.line(142, 82, 286, 112, cls='ln ln-coral', arrow=True, dashed=True)
+    s.text(200, 120, '？ 未確認', cls='t tb coral', anchor='middle')
     return s
 
 
-def demo_relation():
-    """実演の関係図：お知らせは誰に届くか"""
-    s = Svg(W, 140, '関係図：備品の申請のお知らせは、誰に届くか',
-            '申請者から備品の申請へ、「出す」の矢印。備品の申請から上長へ、「知らせる」の矢印。経理部の担当者へは矢印がない。')
-    _person(s, 8, 14, 84, '申請者')
-    s.line(94, 37, 140, 37, arrow=True)
-    s.text(117, 23, '出す', cls='ts', anchor='middle')
-    _thing(s, 144, 14, 104, '備品の申請')
-    s.line(250, 37, 312, 37, arrow=True)
-    s.text(281, 23, '知らせる', cls='ts', anchor='middle')
-    _person(s, 316, 14, 76, '上長')
-    _person(s, 252, 84, 140, '経理部の担当者')
-    s.text(242, 107, '矢印がない＝知らせは届かない', cls='ts', anchor='end')
+def notify_after():
+    s = Svg(W, 146, '確かめた後の図',
+            '備品申請の通知メールから上長へ、「届く」の矢印。通知メールから経理部への線は途中で止まり、「× 届かない」と書いてある。')
+    _notify(s)
+    s.line(142, 82, 262, 107)
+    s.line(262, 100, 276, 118, sw=2.4)
+    s.line(276, 100, 262, 118, sw=2.4)
+    s.text(196, 122, '× 届かない', cls='t tb', anchor='middle')
     return s
 
 
-def demo_flow():
-    """実演の流れ図：上長が申請を開くまで"""
-    s = Svg(W, 262, '流れ図：上長が、お知らせのメールから申請を開くまで',
-            '1手目は、上長がメールのリンクを押す。ログインしていれば、そのまま、上長が申請の詳細を見る。'
-            'ログインしていなければ、上長がログインしてから、申請の詳細を見る。')
-    _step(s, 30, 10, 340, 'メールのリンクを押す', '上長')
-    s.line(80, 60, 80, 202, arrow=True)
-    s.text(90, 130, 'ログインしている', cls='ts')
-    s.line(310, 60, 310, 104, arrow=True)
-    s.text(300, 81, 'ログインしていない', cls='ts', anchor='end')
-    _step(s, 250, 106, 120, 'ログインする', '上長')
-    s.line(310, 156, 310, 202, arrow=True)
-    _step(s, 30, 204, 340, '申請の詳細を見る', '上長')
-    return s
-
-
+# ---- 3節：過去の申請も見られるように ----
 def template():
-    """自分の図を描き始めるための、空の枠"""
-    s = Svg(W, 70, '図の枠',
-            '「誰？」と書いた角の丸い箱から、「何？」と書いた四角い箱へ、「見られる」の矢印。')
-    s.box(15, 12, 126, 46, '誰？', cls='coral', dashed=True, rx=23)
-    s.line(144, 35, 243, 35, arrow=True)
-    s.text(194, 21, '見られる', cls='ts', anchor='middle')
-    s.box(247, 12, 136, 46, '何？', cls='coral', dashed=True, rx=2)
+    """手が止まった人に渡す枠"""
+    s = Svg(W, 74, '図の枠',
+            '「画面を開く人？」と書いた角の丸い箱から、「並んでいる申請？」と書いた四角い箱へ、「見る」の矢印。')
+    s.box(10, 14, 140, 46, '画面を開く人？', cls='coral', dashed=True, rx=23)
+    s.line(152, 37, 222, 37, arrow=True)
+    s.text(187, 23, '見る', cls='ts', anchor='middle')
+    s.box(226, 14, 164, 46, '並んでいる申請？', cls='coral', dashed=True, rx=2)
     return s
 
 
-def accounting_view():
-    """経理部の担当者が思い浮かべていた図"""
-    s = Svg(W, 70, '経理部の担当者の図',
-            '部署の担当者から、自部署の過去の申請へ、「見られる」の矢印。')
-    _person(s, 10, 12, 118, '部署の担当者')
-    s.line(130, 35, 218, 35, arrow=True)
-    s.text(174, 21, '見られる', cls='ts', anchor='middle')
-    _thing(s, 222, 12, 168, '自部署の過去の申請')
+def _screen(s, y, who, role, rows):
+    """人が、申請一覧の画面を見ている図。rows は画面に並ぶ申請"""
+    h = 38 + 24 * len(rows)
+    _person(s, 10, y + h / 2 - 25, 126, who, role, h=50)
+    s.line(138, y + h / 2, 200, y + h / 2, arrow=True)
+    s.text(169, y + h / 2 - 14, '見る', cls='ts', anchor='middle')
+    s.rect(204, y, 186, h, cls='teal', rx=2)
+    s.text(216, y + 17, '申請一覧', cls='t tb teal')
+    for k, row in enumerate(rows):
+        s.text(216, y + 42 + 24 * k, row, cls='ts teal')
+
+
+def two_readings():
+    s = Svg(W, 282, '先輩が描いた2枚の図',
+            '図A：申請した本人の佐藤さんが、申請一覧を見る。並んでいるのは、先月の佐藤さんの交通費と、先月の佐藤さんの文房具。'
+            '図B：営業部の担当者の田中さんが、申請一覧を見る。並んでいるのは、先月の佐藤さんの交通費、先月の佐藤さんの文房具、'
+            '先月の鈴木さんの宿泊費。佐藤さんと鈴木さんは、営業部の人。')
+    s.text(10, 16, '図A', cls='t tb')
+    _screen(s, 32, '佐藤さん', '申請した本人', ['先月　佐藤　交通費', '先月　佐藤　文房具'])
+    s.line(10, 136, 390, 136, cls='grid', sw=1)
+    s.text(10, 154, '図B', cls='t tb')
+    _screen(s, 164, '田中さん', '営業部の担当者', ['先月　佐藤　交通費', '先月　佐藤　文房具', '先月　鈴木　宿泊費'])
     return s
 
 
 def redrawn():
-    """答えをもらって描き直した図"""
-    s = Svg(W, 222, '描き直した図の例',
-            '部署の担当者から、自部署の過去の申請へ、「見られる」の矢印。ここまでは確かめた。'
-            '未確認は2つで、点線で描いてある。ほかの部署の申請も見られる役割を作るか。「過去」は何年分か。')
-    s.text(12, 16, '確かめたこと', cls='t tb')
-    _person(s, 10, 34, 118, '部署の担当者')
-    s.line(130, 57, 218, 57, arrow=True)
-    s.text(174, 43, '見られる', cls='ts', anchor='middle')
-    _thing(s, 222, 34, 168, '自部署の過去の申請')
-    s.text(12, 112, '未確認', cls='t tb')
-    s.box(10, 130, 118, 40, '別の役割？', cls='coral', dashed=True, rx=20)
-    s.line(130, 150, 218, 150, cls='ln ln-coral', arrow=True, dashed=True)
-    s.text(174, 136, '見られる？', cls='ts', anchor='middle')
-    s.box(222, 130, 168, 40, 'ほかの部署の申請？', cls='coral', dashed=True, rx=2)
-    s.box(222, 178, 168, 36, '「過去」は何年分？', cls='coral', dashed=True, rx=2, bold=False)
+    s = Svg(W, 148, '直した図の例',
+            '部署の担当者から、自分の部署の過去の申請へ、「見る」の矢印。'
+            '過去の申請には、点線で「何か月前まで？ 未確認」が付いている。')
+    _person(s, 10, 12, 124, '部署の担当者')
+    s.line(136, 35, 198, 35, arrow=True)
+    s.text(167, 21, '見る', cls='ts', anchor='middle')
+    _thing(s, 202, 12, 188, '自分の部署の過去の申請')
+    s.line(296, 60, 296, 90, cls='ln ln-coral', dashed=True)
+    _unknown(s, 202, 92, 188, '何か月前まで？', '？ 未確認')
     return s
 
 
-def _main_flow(s):
-    """申請が完了するまでの、まっすぐ進む流れ（左の列）"""
-    for k, (label, who) in enumerate([('申請を出す', '申請者'), ('申請を確認する', '上長'),
-                                      ('内容を確認する', '経理部'), ('申請を完了にする', '経理部')]):
-        y = 10 + k * 84
-        _step(s, 10, y, 170, label, who)
-        if k:
-            s.line(95, y - 34, 95, y - 2, arrow=True)
-    s.text(105, 159, '承認する', cls='ts', anchor='start')
-    s.text(105, 243, '問題なし', cls='ts', anchor='start')
+# ---- 4節・5節：経理で差し戻した分は、すぐ戻るか ----
+def flow_sample():
+    """流れ図の見本。2節で新人がしたことを描く（4節の答えになる分かれ道は描かない）"""
+    s = Svg(W, 262, '流れ図の見本：質問を受けてから、返事をするまで',
+            '新人が質問を受ける。答えが分かるときは、そのまま相手に返事をする。'
+            'まだ分からないときは、新人が確かめてから、相手に返事をする。')
+    _step(s, 30, 10, 340, '質問を受ける', '新人')
+    s.line(80, 60, 80, 202, arrow=True)
+    s.text(90, 130, '答えが分かる', cls='ts')
+    s.line(310, 60, 310, 104, arrow=True)
+    s.text(300, 81, 'まだ分からない', cls='ts', anchor='end')
+    _step(s, 250, 106, 120, '確かめる', '新人')
+    s.line(310, 156, 310, 202, arrow=True)
+    _step(s, 30, 204, 340, '相手に返事をする', '新人')
+    return s
 
 
-def _return_to_boss(s):
-    """上長が差し戻したとき：直して出し直し、上長の確認へ"""
-    _step(s, 236, 10, 154, '直して、出し直す', '申請者')
-    s.path('M180 130 H290 V62', arrow=True)
-    s.text(216, 142, '差し戻す', cls='ts')
-    s.path('M236 34 H208 V106 H184', arrow=True)
-
-
-def receiver_flow():
-    """経理部の担当者が思い浮かべていた流れ"""
-    s = Svg(W, 320, '経理部の担当者の図',
-            '申請者が申請を出す。上長が申請を確認する。承認すると、経理部が内容を確認する。問題がなければ、経理部が申請を完了にする。'
-            '経理部が差し戻すと、申請者が直して出し直し、経理部の確認へ戻る。上長は通らない。')
-    _main_flow(s)
-    _step(s, 236, 262, 154, '直して、出し直す', '申請者')
-    s.path('M180 192 H313 V260', arrow=True)
-    s.text(216, 180, '差し戻す', cls='ts')
-    s.path('M236 286 H208 V214 H184', arrow=True)
+def first_flow():
+    s = Svg(W, 250, '確かめる前の図の例',
+            '経理部が差し戻す。申請者が直して出し直す。そのあとは未確認で、点線の矢印が2本に分かれている。'
+            '1本は「経理部に届く？」で、経理の担当者の想定。もう1本は「上長に届く？」で、上長が差し戻したときと同じなら、という推測。')
+    _step(s, 100, 10, 200, '差し戻す', '経理部')
+    s.line(200, 60, 200, 90, arrow=True)
+    _step(s, 100, 92, 200, '直して、出し直す', '申請者')
+    s.line(160, 142, 102, 188, cls='ln ln-coral', arrow=True, dashed=True)
+    s.line(240, 142, 298, 188, cls='ln ln-coral', arrow=True, dashed=True)
+    s.text(200, 170, '？ 未確認', cls='t tb coral', anchor='middle')
+    _unknown(s, 8, 190, 186, '経理部に届く？', '経理の担当者の想定')
+    _unknown(s, 206, 190, 186, '上長に届く？', '上長の差し戻しと同じなら')
     return s
 
 
 def fixed_flow():
-    """確かめて直した図"""
-    s = Svg(W, 320, '直した図の例',
-            '申請者が申請を出す。上長が申請を確認する。承認すると、経理部が内容を確認する。問題がなければ、経理部が申請を完了にする。'
-            '上長が差し戻しても、経理部が差し戻しても、申請者が直して出し直し、上長の確認へ戻る。')
-    _main_flow(s)
-    _return_to_boss(s)
-    s.path('M180 202 H350 V62', arrow=True)
-    s.text(216, 190, '差し戻す', cls='ts')
+    s = Svg(W, 314, '確かめた後の図の例',
+            '経理部が差し戻す。申請者が直して出し直す。上長がもう一度承認する。経理部が内容を確認する。')
+    steps = [('差し戻す', '経理部'), ('直して、出し直す', '申請者'),
+             ('もう一度、承認する', '上長'), ('内容を確認する', '経理部')]
+    for k, (label, who) in enumerate(steps):
+        y = 10 + 82 * k
+        _step(s, 100, y, 200, label, who)
+        if k:
+            s.line(200, y - 32, 200, y - 2, arrow=True)
     return s
 
 
 def summary():
     """まとめ：考え方だけを描く（題材の答えは描かない）"""
-    s = Svg(W, 372, 'Day 3 のまとめ',
-            '1、何を伝える図かを一文で書く。2、一文に要る箱だけを選ぶ。3、矢印の意味を1つに決める。'
-            '4、相手の図と比べる。5、違うところを質問で確かめてから、描き直す。')
-    rows = [('1  何を伝える図かを、一文で書く', '一文に関係ない箱は、描かない'),
-            ('2  箱を選ぶ', '人・もの・すること。分からないものは、点線と「？」'),
-            ('3  矢印の意味を、1つに決める', '関係図は動詞を書く。流れ図は「次に進む」だけ'),
-            ('4  相手の図と比べる', '人・もの・矢印を、1つずつ見比べる'),
-            ('5  確かめてから、描き直す', '質問して、答えをもらってから直す')]
+    s = Svg(W, 288, 'Day 3 のまとめ：図の3つの使い方',
+            '1、自分の理解を整理する。分かっていることと、未確認を分ける。'
+            '2、相手との違いを見つける。図を並べて、違うところを聞く。'
+            '3、相手が判断できるようにする。相手の問いに答える範囲だけを描く。'
+            'どの使い方でも、未確認のところは、確かめてから描き直す。')
+    rows = [('1  自分の理解を整理する', '分かっていることと「？ 未確認」を分ける'),
+            ('2  相手との違いを見つける', '図を並べて、違うところを聞く'),
+            ('3  相手が判断できるようにする', '相手の問いに答える範囲だけを描く')]
     for k, (head, sub) in enumerate(rows):
-        y = 8 + k * 74
-        s.box(10, y, 380, 54, head, cls='gray', sub=sub, rx=2)
-        if k:
-            s.line(200, y - 18, 200, y - 2, arrow=True)
+        s.box(10, 8 + k * 68, 380, 54, head, cls='gray', sub=sub, rx=2)
+    s.box(10, 226, 380, 54, 'どの使い方でも', cls='coral', sub='「？ 未確認」は、確かめてから描き直す', dashed=True, rx=2)
     return s
 
 
 FIGURES = {
-    'legend': legend, 'demo-relation': demo_relation, 'demo-flow': demo_flow,
-    'template': template, 'accounting-view': accounting_view, 'redrawn': redrawn,
-    'receiver-flow': receiver_flow, 'fixed-flow': fixed_flow, 'summary': summary,
+    'notify-before': notify_before, 'notify-after': notify_after,
+    'template': template, 'two-readings': two_readings, 'redrawn': redrawn,
+    'flow-sample': flow_sample, 'first-flow': first_flow, 'fixed-flow': fixed_flow, 'summary': summary,
 }

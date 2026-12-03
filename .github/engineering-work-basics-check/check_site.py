@@ -22,7 +22,7 @@ COURSE = os.path.normpath(os.path.join(HERE, '..', '..', 'engineering_work_basic
 BASE = '/engineering_work_basics/'
 PAGES = ['index.html', 'day3.html', 'teacher/day3.html']
 # 問題ページで、折りたたみの中にだけ置く図（受講者が書く前に見えると、答えになる）
-HIDDEN_FIGURES = {'day3.html': {'accounting-view', 'redrawn', 'receiver-flow', 'fixed-flow'}}
+HIDDEN_FIGURES = {'day3.html': {'template', 'two-readings', 'redrawn', 'first-flow', 'fixed-flow'}}
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', 'path'}
 
 

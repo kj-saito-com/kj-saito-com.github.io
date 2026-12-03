@@ -1136,21 +1136,24 @@ html.sidebar-closed .sidebar { display: none; }
 .markdown-body td:first-child { min-width: 6.5em; }
 .hero p + p { margin-top: 10px; }
 
-/* ---------- 題材の発言 ---------- */
-.markdown-body .message {
+/* ---------- 会話（<div class="talk"> の中に、「話す人」と「: 台詞」を並べる） ---------- */
+.markdown-body .talk {
   margin: 20px 0;
-  padding: 12px 18px;
+  padding: 14px 18px;
   border: 1px solid var(--border);
-  border-radius: 4px 14px 14px 14px;
+  border-radius: 10px;
   background: var(--surface);
 }
-.markdown-body .message > :last-child { margin-bottom: 0; }
-.markdown-body .message .speaker {
-  display: block;
+.markdown-body .talk dl { margin: 0; }
+.markdown-body .talk dt {
   color: var(--text-muted);
   font-size: 13.5px;
   font-weight: 700;
+  line-height: 1.6;
 }
+.markdown-body .talk dd { margin: 0 0 12px; }
+.markdown-body .talk dd:last-child { margin-bottom: 0; }
+.markdown-body .talk dd > p { margin: 0; }
 
 @media (max-width: 720px) {
   /* 図を少しでも大きく見せる */
