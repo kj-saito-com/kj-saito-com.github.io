@@ -166,47 +166,96 @@ ORDER BY d.department_name;
 - `GROUP BY` を使うときは、SELECT句の列が「GROUP BY に書いた列」か「集約関数（COUNT, SUM, MAX など）」のどちらかになっているか確認する
 - 複数のテーブルを結合するときは、`e.salary` のようにテーブルの別名を付けて書く（どのテーブルの列か分かりやすく、同じ名前の列があってもエラーにならない）
 
-## 課題2: トランザクション管理
-
-### テーブル作成
+## 課題2: 送金を、2つの接続で観察する
 
 ```sql
--- accountsテーブルの作成
 CREATE TABLE accounts (
     id SERIAL PRIMARY KEY,
-    account_number VARCHAR(20) UNIQUE NOT NULL,
     owner_name VARCHAR(100) NOT NULL,
-    balance NUMERIC(15, 2) NOT NULL CHECK (balance >= 0)
+    balance NUMERIC(15, 2) NOT NULL CHECK (balance >= 0)  -- 残高はマイナスにできない
 );
 
--- transactionsテーブルの作成
+INSERT INTO accounts (owner_name, balance) VALUES
+('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
+```
+
+### 観察1：途中で失敗したら、どうなるか
+
+<!-- sql-check: expect-error accounts_balance_check -->
+```sql
+-- ① 送金先に足す
+BEGIN;
+UPDATE accounts SET balance = balance + 3000 WHERE owner_name = 'Alice';
+SELECT owner_name, balance FROM accounts ORDER BY id;
+
+-- ② 送金元から引く
+UPDATE accounts SET balance = balance - 3000 WHERE owner_name = 'Charlie';
+```
+
+- ①のあと：A では Alice の残高が 13000 と見えます。まだ確定していないので、B で見ると 10000 のままです。
+- ②：`new row for relation "accounts" violates check constraint "accounts_balance_check"` というエラーになります。Charlie の残高が -1000 になるので、`CHECK (balance >= 0)` に違反するためです。
+- ③：`current transaction is aborted, commands ignored until end of transaction block` というエラーになります。途中でエラーが起きたトランザクションでは、`ROLLBACK` するまで、`SELECT` もできません。
+- ④：全員が最初の残高に戻っています（Alice 10000、Bob 5000、Charlie 2000）。
+
+```sql
+SELECT owner_name, balance FROM accounts ORDER BY id;
+```
+
+### 観察2：同じ口座から、同時に送ろうとしたら、どうなるか
+
+| 順番 | A | B |
+|---|---|---|
+| ① | 残高 10000 と出る（Alice の行をロックした） | |
+| ② | | 結果が返ってこない（A のロックが外れるのを待っている） |
+| ③ | 2つの `UPDATE` ができる | まだ待っている |
+| ④ | 確定する（ロックが外れる） | その瞬間に、残高 **2000** と出る |
+| ⑤ | | 5000 は送れないので、`ROLLBACK` する |
+
+最後の残高は、Alice 2000、Bob 13000、Charlie 2000 です。
+
+### 観察3：先の送金が取り消されたら、どうなるか
+
+A が `ROLLBACK` した瞬間に、B に残高 **10000** と出ます。A の送金はなかったことになったので、B は 5000 を送れます。最後の残高は、Alice 5000、Bob 5000、Charlie 7000 です。
+
+### 観察4：ロックしなかったら、どうなるか
+
+②の B は待たずに、すぐに残高 10000 と出ます。5000 は送れると判断して `UPDATE` すると、`accounts_balance_check` の違反でエラーになります。A が 8000 を送ったあとなので、Alice の残高は、もう 2000 しかないからです。`ROLLBACK` すると、最後の残高は、Alice 2000、Bob 13000、Charlie 2000 です。
+
+### 3つの質問の答え
+
+1. 2つの更新を、1つのトランザクションに入れたからです。途中で失敗したトランザクションは、`ROLLBACK` で **全部** 取り消されます（原子性）。`BEGIN` を付けずに1つずつ実行していたら、Alice に足した 3000 は、その場で確定して残っていました。
+2. B の `SELECT … FOR UPDATE` が、同じ行をロックしようとして、A が終わるまで待ったからです。待ったあとで、確定した最新の残高を読むので、A の送金のあとの残高が見えます。
+3. `balance` に付けた `CHECK (balance >= 0)` のおかげです。確かめてから更新するまでの間に、ほかの人が残高を変えるかもしれないので、「確かめてから送る」だけでは足りません。確かめる **前に** ロックすると、自分が終わるまで、ほかの人はその行を変えられません。
+
+> **`CHECK` があれば、ロックはいらない？**：`CHECK` で守れるのは、「残高は0以上」のように、1つの行を見れば分かるルールだけです。たとえば「未完了の ToDo はユーザーごとに5件まで」は、何行あるかを数えないと分からないので、`CHECK` では守れません。Day18 では、数える前に行をロックして、このルールを守ります。また、業務の処理では、制約の違反のエラーをそのまま見せるより、先に確かめて「残高が足りません」と伝える方が親切です。ロックと制約は、両方使うのが基本です。
+
+## 発展課題1: 送金のストアドプロシージャ
+
+残高を最初に戻し、送金の履歴のテーブルを作ります。
+
+```sql
+TRUNCATE accounts RESTART IDENTITY;
+INSERT INTO accounts (owner_name, balance) VALUES
+('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
+
 CREATE TABLE transactions (
     id SERIAL PRIMARY KEY,
     from_account INTEGER NOT NULL REFERENCES accounts(id),
     to_account INTEGER NOT NULL REFERENCES accounts(id),
     amount NUMERIC(15, 2) NOT NULL CHECK (amount > 0),
-    transaction_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    description TEXT
+    transaction_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-
--- サンプルデータの挿入
-INSERT INTO accounts (account_number, owner_name, balance)
-VALUES
-    ('1001-2345-6789', 'Alice Smith', 10000.00),
-    ('2002-3456-7890', 'Bob Johnson', 5000.00),
-    ('3003-4567-8901', 'Charlie Brown', 2000.00);
 ```
 
-`balance` に `CHECK (balance >= 0)` を付けているので、もしプログラムの確認が漏れても、残高がマイナスになる更新はデータベースが拒否します（二重の守り）。
+### ストアドプロシージャ
 
-### 送金処理のストアドプロシージャ
+持ち主の名前で口座を探すので、この演習では、同じ名前の口座は2つないものとします（実際のシステムでは、口座番号のように重ならない値で探します）。
 
 ```sql
 CREATE OR REPLACE PROCEDURE transfer_funds(
-    p_from_account VARCHAR(20),
-    p_to_account VARCHAR(20),
-    p_amount NUMERIC(15, 2),
-    p_description TEXT DEFAULT NULL
+    p_from VARCHAR(100),
+    p_to VARCHAR(100),
+    p_amount NUMERIC(15, 2)
 )
 LANGUAGE plpgsql
 AS $$
@@ -219,7 +268,7 @@ BEGIN
         RAISE EXCEPTION '送金額は0より大きい値にしてください（指定された値: %）', p_amount;
     END IF;
 
-    IF p_from_account = p_to_account THEN
+    IF p_from = p_to THEN
         RAISE EXCEPTION '同じ口座への送金はできません';
     END IF;
 
@@ -227,18 +276,18 @@ BEGIN
     -- どの送金でも同じ順番でロックするので、デッドロックが起きない（下の解説を参照）
     PERFORM 1
     FROM accounts
-    WHERE account_number IN (p_from_account, p_to_account)
+    WHERE owner_name IN (p_from, p_to)
     ORDER BY id
     FOR UPDATE;
 
-    SELECT * INTO v_from FROM accounts WHERE account_number = p_from_account;
+    SELECT * INTO v_from FROM accounts WHERE owner_name = p_from;
     IF NOT FOUND THEN
-        RAISE EXCEPTION '送金元口座 % が見つかりません', p_from_account;
+        RAISE EXCEPTION '送金元口座 % が見つかりません', p_from;
     END IF;
 
-    SELECT * INTO v_to FROM accounts WHERE account_number = p_to_account;
+    SELECT * INTO v_to FROM accounts WHERE owner_name = p_to;
     IF NOT FOUND THEN
-        RAISE EXCEPTION '送金先口座 % が見つかりません', p_to_account;
+        RAISE EXCEPTION '送金先口座 % が見つかりません', p_to;
     END IF;
 
     -- ロックを取ったあとで残高を確認する（確認と更新の間に、他の送金に割り込まれない）
@@ -249,8 +298,8 @@ BEGIN
     UPDATE accounts SET balance = balance - p_amount WHERE id = v_from.id;
     UPDATE accounts SET balance = balance + p_amount WHERE id = v_to.id;
 
-    INSERT INTO transactions (from_account, to_account, amount, description)
-    VALUES (v_from.id, v_to.id, p_amount, p_description)
+    INSERT INTO transactions (from_account, to_account, amount)
+    VALUES (v_from.id, v_to.id, p_amount)
     RETURNING id INTO v_transaction_id;
 
     RAISE NOTICE '送金が完了しました。取引ID: %', v_transaction_id;
@@ -262,17 +311,17 @@ $$;
 
 このプロシージャには `COMMIT` も `ROLLBACK` も書いていません。`CALL` したプロシージャは1つのトランザクションの中で動き、途中で `RAISE EXCEPTION` などのエラーが起きると、それまでの `UPDATE` も含めてすべて取り消されます。これで「送金元から引いたのに、送金先に足されていない」という状態は起きません。
 
-> 元の解答例では、プロシージャの中の `BEGIN … EXCEPTION … END` ブロックで `COMMIT` / `ROLLBACK` を呼んでいました。PostgreSQL では、`EXCEPTION` 付きのブロックの中で `COMMIT` すると `cannot commit while a subtransaction is active` というエラーになります。
+> プロシージャの中の `BEGIN … EXCEPTION … END` ブロックで `COMMIT` を呼ぶと、PostgreSQL では `cannot commit while a subtransaction is active` というエラーになります。
 
 ### テストケース
 
 **テストケース1: 正常な送金処理**
 
 ```sql
-CALL transfer_funds('1001-2345-6789', '2002-3456-7890', 1000.00, '正常な送金テスト');
+CALL transfer_funds('Alice', 'Bob', 1000.00);
 
 -- Alice が 9000、Bob が 6000 になり、取引が1件記録されている
-SELECT account_number, owner_name, balance FROM accounts ORDER BY id;
+SELECT owner_name, balance FROM accounts ORDER BY id;
 SELECT * FROM transactions;
 ```
 
@@ -281,14 +330,14 @@ SELECT * FROM transactions;
 <!-- sql-check: expect-error 残高不足です -->
 ```sql
 -- Charlie の残高は 2000 なので、3000 は送れない
-CALL transfer_funds('3003-4567-8901', '1001-2345-6789', 3000.00, '残高不足テスト');
+CALL transfer_funds('Charlie', 'Alice', 3000.00);
 ```
 
 `ERROR: 残高不足です（残高: 2000.00、送金額: 3000.00）` と表示されます。残高と取引履歴が変わっていないことを確認します。
 
 ```sql
 -- 残高はテストケース1のあとのまま、取引も1件のまま
-SELECT account_number, owner_name, balance FROM accounts ORDER BY id;
+SELECT owner_name, balance FROM accounts ORDER BY id;
 SELECT COUNT(*) AS transaction_count FROM transactions;
 ```
 
@@ -300,10 +349,10 @@ SQLエディタを2つ開き、A・Bと呼びます。それぞれで、上か�
 ```sql
 -- ① A：トランザクションを始めて、Alice → Charlie に送金する（まだ COMMIT しない）
 BEGIN;
-CALL transfer_funds('1001-2345-6789', '3003-4567-8901', 500.00, '競合テストA');
+CALL transfer_funds('Alice', 'Charlie', 500.00);
 
 -- ② B：逆向きに Charlie → Alice へ送金する
-CALL transfer_funds('3003-4567-8901', '1001-2345-6789', 300.00, '競合テストB');
+CALL transfer_funds('Charlie', 'Alice', 300.00);
 --    → B は「実行中」のまま止まる（A が Alice と Charlie の行をロックしているため）
 
 -- ③ A：確定する
@@ -311,7 +360,7 @@ COMMIT;
 --    → A のロックが外れた瞬間に、B の送金が実行されて終わる
 
 -- ④ どちらかで確認する：Alice は 9000 - 500 + 300 = 8800、Charlie は 2000 + 500 - 300 = 2200
-SELECT account_number, owner_name, balance FROM accounts ORDER BY id;
+SELECT owner_name, balance FROM accounts ORDER BY id;
 ```
 
 ### 同時実行テストの結果分析
@@ -320,7 +369,7 @@ SELECT account_number, owner_name, balance FROM accounts ORDER BY id;
 - **デッドロックを防ぐ工夫**：もし「送金元 → 送金先」の順にロックしていたら、A は Alice → Charlie、B は Charlie → Alice の順にロックしようとします。A が Alice を、B が Charlie を取った時点で、お互いが相手の持っている行を待ち続ける「デッドロック」になります（PostgreSQL が検出して片方をエラーにします）。このプロシージャは、どの送金でも **id の小さい順** にロックするので、2つの送金が同じ順番でロックを取りに行き、デッドロックが起きません。
 - **待ち時間に注意**：ロックを持ったまま長く待つ（今回の A のように `COMMIT` しない）と、他の処理がすべて止まります。トランザクションは短く保ち、終わったらすぐ確定します。
 
-## 課題3: データ整合性の確保
+## 発展課題2: 制約とトリガーで、データの整合性を守る
 
 ### テーブル作成と制約の実装
 
