@@ -132,11 +132,15 @@ class MyHashMapTest {
         assertEquals(16, before);
         for (int i = 0; i < 50; i++) {
             map.put(i, i);
-            map.put(i, i);   // 同じキーの置き換えでは、件数も容量も変わらない
+            assertEquals(i + 1, map.size());
             if (map.capacity() != before) {
                 before = map.capacity();
                 changes.add(map.size() + ":" + before);
             }
+            // 同じキーの置き換えでは、件数も容量も変わらない
+            map.put(i, i);
+            assertEquals(i + 1, map.size(), "同じキーなら、件数は増えません");
+            assertEquals(before, map.capacity(), "容量を増やすのは、新しいキーを入れて件数が増えたときだけです");
         }
         assertEquals(List.of("13:32", "25:64", "49:128"), changes,
                 "容量の増え方が違います。put で件数を増やしたあと、size > table.length * LOAD_FACTOR なら resize() を呼び、容量を2倍にしてください");
