@@ -14,8 +14,8 @@ phases:
     items:
       - day: 1
         url: /day1
-        short: "仕事の地図"
-        title: "仕事の地図と、自分の立ち位置"
+        short: "仕事の流れ"
+        title: "今どこまで進んでいて、次は誰の番か"
         ready: false
       - day: 2
         url: /day2
