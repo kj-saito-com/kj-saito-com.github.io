@@ -31,7 +31,6 @@ phases:
         answer: /answers/day3
         short: "可変と不変"
         title: "変わるのか：可変と不変"
-        ready: false
         core_sections:
           - name: "入れ物を変えられないことと、中身が変わらないことは別"
             why: "Day 4 で、どこまで深く複製するかを決めるときに使う"
