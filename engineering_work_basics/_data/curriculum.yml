@@ -38,7 +38,6 @@ phases:
         url: /day5
         short: "確認質問"
         title: "前提のずれに気づき、確認質問をする"
-        ready: false
 
   - id: phase3
     name: "応用"

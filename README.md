@@ -11,7 +11,7 @@
 | [Java・SQL・Spring（TERASOLUNA）学習カリキュラム](https://kj-saito-com.github.io/java_sql_spring_curriculum/) | <https://kj-saito-com.github.io/java_sql_spring_curriculum/> | Java の基礎研修を終えた新人〜若手向けの20日間の教材。Java（Day1〜5）、SQL（Day6〜10）、TERASOLUNA での Web アプリ開発（Day11〜20） |
 | [アルゴリズムとデータ構造](https://kj-saito-com.github.io/algorithms_data_structures/) | <https://kj-saito-com.github.io/algorithms_data_structures/> | Java の基礎研修を終えた新人〜若手向けの10日間の教材。計算量、配列・リスト・ハッシュ・木などの仕組み、業務コードの性能改善 |
 | [オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/) | <https://kj-saito-com.github.io/object_memory/> | Java の基礎研修を終えた新人〜若手向けの8日間の教材。参照・同一性・複製・生成・共有・寿命を、矢印の図で追う（作成中。公開済みは Day1〜7） |
-| [ITエンジニアの仕事の基礎](https://kj-saito-com.github.io/engineering_work_basics/) | <https://kj-saito-com.github.io/engineering_work_basics/> | 新人〜若手向けの全8回の教材（Java などの受講歴は不要）。仕事の話を受け取り、まとめ、図と会話で相手と認識をそろえて、次に渡す（作成中。公開済みは Day 1〜4） |
+| [ITエンジニアの仕事の基礎](https://kj-saito-com.github.io/engineering_work_basics/) | <https://kj-saito-com.github.io/engineering_work_basics/> | 新人〜若手向けの全8回の教材（Java などの受講歴は不要）。仕事の話を受け取り、まとめ、図と会話で相手と認識をそろえて、次に渡す（作成中。公開済みは Day 1〜5） |
 
 カリキュラムの決まりごと（使う技術とバージョン、作る ToDo アプリの仕様）は、[カリキュラム統一仕様](https://kj-saito-com.github.io/java_sql_spring_curriculum/spec) にまとめています。
 
