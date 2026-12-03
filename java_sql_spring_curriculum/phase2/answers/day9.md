@@ -240,6 +240,17 @@ ORDER BY pg.title;
 -- 本をまだ登録していないカテゴリ
 INSERT INTO categories (name) VALUES ('Cloud');
 
+-- 2020年より前の書籍しかないカテゴリ
+INSERT INTO categories (name) VALUES ('COBOL');
+
+INSERT INTO books (title, isbn, publication_year, price, publisher_id)
+VALUES ('COBOL Basics', '9799999999997', 1995, 50.00, 1);
+
+INSERT INTO book_categories (book_id, category_id)
+SELECT b.id, c.id
+FROM books b CROSS JOIN categories c
+WHERE b.isbn = '9799999999997' AND c.name = 'COBOL';
+
 -- 出版年が登録されていない書籍（カテゴリは Security）
 INSERT INTO books (title, isbn, publication_year, price, publisher_id)
 VALUES ('Year Unknown Book', '9799999999998', NULL, 50.00, 1);
@@ -275,9 +286,10 @@ ORDER BY book_count DESC;
  Cloud                |          1
 ```
 
-正しい結果と違うのは、次の2か所です。
+正しい結果と違うのは、次の3か所です。
 
 - **`Cloud` が 0 ではなく 1**：本のないカテゴリも、`LEFT JOIN` すると、書籍の列がすべて NULL の行が1行できます。その行は `OR b.publication_year IS NULL` に合うので残り、`COUNT(*)` は行の数を数えるので 1 になります。
+- **`COBOL` が 0 ではなく、一覧から消えている**：1995年の書籍がつながった行は、`publication_year >= 2020` にも `IS NULL` にも合わないので、`WHERE` で消えます。カテゴリの行が1つも残らないので、一覧に出ません。
 - **`Security` が 5555 ではなく 5556**：出版年が登録されていない書籍も `b.publication_year IS NULL` に合うので、2020年以降の書籍と一緒に数えられています。
 
 `b.publication_year IS NULL` という条件では、「本がつながらなかった行」と「出版年のない書籍」を区別できません。また、`HAVING COUNT(*) > 0` は、`COUNT(*)` が 0 になるグループがないので、意味がありません。
@@ -302,6 +314,7 @@ ORDER BY book_count DESC;
  Database             |       5556
  DevOps               |       5556
  Security             |       5555
+ COBOL                |          0
  Cloud                |          0
 ```
 
@@ -313,9 +326,10 @@ ORDER BY book_count DESC;
 確かめたら、足したデータを消します。
 
 ```sql
-DELETE FROM book_categories WHERE book_id = (SELECT id FROM books WHERE isbn = '9799999999998');
-DELETE FROM books WHERE isbn = '9799999999998';
-DELETE FROM categories WHERE name = 'Cloud';
+DELETE FROM book_categories
+WHERE book_id IN (SELECT id FROM books WHERE isbn IN ('9799999999997', '9799999999998'));
+DELETE FROM books WHERE isbn IN ('9799999999997', '9799999999998');
+DELETE FROM categories WHERE name IN ('Cloud', 'COBOL');
 ```
 
 #### 手順2：速くする
@@ -417,7 +431,7 @@ ORDER BY book_count DESC;
    | 手順1で直したクエリ | 約47ミリ秒 | 約45ミリ秒 |
    | 絞ってから結合するクエリ | 約26ミリ秒 | 約24ミリ秒 |
 
-4. **結果は同じ**：書籍がないカテゴリは `rb` が NULL になり、`COUNT(rb.book_id)` で 0 になります。手順1のデータをもう一度足して実行すると、`Cloud` は 0、`Security` は 5555 のままです。
+4. **結果は同じ**：書籍がないカテゴリは `rb` が NULL になり、`COUNT(rb.book_id)` で 0 になります。手順1のデータをもう一度足して実行すると、`Cloud` と `COBOL` は 0、`Security` は 5555 のままです。
 
 ### 2. 姓が S で始まる著者の一覧
 
@@ -528,6 +542,7 @@ ORDER BY book_count DESC;
 4. **見積もりのずれ**：`Bitmap Index Scan on idx_authors_upper_last_name` の見積もりは `rows=25` ですが、実際は `252.00` 行です。式インデックスを作った直後は、式の値（`UPPER(last_name)`）の統計情報がまだないためです。`ANALYZE authors;` を実行すると、見積もりが実際に近づきます。
 5. **`text_pattern_ops` を付ける理由**：データベースの照合順序（文字の並べ方のルール）が `C` 以外（日本語の Windows など）だと、普通のインデックスは `LIKE 'S%'` に使えません。`text_pattern_ops` を付けると、照合順序に関係なく前方一致に使えます。なお、`LIKE '%S'`（後方一致）や `LIKE '%S%'`（部分一致）には、このインデックスは使えません（部分一致には Day6 で使った `pg_trgm` を使います）。
 6. **元のクエリの `LEFT JOIN` について**：書籍がまだない著者も0冊として出す決まりなので、`LEFT JOIN` のままにします。`JOIN` に変えると、書籍のない著者1人が消えて251行になります。「結果が変わる」書き換えを、速さのためだけにしてはいけません。
+7. **結果は同じ**：クエリは変えずにインデックスを足しただけなので、結果は変わりません。問題ページの「結果が同じことの確かめ方」で比べると、0行が返ります。
 
 ### 3. 価格の高い書籍と、出版社の平均・最高価格
 
@@ -647,7 +662,7 @@ ORDER BY b.price DESC;
 
 出版社が登録されていない高い本を1冊足し、元のクエリと書き換えたクエリの結果を比べます。`EXCEPT ALL` は「左の結果にあって右の結果にない行」を返します。**両方向**（元にあって書き換え後にない行・書き換え後にあって元にない行）を調べ、どちらも0行なら同じ結果です。片方向だけだと、書き換え後に余計な行が増えたことに気付けません。`EXCEPT` ではなく `EXCEPT ALL` にしているのは、同じ行が何回出てくるか（重複の数）まで比べるためです。
 
-元のクエリは時間がかかるので、比べる範囲を価格の高い本に絞っています（結果を比べるだけなら、範囲を絞っても確かめられます）。
+問題ページのように、結果をテーブルに保存して全部の行を比べても、0行になります。ここでは、短い時間で終わるように、比べる範囲を価格の高い本に絞り、保存せずに1つのSQLで比べています。
 
 ```sql
 -- 出版社なしの本を1冊足す（price は条件に合う高さにする）

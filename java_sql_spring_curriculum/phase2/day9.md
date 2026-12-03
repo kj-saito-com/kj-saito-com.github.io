@@ -348,11 +348,22 @@ ORDER BY book_count DESC;
 
 **手順1：結果を直す**
 
-今のデータには、本のないカテゴリも、出版年のない書籍もないので、間違いが結果に表れません。確かめるために、1つずつ足します。
+今のデータは、どのカテゴリにも2020年以降の書籍があり、出版年のない書籍もないので、間違いが結果に表れません。確かめるために、違いが出るデータを3種類足します。
 
 ```sql
 -- 本をまだ登録していないカテゴリ
 INSERT INTO categories (name) VALUES ('Cloud');
+
+-- 2020年より前の書籍しかないカテゴリ
+INSERT INTO categories (name) VALUES ('COBOL');
+
+INSERT INTO books (title, isbn, publication_year, price, publisher_id)
+VALUES ('COBOL Basics', '9799999999997', 1995, 50.00, 1);
+
+INSERT INTO book_categories (book_id, category_id)
+SELECT b.id, c.id
+FROM books b CROSS JOIN categories c
+WHERE b.isbn = '9799999999997' AND c.name = 'COBOL';
 
 -- 出版年が登録されていない書籍（カテゴリは Security）
 INSERT INTO books (title, isbn, publication_year, price, publisher_id)
@@ -375,13 +386,15 @@ WHERE b.isbn = '9799999999998' AND c.name = 'Security';
 | Web Development | 5556 |
 | Security | 5555 |
 | Cloud | 0 |
+| COBOL | 0 |
 
 直せたら、足したデータを消します。
 
 ```sql
-DELETE FROM book_categories WHERE book_id = (SELECT id FROM books WHERE isbn = '9799999999998');
-DELETE FROM books WHERE isbn = '9799999999998';
-DELETE FROM categories WHERE name = 'Cloud';
+DELETE FROM book_categories
+WHERE book_id IN (SELECT id FROM books WHERE isbn IN ('9799999999997', '9799999999998'));
+DELETE FROM books WHERE isbn IN ('9799999999997', '9799999999998');
+DELETE FROM categories WHERE name IN ('Cloud', 'COBOL');
 ```
 
 **手順2：速くする**
@@ -390,12 +403,17 @@ DELETE FROM categories WHERE name = 'Cloud';
 
 **完了の条件:**
 - 手順1で直したクエリも、手順2で速くしたクエリも、上の表と同じ結果になる
-- 元のクエリの結果が違っていた理由を、カテゴリ `Cloud` と `Security` のそれぞれについて説明してある
+- 元のクエリの結果が違っていた理由を、カテゴリ `Cloud`・`COBOL`・`Security` のそれぞれについて説明してある
 - 手順2の前と後の実行計画を比べ、結合する行数か `books` の読み方がどう変わったかを書いてある
 
 #### 2. 姓が S で始まる著者の一覧（結果を変えずに、速くする）
 
 姓が S で始まる著者（大文字・小文字は区別しない）ごとに、書籍数・平均価格・書籍のタイトルを出すクエリです。書籍がまだない著者も、0冊として表示します。結果は今のままで正しいので、変えずに速くしてください。
+
+ただし、次の2つの順番は決めません。今のクエリでも決まっていないからです。
+
+- 書籍数が同じ著者どうしの順番
+- `book_titles` の中の、出版年が同じ書籍どうしの順番
 
 ```sql
 SELECT a.first_name || ' ' || a.last_name AS author_name,
@@ -411,9 +429,50 @@ ORDER BY book_count DESC;
 ```
 
 **完了の条件:**
-- 速くする前も後も、252行が返る（書籍がまだない著者1人も残っている）
+- 速くする前も後も252行が返り、どの列の値も同じである（確かめ方は、下の「結果が同じことの確かめ方」）
 - 速くする前の実行計画から、少しの行しか使わないのにテーブルを全部読んでいるところを、2つ見つけてある
 - その2つが、速くした後の実行計画でどう変わったかを書いてある
+
+**結果が同じことの確かめ方:**
+
+1. 速くする前に、元のクエリの結果をテーブルに保存します。`CREATE TABLE テーブル名 AS` の後ろにクエリを書くと、その結果が入ったテーブルができます。
+   ```sql
+   CREATE TABLE q2_before AS
+   SELECT a.first_name || ' ' || a.last_name AS author_name,
+          COUNT(DISTINCT b.id) AS book_count,
+          AVG(b.price) AS avg_price,
+          STRING_AGG(b.title, ', ' ORDER BY b.publication_year) AS book_titles
+   FROM authors a
+   LEFT JOIN book_authors ba ON a.id = ba.author_id
+   LEFT JOIN books b ON ba.book_id = b.id
+   WHERE UPPER(a.last_name) LIKE 'S%'
+   GROUP BY a.id, a.first_name, a.last_name;
+   ```
+2. 速くした後に、同じように、自分のクエリの結果を `q2_after` に保存します。
+3. 2つを比べます。**0行が返れば、同じ結果です。** `EXCEPT ALL` は「左にあって右にない行」を返すので、両方の向きで調べます。書籍の順番の違いを無視するために、`book_titles` は、タイトルに分けて並べ直してから比べています。
+   ```sql
+   WITH before_rows AS (
+       SELECT author_name, book_count, avg_price,
+              ARRAY(SELECT t FROM UNNEST(STRING_TO_ARRAY(book_titles, ', ')) AS t ORDER BY t) AS titles
+       FROM q2_before
+   ),
+   after_rows AS (
+       SELECT author_name, book_count, avg_price,
+              ARRAY(SELECT t FROM UNNEST(STRING_TO_ARRAY(book_titles, ', ')) AS t ORDER BY t) AS titles
+       FROM q2_after
+   )
+   (SELECT 'only_in_before' AS diff, * FROM before_rows
+    EXCEPT ALL
+    SELECT 'only_in_before', * FROM after_rows)
+   UNION ALL
+   (SELECT 'only_in_after', * FROM after_rows
+    EXCEPT ALL
+    SELECT 'only_in_after', * FROM before_rows);
+   ```
+4. 確かめたら、保存したテーブルを消します。
+   ```sql
+   DROP TABLE q2_before, q2_after;
+   ```
 
 #### 3. 価格の高い書籍と、出版社の平均・最高価格（結果を変えずに、速くする）
 
@@ -431,15 +490,33 @@ ORDER BY b1.price DESC;
 > **注意**：このクエリは、終わるまでに数十秒〜数分かかります。途中で止めたいときは、A5M2 の「中断」ボタン（pgAdmin では「Cancel」）を押します。`EXPLAIN`（`ANALYZE` なし）なら、実行せずに計画だけを見られます。
 
 **完了の条件:**
-- 速くする前も後も、38,922行が返る
-- 出版社が登録されていない書籍を1冊足しても、その書籍が結果に残る（次の INSERT で足し、確かめたら DELETE で消す）
-  ```sql
-  INSERT INTO books (title, isbn, publication_year, price, publisher_id)
-  VALUES ('Publisher Unknown Book', '9799999999999', 2024, 99.90, NULL);
-
-  DELETE FROM books WHERE isbn = '9799999999999';
-  ```
+- 速くする前も後も38,922行が返り、どの列の値も同じである
+- 出版社が登録されていない書籍を足しても、その書籍が結果に残り、出版社の平均・最高がどちらも NULL になる
 - 元のクエリが遅い理由を、実行計画の `loops` の数を使って説明してある
+
+**結果が同じことの確かめ方:**
+
+1. 今のデータには、出版社が登録されていない書籍がないので、1冊足します（結果は38,923行になります）。
+   ```sql
+   INSERT INTO books (title, isbn, publication_year, price, publisher_id)
+   VALUES ('Publisher Unknown Book', '9799999999999', 2024, 99.90, NULL);
+   ```
+2. 「2. 姓が S で始まる著者の一覧」と同じように、元のクエリの結果を `q3_before`、自分のクエリの結果を `q3_after` に保存します。元のクエリの保存には、数十秒〜数分かかります。
+3. 2つを比べます。**0行が返れば、同じ結果です。**
+   ```sql
+   (SELECT 'only_in_before' AS diff, * FROM q3_before
+    EXCEPT ALL
+    SELECT 'only_in_before', * FROM q3_after)
+   UNION ALL
+   (SELECT 'only_in_after', * FROM q3_after
+    EXCEPT ALL
+    SELECT 'only_in_after', * FROM q3_before);
+   ```
+4. 確かめたら、足した書籍と、保存したテーブルを消します。
+   ```sql
+   DELETE FROM books WHERE isbn = '9799999999999';
+   DROP TABLE q3_before, q3_after;
+   ```
 
 ### 課題3: データベース設計の最適化
 
