@@ -59,7 +59,7 @@ public class BoxPlanner {
      * 同じ大きさの箱は、何箱でも使える。count が 0 なら 0 を返す。
      *
      * @param sizes 箱に入る個数（1以上。大きい順に並んでいて、重ならない。1種類以上）。書き換えない
-     * @param count 商品の個数（0以上）
+     * @param count 商品の個数（0以上、10,000,000以下）
      */
     public int fewest(int[] sizes, int count) {
         // TODO: 演習4-1 今は貪欲法に任せているので、一番少ない箱の数にならないことがある。

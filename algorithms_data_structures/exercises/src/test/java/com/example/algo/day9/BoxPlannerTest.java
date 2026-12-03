@@ -61,11 +61,11 @@ class BoxPlannerTest {
     }
 
     @Test
-    @DisplayName("100万個でも、3秒以内に終わる")
+    @DisplayName("上限の1,000万個でも、3秒以内に終わる")
     void fastEnough() {
-        int boxes = assertTimeoutPreemptively(Duration.ofSeconds(3), () -> planner.fewest(new int[] {4, 3}, 1_000_001),
+        int boxes = assertTimeoutPreemptively(Duration.ofSeconds(3), () -> planner.fewest(new int[] {9, 4}, 10_000_000),
                 "3秒以内に終わりませんでした。同じ個数の答えを、何度も計算していないか見直してください");
-        // 4個入りが 249,998箱と、3個入りが 3箱
-        assertEquals(250_001, boxes);
+        // 9個入りが 1,111,108箱と、4個入りが 7箱
+        assertEquals(1_111_115, boxes);
     }
 }

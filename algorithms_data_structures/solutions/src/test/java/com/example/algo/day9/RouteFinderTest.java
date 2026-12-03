@@ -211,10 +211,12 @@ class RouteFinderTest {
     @DisplayName("道順：着けなければ、0件のリスト")
     void routeUnreachable() {
         assertEquals(List.of(), finder(pageMap()).route("A", "G"));
-        List<String> route = finder(pageMap()).route("G", "A");
+        // 着けないときも、呼び出した側で足せる、新しいリストを返す。同じ RouteFinder でもう一度探しても、0件になる
+        RouteFinder finder = finder(pageMap());
+        List<String> route = finder.route("G", "A");
         assertEquals(List.of(), route);
-        route.add("X");    // 着けないときも、呼び出した側で足せる、新しいリストを返す
-        assertEquals(List.of(), finder(pageMap()).route("G", "A"));
+        route.add("X");
+        assertEquals(List.of(), finder.route("G", "A"), "前に返したリストを、使い回しています");
     }
 
     @Test
