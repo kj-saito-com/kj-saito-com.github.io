@@ -1020,6 +1020,28 @@ html.sidebar-closed .sidebar { display: none; }
   .back-to-top { right: 14px; bottom: 14px; }
 }
 
+/* ---------- 図（_includes/figure.html） ---------- */
+.markdown-body .fig {
+  margin: 24px 0 28px;
+  padding: 16px 16px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: center;
+}
+.markdown-body .fig img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.markdown-body .fig figcaption {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }

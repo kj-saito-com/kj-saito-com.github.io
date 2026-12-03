@@ -2,6 +2,7 @@
 #   - Phase1：Java のコードが Java 21 でコンパイルできる
 #   - Phase2：SQL が PostgreSQL 18 で上から順に実行できる
 #   - Phase3：解答ページのコードが、完成版アプリ（reference-app）のその Day の時点のファイルと同じ
+#   - 図（SVG）が、図を作るスクリプトから作った結果と同じ
 # PR のときに加えて、毎月1回も動かす
 # （Actions のランナーや PostgreSQL のイメージが変わって動かなくなったことに気づくため）
 name: 教材コードの確認
@@ -15,6 +16,8 @@ on:
       - 'java_sql_spring_curriculum/phase2/**'
       - 'java_sql_spring_curriculum/phase3/**'
       - 'java_sql_spring_curriculum/reference-app/**'
+      - 'java_sql_spring_curriculum/_tools/**'
+      - 'java_sql_spring_curriculum/assets/figures/**'
       - '.github/curriculum-check/**'
       - '.github/reference-app-e2e/checkpoint.py'
       - '.github/workflows/curriculum-check.yml'
@@ -77,3 +80,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Phase3 の解答ページのコードが、完成版アプリと同じことを確かめる
         run: python3 .github/curriculum-check/check_answer_code.py java_sql_spring_curriculum/phase3/answers
+
+  figures:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 図（SVG）が、スクリプトから作った結果と同じことを確かめる
+        run: python3 java_sql_spring_curriculum/_tools/figures.py --check

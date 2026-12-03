@@ -42,21 +42,7 @@ title: "Day 4: 例外処理の設計と実装"
 
 Javaの例外は、以下のような階層構造になっています：
 
-```
-Throwable
-├── Error（システムエラー、通常はキャッチしない）
-│   ├── OutOfMemoryError
-│   ├── StackOverflowError
-│   └── ...
-└── Exception（アプリケーションで処理可能な例外）
-    ├── IOException（チェック例外）
-    ├── SQLException（チェック例外）
-    ├── RuntimeException（非チェック例外）
-    │   ├── NullPointerException
-    │   ├── IllegalArgumentException
-    │   └── ...
-    └── ...
-```
+{% include figure.html src="phase1/exceptions.svg" alt="一番上は Throwable。その下に Error と Exception がある。Error はシステムエラーで、通常はキャッチしない。OutOfMemoryError、StackOverflowError などがある。Exception はアプリケーションで処理可能な例外。IOException と SQLException などはチェック例外。RuntimeException と、その下の NullPointerException、IllegalArgumentException などは非チェック例外。" caption="Javaの例外の階層" %}
 
 ### 2. チェック例外と非チェック例外
 

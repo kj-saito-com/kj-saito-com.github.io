@@ -146,10 +146,7 @@ try {
 
 データを変える POST の処理が成功したら、画面を直接表示せずに、**リダイレクト** で一覧画面（GET）に移ります。これを **PRG パターン**（Post → Redirect → Get）といいます。
 
-```
-① POST /todo/create         → ② 302（/todo/list へ移ってください）
-③ GET  /todo/list           → ④ 200（一覧画面）
-```
+{% include figure.html src="phase3/prg.svg" alt="①ブラウザが POST /todo/create を送る。②サーバは 302（/todo/list へ移ってください）を返す。③ブラウザが GET /todo/list を送る。④サーバは 200 で一覧画面を返す。" caption="PRG パターン：POST のあとは、リダイレクトで GET に移る" %}
 
 POST の結果の画面を直接表示すると、ブラウザの再読み込み（F5）で **同じ POST がもう一度送られ**、同じ ToDo が二重に作成されてしまいます。リダイレクトしておけば、再読み込みしても送られるのは GET（一覧を見るだけ）なので安全です。
 
@@ -663,20 +660,7 @@ pom.xml（テスト用のライブラリを2つ追加）
 
 ### 1周目の Todoアプリの全体像
 
-```
-ブラウザ ─ POST /todo/create ─→ TodoController.create
-                                   │ ① TodoForm にバインド、入力チェック（@Validated）
-                                   │ ② TodoMapper で Todo に詰め替え
-                                   ▼
-                                 TodoServiceImpl.create       ← @Transactional（AOP）
-                                   │ ③ B01 のチェック、ID・作成日時の設定
-                                   ▼
-                                 TodoRepository.create         ← MyBatis が作った実装
-                                   │ ④ TodoRepository.xml の INSERT を実行
-                                   ▼
-                                 PostgreSQL
-ブラウザ ←─ 302（/todo/list へ）─ ⑤ 成功メッセージをフラッシュ属性に入れてリダイレクト
-```
+{% include figure.html src="phase3/todo-create.svg" alt="ブラウザが POST /todo/create を送ると、TodoController.create が動く。①TodoForm にバインドし、@Validated で入力チェックをする。②TodoMapper で Todo に詰め替える。次に TodoServiceImpl.create が動く。@Transactional（AOP）が付いている。③B01 のチェックと、ID・作成日時の設定をする。次に TodoRepository.create が動く。MyBatis が作った実装。④TodoRepository.xml の INSERT を実行し、PostgreSQL に保存する。⑤成功メッセージをフラッシュ属性に入れて、302 で /todo/list へリダイレクトする。" caption="ToDo を作成する流れ" %}
 
 これで、Todoアプリ チュートリアルの範囲が完成しました。明日（Day16）は、ログインを作り、ログインした人だけがこの画面を使えるようにします。
 

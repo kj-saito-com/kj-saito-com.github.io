@@ -46,25 +46,7 @@ TERASOLUNAには、「何をどのライブラリでどう書くか」をまと�
 
 TERASOLUNAでは、アプリを次の3つの **層** に分けて作ります。
 
-```
- ブラウザ
-   │ HTTP
-   ▼
-┌─────────────────────────────────────────────┐
-│ アプリケーション層（app）                   │  画面との受け渡し
-│   Controller、Form、JSP                     │  例：TodoController、todo/list.jsp
-├─────────────────────────────────────────────┤
-│ ドメイン層（domain）                        │  業務のデータとルール
-│   Model（データ）、Service（業務処理）、    │  例：Todo、TodoService
-│   Repository（データの出し入れの約束）      │      TodoRepository（インタフェース）
-├─────────────────────────────────────────────┤
-│ インフラストラクチャ層                      │  データベースとのやり取り
-│   MyBatis（RepositoryのSQL）                │  例：TodoRepository.xml
-└─────────────────────────────────────────────┘
-   │ SQL
-   ▼
- PostgreSQL
-```
+{% include figure.html src="phase3/layers.svg" alt="ブラウザから HTTP でアプリケーション層（app）へ、ドメイン層（domain）、インフラストラクチャ層と進み、SQL で PostgreSQL につながる。アプリケーション層は画面との受け渡しで、Controller、Form、JSP。例は TodoController、todo/list.jsp。ドメイン層は業務のデータとルールで、Model（データ）、Service（業務処理）、Repository（データの出し入れの約束）。例は Todo、TodoService、TodoRepository（インタフェース）。インフラストラクチャ層はデータベースとのやり取りで、MyBatis（Repository の SQL）。例は TodoRepository.xml。" caption="アプリの3つの層" %}
 
 - 上の層は下の層を使いますが、**下の層は上の層を知りません**。例えば、Serviceは「画面がJSPかどうか」を知りませんし、知ってはいけません。
 - これは、Day11で学んだMVCを、さらに細かく分けたものです。Controller と JSP がMVCの C と V、ドメイン層が M に当たります。

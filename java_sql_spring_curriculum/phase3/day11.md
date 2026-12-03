@@ -35,14 +35,7 @@ Day12からは、TERASOLUNA（Springをもとにした開発基盤）を使っ�
 
 Webアプリは、**クライアント**（使う側。ふつうはブラウザ）と **サーバ**（応える側）の2つでできています。
 
-```
- ブラウザ（クライアント）                    サーバ（Tomcat の上で動くアプリ）
- ┌──────────────┐   ① リクエスト（このページをください）   ┌──────────────┐
- │              │ ─────────────────────────────────────→ │              │
- │              │                                         │   Javaの     │
- │              │ ←───────────────────────────────────── │   プログラム │
- └──────────────┘   ② レスポンス（HTMLです）               └──────────────┘
-```
+{% include figure.html src="phase3/client-server.svg" alt="左にブラウザ（クライアント）、右にサーバ（Tomcat の上で動く Java のプログラム）。①ブラウザからサーバへ、リクエスト「このページをください」を送る。②サーバからブラウザへ、レスポンス「HTMLです」を返す。" caption="ブラウザがリクエストを送り、サーバがレスポンスを返す" %}
 
 - ブラウザが「このページをください」と **リクエスト** を送り、サーバが「どうぞ」と **レスポンス** を返します。
 - やり取りは必ず **ブラウザから始まります**。サーバから勝手にブラウザへ画面を送ることは（基本的には）ありません。
@@ -124,13 +117,7 @@ HTTPには「前のリクエストを覚えておく」仕組みがありませ�
 3. ブラウザは、それ以降そのサーバへのリクエストに、必ず `Cookie: JSESSIONID=…` を付けて送ります。
 4. サーバは届いたセッションIDで箱を探し、「この人はログイン済みの〇〇さんだ」と分かります。
 
-```
-① POST /login（ユーザー名とパスワード）           →
-                                                   ← ② 302（ログイン成功）
-                                                      Set-Cookie: JSESSIONID=ABC123
-③ GET /todo/list   Cookie: JSESSIONID=ABC123      →   ABC123 の箱を見る →「demo さん」
-                                                   ← ④ 200（demo さんのToDo一覧）
-```
+{% include figure.html src="phase3/session.svg" alt="①ブラウザが POST /login でユーザー名とパスワードを送る。②サーバは 302（ログイン成功）を返し、Set-Cookie で JSESSIONID=ABC123 を渡す。サーバの中には、番号 ABC123 の箱（セッション）ができ、demo さんの情報が入っている。③ブラウザが GET /todo/list を、Cookie の JSESSIONID=ABC123 を付けて送る。サーバは ABC123 の箱を見て、demo さんだと分かる。④サーバは 200 で、demo さんの ToDo 一覧を返す。" caption="セッションIDをCookieで渡し、次からそのIDで箱を探す" %}
 
 - **Cookie**：ブラウザに保存される小さなデータ。サーバが `Set-Cookie` で頼み、ブラウザが次から自動で送ってきます。
 - **セッション**：サーバ側に保存される、利用者ごとのデータ。中身（ログイン中のユーザーなど）はサーバにあり、ブラウザが持っているのは番号だけです。
@@ -239,18 +226,7 @@ Day14で使う `@Transactional`（メソッドを1つのトランザクション
 
 Springには、MVCのWebアプリを作るための **Spring MVC** という機能があります。Day15で作るToDo一覧画面は、次の流れで動きます。
 
-```
-ブラウザ ─ GET /todo/list →  DispatcherServlet（Spring MVC の受付。Servlet の1つ）
-                               │ ① URL に合う Controller のメソッドを探す
-                               ▼
-                             TodoController.list()      ← @GetMapping("list")
-                               │ ② Service を呼んでデータを取り、Model に入れる
-                               │ ③ 表示する View の名前（"todo/list"）を返す
-                               ▼
-                             todo/list.jsp              ← Model のデータを HTML にする
-                               │
-ブラウザ ← 200（HTML） ────────┘
-```
+{% include figure.html src="phase3/spring-mvc.svg" alt="ブラウザが GET /todo/list を送ると、DispatcherServlet（Spring MVC の受付。Servlet の1つ）が受け取る。①URL に合う Controller のメソッドを探し、@GetMapping(list) が付いた TodoController.list() を呼ぶ。②Controller は Service を呼んでデータを取り、Model に入れる。③表示する View の名前 todo/list を返す。todo/list.jsp が、Model のデータを HTML にする。ブラウザに 200 で HTML が返る。" caption="ToDo一覧画面を表示する流れ" %}
 
 - **DispatcherServlet**：すべてのリクエストを最初に受け取るServletです。自分で書く必要はありません。
 - Controller、Service、Repositoryは、どれもDIコンテナのBeanです。`TodoController` は `TodoService` を、`TodoService` は `TodoRepository` を、コンストラクタで受け取ります。
@@ -309,11 +285,7 @@ curl -i https://（教材のトップページのURL）
 
 クラスの関係は次のとおりです。
 
-```
-Main ── DIコンテナから取り出す ─→ TaskService ── コンストラクタで受け取る ─→ TaskRepository（インタフェース）
-                                                                                    ▲ 実装
-                                                                           InMemoryTaskRepository
-```
+{% include figure.html src="phase3/task-classes.svg" alt="Main は、DIコンテナから TaskService を取り出す。TaskService は、コンストラクタで TaskRepository（インタフェース）を受け取る。InMemoryTaskRepository は、TaskRepository を実装したクラス。" caption="演習2のクラスの関係" %}
 
 #### プロジェクトの作り方
 
