@@ -92,7 +92,6 @@ phases:
         short: "木とB-tree"
         title: "二分探索木・ヒープ・B-tree"
         core: true
-        ready: false
 
   - id: phase3
     name: "Phase 3"
