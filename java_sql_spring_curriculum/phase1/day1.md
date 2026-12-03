@@ -350,6 +350,10 @@ public class LogAnalyzer {
 #### 課題
 CSVファイルを読み込み、特定の条件に合致するレコードを抽出して別のCSVファイルに書き出すプログラムを作成してください。
 
+**入力の前提**：この演習で読み込むのは、値を引用符（`"`）で囲んでおらず、値の中にカンマ（`,`）・引用符・改行も入っていないCSVファイルだけとします（下の `users.csv` がそうです）。この前提があるので、`split(",")` で分けられます（行の最後の値が空のとき、`split(",")` はその空の値を捨てますが、この演習で使うのは3番目の年齢だけなので、困りません）。
+
+> 実際の業務のCSVには、`1,"山田, 太郎",35` のように、引用符で囲んだ値の中にカンマが入っているものもあります。`split(",")` はこのカンマでも分けてしまうので、3番目のフィールドが年齢ではなくなります。このようなCSVを読むときは、Apache Commons CSV などのCSV用のライブラリを使います。
+
 #### 雛形コード
 以下のクラスを作成してください：
 
@@ -754,6 +758,8 @@ public void generateDailyStatistics(String logFile, String outputFile) throws IO
 
 異なるシステム間でデータを連携する際に、あるフォーマットから別のフォーマットにデータを変換するツールを開発する場合、効率的なファイル入出力処理が必要です。
 
+この例も、値を引用符で囲んでおらず、値の中にカンマ・引用符・改行が入っていないCSVファイルが前提です。`split(",", -1)` の `-1` は、行の最後の値が空のときも、空の文字として残すための指定です（`split(",")` だと、最後の空の値が捨てられます）。
+
 ```java
 // CSVファイルをJSONファイルに変換
 public void convertCsvToJson(String csvFile, String jsonFile) throws IOException {
@@ -766,11 +772,11 @@ public void convertCsvToJson(String csvFile, String jsonFile) throws IOException
         }
         
         // ヘッダー行を解析
-        String[] headers = line.split(",");
+        String[] headers = line.split(",", -1);
         
         // データ行を解析
         while ((line = reader.readLine()) != null) {
-            String[] values = line.split(",");
+            String[] values = line.split(",", -1);
             Map<String, String> record = new HashMap<>();
             
             for (int i = 0; i < headers.length && i < values.length; i++) {
