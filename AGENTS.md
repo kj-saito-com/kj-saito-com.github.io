@@ -11,6 +11,7 @@
 |---|---|---|
 | `java_sql_spring_curriculum/` | Java・SQL・Spring（TERASOLUNA）20日間 | https://kj-saito-com.github.io/java_sql_spring_curriculum/ |
 | `algorithms_data_structures/` | アルゴリズムとデータ構造 10日間（作成中） | https://kj-saito-com.github.io/algorithms_data_structures/ |
+| `object_memory/` | オブジェクトとメモリ 8日間（作成中） | https://kj-saito-com.github.io/object_memory/ |
 
 設計メモは `docs/` にあります（サイトには公開しません）。作業の前に、関係するものを読んでください。
 
@@ -18,7 +19,7 @@
 |---|---|
 | `docs/curriculum-map.md` | 教材全体の地図（6つの教材の層・参照の向き・作る順番） |
 | `docs/algorithms_data_structures-design.md` | アルゴリズムとデータ構造の設計メモ（全体像・★の決まり・書き方の決まり・次にやること） |
-| `docs/object-memory-design.md` | 新しい教材「オブジェクトとメモリ」の設計メモ（確定。実装はこれから） |
+| `docs/object-memory-design.md` | オブジェクトとメモリの設計メモ（構成・各 Day の主演習・作る順番・次にやること） |
 | `java_sql_spring_curriculum/spec.md` | Java・SQL・Spring の統一仕様と、教材を書くときの決まり（8節「教材を書くときのルール」） |
 
 ## 作業の進め方（必ず守る）
@@ -89,6 +90,17 @@
 - 計測の演習（`ExerciseNMain`）を増やしたら、`.github/workflows/algorithms-check.yml` の実行一覧にも足す
 - 新しいページや図を足したら、`.github/workflows/pages-build-check.yml` の確認にも足す
 
+## オブジェクトとメモリ（`object_memory/`）
+
+構成・書き方・図・演習と CI の決まりは、上の「アルゴリズムとデータ構造」と同じです。違うところだけを書きます。
+
+- **各 Day ページの型**：この日の要点 → 悪いコードと予想 → 動かす → 矢印の図 → 仕組み → 直す → フレームワークでは → 他の言語では（JS・Python）→ 演習 → 完了チェック → まとめ図（「エンティティを入れるときの落とし穴」のトピックは置かない）
+- **予想が先**：悪いコードを見せたら、動かす前に、予想とその理由を記録ファイルに書いてもらう。結果や図を先に見せない。冒頭の「この日の要点」と「この日のゴール」にも、予想の答えを書かない。予想が外れていても完了にする
+- **毎回同じように失敗する**：演習の悪いコードは、タイミングや環境で結果が変わらない形にする
+- **図**：変数と入れ物（紫）から実体（緑）へ、参照の矢印を引く。`int` などの値は灰の箱に直接書く。読み方は `guide.md` の「図の読み方」にある
+- **ファイルの違い**：`basics.md` はない。Java のパッケージは `com.example.objmem.dayN`
+- **CI**：雛形で失敗するはずのテストは `.github/object-memory-check/expected-exercise-failures.txt`、ワークフローは `object-memory-check.yml`。確かめるスクリプトは `.github/algorithms-check/` のものを共用する。問題ページに実行結果を載せたら、ワークフローで同じ結果になることも確かめる
+
 ## 手元で確かめるコマンド
 
 どれもリポジトリ直下で、上から順に実行できます。bash 用の書き方です（Windows では Git Bash で実行します。`|| true` と行末の `\` はコマンドプロンプトでは使えません）。
@@ -116,6 +128,23 @@ python3 algorithms_data_structures/_tools/figures.py --check
 # Java・SQL・Spring の図
 python3 java_sql_spring_curriculum/_tools/figures.py
 python3 java_sql_spring_curriculum/_tools/figures.py --check
+```
+
+オブジェクトとメモリは、次のとおりです。
+
+```
+mvn -B -f object_memory/solutions/pom.xml verify
+
+mvn -B -f object_memory/exercises/pom.xml clean test-compile \
+  && { mvn -B -f object_memory/exercises/pom.xml test || true; } \
+  && python3 .github/algorithms-check/check_exercise_results.py \
+       object_memory/exercises/target/surefire-reports \
+       .github/object-memory-check/expected-exercise-failures.txt
+
+python3 .github/algorithms-check/check.py object_memory
+
+python3 object_memory/_tools/figures.py
+python3 object_memory/_tools/figures.py --check
 ```
 
 Jekyll の本番どおりのビルドは GitHub Actions（`pages-build-check.yml`）で確かめます。手元に Ruby がなくてもかまいません。

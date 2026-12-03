@@ -10,6 +10,7 @@
 |---|---|---|
 | [Java・SQL・Spring（TERASOLUNA）学習カリキュラム](https://kj-saito-com.github.io/java_sql_spring_curriculum/) | <https://kj-saito-com.github.io/java_sql_spring_curriculum/> | Java の基礎研修を終えた新人〜若手向けの20日間の教材。Java（Day1〜5）、SQL（Day6〜10）、TERASOLUNA での Web アプリ開発（Day11〜20） |
 | [アルゴリズムとデータ構造](https://kj-saito-com.github.io/algorithms_data_structures/) | <https://kj-saito-com.github.io/algorithms_data_structures/> | Java の基礎研修を終えた新人〜若手向けの10日間の教材。計算量、配列・リスト・ハッシュ・木などの仕組み、業務コードの性能改善（作成中。公開済みは Day1〜3） |
+| [オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/) | <https://kj-saito-com.github.io/object_memory/> | Java の基礎研修を終えた新人〜若手向けの8日間の教材。参照・同一性・複製・生成・共有・寿命を、矢印の図で追う（作成中。公開済みは Day1） |
 
 カリキュラムの決まりごと（使う技術とバージョン、作る ToDo アプリの仕様）は、[カリキュラム統一仕様](https://kj-saito-com.github.io/java_sql_spring_curriculum/spec) にまとめています。
 
@@ -38,10 +39,12 @@
 │   ├── _tools/                   図を作るスクリプト（サイトには公開しない）
 │   ├── exercises/                演習の Java プロジェクト（雛形と JUnit テスト。サイトには公開しない）
 │   └── solutions/                演習の完成版（サイトには公開しない）
+├── object_memory/                オブジェクトとメモリのサイト（/object_memory/ で公開。フォルダの構成は algorithms_data_structures/ と同じ）
 └── .github/
     ├── workflows/                GitHub Actions（デプロイと、教材の確認）
     ├── curriculum-check/         Phase1〜3 の解答例を確かめるスクリプト
-    ├── algorithms-check/         アルゴリズムとデータ構造の演習と解答例を確かめるスクリプト
+    ├── algorithms-check/         演習と解答例を確かめるスクリプト（アルゴリズムとデータ構造、オブジェクトとメモリで共通）
+    ├── object-memory-check/      オブジェクトとメモリの演習で、失敗するはずのテストの一覧
     └── reference-app-e2e/        完成版アプリを起動して画面を確かめるスクリプト
 ```
 
@@ -66,6 +69,7 @@ Phase3 の解答例のコードは、`java_sql_spring_curriculum/reference-app/`
 | `pages-build-check.yml` | PR を作ったとき | 公開と同じ手順でビルドし、公開してはいけないもの（reference-app のソースなど）が含まれていないことを確かめる |
 | `curriculum-check.yml` | 教材（Phase1〜3）か reference-app を変えた PR と、main への push。ほかに毎月1日 | Phase1 の解答例の Java が Java 21 でコンパイルできること、Phase2 の SQL が PostgreSQL 18 で実行できること、Phase3 の解答例のコードが完成版アプリのその Day の時点のファイルと同じことを確かめる |
 | `algorithms-check.yml` | アルゴリズムとデータ構造を変えた PR と、main への push。ほかに毎月1日 | 完成版（solutions）のテストが通ること、演習の雛形では速さのテストだけが失敗すること、解答例のコードが完成版と一致すること、図がスクリプトから作った結果と同じことを確かめる |
+| `object-memory-check.yml` | オブジェクトとメモリを変えた PR。ほかに毎月1日 | 完成版（solutions）のテストが通ること、演習の雛形では想定したテストだけが失敗すること、解答例のコードが完成版と一致すること、図がスクリプトから作った結果と同じことを確かめる |
 | `reference-app.yml` | reference-app を変えた PR と、main への push | 完成版アプリと途中の Day の状態をビルド・テストし、Tomcat 11 で起動して画面を通しで操作する |
 
 ## 教材を直すときの流れ

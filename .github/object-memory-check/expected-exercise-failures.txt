@@ -1,0 +1,6 @@
+# 「オブジェクトとメモリ」の演習の雛形（exercises）で失敗するはずのテスト（クラス名.メソッド名）。
+# 雛形には、わざと「どこもおかしく見えないのに、おかしな動きをするコード」を入れてあり、それを確かめるテストだけが失敗する。
+# 演習を増やしたら、ここにも足す。
+com.example.objmem.day1.DiscountSelectorTest.keepsOriginalList
+com.example.objmem.day1.DiscountSelectorTest.noTargets
+com.example.objmem.day1.DiscountSelectorTest.returnsAnotherList

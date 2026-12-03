@@ -1,0 +1,11 @@
+{%- comment -%}
+  図を入れる。図は _tools/figures.py で作った SVG（assets/figures/ の下）。
+  使い方: {% include figure.html src="day1/growth.svg" alt="図の中身を文章で説明" caption="図の見出し" %}
+  alt には、図を見られない人にも中身が分かるように、図が伝えていることを書く。
+{%- endcomment -%}
+<figure class="fig">
+  <img src="{{ '/assets/figures/' | append: include.src | relative_url }}" alt="{{ include.alt }}" loading="lazy">
+  {%- if include.caption %}
+  <figcaption>{{ include.caption }}</figcaption>
+  {%- endif %}
+</figure>
