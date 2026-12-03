@@ -78,6 +78,22 @@ class CategoryTreeTest {
     }
 
     @Test
+    @DisplayName("2-2：4段目、5段目のカテゴリも並べる")
+    void linesOfDeepTree() {
+        Category level5 = new Category("5段目", 1, List.of());
+        Category level4 = new Category("4段目", 1, List.of(level5));
+        Category level3 = new Category("3段目", 1, List.of(level4));
+        Category level2 = new Category("2段目", 1, List.of(level3));
+        Category level1 = new Category("1段目", 1, List.of(level2));
+        assertEquals(List.of(
+                "1段目",
+                "  2段目",
+                "    3段目",
+                "      4段目",
+                "        5段目"), tree.toLines(level1));
+    }
+
+    @Test
     @DisplayName("2-2：途中のカテゴリから始めると、そのカテゴリが空白なしになる")
     void linesFromMiddle() {
         assertEquals(List.of("パソコン", "  ノート", "  デスクトップ"), tree.toLines(pc));

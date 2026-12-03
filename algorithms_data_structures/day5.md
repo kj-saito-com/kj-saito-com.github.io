@@ -259,7 +259,7 @@ n を10増やすごとに、呼び出しの回数は約123倍になっていて�
 <div class="callout pitfall" markdown="1">
 <span class="box-title">よくある間違い</span>
 
-- **`computeIfAbsent` の中で再帰する**：`memo.computeIfAbsent(n, k -> fib(k - 1) + fib(k - 2))` のように書くと、`HashMap` では `ConcurrentModificationException` になる。計算している途中で、同じ `Map` に別の結果を入れようとするため。再帰で使うときは、`get` で調べ、計算してから `put` する
+- **`computeIfAbsent` の中で再帰する**：メモ化した `fib(n, memo)` の中を `return memo.computeIfAbsent(n, k -> fib(k - 1, memo) + fib(k - 2, memo));` と書くと、n が 3 以上のとき、`HashMap` では `ConcurrentModificationException` になる。n の結果を計算している途中で、再帰した先が、同じ `Map` に別の結果を入れるため。再帰で使うときは、`get` で調べ、計算してから `put` する
 - **結果を覚えたまま、元のデータが変わる**：単価が変わったのに、覚えておいた古い原価を返してしまう。覚えておく `Map` は、1回の計算ごとに新しく作るのが安全
 </div>
 
@@ -486,10 +486,10 @@ static int sumList(List<Integer> list) {
 1. **書き換える前に**、次の2つの問いの答えを `notes/day5.md` に書きます。
    - `totalItems` の終了条件は何ですか。`if` 文を書かなくても止まるのはなぜですか
    - 家電（直接入っている商品は1個）の下に、パソコン（2個）とテレビ（5個）があり、パソコンの下に、ノート（30個）とデスクトップ（10個）があります。`totalItems` をパソコンで呼び出すと、いくつが返りますか。家電ではいくつですか。それぞれ、足し算の式で書いてください
-2. `CategoryTreeTest` を実行します。`2-1：子がなければ、自分の商品の数だけを返す` 以外の7件が赤になることを確かめます。
+2. `CategoryTreeTest` を実行します。`2-1：子がなければ、自分の商品の数だけを返す` 以外の8件が赤になることを確かめます。
 3. 演習2-1：`totalItems` を書きます。もう一度 `CategoryTreeTest` を実行し、名前が `2-1` で始まる5件が緑になれば完成です。
 4. 演習2-2：`addLines` を書きます。画面に出す順（親のすぐ下に、その子）に、`lines` の最後に足していきます。1段深くなるごとに、名前の前に **半角の空白を2つ** 足します。
-5. もう一度 `CategoryTreeTest` を実行し、8件すべて緑になれば完成です。
+5. もう一度 `CategoryTreeTest` を実行し、9件すべて緑になれば完成です。
 
 ### 演習3：循環したカテゴリで止まらない処理を直す
 
@@ -508,7 +508,7 @@ static int sumList(List<Integer> list) {
 3. 通ったカテゴリの ID を `Set` に覚えておき、もう一度同じ ID に来たら、`IllegalStateException` を投げるように直します。条件は次のとおりです。
    - 同じかどうかは **ID** で判定する（名前は、別のカテゴリと同じことがある）
    - `Set` は、`path` を呼び出すたびに新しく作る
-   - 例外のメッセージには、どのカテゴリかが分かるように、ID を入れる
+   - 例外のメッセージには、どのカテゴリかが分かるように、**もう一度来た ID** を入れる
 4. もう一度 `BreadcrumbTest` を実行し、9件すべて緑になれば完成です。
 
 ### 演習4：同じ計算を繰り返す再帰を直す
@@ -520,7 +520,7 @@ static int sumList(List<Integer> list) {
 - **テスト**：`src/test/java/com/example/algo/day5/FibonacciTest.java`
 - **計測**：`src/main/java/com/example/algo/day5/Exercise4Main.java`（このファイルは変更しない）
 
-`slow` は式のとおりの再帰、`fast` はこれから直すほうです。どちらも、メソッドの1行目の `calls++` で、呼び出された回数を数えています。
+`slow` は式のとおりの再帰、`fast` はこれから直すほうです。`slow` は時間がかかりすぎるので45番目まで、`fast` は `long` に入る92番目まで求められます。どちらも、メソッドの1行目の `calls++` で、呼び出された回数を数えています。
 
 **手順**
 
@@ -538,7 +538,7 @@ Day 5 は通常 Day です。全部をやるときは、次の4つがそろえ�
 <span class="box-title">完了チェック</span>
 
 - 演習1（講師が確認）：(a)〜(c) の **止まらない理由と直し方**、(d)〜(h) の **計算量と、その理由** が `notes/day5.md` に書いてある
-- ★ 演習2（JUnit で確認）：**`CategoryTreeTest` が8件すべて緑** になった。実装前の2つの問いにも答えてある
+- ★ 演習2（JUnit で確認）：**`CategoryTreeTest` が9件すべて緑** になった。実装前の2つの問いにも答えてある
 - 演習3（JUnit で確認）：**`BreadcrumbTest` が9件すべて緑** になった。実装前の2つの問いにも答えてある
 - 演習4（JUnit と講師が確認）：**`FibonacciTest` が4件すべて緑** になり、**コードからの予想・実測の結果・両者を比べた考察** が `notes/day5.md` に書いてある
 </div>

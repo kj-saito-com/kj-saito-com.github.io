@@ -9,22 +9,25 @@ import java.util.Map;
  */
 public class Fibonacci {
 
-    /** long に入るのは 92番目まで */
-    private static final int MAX_N = 92;
+    /** slow で求められるのは 45番目まで（それより先は、時間がかかりすぎるため） */
+    private static final int SLOW_MAX_N = 45;
+
+    /** fast で求められるのは 92番目まで（それより先は、値が long に入らないため） */
+    private static final int FAST_MAX_N = 92;
 
     /** 最後に slow か fast を呼んだときの、再帰のメソッドが呼び出された回数 */
     private long calls;
 
-    /** n 番目を、式のとおりに求める。n は 0〜92（それ以外は IllegalArgumentException） */
+    /** n 番目を、式のとおりに求める。n は 0〜45（それ以外は IllegalArgumentException） */
     public long slow(int n) {
-        checkRange(n);
+        checkRange(n, SLOW_MAX_N);
         calls = 0;
         return fibSlow(n);
     }
 
     /** n 番目を、一度求めた結果を覚えておいて求める。n は 0〜92（それ以外は IllegalArgumentException） */
     public long fast(int n) {
-        checkRange(n);
+        checkRange(n, FAST_MAX_N);
         calls = 0;
         return fibFast(n, new HashMap<>());
     }
@@ -57,9 +60,9 @@ public class Fibonacci {
         return result;
     }
 
-    private static void checkRange(int n) {
-        if (n < 0 || n > MAX_N) {
-            throw new IllegalArgumentException("n は 0 から " + MAX_N + " までにしてください：" + n);
+    private static void checkRange(int n, int max) {
+        if (n < 0 || n > max) {
+            throw new IllegalArgumentException("n は 0 から " + max + " までにしてください：" + n);
         }
     }
 }

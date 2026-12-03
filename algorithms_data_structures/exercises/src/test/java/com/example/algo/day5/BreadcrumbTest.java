@@ -2,6 +2,7 @@ package com.example.algo.day5;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -76,7 +77,7 @@ class BreadcrumbTest {
     @DisplayName("自分が自分の親になっていたら IllegalStateException")
     void ownParent() {
         Map<String, CategoryRow> rows = rows(new CategoryRow("C1", "C1", "家電"));
-        assertThrows(IllegalStateException.class, () -> breadcrumb.path("C1", rows));
+        assertCycleFoundAt("C1", "C1", rows);
     }
 
     @Test
@@ -85,7 +86,7 @@ class BreadcrumbTest {
         Map<String, CategoryRow> rows = rows(
                 new CategoryRow("C1", "C2", "家電"),
                 new CategoryRow("C2", "C1", "パソコン"));
-        assertThrows(IllegalStateException.class, () -> breadcrumb.path("C1", rows));
+        assertCycleFoundAt("C1", "C1", rows);
     }
 
     @Test
@@ -96,7 +97,14 @@ class BreadcrumbTest {
                 new CategoryRow("C1", "C2", "家電"),
                 new CategoryRow("C2", "C1", "パソコン"),
                 new CategoryRow("C3", "C2", "ノート"));
-        assertThrows(IllegalStateException.class, () -> breadcrumb.path("C3", rows));
+        assertCycleFoundAt("C2", "C3", rows);
+    }
+
+    /** startId から始めると IllegalStateException になり、メッセージに、もう一度来た ID（foundId）が入っていることを確かめる */
+    private void assertCycleFoundAt(String foundId, String startId, Map<String, CategoryRow> rows) {
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> breadcrumb.path(startId, rows));
+        assertTrue(String.valueOf(e.getMessage()).contains(foundId),
+                "例外のメッセージに、もう一度来たカテゴリの ID（" + foundId + "）を入れてください。今のメッセージ：" + e.getMessage());
     }
 
     private static Map<String, CategoryRow> rows(CategoryRow... rows) {

@@ -33,8 +33,10 @@ class FibonacciTest {
     }
 
     @Test
-    @DisplayName("n が 0〜92 でなければ IllegalArgumentException")
+    @DisplayName("n が範囲の外（slow は 0〜45、fast は 0〜92 の外）なら IllegalArgumentException")
     void outOfRange() {
+        assertThrows(IllegalArgumentException.class, () -> fibonacci.slow(-1));
+        assertThrows(IllegalArgumentException.class, () -> fibonacci.slow(46));
         assertThrows(IllegalArgumentException.class, () -> fibonacci.fast(-1));
         assertThrows(IllegalArgumentException.class, () -> fibonacci.fast(93));
     }
