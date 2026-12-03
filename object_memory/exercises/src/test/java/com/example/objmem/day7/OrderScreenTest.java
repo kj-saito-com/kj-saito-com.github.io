@@ -49,12 +49,13 @@ class OrderScreenTest {
     }
 
     @Test
-    @DisplayName("取り消したら、次の注文は空の状態から始まる")
+    @DisplayName("取り消したら、セッションに注文が残らず、次の注文は空の状態から始まる")
     void nextOrderAfterCancel() {
         screen.addItem(sato, "ノート", 2);
         assertEquals("注文を取り消しました", screen.cancel(sato));
+        assertNull(sato.getAttribute("order"), "取り消したのに、セッションが注文を指し続けています。注文の入力が終わるのは、完了したときだけではありません");
         assertEquals("入力中：[ペン×1]", screen.addItem(sato, "ペン", 1),
-                "取り消した注文の明細が、次の注文に入っています。注文の入力が終わるのは、完了したときだけではありません");
+                "取り消した注文の明細が、次の注文に入っています");
     }
 
     @Test
