@@ -464,7 +464,3 @@ src/test/java/com/example/todo/domain/repository/todo/TodoRepositoryTest.java
 ### なぜ下の層からテストするのか
 
 明日（Day14）作る Service は、今日作った Repository を使います。Repository の SQL が間違っていると、Service のテストも、画面の動作もおかしくなり、どこが原因なのか探すのが大変になります。下の層から1つずつテストで確かめておけば、上の層で問題が起きたときに「Repository は大丈夫」と分かっているので、原因を絞り込めます。
-
-## 解答例
-
-<a href="answers/day13">解答例はこちら</a>

@@ -29,3 +29,6 @@ com.example.objmem.day6.OrderScreenTest.twoMembers
 com.example.objmem.day7.OrderScreenTest.completeRemovesOrder
 com.example.objmem.day7.OrderScreenTest.nextOrderAfterCancel
 com.example.objmem.day7.OrderScreenTest.nextOrderAfterComplete
+com.example.objmem.day8.ProductClientTest.oneCardForProducts
+com.example.objmem.day8.ProductClientTest.oneCardForStocks
+com.example.objmem.day8.ProductClientTest.separateCards

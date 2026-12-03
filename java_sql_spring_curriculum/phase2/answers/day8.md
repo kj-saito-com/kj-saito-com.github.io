@@ -6,9 +6,9 @@ title: "Day 8: 集計関数と分析関数の実践的活用 - 解答例"
 <!-- sql-check: setup ../books-sample.sql -->
 # Day 8: 集計関数と分析関数の実践的活用 - 解答例
 
-## 課題1: 基本的な集計と分析
+## 課題1: 集計して比べる
 
-### 1. 出版社ごとの書籍数、平均価格、最高価格、最低価格を計算するクエリ
+### 1. 出版社ごとの冊数と価格
 
 ```sql
 SELECT 
@@ -16,8 +16,7 @@ SELECT
     COUNT(b.id) AS book_count,
     ROUND(AVG(b.price)::numeric, 2) AS average_price,
     MAX(b.price) AS max_price,
-    MIN(b.price) AS min_price,
-    SUM(b.price) AS total_price
+    MIN(b.price) AS min_price
 FROM 
     publishers p
 LEFT JOIN 
@@ -28,15 +27,15 @@ ORDER BY
     book_count DESC, publisher_name;
 ```
 
-### 2. 出版年ごとの書籍数と平均価格を計算し、書籍数の多い年順に並べるクエリ
+このクエリでは、LEFT JOINを使用して、書籍が存在しない出版社も結果に含めています。`COUNT(b.id)` は NULL を数えないので 0 になり、`AVG`・`MAX`・`MIN` は対象の行がないので NULL になります。`COUNT(*)` と書くと、本がない出版社も1冊と数えられてしまいます。
+
+### 2. 出版年ごとの冊数
 
 ```sql
 SELECT 
     b.publication_year,
     COUNT(b.id) AS book_count,
-    ROUND(AVG(b.price)::numeric, 2) AS average_price,
-    MIN(b.price) AS min_price,
-    MAX(b.price) AS max_price
+    ROUND(AVG(b.price)::numeric, 2) AS average_price
 FROM 
     books b
 WHERE 
@@ -47,15 +46,15 @@ ORDER BY
     book_count DESC, b.publication_year;
 ```
 
-### 3. カテゴリごとの書籍数と平均価格を計算し、書籍が3冊以上あるカテゴリのみを表示するクエリ
+このクエリでは、出版年ごとにグループ化し、各年の書籍数と平均価格を計算しています。WHERE句を使用して、出版年がNULLの書籍を除外しています。
+
+### 3. 専用の棚を作るカテゴリ
 
 ```sql
 SELECT 
     c.name AS category_name,
     COUNT(b.id) AS book_count,
-    ROUND(AVG(b.price)::numeric, 2) AS average_price,
-    MIN(b.price) AS min_price,
-    MAX(b.price) AS max_price
+    ROUND(AVG(b.price)::numeric, 2) AS average_price
 FROM 
     categories c
 JOIN 
@@ -70,14 +69,15 @@ ORDER BY
     book_count DESC, category_name;
 ```
 
-### 4. 著者ごとの書籍数と平均価格を計算し、共著書籍の場合は各著者にカウントするクエリ
+このクエリでは、カテゴリごとにグループ化し、HAVING句を使用して書籍数が3冊以上のカテゴリのみをフィルタリングしています。JOINを使用して、カテゴリ、書籍カテゴリ中間テーブル、書籍テーブルを結合しています。
+
+### 4. 著者ごとの冊数
 
 ```sql
 SELECT 
     a.first_name || ' ' || a.last_name AS author_name,
     COUNT(b.id) AS book_count,
-    ROUND(AVG(b.price)::numeric, 2) AS average_price,
-    STRING_AGG(b.title, ', ' ORDER BY b.publication_year, b.title) AS book_titles
+    ROUND(AVG(b.price)::numeric, 2) AS average_price
 FROM 
     authors a
 JOIN 
@@ -90,9 +90,73 @@ ORDER BY
     book_count DESC, author_name;
 ```
 
-## 課題2: 高度な集計と分析
+このクエリでは、著者ごとにグループ化し、各著者が関わった書籍の数と平均価格を計算しています。
 
-### 1. 書籍の価格を4分位（四分位）に分け、各分位ごとの書籍数と平均価格を計算するクエリ
+書籍数を全部足すと、書籍の数（21冊）より多い 32 になります。共著の本は、著者の人数分の行に増えて、それぞれの著者で1冊と数えられるからです（Design Patterns は4人なので、4回数えられます）。著者ごとに見るにはこれで正しいのですが、**この列を足しても、店の書籍の数にはなりません。**
+
+## 課題2: 行を残したまま、順位や前後を出す
+
+### 1. 見本を置く本
+
+```sql
+WITH ranked_books AS (
+    SELECT
+        c.name AS category_name,
+        b.title,
+        b.price,
+        RANK() OVER (PARTITION BY c.id ORDER BY b.price DESC) AS price_rank
+    FROM
+        books b
+    JOIN
+        book_categories bc ON b.id = bc.book_id
+    JOIN
+        categories c ON bc.category_id = c.id
+    WHERE
+        b.price IS NOT NULL
+)
+SELECT
+    category_name,
+    price_rank,
+    title,
+    price
+FROM
+    ranked_books
+WHERE
+    price_rank <= 3
+ORDER BY
+    category_name, price_rank;
+```
+
+`RANK()` で、カテゴリごとに（`PARTITION BY c.id`）価格の高い順の順位を付けています。同じ価格の本は同じ順位になり、次の順位は飛びます（1位が2冊なら、次は3位）。飛ばさずに 1, 1, 2 … と付けたいときは `DENSE_RANK()`、同じ価格でも必ず別の番号を付けたいときは `ROW_NUMBER()` を使います。
+
+ウィンドウ関数の結果は、同じ SELECT の `WHERE` では使えません（`WHERE` の方が先に処理されるため）。順位を付けるところまでを `WITH` で作り、その外側で `price_rank <= 3` と絞り込みます。`LIMIT 3` では全体から3行になるだけで、カテゴリごとの3位までにはなりません。
+
+`WHERE b.price IS NOT NULL` で、価格のない本を先に除いています。PostgreSQL の `ORDER BY … DESC` は NULL を **先頭** に並べるので、除かないと、価格のない本が1位になってしまいます。
+
+### 2. 商品ページの「前の本・次の本」
+
+```sql
+SELECT 
+    p.name AS publisher_name,
+    b.title,
+    b.publication_year,
+    LAG(b.title) OVER (PARTITION BY b.publisher_id ORDER BY b.publication_year, b.id) AS prev_book_title,
+    LEAD(b.title) OVER (PARTITION BY b.publisher_id ORDER BY b.publication_year, b.id) AS next_book_title
+FROM 
+    books b
+JOIN 
+    publishers p ON b.publisher_id = p.id
+ORDER BY 
+    p.name, b.publication_year, b.id;
+```
+
+このクエリでは、LAG関数とLEAD関数を使用して、同じ出版社の前の書籍と次の書籍（出版年順）の情報を取得しています。PARTITION BY句を使用して、出版社ごとに独立した前後関係を作成しています。
+
+並び順に `b.id` も入れているのは、2020年の O'Reilly Media のように、同じ年の本が何冊もあるからです。出版年だけだと、同じ年の本の前後が決まらず、「次の本」から「前の本」に戻ったときに、元の本に戻れないことがあります。
+
+## 課題3: 構文の確認
+
+### 1. 四分位
 
 ```sql
 WITH price_quartiles AS (
@@ -138,27 +202,11 @@ ORDER BY
     quartile;
 ```
 
-### 2. 各書籍の価格と、同じカテゴリ内での価格ランキング（1位、2位、...）を表示するクエリ
+このクエリでは、共通テーブル式（CTE）を2つ使用しています。最初のCTE（price_quartiles）では、PERCENTILE_CONT関数を使用して価格の四分位数（Q1, Q2, Q3）を計算しています。2つ目のCTE（book_with_quartile）では、各書籍を適切な四分位に分類しています。最後に、四分位ごとにグループ化して統計情報を計算しています。
 
-```sql
-SELECT 
-    c.name AS category_name,
-    b.title,
-    b.price,
-    RANK() OVER (PARTITION BY c.id ORDER BY b.price DESC) AS price_rank,
-    COUNT(*) OVER (PARTITION BY c.id) AS total_books_in_category,
-    ROUND((b.price / AVG(b.price) OVER (PARTITION BY c.id) * 100)::numeric - 100, 2) AS percent_above_avg
-FROM 
-    books b
-JOIN 
-    book_categories bc ON b.id = bc.book_id
-JOIN 
-    categories c ON bc.category_id = c.id
-ORDER BY 
-    category_name, price_rank;
-```
+サンプルデータで実行すると、各分位の冊数は 8・4・4・5 冊と、4等分になりません。49.99 や 54.99 のように同じ価格の本が何冊もあり、境目の価格の本は `<=` で同じ分位に入るためです。「冊数で4等分したい」ときは `NTILE(4) OVER (ORDER BY price)` を使います（その場合、同じ価格の本が別の分位に分かれることがあります）。
 
-### 3. 各出版社について、出版年ごとの書籍数の累積合計を計算するクエリ
+### 2. 累積の合計
 
 ```sql
 WITH publisher_yearly_books AS (
@@ -187,7 +235,9 @@ ORDER BY
     publisher_name, publication_year;
 ```
 
-### 4. 各著者について、執筆した書籍の価格の移動平均（3冊単位）を計算するクエリ
+このクエリでは、共通テーブル式（CTE）を使用して、各出版社の年ごとの書籍数を計算しています。その後、ウィンドウ関数のSUM ... OVER (PARTITION BY ... ORDER BY ...)を使用して、累積合計を計算しています。
+
+### 3. ウィンドウフレーム
 
 ```sql
 WITH author_books AS (
@@ -218,75 +268,11 @@ ORDER BY
     author_name, book_seq;
 ```
 
-### 5. 各書籍について、同じ出版社の前の書籍と次の書籍（出版年順）のタイトルと価格を表示するクエリ
-
-```sql
-SELECT 
-    p.name AS publisher_name,
-    b.title,
-    b.publication_year,
-    b.price,
-    LAG(b.title) OVER (PARTITION BY b.publisher_id ORDER BY b.publication_year, b.id) AS prev_book_title,
-    LAG(b.price) OVER (PARTITION BY b.publisher_id ORDER BY b.publication_year, b.id) AS prev_book_price,
-    LEAD(b.title) OVER (PARTITION BY b.publisher_id ORDER BY b.publication_year, b.id) AS next_book_title,
-    LEAD(b.price) OVER (PARTITION BY b.publisher_id ORDER BY b.publication_year, b.id) AS next_book_price
-FROM 
-    books b
-JOIN 
-    publishers p ON b.publisher_id = p.id
-ORDER BY 
-    p.name, b.publication_year, b.id;
-```
-
-## 解答の解説
-
-### 課題1の解説
-
-#### 1. 出版社ごとの書籍数と価格統計
-
-このクエリでは、LEFT JOINを使用して、書籍が存在しない出版社も結果に含めています。基本的な集計関数（COUNT, AVG, MAX, MIN, SUM）を使用して、各出版社の書籍に関する統計情報を計算しています。ROUND関数とキャスト（::numeric）を使用して、平均価格を小数点以下2桁に丸めています。
-
-#### 2. 出版年ごとの書籍数と平均価格
-
-このクエリでは、出版年ごとにグループ化し、各年の書籍数と価格統計を計算しています。WHERE句を使用して、出版年がNULLの書籍を除外しています。結果は書籍数の多い順にソートされています。
-
-#### 3. 書籍が3冊以上あるカテゴリ
-
-このクエリでは、カテゴリごとにグループ化し、HAVING句を使用して書籍数が3冊以上のカテゴリのみをフィルタリングしています。JOINを使用して、カテゴリ、書籍カテゴリ中間テーブル、書籍テーブルを結合しています。
-
-#### 4. 著者ごとの書籍数と平均価格
-
-このクエリでは、著者ごとにグループ化し、各著者が関わった書籍の数と平均価格を計算しています。共著書籍の場合、各著者に対して個別にカウントされます。STRING_AGG関数を使用して、各著者が執筆した書籍のタイトルを連結しています。
-
-### 課題2の解説
-
-#### 1. 価格の四分位数分析
-
-このクエリでは、共通テーブル式（CTE）を2つ使用しています。最初のCTE（price_quartiles）では、PERCENTILE_CONT関数を使用して価格の四分位数（Q1, Q2, Q3）を計算しています。2つ目のCTE（book_with_quartile）では、各書籍を適切な四分位に分類しています。最後に、四分位ごとにグループ化して統計情報を計算しています。
-
-サンプルデータで実行すると、各分位の冊数は 8・4・4・5 冊と、4等分になりません。49.99 や 54.99 のように同じ価格の本が何冊もあり、境目の価格の本は `<=` で同じ分位に入るためです。「冊数で4等分したい」ときは `NTILE(4) OVER (ORDER BY price)` を使います（その場合、同じ価格の本が別の分位に分かれることがあります）。
-
-#### 2. カテゴリ内での価格ランキング
-
-このクエリでは、RANK関数を使用して、各カテゴリ内で価格の高い順に書籍をランク付けしています。PARTITION BY句を使用して、カテゴリごとに独立したランキングを作成しています。また、各カテゴリの平均価格と比較した割合も計算しています。
-
-同じ価格の本は同じ順位になり、次の順位は飛びます（1位が2冊なら、次は3位）。飛ばさずに 1, 1, 2 … と付けたいときは `DENSE_RANK()`、同じ価格でも必ず別の番号を付けたいときは `ROW_NUMBER()` を使います。
-
-#### 3. 出版社ごとの累積書籍数
-
-このクエリでは、共通テーブル式（CTE）を使用して、各出版社の年ごとの書籍数を計算しています。その後、ウィンドウ関数のSUM ... OVER (PARTITION BY ... ORDER BY ...)を使用して、累積合計を計算しています。
-
-#### 4. 著者ごとの書籍価格の移動平均
-
 このクエリでは、共通テーブル式（CTE）を使用して、各著者の書籍を出版年順に並べ、連番（book_seq）を割り当てています。その後、ウィンドウ関数のAVG ... OVER (... ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING)を使用して、3冊単位（前の書籍、現在の書籍、次の書籍）の移動平均を計算しています。
 
 最初の本には「前の本」が、最後の本には「次の本」がないので、その行は2冊分の平均になります。1冊しか書いていない著者は、その本の価格がそのまま出ます。「直前の2冊と自分」の平均にしたいときは `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW` と書きます。
 
-#### 5. 前後の書籍情報の表示
-
-このクエリでは、LAG関数とLEAD関数を使用して、同じ出版社の前の書籍と次の書籍（出版年順）の情報を取得しています。PARTITION BY句を使用して、出版社ごとに独立した前後関係を作成しています。
-
-### A5M2での実行のポイント
+## A5M2での実行のポイント
 
 1. **共通テーブル式（CTE）の活用**
    - WITH句を使用した共通テーブル式は、複雑なクエリを読みやすく、管理しやすくします

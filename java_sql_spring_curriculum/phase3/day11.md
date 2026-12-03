@@ -782,7 +782,3 @@ TaskService の実際のクラス: com.example.basics.task.TaskService$$SpringCG
 - Day14：`@Transactional`（AOPで動く）を使います。
 - Day13〜15：処理を追うときは、2.4節「処理の追い方」の手順を使います。Repository・Service・Controllerのそれぞれで、どこを見ればよいかを、各Dayで説明します。
 - Day16：Spring Securityで、ログイン・セッション・CSRF対策を行います。
-
-## 解答例
-
-<a href="answers/day11">解答例はこちら</a>

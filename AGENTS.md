@@ -11,8 +11,8 @@
 |---|---|---|
 | `java_sql_spring_curriculum/` | Java・SQL・Spring（TERASOLUNA）20日間 | https://kj-saito-com.github.io/java_sql_spring_curriculum/ |
 | `algorithms_data_structures/` | アルゴリズムとデータ構造 10日間 | https://kj-saito-com.github.io/algorithms_data_structures/ |
-| `object_memory/` | オブジェクトとメモリ 8日間（作成中） | https://kj-saito-com.github.io/object_memory/ |
-| `engineering_work_basics/` | ITエンジニアの仕事の基礎 全8 Day（作成中） | https://kj-saito-com.github.io/engineering_work_basics/ |
+| `object_memory/` | オブジェクトとメモリ 8日間 | https://kj-saito-com.github.io/object_memory/ |
+| `engineering_work_basics/` | ITエンジニアの仕事の基礎 全8 Day | https://kj-saito-com.github.io/engineering_work_basics/ |
 
 設計メモは `docs/` にあります（サイトには公開しません）。作業の前に、関係するものを読んでください。
 

@@ -73,4 +73,3 @@ phases:
         short: "回収とあふれ"
         title: "いつ消え、いつあふれるか：GC とメモリリーク"
         core: true
-        ready: false
