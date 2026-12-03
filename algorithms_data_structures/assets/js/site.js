@@ -150,9 +150,13 @@
        「発展」の付いた見出しは残し、次の同じ段（か上の段）の見出しまでを <details> に入れて閉じておく。
        JavaScript が動かないときは、そのまま全部見える */
     var advBodies = [];
+    /* ページ内検索で、閉じた中の文字も見つけて自動で開くブラウザか。
+       同じころに入った beforematch イベントの有無で見分ける。だめなら、検索できるように開いたままにする */
+    var findsInClosed = 'onbeforematch' in document.documentElement;
     Array.prototype.forEach.call(article.querySelectorAll('h2 > .sec-adv, h3 > .sec-adv'), function (mark) {
       var heading = mark.parentNode;
       var box = document.createElement('details');
+      box.open = !findsInClosed;
       var boxSummary = document.createElement('summary');
       box.appendChild(boxSummary);
       var next = heading.nextSibling;
@@ -187,6 +191,7 @@
       window.addEventListener('hashchange', openLinked);
       /* 同じ見出しへのリンクをもう一度押したときは hashchange が起きないので、ここで開く */
       document.addEventListener('click', function (e) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   /* 別のタブなどで開くときは、このページを動かさない */
         var link = e.target.closest && e.target.closest('a[href]');
         if (link && link.hash && link.href === location.href) openLinked();
       });
