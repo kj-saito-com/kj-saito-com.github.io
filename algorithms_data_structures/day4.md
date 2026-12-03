@@ -185,7 +185,7 @@ System.out.println(map.keySet());   // [1, 2, 3, 4, 5]（たまたま番号順�
 - **`Collectors.groupingBy`・`Collectors.toMap` の結果を、順番どおりだと思う**：今の Java では、何も指定しないと `HashMap` が作られる。入れた順にしたいなら、`Collectors.groupingBy(Order::memberId, LinkedHashMap::new, Collectors.toList())` のように、作る `Map` を指定する
 </div>
 
-## 5. 計算時間を測る <span class="sec-adv">発展</span>
+## 5. 計算時間を測る <span class="sec-adv" data-about="hashCode がばらけるキーを、HashMap に入れる時間の見積もりと実測">発展</span>
 
 「空の `HashMap` に n 件を入れる」時間を、`hashCode` の良し悪しで比べます。キーには、番号を1つ持つ `record` を2種類使います。`record` は、フィールドを並べるだけで作れる小さなクラスで、`equals` は自動で作られます（ここでは、`id` が同じなら `true`）。`equals` はどちらも正しく、違うのは `hashCode` だけです。
 
@@ -494,7 +494,7 @@ for (Integer key : big.keySet()) {   // ← この拡張 for 文の計算量
 4. 演習3-2：`totalByKey` の結果が、`sales` に **最初に出てきた組から順に** 並ぶようにします。
 5. もう一度 `SalesSummaryTest` を実行し、9件すべて緑になれば完成です。
 
-### 演習4：hashCode の良し悪しを測る <span class="sec-adv">発展</span>
+### 演習4：hashCode の良し悪しを測る <span class="sec-adv" data-about="hashCode がいつも同じキーの時間を測り、ばらけるキーと比べる">発展</span>
 
 5節「計算時間を測る」の測り方で、`BadKey` も測ります。
 
