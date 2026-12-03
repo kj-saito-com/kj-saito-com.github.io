@@ -196,9 +196,11 @@ jobs:
           grep -q 'Day 1 の前に読むのは、前半の' $d/basics.html
           grep -q 'id="business"' $d/basics.html
           grep -q 'overview/shared-refs.svg' $d/basics.html
-          # 各 Day に「エンティティを入れるときの落とし穴」の★のトピック（番号なし）があり、直後が「7. 他の言語では」であること。Day2 から参照の図へのリンク先と、Day3・Day4 の図があること
+          # 各 Day に「エンティティを入れるときの落とし穴」のトピック（番号なし。Day9 以外は★）があり、直後が「7. 他の言語では」であること。Day2 から参照の図へのリンク先と、Day3・Day4 の図があること
           for n in 1 2 3 4 5 6 7 8 9 10; do
-            grep '<h2' $d/day$n.html | grep -A1 '<h2 id="entity-pitfalls">トピック：エンティティを入れるときの落とし穴 <span class="sec-core">' | grep -q '>7\. 他の言語では' || { echo "NG: day$n.html の「他の言語では」の直前に、落とし穴のトピックがない"; exit 1; }
+            star=' <span class="sec-core">'
+            if [ "$n" = 9 ]; then star='</h2>'; fi
+            grep '<h2' $d/day$n.html | grep -A1 "<h2 id=\"entity-pitfalls\">トピック：エンティティを入れるときの落とし穴$star" | grep -q '>7\. 他の言語では' || { echo "NG: day$n.html の「他の言語では」の直前に、落とし穴のトピックがない"; exit 1; }
           done
           grep -q 'href="day1#entity-pitfalls"' $d/day2.html
           grep -q 'href="day1#entity-pitfalls"' $d/day3.html
@@ -239,8 +241,8 @@ jobs:
           grep -q 'href="day1#entity-pitfalls"' $d/day8.html
           grep -q 'href="day7#entity-pitfalls"' $d/day8.html
           grep -q 'day8/queue-changed.svg' $d/day8.html
-          # Day9：★のトピック（進め方の表にも出る）のリンクと図があること
-          grep -q '調べたかどうかをエンティティで覚えると' $d/guide.html
+          # Day9：落とし穴のトピックのリンクと図があること。★がないので、Day の冒頭は「要点だけ読む」の案内になること
+          grep -q '短縮して実施するときは「この日の要点」だけ読みます' $d/day9.html
           grep -q 'href="day1#entity-pitfalls"' $d/day9.html
           grep -q 'day9/visited-entity.svg' $d/day9.html
           # Day10：重点 Day の印と、N+1 問題の★の節、落とし穴のトピックのリンクと図があること
