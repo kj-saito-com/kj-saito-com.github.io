@@ -651,24 +651,28 @@ GROUP BY department_name;
 
 **準備**
 
-1. `day10` データベースで、口座のテーブルを作ります。
+この課題では、A5:SQL Mk-2 ではなく **`psql` を2つ** 使います。`psql` は、SQL を1つずつ打って実行する、PostgreSQL 付属のツールです（「開発環境の準備」の4節「PostgreSQLを入れる」で一度使っています）。A5:SQL Mk-2 は、トランザクションをメニューから操作する作りで、`BEGIN` や `ROLLBACK` を SQL として実行すると、途中でエラーになったあとに取り消せないことがあるためです。
+
+1. `psql` を2つ開いて、どちらも `day10` データベースにつなぎます。この2つを A・B と呼び、別の利用者に見立てます。
+   - **Windows**：スタートメニューの「SQL Shell (psql)」を開きます。`Server`・`Port`・`Username` は何も打たずに Enter を押し、`Database` だけ `day10` と打ちます。最後に `postgres` ユーザーのパスワードを打ちます（打っても画面には出ません）。これをもう一度行い、2つ目の画面を開きます。
+   - **Mac**：Postgres.app の画面で `day10` をダブルクリックします。これを2回行います。
+
+   `day10=#` と表示されれば、SQL を打てます。貼り付けるときは、`--` で始まる説明の行は貼らなくてかまいません。
+
+2. A で、口座のテーブルを作ります。
 
    ```sql
    CREATE TABLE accounts (
        id SERIAL PRIMARY KEY,
        owner_name VARCHAR(100) NOT NULL,
-       balance NUMERIC(15, 2) NOT NULL CHECK (balance >= 0)  -- 残高はマイナスにできない
+       balance NUMERIC(15, 2) NOT NULL CHECK (balance >= 0)
    );
 
    INSERT INTO accounts (owner_name, balance) VALUES
    ('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
    ```
 
-2. SQLエディタを **2つ** 開き、A・B と呼びます。A と B を、別の利用者に見立てます。両方で次の SQL を実行し、**違う番号が出ることを確かめます**（番号は接続ごとに違います）。同じ番号なら、1つの接続を2つのエディタで使っています。それでは待ち合わせが起きないので、もう1つ接続を開いて、つなぎ直してください。
-
-   ```sql
-   SELECT pg_backend_pid();
-   ```
+   `CHECK (balance >= 0)` は、残高をマイナスにできないようにする制約です。
 
 3. 次の表を、記録用のファイルに写します。**各観察を動かす前に、「予想」を埋めます。** 予想が外れていてもかまいません。
 
@@ -679,9 +683,17 @@ GROUP BY department_name;
    | 3 | A が取り消したとき、B の残高はいくらと出るか | | |
    | 4 | `FOR UPDATE` を付けないと、②の B の残高はいくらと出るか。B の送金はどうなるか | | |
 
+トランザクションの途中かどうかは、`psql` の行の先頭の表示で分かります。
+
+| 表示 | 意味 |
+|---|---|
+| `day10=#` | トランザクションの外にいる |
+| `day10=*#` | トランザクションの途中（まだ確定していない） |
+| `day10=!#` | トランザクションの途中でエラーになった（`ROLLBACK;` するまで、ほかの SQL は実行できない） |
+
 **観察1：途中で失敗したら、どうなるか**
 
-Charlie（残高 2000）から Alice に、3000 を送ります。A だけを使い、①から順に実行してください。②と③はエラーになります。エラーメッセージも記録します。
+Charlie（残高 2000）から Alice に、3000 を送ります。A だけを使い、①から順に実行してください。②と③はエラーになります。エラーメッセージも記録します（パソコンの設定によって、英語か日本語で出ます）。
 
 ```sql
 -- ① 送金先に足す
@@ -745,7 +757,7 @@ INSERT INTO accounts (owner_name, balance) VALUES
 **完了の条件**
 
 - 4つの観察の、予想と実際の結果が書いてある
-- 最後に、どの接続にもトランザクションが残っていない（A と B で `ROLLBACK;` を実行し、`there is no transaction in progress` という警告が出れば、残っていません）
+- 最後に、どの接続にもトランザクションが残っていない（A も B も、表示が `day10=#` に戻っている）
 - 次の3つに、観察した結果を使って答えてある
   1. 観察1で、Alice の残高が増えたままにならなかったのは、なぜですか。
   2. 観察2で、B が A の送金のあとの残高を見られたのは、なぜですか。
@@ -756,6 +768,14 @@ INSERT INTO accounts (owner_name, balance) VALUES
 > ここから先は、時間に余裕がある人向けです。Phase3 の ToDo アプリでは、ストアドプロシージャもトリガーも使いません（業務の処理は Java で書きます）。配属先でデータベースの中に処理があるシステムを担当するときに、戻ってきて取り組んでもかまいません。
 
 課題2の送金を、口座の持ち主の名前と金額を渡すと動くストアドプロシージャにしてください。
+
+**始める前に**、課題2の続きの残高のままだと、解答例と結果が変わります。`psql` で残高を最初に戻してから、履歴のテーブルを作ってください。
+
+```sql
+TRUNCATE accounts RESTART IDENTITY;
+INSERT INTO accounts (owner_name, balance) VALUES
+('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
+```
 
 **要件:**
 1. 送金の履歴のテーブル `transactions`（id, from_account, to_account, amount, transaction_date）を作ります。`from_account` と `to_account` は、`accounts.id` を参照します。

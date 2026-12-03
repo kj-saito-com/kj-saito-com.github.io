@@ -198,6 +198,8 @@ UPDATE accounts SET balance = balance - 3000 WHERE owner_name = 'Charlie';
 - ④：全員が最初の残高に戻っています（Alice 10000、Bob 5000、Charlie 2000）。
 
 ```sql
+-- ④ 取り消してから、もう一度残高を見る
+ROLLBACK;
 SELECT owner_name, balance FROM accounts ORDER BY id;
 ```
 
@@ -343,7 +345,7 @@ SELECT COUNT(*) AS transaction_count FROM transactions;
 
 **テストケース3: 同時実行による競合**
 
-SQLエディタを2つ開き、A・Bと呼びます。それぞれで、上から順に交互に実行します。
+課題2と同じように `psql` を2つ開き、A・Bと呼びます。それぞれで、上から順に交互に実行します。
 
 <!-- sql-check: skip -->
 ```sql
