@@ -13,6 +13,8 @@ Day12からは、TERASOLUNA（Springをもとにした開発基盤）を使っ�
 
 どちらも、これから毎日使う言葉が出てきます。分からない言葉が出てきたら、このページに戻ってきてください。
 
+最後に、Springのアプリの **処理の追い方**（デバッグのしかた）も練習します。Day12以降で「どこで何が動いているか分からない」と思ったときに使います。
+
 **今日やること**
 
 | 演習 | 内容 | 使うもの |
@@ -20,7 +22,8 @@ Day12からは、TERASOLUNA（Springをもとにした開発基盤）を使っ�
 | 演習1 | ブラウザの開発者ツールとcurlで、HTTPのやり取りを見る | ブラウザ、コマンドプロンプト（ターミナル） |
 | 演習2 | SpringのDIコンテナで、部品を組み立てて動かす | Eclipse、Maven |
 | 演習3 | AOPで、メソッドにかかった時間を表示する処理を足す | 演習2のプロジェクト |
-| 演習4 | Cookieとセッションについての確認問題 | ― |
+| 演習4 | デバッガで、インタフェースやAOPをまたぐ処理を追う | 演習3のプロジェクト |
+| 演習5 | Cookieとセッションについての確認問題 | ― |
 
 **前提**
 
@@ -230,6 +233,103 @@ Springには、MVCのWebアプリを作るための **Spring MVC** という機�
 
 - **DispatcherServlet**：すべてのリクエストを最初に受け取るServletです。自分で書く必要はありません。
 - Controller、Service、Repositoryは、どれもDIコンテナのBeanです。`TodoController` は `TodoService` を、`TodoService` は `TodoRepository` を、コンストラクタで受け取ります。
+
+### 2.4 処理の追い方
+
+Springのアプリでは、呼び出す側のコードにインタフェースしか出てこないことが多く、どのクラスが動くのかが見えません。さらに、2.2節「AOP」で見た代理のクラスが間に入ります。そのため、Phase1と同じように「ステップイン（`F5`）で前から順に追う」と、Springの中のクラスに入り込み、自分のコードになかなか戻れません。
+
+そこで、次の順番で追います。
+
+1. **行き先を探す**：`Ctrl + T` で、インタフェースから実装クラスに飛ぶ
+2. **そこで止める**：行き先のメソッドにブレークポイントを置いて、デバッグ実行する
+3. **自分のコードの行だけ読む**：止まったら、どこから呼ばれてきたかを見る
+
+> ショートカットはWindowsのものです。Macでは、`Ctrl + T` は `Command + T`、`Ctrl` ＋クリックは `Command` ＋クリック、`Ctrl + Alt + H` は `Control + Option + H` です。`F5` などのキーは、`fn` キーを押しながら押します（設定によっては `fn` なしで動きます）。
+
+#### 行き先を探す
+
+コードの中のメソッド名（例えば `taskRepository.findUnfinishedTitles()` の `findUnfinishedTitles`）にカーソルを置いて使います。
+
+| 操作 | できること |
+|---|---|
+| `Ctrl + T`（クイック型階層） | 実装クラスの一覧が出る。選んで `Enter` を押すと、そのクラスのメソッドに飛ぶ |
+| `Ctrl` を押しながらメソッド名にマウスを合わせ、「実装を開く」を選ぶ | 実装クラスのメソッドに飛ぶ。実装クラスがいくつもあるときは、`Ctrl + T` と同じ一覧が出るので、そこから選ぶ。「宣言を開く」を選ぶと、インタフェースの方に飛ぶ |
+| `Ctrl + Alt + H`（呼び出し階層を開く） | 逆向きに、そのメソッドを **呼んでいる** 場所の一覧が出る |
+
+{% include screenshot.html src="phase3/day11-quick-type-hierarchy.png" width="919" alt="TaskService.java の findUnfinishedTitles で Ctrl + T を押したところ。TaskRepository の下に InMemoryTaskRepository と、テストのラムダ式が2つ並び、InMemoryTaskRepository に枠が付いている" caption="<code>Ctrl + T</code> で出る一覧。<code>InMemoryTaskRepository</code> を選ぶ（下の2つは、テストの中のラムダ式）" %}
+
+{% include screenshot.html src="phase3/day11-open-implementation.png" width="522" alt="Ctrl を押しながら findUnfinishedTitles にマウスを合わせたところ。宣言を開く、実装を開く、戻りの型を開く、呼び出し階層を開く、の4つが並び、実装を開くに枠が付いている" caption="<code>Ctrl</code> を押しながらメソッド名にマウスを合わせたとき" %}
+
+#### そこで止めて、コールスタックを読む
+
+1. 行き先のメソッドの中の行に、ブレークポイントを置きます（行番号の左をダブルクリック）。丸い印が付きます。
+
+   {% include screenshot.html src="phase3/day11-breakpoint.png" width="543" alt="InMemoryTaskRepository.java の16行目、return の行の行番号の左に、ブレークポイントの丸い印が付いている" caption="16行目の左の丸い印が、ブレークポイント" %}
+
+2. デバッグ実行します。止まると、「デバッグ」ビューに **コールスタック** が表示されます。コールスタックは、「今どのメソッドの中にいて、どこから呼ばれてきたか」の一覧です。**いちばん上が今いる場所** で、下に行くほど、呼び出した側になります。
+3. **自分のパッケージ（`com.example…`）のクラスの行だけ** を、上から読みます。行をクリックすると、そのときのコードと変数の値が表示されます。
+
+{% include screenshot.html src="phase3/day11-call-stack.png" width="640" alt="デバッグ・ビューのコールスタック。上から順に、InMemoryTaskRepository.findUnfinishedTitles()、TaskService.summary()、10 collapsed frames、ExecutionTimeLoggingAspect.logExecutionTime、14 collapsed frames、Main.main と並び、自分で書いたクラスの4行に枠が付いている" caption="「デバッグ」ビューのコールスタック。枠の行が自分のコード" %}
+
+最近のEclipseでは、SpringやJavaの中の行が、`14 collapsed frames`（たたまれた14行）のように1行にまとめられることがあります。どこまでたたまれるかは、Eclipseのバージョンや設定で変わります。たたまれている行も、そのまま並んでいるSpringやJavaの行も、読み飛ばして構いません。
+
+ただ、一度だけ、その中を見てください（たたまれていれば、左の三角を押して開きます）。`TaskService$$SpringCGLIB$$0` のようなクラスが見つかります。パッケージは `com.example…` ですが、自分で書いたコードではなく、Springが実行時に作ったものです。下の画像では、いちばん下にあります。これが、2.2節「AOP」で「代理のクラス（プロキシ）」と呼んでいたものの **実物** です。Day14で使う `@Transactional` では、ここに `TransactionInterceptor`（トランザクションを始めて、コミットかロールバックをするクラス）も見えます。
+
+{% include screenshot.html src="phase3/day11-call-stack-open.png" width="697" alt="14 collapsed frames を開いたところ。Method.invoke や ReflectiveMethodInvocation.proceed など Java と Spring の行が並び、いちばん下の TaskService$$SpringCGLIB$$0.summary() に枠が付いている" caption="「14 collapsed frames」を開いたところ。いちばん下に代理のクラスがある" %}
+
+#### ステップインしたいときは、ステップ・フィルターを使う
+
+**ステップ・フィルター** は、「ここに書いたパッケージのクラスでは止まらない」という設定です。使うと、ステップイン（`F5`）でSpringの中を通り抜けて、次の自分のコードで止まります。最初に1回だけ、次のように設定します（画像の番号は、手順の番号です）。
+
+1. メニューの「ウィンドウ」→「設定」を開き、左の一覧で「Java」→「デバッグ」→「ステップ・フィルター」を選びます（Macでは、「設定」はメニューバーの「Eclipse」の中にあります）。
+2. 「ステップ・フィルターの使用」にチェックを入れます。
+3. 「すべて選択」を押します。最初から一覧にある `java.*`、`jdk.*`、`sun.*` などにチェックが入ります。
+4. 「フィルターの追加」を押し、次の3つを1つずつ足します。出てきた画面に入力して「OK」を押します。
+
+   - `org.*`：Spring（`org.springframework`）、MyBatis（`org.apache.ibatis`、`org.mybatis`）、Tomcat、TERASOLUNAの共通ライブラリなど
+   - `ch.qos.*`：ログを出すライブラリ（Logback）
+   - `jakarta.*`：Servletなど
+
+   {% include screenshot.html src="phase3/day11-add-filter.png" width="499" alt="「フィルターの追加」を押すと出る画面。型フィルター名の欄に org.* と入力してある" caption="「フィルターの追加」で出る画面に、<code>org.*</code> を入れたところ" %}
+
+5. 下の方の「フィルターをステップ・スルー」にチェックが入っていることを確かめます。これが入っていると、除いたクラスを通り抜けて、その先の自分のコードで止まります。
+6. 「適用して閉じる」を押します。
+
+{% include screenshot.html src="phase3/day11-step-filter.png" width="764" alt="ステップ・フィルターの設定画面。2 ステップ・フィルターの使用、3 すべて選択、4 フィルターの追加、5 フィルターをステップ・スルー、6 適用して閉じる、に枠と番号が付いている。一覧には、足した ch.qos.*、jakarta.*、org.* を含めて、すべてにチェックが入っている" caption="設定が終わったところ（「適用して閉じる」を押す前）" %}
+
+オンとオフは、`Shift + F5`（ステップ・フィルターの使用）で切り替えられます。デバッグ中のツールバーにも同じ名前のボタンがあり、押された状態ならオンです。
+
+{% include screenshot.html src="phase3/day11-toggle-button.png" width="382" alt="ツールバーの「ステップ・フィルターの使用」のボタンに枠が付いている。押された状態で、マウスを合わせると「ステップ・フィルターの使用(F) (Shift+F5)」と表示される" caption="ツールバーの「ステップ・フィルターの使用」。背景が灰色になっていればオン" %}
+
+> `org.*` は「`org` で始まるパッケージ全部」という意味です。このカリキュラムのコードは `com.example` なので困りませんが、仕事で自分たちのコードが `org.` で始まるときは、`org.springframework.*` のように細かく分けて足してください。自分たちのコードまで除くと、そこで止まらなくなります。
+
+#### スタックトレースの読み方
+
+例外が起きたときにコンソールに出る **スタックトレース** も、コールスタックと同じ並びです。いちばん上が、例外が起きた場所です。読み方も同じで、**フレームワークの行は飛ばし、自分のパッケージの行を見ます**。
+
+```
+Exception in thread "main" java.lang.NullPointerException: ... because "titles" is null
+    at com.example.basics.task.TaskService.summary(TaskService.java:24)  ← まずここを見る
+    at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+    at org.springframework.aop.support.AopUtils.invokeJoinpoint...
+    ...（SpringやJavaの行が続く。読み飛ばす）
+    at com.example.basics.Main.main(Main.java:16)
+```
+
+（長い行と、途中の行を省いています。）この例では、`TaskService.java` の24行目で、`titles` が `null` だったと分かります。
+
+`Caused by:`（原因）があるときは、**いちばん下の `Caused by:`** を先に読みます。Springは、起きた例外を別の例外で包んで投げ直すことが多く、いちばん下が大もとの原因だからです。次は、`InMemoryTaskRepository` に `@Repository` を付け忘れたときの例です。
+
+```
+Exception in thread "main" ...UnsatisfiedDependencyException:
+    Error creating bean with name 'taskService' ...
+    at ...
+Caused by: ...NoSuchBeanDefinitionException:
+    No qualifying bean of type 'com.example.basics.task.TaskRepository' available: ...
+    at ...
+```
+
+（クラス名の前のパッケージ名などを省き、長い行を折り返しています。）いちばん下の `Caused by:` から、「`TaskRepository` の型のBeanが見つからない」ことが原因だと分かります。
 
 ---
 
@@ -585,7 +685,64 @@ TaskService の実際のクラス: com.example.basics.task.TaskService$$SpringCG
 - 最後の行のクラス名が `TaskService` ではなく `TaskService$$SpringCGLIB$$0` になっているのは、なぜですか（2.2「AOP」の「代理のクラス」を読み返してください）。
 - `[AOP] …` の行が、`未完了のタスクは 3 件です` より **前** に表示されるのは、なぜですか。
 
-### 演習4: Cookieとセッションの確認問題（難易度：基本）
+### 演習4: 処理を追う（難易度：基本）
+
+#### 課題
+
+演習3まで終わったプロジェクト `spring-basics` を使って、2.4節「処理の追い方」の手順を試します。コードは変えません。`spring-basics` フォルダに `debug-notes.md` を作り、次の内容を写して、分かったことを書き込んでください。
+
+```
+# 処理の追い方の記録
+
+## 手順A：コールスタックにあった、自分のパッケージのクラスとメソッド（上から順に）
+1.
+2.
+3.
+4.
+
+代理のクラスの名前：
+
+## 手順B：Main の taskService.summary() の行から、F5 を1回押したときに止まった場所
+- ステップ・フィルターがオン：
+- ステップ・フィルターがオフ：
+```
+
+**手順A：行き先で止めて、コールスタックを読む**
+
+1. `TaskService` の `summary()` を開き、`findUnfinishedTitles` にカーソルを置いて `Ctrl + T` を押します。一覧から `InMemoryTaskRepository` を選び、`Enter` を押します。
+2. 飛んだ先の `findUnfinishedTitles()` の、`return` の行にブレークポイントを置きます。
+3. `Main.java` を右クリック →「デバッグ」→「Java アプリケーション」を選びます。パースペクティブ（画面の並び）を切り替えるか聞かれたら、「切り替え」を押します。
+4. 止まったら、「デバッグ」ビューのコールスタックから、自分のパッケージのクラスの行を上から順に記録します。名前に `$$` が付いた行があっても、ここには入れません（次の5で記録します）。
+5. `ExecutionTimeLoggingAspect` と `Main` の間から、名前に `$$` が付いた代理のクラスを探し、「代理のクラスの名前」に記録します。見当たらないときは、その間にある `… collapsed frames` の行を、左の三角を押して開きます。
+6. `F8`（再開）を押して、プログラムを最後まで動かします。
+
+**手順B：ステップ・フィルターのオンとオフを比べる**
+
+1. 2.4節の「ステップインしたいときは、ステップ・フィルターを使う」のとおりに設定します。
+2. 手順Aのブレークポイントを消し（もう一度ダブルクリック）、`Main` の `System.out.println(taskService.summary());` の行にブレークポイントを置きます。
+3. `Main` をデバッグ実行し、止まったら `F5`（ステップイン）を1回押します。どのクラスのどのメソッドで止まったかを記録します。
+4. 続けて `F5` を何回か押し、`TaskService.summary()`、`InMemoryTaskRepository.findUnfinishedTitles()` と、自分のコードだけを進むことを確かめます。終わったら `F8` を押します。
+5. `Shift + F5` でステップ・フィルターをオフにして、3をもう一度行います。`F5` をさらに何回か押すと、どうなりますか。確かめたら `F8` を押します。
+6. `Shift + F5` でオンに戻し、ブレークポイントを消します。
+
+#### 確認
+
+- 手順Aで、自分で書いたクラスの行が4つと、代理のクラスが1つ見つかっている
+- 手順Bで、オンとオフで違う場所に止まっている
+
+終わったら、`spring-basics/debug-notes.md` をコミットしてプッシュします。
+
+#### ヒント
+
+1. `Ctrl + T` の一覧に `() -> {...}` という行が出ることがあります。`TaskServiceTest` で、ラムダ式で作ったテスト用の部品です。ここでは選びません。
+2. SpringやJavaの行がたたまれずに並んでいるときは、その中から自分のパッケージの行を探してください。
+3. オンとオフで同じ場所に止まるときは、`Shift + F5` で切り替わっているかを、ツールバーの「ステップ・フィルターの使用」のボタンで確かめます。
+
+**考えてみよう**
+
+- `TaskService.summary()` の `taskRepository.findUnfinishedTitles()` の行でステップインすると、ステップ・フィルターがオフでも、Springの中に入らずに `InMemoryTaskRepository` に着きます。`Main` から `TaskService` を呼ぶときと、何が違うのでしょうか（演習3のポイントカットの式を読み返してください）。
+
+### 演習5: Cookieとセッションの確認問題（難易度：基本）
 
 #### 課題
 
@@ -615,12 +772,15 @@ TaskService の実際のクラス: com.example.basics.task.TaskService$$SpringCG
 | DI | 使う部品を自分で作らず、外から渡してもらう書き方 |
 | DIコンテナ／Bean | 部品を作って組み立てる仕組み／その仕組みが管理する部品 |
 | AOP | 共通の処理を1か所に書き、元のコードを変えずに足す仕組み |
+| コールスタック | 今いるメソッドと、そこまでの呼び出し元の一覧。いちばん上が今いる場所 |
+| ステップ・フィルター | ステップインのときに、指定したパッケージのクラスで止まらないようにするEclipseの設定 |
 
 ### Day12以降とのつながり
 
 - Day12：Tomcatの上で、TERASOLUNAのブランクプロジェクト（Spring MVCのアプリの雛形）を動かします。
 - Day13〜15：`TodoRepository`（`@Repository` の代わりにMyBatisがBeanを作る）、`TodoService`（`@Service`）、`TodoController`（`@Controller`）を作り、DIコンテナでつなぎます。
 - Day14：`@Transactional`（AOPで動く）を使います。
+- Day13〜15：処理を追うときは、2.4節「処理の追い方」の手順を使います。Repository・Service・Controllerのそれぞれで、どこを見ればよいかを、各Dayで説明します。
 - Day16：Spring Securityで、ログイン・セッション・CSRF対策を行います。
 
 ## 解答例

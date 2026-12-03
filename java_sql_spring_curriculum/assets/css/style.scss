@@ -1040,6 +1040,11 @@ html.sidebar-closed .sidebar { display: none; }
 @media screen and (max-width: 720px) {
   .markdown-body .fig img { width: 660px; max-width: none; }
 }
+/* 画面の切り抜き（_includes/screenshot.html）。表示する幅は画像ごとに決める */
+.markdown-body .fig-shot img { max-width: 100%; border: 1px solid var(--border); }
+@media screen and (max-width: 720px) {
+  .markdown-body .fig-shot img { max-width: none; }
+}
 .markdown-body .fig figcaption {
   margin-top: 8px;
   color: var(--text-muted);
