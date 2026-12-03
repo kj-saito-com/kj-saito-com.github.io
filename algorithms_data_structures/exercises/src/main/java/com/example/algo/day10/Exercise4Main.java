@@ -6,7 +6,7 @@ import com.example.algo.day1.DoublingRunner;
 
 /**
  * 演習4：夜間処理の全体の時間を、直す前と直したあとで測る。
- * NightlyJobTest が全件通ってから実行する。右クリック →「実行」→「Java アプリケーション」で実行する。
+ * 演習2が終わってから実行する（直す前に実行すると、何分もかかる）。右クリック →「実行」→「Java アプリケーション」で実行する。
  */
 public class Exercise4Main {
 

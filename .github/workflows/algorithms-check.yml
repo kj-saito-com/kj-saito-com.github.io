@@ -55,6 +55,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day8.Exercise4Main
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day9.Exercise4Main
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day10.Exercise2Main
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day10.Exercise2GoalMain
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.algo.day10.Exercise4Main
 
   exercises:
