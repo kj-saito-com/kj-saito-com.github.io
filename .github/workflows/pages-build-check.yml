@@ -122,7 +122,7 @@ jobs:
             echo "$found"
             exit 1
           fi
-          for f in index.html basics.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html day4.html answers/day4.html day5.html answers/day5.html assets/figures/overview/roadmap.svg assets/figures/overview/shared-refs.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg assets/figures/day3/summary.svg assets/figures/day3/undo-copy.svg assets/figures/day4/summary.svg assets/figures/day4/order.svg assets/figures/day4/entity-hash.svg assets/figures/day4/mutable-key.svg assets/figures/day5/summary.svg assets/figures/day5/department-tree.svg assets/figures/day5/tostring-cycle.svg; do
+          for f in index.html basics.html guide.html setup.html day1.html answers/day1.html day2.html answers/day2.html day3.html answers/day3.html day4.html answers/day4.html day5.html answers/day5.html day6.html answers/day6.html assets/figures/overview/roadmap.svg assets/figures/overview/shared-refs.svg assets/figures/day1/summary.svg assets/figures/day2/summary.svg assets/figures/day3/summary.svg assets/figures/day3/undo-copy.svg assets/figures/day4/summary.svg assets/figures/day4/order.svg assets/figures/day4/entity-hash.svg assets/figures/day4/mutable-key.svg assets/figures/day5/summary.svg assets/figures/day5/department-tree.svg assets/figures/day5/tostring-cycle.svg assets/figures/day6/summary.svg assets/figures/day6/binary.svg assets/figures/day6/changed-amount.svg; do
             test -f "$d/$f" || { echo "NG: $f がない"; exit 1; }
           done
           # ページから参照している図が、すべて成果物にあること
@@ -170,7 +170,7 @@ jobs:
           grep -q 'id="business"' $d/basics.html
           grep -q 'overview/shared-refs.svg' $d/basics.html
           # 各 Day に「エンティティを入れるときの落とし穴」の★のトピック（番号なし）があり、直後が「7. 他の言語では」であること。Day2 から参照の図へのリンク先と、Day3・Day4 の図があること
-          for n in 1 2 3 4 5; do
+          for n in 1 2 3 4 5 6; do
             grep '<h2' $d/day$n.html | grep -A1 '<h2 id="entity-pitfalls">トピック：エンティティを入れるときの落とし穴 <span class="sec-core">' | grep -q '>7\. 他の言語では' || { echo "NG: day$n.html の「他の言語では」の直前に、落とし穴のトピックがない"; exit 1; }
           done
           grep -q 'href="day1#entity-pitfalls"' $d/day2.html
@@ -192,6 +192,13 @@ jobs:
           grep -q 'href="day1#entity-pitfalls"' $d/day5.html
           grep -q 'href="day4#entity-pitfalls"' $d/day5.html
           grep -q 'day5/tostring-cycle.svg' $d/day5.html
+          # Day6：★の節（Day8 の前提）と、★の演習（進め方の表・Day の冒頭）、落とし穴のトピックのリンクと図があること
+          grep '<h2' $d/day6.html | grep '二分探索（並んだデータを半分ずつ絞る）' | grep -q 'class="sec-core"'
+          grep -q '演習2（ProductFinderTest が全件通る）' $d/guide.html
+          grep -q '演習2（ProductFinderTest が全件通る）' $d/day6.html
+          grep -q 'href="day1#entity-pitfalls"' $d/day6.html
+          grep -q 'href="day4#entity-pitfalls"' $d/day6.html
+          grep -q 'day6/changed-amount.svg' $d/day6.html
           # 囲み（markdown="1"）の中が HTML になっていること
           python3 - "$d/day1.html" <<'PY'
           import re, sys

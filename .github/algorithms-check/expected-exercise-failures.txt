@@ -46,3 +46,10 @@ com.example.algo.day5.BreadcrumbTest.ownParent
 com.example.algo.day5.BreadcrumbTest.cycle
 com.example.algo.day5.BreadcrumbTest.cycleAbove
 com.example.algo.day5.FibonacciTest.fewCalls
+com.example.algo.day6.ProductFinderTest.fewGets
+com.example.algo.day6.ProductFinderTest.fewGetsWhenNotFound
+com.example.algo.day6.PriceHistoryTest.betweenRevisions
+com.example.algo.day6.PriceHistoryTest.onStartDate
+com.example.algo.day6.PriceHistoryTest.dayBeforeStartDate
+com.example.algo.day6.PriceHistoryTest.afterLast
+com.example.algo.day6.PriceHistoryTest.fewGets
