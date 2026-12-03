@@ -435,39 +435,29 @@ ORDER BY book_count DESC;
 
 **結果が同じことの確かめ方:**
 
-1. 速くする前に、元のクエリの結果をテーブルに保存します。`CREATE TABLE テーブル名 AS` の後ろにクエリを書くと、その結果が入ったテーブルができます。
+1. 速くする前に、元のクエリの結果をテーブルに保存します。`CREATE TABLE テーブル名 AS` の後ろにクエリを書くと、その結果が入ったテーブルができます。保存するときだけ、`STRING_AGG` の並び順に `b.id` を足します。出版年が同じ書籍の順番が毎回同じになり、`book_titles` をそのまま比べられるからです。
    ```sql
    CREATE TABLE q2_before AS
    SELECT a.first_name || ' ' || a.last_name AS author_name,
           COUNT(DISTINCT b.id) AS book_count,
           AVG(b.price) AS avg_price,
-          STRING_AGG(b.title, ', ' ORDER BY b.publication_year) AS book_titles
+          STRING_AGG(b.title, ', ' ORDER BY b.publication_year, b.id) AS book_titles
    FROM authors a
    LEFT JOIN book_authors ba ON a.id = ba.author_id
    LEFT JOIN books b ON ba.book_id = b.id
    WHERE UPPER(a.last_name) LIKE 'S%'
    GROUP BY a.id, a.first_name, a.last_name;
    ```
-2. 速くした後に、同じように、自分のクエリの結果を `q2_after` に保存します。
-3. 2つを比べます。**0行が返れば、同じ結果です。** `EXCEPT ALL` は「左にあって右にない行」を返すので、両方の向きで調べます。書籍の順番の違いを無視するために、`book_titles` は、タイトルに分けて並べ直してから比べています。
+2. 速くした後に、同じように、自分のクエリの結果を `q2_after` に保存します（`STRING_AGG` の並び順には、こちらも `b.id` を足します）。
+3. 2つを比べます。**0行が返れば、同じ結果です。** `EXCEPT ALL` は「左にあって右にない行」を返すので、両方の向きで調べます。
    ```sql
-   WITH before_rows AS (
-       SELECT author_name, book_count, avg_price,
-              ARRAY(SELECT t FROM UNNEST(STRING_TO_ARRAY(book_titles, ', ')) AS t ORDER BY t) AS titles
-       FROM q2_before
-   ),
-   after_rows AS (
-       SELECT author_name, book_count, avg_price,
-              ARRAY(SELECT t FROM UNNEST(STRING_TO_ARRAY(book_titles, ', ')) AS t ORDER BY t) AS titles
-       FROM q2_after
-   )
-   (SELECT 'only_in_before' AS diff, * FROM before_rows
+   (SELECT 'only_in_before' AS diff, * FROM q2_before
     EXCEPT ALL
-    SELECT 'only_in_before', * FROM after_rows)
+    SELECT 'only_in_before', * FROM q2_after)
    UNION ALL
-   (SELECT 'only_in_after', * FROM after_rows
+   (SELECT 'only_in_after', * FROM q2_after
     EXCEPT ALL
-    SELECT 'only_in_after', * FROM before_rows);
+    SELECT 'only_in_after', * FROM q2_before);
    ```
 4. 確かめたら、保存したテーブルを消します。
    ```sql
