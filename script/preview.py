@@ -54,16 +54,25 @@ def run_container(name, options):
         raise
 
 
-def build(site):
-    # Linux では、指定しないと結果が root のものになり、書き換えも削除もできない（Windows では指定しない）
-    user = ['--user', f'{os.getuid()}:{os.getgid()}', '-e', 'HOME=/tmp'] if hasattr(os, 'getuid') else []
+def mount(source, target, *options):
+    # --mount の値はカンマ区切り（CSV）で読まれるので、パスにカンマがあってもよいように、項目を引用符で囲む
+    quoted = f'source={source}'.replace('"', '""')
+    return ['--mount', ','.join(['type=bind', f'"{quoted}"', f'target={target}', *options])]
+
+
+def build(site, rootless):
+    # Linux では、指定しないと結果が root のものになり、書き換えも削除もできない。
+    # rootless の Docker では、コンテナの中の root が実行したユーザーにあたるので、指定しない（Windows でも指定しない）
+    user = []
+    if hasattr(os, 'getuid') and not rootless:
+        user = ['--user', f'{os.getuid()}:{os.getgid()}', '-e', 'HOME=/tmp']
     for source, destination in read_builds():
         print(f'組み立て中：{source or "トップページ"}', flush=True)
         result = run_container(site.name, [
             '--platform', 'linux/amd64', *user,
             # 元のファイルは読み取り専用で渡す（組み立てで書き換わらないように）
-            '--mount', f'type=bind,source={ROOT},target=/work/src,readonly',
-            '--mount', f'type=bind,source={site},target=/work/site',
+            *mount(ROOT, '/work/src', 'readonly'),
+            *mount(site, '/work/site'),
             '-e', 'GITHUB_WORKSPACE=/work',
             '-e', f'GITHUB_REPOSITORY={REPOSITORY}',
             # 外につながず組み立てる。つなぐと GitHub の認証が必要になる
@@ -145,7 +154,9 @@ def main():
         fail('ポート番号は 1024〜65535 で指定してください')
     if not shutil.which('docker'):
         fail('docker コマンドが見つかりません。Docker Desktop を入れてください')
-    if subprocess.run(['docker', 'info'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+    info = subprocess.run(['docker', 'info', '--format', '{{json .SecurityOptions}}'],
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding='utf-8')
+    if info.returncode != 0:
         fail('Docker が動いていません。Docker Desktop を起動してから、もう一度実行してください')
 
     # kill で止めたときも、一時フォルダを消してから終わる
@@ -163,7 +174,7 @@ def main():
         if server is None:
             fail(f'ポート {ports[0]} は使用中です' if args else '空いているポートが見つかりませんでした')
         with server:
-            build(site)
+            build(site, rootless='name=rootless' in info.stdout)
             keep_links_local(site)
             branch = subprocess.run(['git', '-C', str(ROOT), 'branch', '--show-current'],
                                     stdout=subprocess.PIPE, encoding='utf-8').stdout.strip()
