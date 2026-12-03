@@ -1,22 +1,6 @@
 """Day3（図にして、相手の図と比べる）の図を作る。出力先: assets/figures/day3/"""
+from parts import W, person as _person, points, step as _step, thing as _thing
 from svgkit import Svg
-
-W = 400   # 図の幅（スマートフォンでも文字が読める幅）
-
-
-def _person(s, x, y, w, label, sub=None, h=46):
-    """人・役割：角の丸い箱"""
-    s.box(x, y, w, h, label, cls='purple', sub=sub, rx=h / 2)
-
-
-def _thing(s, x, y, w, label, sub=None, h=46):
-    """もの：四角い箱"""
-    s.box(x, y, w, h, label, cls='teal', sub=sub, rx=2)
-
-
-def _step(s, x, y, w, label, h=44):
-    """すること（流れ図の1手）：四角い箱。誰がするかは、置く段で表す（_lanes）"""
-    s.box(x, y, w, h, label, cls='gray', rx=2)
 
 
 # ---- 2節：通知メールは、経理部にも届くか ----
@@ -175,8 +159,7 @@ def summary():
     rows = [('1  自分の理解を整理する', '分かっていることと「？ 未確認」を分ける'),
             ('2  相手との違いを見つける', '図を並べて、違うところを聞く'),
             ('3  相手が判断できるようにする', '相手の問いに答える範囲だけを描く')]
-    for k, (head, sub) in enumerate(rows):
-        s.box(10, 8 + k * 68, 380, 54, head, cls='gray', sub=sub, rx=2)
+    points(s, rows)
     s.box(10, 226, 380, 54, 'どの使い方でも', cls='coral', sub='「？ 未確認」は、確かめてから描き直す', dashed=True, rx=2)
     return s
 
