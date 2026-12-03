@@ -80,7 +80,12 @@ phases:
         answer: /answers/day7
         short: "ソート"
         title: "ソートと Comparator"
-        ready: false
+        core_sections:
+          - name: "Comparator で並べる決まりを書く"
+            why: "Day 8 の TreeMap・PriorityQueue に、並べる順番を渡すときに使う"
+            exercise: "演習2（OrderSorterTest が全件通る）"
+          - name: "エンティティを入れるときの落とし穴"
+            why: "一部の項目だけで比べると、TreeSet・TreeMap の中から注文が消える。例外が出ないので気づきにくい"
       - day: 8
         url: /day8
         answer: /answers/day8
