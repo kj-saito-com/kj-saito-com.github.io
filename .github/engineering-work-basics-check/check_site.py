@@ -20,13 +20,15 @@ from urllib.parse import unquote, urljoin, urlsplit
 HERE = os.path.dirname(os.path.abspath(__file__))
 COURSE = os.path.normpath(os.path.join(HERE, '..', '..', 'engineering_work_basics'))
 BASE = '/engineering_work_basics/'
-DAYS = ['day1', 'day2', 'day3']   # 公開している Day
+DAYS = ['day1', 'day2', 'day3', 'day4', 'day5']   # 公開している Day
 PAGES = ['index.html'] + [f'{d}.html' for d in DAYS] + [f'teacher/{d}.html' for d in DAYS]
 # 問題ページで、折りたたみの中にだけ置く図（受講者が書く前に見えると、答えになる）
 HIDDEN_FIGURES = {
     'day1.html': {'places'},
     'day2.html': {'up-down'},
     'day3.html': {'template', 'two-readings', 'redrawn', 'first-flow', 'fixed-flow'},
+    'day4.html': set(),
+    'day5.html': {'two-scopes'},
 }
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', 'path'}
 

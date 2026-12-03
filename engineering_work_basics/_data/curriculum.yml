@@ -34,12 +34,10 @@ phases:
         url: /day4
         short: "先に答える"
         title: "相手が知りたいことに答える"
-        ready: false
       - day: 5
         url: /day5
         short: "確認質問"
         title: "前提のずれに気づき、確認質問をする"
-        ready: false
 
   - id: phase3
     name: "応用"
