@@ -66,6 +66,28 @@ jobs:
           test -f _site/java_sql_spring_curriculum/phase2/books-bulk.sql
           echo "OK  reference-app・Javaソース・教材以外のSQL は成果物に入っていない（index.html と phase2 のサンプルSQL はある）"
 
+      - name: Java・SQL・Spring：図があり、図を作るスクリプトが入っていないことを確認する
+        run: |
+          d=_site/java_sql_spring_curriculum
+          found=$(find $d -name '*.py' | head -20)
+          if [ -n "$found" ]; then
+            echo "NG: 公開してはいけないファイルが成果物に入っています"
+            echo "$found"
+            exit 1
+          fi
+          # ページから参照している図が、すべて成果物にあること（図の数が減っていないことも見る）
+          python3 - "$d" <<'PY'
+          import glob, os, re, sys
+          d = sys.argv[1]
+          refs = set()
+          for p in glob.glob(d + '/**/*.html', recursive=True):
+              refs |= set(re.findall(r'src="/java_sql_spring_curriculum/(assets/figures/[^"]+)"', open(p, encoding='utf-8').read()))
+          missing = [r for r in sorted(refs) if not os.path.exists(os.path.join(d, r))]
+          assert not missing, f'図がない: {missing}'
+          assert len(refs) >= 9, f'ページから参照している図が {len(refs)} 個しかない'
+          print(f'OK  ページから参照している図 {len(refs)} 個が、すべて成果物にある')
+          PY
+
       - name: トップページ（README）から教材へのリンクがあることを確認する
         run: |
           test -f _site/index.html
