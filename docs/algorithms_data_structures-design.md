@@ -1,6 +1,6 @@
 # アルゴリズムとデータ構造 カリキュラム 設計メモ
 
-最終更新: 2026-12-03（Day1〜3（落とし穴のトピックを含む）、「アルゴリズムとデータ構造とは」「進め方」公開済み。次は Day4）
+最終更新: 2026-12-03（Day1〜4（落とし穴のトピックを含む）、「アルゴリズムとデータ構造とは」「進め方」公開済み。次は Day5）
 
 書き方の決まり・図の決まり・CI の決まりは、リポジトリ直下の `AGENTS.md` にまとめている。ここには教材の設計を書く。
 
@@ -25,7 +25,7 @@
 | 1 基礎 | ★1 | 計算量とBig-O、実測（公開済み） |
 | | ★2 | 配列と連結リスト（ArrayList自作）、参照（ポインタ）、LinkedList の中身（公開済み） |
 | | 3 | スタック・キュー・両端キュー（公開済み） |
-| | ★4 | ハッシュ（HashMap自作、equals/hashCode） |
+| | ★4 | ハッシュ（HashMap自作、equals/hashCode、並び順）（公開済み） |
 | 2 探索と木 | 5 | 再帰 |
 | | 6 | 線形探索・二分探索 |
 | | 7 | ソートとComparator |
@@ -53,19 +53,19 @@
 - Day10 で使う知識：Day1（見積もりと計測）、Day2（ArrayList）、Day3★節（ArrayDeque）、Day4（HashMap）、Day6★節と Day8（並び順・B-tree・PriorityQueue）。Day5・7・9 の知識がなくても解けるようにする
 
 ## 次にやること
-1. **Day4（★ハッシュ）**、以降 Day5〜10
+1. **Day5（再帰）**、以降 Day6〜10
    - どの Day にも「エンティティを入れるときの落とし穴」（★）を、本編の最後（「他の言語では」の直前）に、番号を付けないトピックとして入れる（見出しは `## トピック：…`、ID は `entity-pitfalls`。中の図にも番号を付けない）。通常 Day では `curriculum.yml` の `core_sections` にも足す
-   - Day4 の落とし穴：equals/hashCode、キーにしたフィールドを入れたあとで書き換える（record なら自動、古い Bean は自分で書く）
    - Day7・8 の落とし穴：一部のフィールドだけで比べる Comparator を TreeSet・TreeMap に使うと、同じとみなされた要素が消える
 
-## エンティティを入れるときの落とし穴（Day1〜3 で扱ったこと）
+## エンティティを入れるときの落とし穴（Day1〜4 で扱ったこと）
 作例は、Day1 のトピックで示す `OrderEntity`（注文番号・会員 ID・金額。equals は書いていない）で通す。参照・複製の詳しい説明はオブジェクトとメモリに回し、要点だけ書く。
 - Day1：`List.contains` は `equals` で先頭から比べるので O(n)。`equals` を書いていないと、同じ ID の別インスタンスは見つからない → `Set<ID>` で判定する。探す速さと「何を同じとみなすか」の両方を教える
 - Day2：List の中のエンティティは参照。取り出して書き換えるとリストの中も変わる（basics の参照の図へリンク）。`remove(Object)` も `equals` 頼み → ID の条件で `removeIf`
 - Day3：Undo のスタックに書き換え中のエンティティをそのまま積むと履歴まで変わる → 積むときに複製する（図 `day3/undo-copy.svg`）
+- Day4：`equals` だけ書いて `hashCode` を書かないと `HashSet` で見つからない（図 `day4/entity-hash.svg`）。入れたあとでキーのフィールドを書き換えると引けなくなる（図 `day4/mutable-key.svg`）→ ID か、変わらないキー（record など）を使う。「エンティティにとって同じとは何か」はオブジェクトとメモリに回す
 
 ## 今後の Day に入れる話題（決定・候補）
-- Day4（ハッシュ）：「並び順」の落とし穴を★で扱う（ユーザーの実体験：DB の取得結果を Java でループしたら順番に並んでいなかった）
+- Day4（ハッシュ。公開済み）：「並び順」の落とし穴を★の4節で扱った（ユーザーの実体験：DB の取得結果を Java でループしたら順番に並んでいなかった）
   - `HashMap` / `HashSet` は並び順を覚えていない。入れた順なら `LinkedHashMap`、キーの順なら `TreeMap`（Day8）
   - SQL も `ORDER BY` がなければ順番は保証されない。取得結果を `HashMap` に入れ直すと、`ORDER BY` を付けていても順番が崩れる
   - たまたま順番どおりに見えて、件数やデータが変わると崩れる（テストで気づきにくい）
@@ -73,7 +73,7 @@
 
 ## 完了判定（決定）
 - コードの演習は JUnit、答え・考察を書く演習は講師が記録ファイル `exercises/notes/dayN.md` で確認する
-- Day1：演習1・3は講師、演習2は JUnit（`OrderMatcherTest`）。Day2：演習1・4は講師、演習2・3は JUnit（`MyArrayListTest`・`OrderCleanerTest`）。Day3：演習1・4は講師、演習2★・3は JUnit（`PrintQueueTest`・`BracketCheckerTest`）
+- Day1：演習1・3は講師、演習2は JUnit（`OrderMatcherTest`）。Day2：演習1・4は講師、演習2・3は JUnit（`MyArrayListTest`・`OrderCleanerTest`）。Day3：演習1・4は講師、演習2★・3は JUnit（`PrintQueueTest`・`BracketCheckerTest`）。Day4：演習1・4は講師、演習2・3は JUnit（`MyHashMapTest`・`SalesSummaryTest`）
 - 実測の演習は、倍率が目安からずれても、測定結果を記録し、コードの処理回数と結びつけて説明できていれば完了
 - 短縮受講の JUnit 完了条件は、★の演習のテストクラスが全件通ること。プロジェクト全体の緑は求めない
 

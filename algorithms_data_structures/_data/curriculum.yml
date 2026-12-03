@@ -45,7 +45,6 @@ phases:
         short: "ハッシュ"
         title: "ハッシュ：HashMap を自分で作る"
         core: true
-        ready: false
 
   - id: phase2
     name: "Phase 2"
