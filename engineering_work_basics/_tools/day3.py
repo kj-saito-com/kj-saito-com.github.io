@@ -14,14 +14,9 @@ def _thing(s, x, y, w, label, sub=None, h=46):
     s.box(x, y, w, h, label, cls='teal', sub=sub, rx=2)
 
 
-def _step(s, x, y, w, label, who, h=48):
-    """すること（流れ図の1手）：四角い箱。下の行に、誰がするかを書く"""
-    s.box(x, y, w, h, label, cls='gray', sub=who, rx=2)
-
-
-def _unknown(s, x, y, w, label, sub, h=48):
-    """未確認：点線の箱と「？」"""
-    s.box(x, y, w, h, label, cls='coral', sub=sub, dashed=True, rx=2)
+def _step(s, x, y, w, label, h=44):
+    """すること（流れ図の1手）：四角い箱。誰がするかは、置く段で表す（_lanes）"""
+    s.box(x, y, w, h, label, cls='gray', rx=2)
 
 
 # ---- 2節：通知メールは、経理部にも届くか ----
@@ -105,54 +100,68 @@ def redrawn():
 
 
 # ---- 4節・5節：経理で差し戻した分は、すぐ戻るか ----
+def _lanes(s, ys, borders):
+    """横の段＝誰がするか。同じ人がすることは、同じ段に並べる。ys は各段の箱の上端、borders は段の境目"""
+    for y in borders:
+        s.line(4, y, 396, y, cls='grid', sw=1)
+    for y, who in zip(ys, ('申請者', '上長', '経理部')):
+        s.text(32, y + 22, who, cls='t tb purple', anchor='middle')
+
+
+def _normal(s, ys):
+    """差し戻しのない、通常の申請"""
+    _step(s, 66, ys[0], 130, '申請を出す')
+    s.line(131, ys[0] + 46, 131, ys[1] - 2, arrow=True)
+    _step(s, 66, ys[1], 130, '承認する')
+    s.line(131, ys[1] + 46, 131, ys[2] - 2, arrow=True)
+    _step(s, 66, ys[2], 130, '内容を確認する')
+    s.line(198, ys[2] + 22, 258, ys[2] + 22, arrow=True)
+    _step(s, 260, ys[2], 130, '完了にする')
+
+
 def flow_sample():
     """流れ図の見本：差し戻しのない、通常の申請（4節の答えになる、差し戻したあとは描かない）"""
     s = Svg(W, 232, '流れ図の見本：経費の申請が、差し戻されずに完了するまで',
-            '申請者が申請を出す。上長が承認する。経理部が内容を確認して、完了にする。')
-    steps = [('申請を出す', '申請者'), ('承認する', '上長'), ('内容を確認して、完了にする', '経理部')]
-    for k, (label, who) in enumerate(steps):
-        y = 10 + 82 * k
-        _step(s, 80, y, 240, label, who)
-        if k:
-            s.line(200, y - 32, 200, y - 2, arrow=True)
+            '横の段は、上から申請者、上長、経理部。申請者が申請を出す。上長が承認する。経理部が内容を確認する。経理部が完了にする。')
+    ys = (14, 94, 174)
+    _lanes(s, ys, (76, 156))
+    _normal(s, ys)
     return s
 
 
 def _send_back(s):
     """見本の流れに、経理部の差し戻しと、申請者が直して出し直す箱を足す（出し直した先は描かない）"""
-    for y, label, who in ((10, '申請を出す', '申請者'), (110, '承認する', '上長'),
-                          (240, '内容を確認する', '経理部'), (340, '完了にする', '経理部')):
-        _step(s, 10, y, 150, label, who)
-    for y1, y2 in ((60, 108), (160, 238), (290, 338)):
-        s.line(85, y1, 85, y2, arrow=True)
-    s.text(95, 313, '問題がない', cls='ts')
-    _step(s, 250, 150, 140, '直して、出し直す', '申請者')
-    s.path('M162 276 H365 V200', arrow=True)
-    s.text(265, 292, '差し戻す', cls='ts', anchor='middle')
+    ys = (12, 132, 274)
+    _lanes(s, ys, (76, 224))
+    _normal(s, ys)
+    s.text(228, 262, '問題がない', cls='ts', anchor='middle')
+    _step(s, 260, ys[0], 130, '直して、出し直す')
+    s.path('M185 272 V238 H374 V58', arrow=True)
+    s.text(334, 254, '差し戻す', cls='ts', anchor='middle')
 
 
 def first_flow():
-    s = Svg(W, 398, '確かめる前の図の例',
-            '申請者が申請を出す。上長が承認する。経理部が内容を確認する。問題がなければ、経理部が完了にする。'
-            '経理部が差し戻すと、申請者が直して出し直す。そのあとは未確認で、点線の矢印が2本ある。'
-            '1本は上長の承認へ向かい、上長の差し戻しと同じなら、という推測。もう1本は経理部の確認へ向かい、経理の担当者の想定。')
+    s = Svg(W, 332, '確かめる前の図の例',
+            '横の段は、上から申請者、上長、経理部。申請者が申請を出す。上長が承認する。経理部が内容を確認する。'
+            '問題がなければ、経理部が完了にする。経理部が差し戻すと、申請者が直して出し直す。'
+            'そのあとは未確認で、点線の矢印が2本ある。1本は上長の承認へ向かい、推測。もう1本は経理部の確認へ向かい、経理の担当者の想定。')
     _send_back(s)
-    s.path('M320 148 V128 H162', cls='ln ln-coral', arrow=True, dashed=True)
-    s.text(280, 88, '？ 未確認', cls='t tb coral', anchor='middle')
-    s.text(280, 110, '上長の差し戻しと同じなら', cls='ts', anchor='middle')
-    s.path('M305 200 V254 H162', cls='ln ln-coral', arrow=True, dashed=True)
-    s.text(232, 216, '？ 未確認', cls='t tb coral', anchor='middle')
-    s.text(232, 238, '経理の担当者の想定', cls='ts', anchor='middle')
+    s.path('M290 58 V154 H198', cls='ln ln-coral', arrow=True, dashed=True)
+    s.text(240, 118, '？ 未確認', cls='t tb coral', anchor='middle')
+    s.text(240, 138, '推測', cls='ts', anchor='middle')
+    s.path('M332 58 V212 H160 V272', cls='ln ln-coral', arrow=True, dashed=True)
+    s.text(264, 176, '？ 未確認', cls='t tb coral', anchor='middle')
+    s.text(264, 196, '経理の想定', cls='ts', anchor='middle')
     return s
 
 
 def fixed_flow():
-    s = Svg(W, 398, '確かめた後の図の例',
-            '申請者が申請を出す。上長が承認する。経理部が内容を確認する。問題がなければ、経理部が完了にする。'
-            '経理部が差し戻すと、申請者が直して出し直し、上長の承認に戻る。')
+    s = Svg(W, 332, '確かめた後の図の例',
+            '横の段は、上から申請者、上長、経理部。申請者が申請を出す。上長が承認する。経理部が内容を確認する。'
+            '問題がなければ、経理部が完了にする。経理部が差し戻すと、申請者が直して出し直し、上長の承認に戻る。')
     _send_back(s)
-    s.path('M320 148 V128 H162', arrow=True)
-    s.text(280, 108, 'もう一度、上長に届く', cls='t tb', anchor='middle')
+    s.path('M290 58 V154 H198', arrow=True)
+    s.text(284, 176, 'もう一度、上長に届く', cls='t tb', anchor='middle')
     return s
 
 
