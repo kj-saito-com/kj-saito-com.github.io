@@ -69,10 +69,12 @@ phases:
         answer: /answers/day6
         short: "探索"
         title: "線形探索と二分探索"
-        ready: false
         core_sections:
           - name: "二分探索（並んだデータを半分ずつ絞る）"
             why: "Day 8 の二分探索木と B-tree（DB のインデックス）の土台になる"
+            exercise: "演習2（ProductFinderTest が全件通る）"
+          - name: "エンティティを入れるときの落とし穴"
+            why: "並べたあとで値を書き換えると、書き換えていない注文まで見つからなくなる。例外が出ないので気づきにくい"
       - day: 7
         url: /day7
         answer: /answers/day7

@@ -1,6 +1,6 @@
 # アルゴリズムとデータ構造 カリキュラム 設計メモ
 
-最終更新: 2026-12-03（Day1〜5（落とし穴のトピックを含む）、「アルゴリズムとデータ構造とは」「進め方」公開済み。次は Day6）
+最終更新: 2026-12-03（Day1〜6（落とし穴のトピックを含む）、「アルゴリズムとデータ構造とは」「進め方」公開済み。次は Day7）
 
 書き方の決まり・図の決まり・CI の決まりは、リポジトリ直下の `AGENTS.md` にまとめている。ここには教材の設計を書く。
 
@@ -27,7 +27,7 @@
 | | 3 | スタック・キュー・両端キュー（公開済み） |
 | | ★4 | ハッシュ（HashMap自作、equals/hashCode、並び順）（公開済み） |
 | 2 探索と木 | 5 | 再帰（入れ子のデータ、呼び出しのスタック、メモ化）（公開済み） |
-| | 6 | 線形探索・二分探索 |
+| | 6 | 線形探索・二分探索（境目の探索、探し方の選び方）（公開済み） |
 | | 7 | ソートとComparator |
 | | ★8 | 二分探索木・ヒープ → TreeMap / PriorityQueue / B-tree（DBインデックス） |
 | 3 応用 | 9 | グラフ（BFS/DFS）、貪欲法・DP入門 |
@@ -50,35 +50,39 @@
   - Day5「再帰の基本（終了条件と、呼び出すたびに問題が小さくなること）」… Day8 で木をたどるときに使う
   - Day5「入れ子のデータを再帰でたどる」＋演習2（CategoryTreeTest）… Day8 の前提は読むだけでは身につきにくいので、短縮時も1つは自分で書く
   - Day5「エンティティを入れるときの落とし穴」… Day3 と同じ理由で★にする
-  - Day6「二分探索（並んだデータを半分ずつ絞る）」… Day8 の二分探索木・B-tree の土台
+  - Day6「二分探索（並んだデータを半分ずつ絞る）」＋演習2（ProductFinderTest）… Day8 の二分探索木・B-tree の土台。Day5 と同じく、短縮時も1つは自分で書く
+  - Day6「エンティティを入れるときの落とし穴」… Day3 と同じ理由で★にする
 - それ以外の通常Dayは「この日の要点」だけ読む
 - Day10 で使う知識：Day1（見積もりと計測）、Day2（ArrayList）、Day3★節（ArrayDeque）、Day4（HashMap）、Day6★節と Day8（並び順・B-tree・PriorityQueue）。Day5・7・9 の知識がなくても解けるようにする
 
 ## 次にやること
-1. **Day6（線形探索・二分探索）**、以降 Day7〜10
+1. **Day7（ソートと Comparator）**、以降 Day8〜10
    - どの Day にも「エンティティを入れるときの落とし穴」（★）を、本編の最後（「他の言語では」の直前）に、番号を付けないトピックとして入れる（見出しは `## トピック：…`、ID は `entity-pitfalls`。中の図にも番号を付けない）。通常 Day では `curriculum.yml` の `core_sections` にも足す
    - Day7・8 の落とし穴：一部のフィールドだけで比べる Comparator を TreeSet・TreeMap に使うと、同じとみなされた要素が消える
 
-## エンティティを入れるときの落とし穴（Day1〜5 で扱ったこと）
+## エンティティを入れるときの落とし穴（Day1〜6 で扱ったこと）
 作例は、Day1 のトピックで示す `OrderEntity`（注文番号・会員 ID・金額。equals は書いていない）で通す。参照・複製の詳しい説明はオブジェクトとメモリに回し、要点だけ書く。
 - Day1：`List.contains` は `equals` で先頭から比べるので O(n)。`equals` を書いていないと、同じ ID の別インスタンスは見つからない → `Set<ID>` で判定する。探す速さと「何を同じとみなすか」の両方を教える
 - Day2：List の中のエンティティは参照。取り出して書き換えるとリストの中も変わる（basics の参照の図へリンク）。`remove(Object)` も `equals` 頼み → ID の条件で `removeIf`
 - Day3：Undo のスタックに書き換え中のエンティティをそのまま積むと履歴まで変わる → 積むときに複製する（図 `day3/undo-copy.svg`）
 - Day4：`equals` だけ書いて `hashCode` を書かないと `HashSet` で見つからない（図 `day4/entity-hash.svg`）。入れたあとでキーのフィールドを書き換えると引けなくなる（図 `day4/mutable-key.svg`）→ ID か、変わらないキー（record など）を使う。「エンティティにとって同じとは何か」はオブジェクトとメモリに回す
 - Day5：注文と明細が互いに参照し合うと、`toString` が止まらない再帰になる（図 `day5/tostring-cycle.svg`）→ 片方は ID だけを出す。`hashCode`・`equals`・JSON への変換も同じ。同じとは何か、互いに参照し合うものがいつ回収されるかは、オブジェクトとメモリ（Day 2・8）に回す
+- Day6：金額の順に並べたあとで1件の金額を書き換えると、書き換えていない注文まで二分探索で見つからなくなる（図 `day6/changed-amount.svg`）→ 変わらない ID で並べるか、書き換えたあとで並べ直す。参照の共有・複製はオブジェクトとメモリに回す
 
 ## 今後の Day に入れる話題（決定・候補）
 - Day4（ハッシュ。公開済み）：「並び順」の落とし穴を★の4節で扱った（ユーザーの実体験：DB の取得結果を Java でループしたら順番に並んでいなかった）
   - `HashMap` / `HashSet` は並び順を覚えていない。入れた順なら `LinkedHashMap`、キーの順なら `TreeMap`（Day8）
   - SQL も `ORDER BY` がなければ順番は保証されない。取得結果を `HashMap` に入れ直すと、`ORDER BY` を付けていても順番が崩れる
   - たまたま順番どおりに見えて、件数やデータが変わると崩れる（テストで気づきにくい）
+- Day7：Day6 では、並べ替えは O(n log n) とだけ書き、`Comparator.comparingInt` は「金額で比べる決まり」と一言で済ませた。しくみと書き方は Day7 で扱う。「並べたときと同じ比べ方で探す」（Day6 の4節）ともつながる
+- Day8：Day6 の二分探索は「`left` 以上 `right` 未満」の書き方で統一した。`TreeMap` の `floorEntry`・`ceilingEntry` は、Day6 の「境目を探す」（演習3）を1行で書けるものとして紹介できる。「順番を保ったまま、足したり探したりを繰り返すなら `TreeMap`」と Day6 の6節で予告した
 - Day8：木をたどるコードは再帰で読み書きする。冒頭の「前提の復習」は「ノードがなければ戻る」「子に進むたびに、調べる範囲が小さくなる」の2点だけ
 
 - Day9：動的計画法の入口では、Day5 の演習4（フィボナッチ数のメモ化）を出発点にできる。Day5 の6節（再帰をループに書き直す）の `stack` をキューに変える話は、深さ優先・幅優先につながる
 
 ## 完了判定（決定）
 - コードの演習は JUnit、答え・考察を書く演習は講師が記録ファイル `exercises/notes/dayN.md` で確認する
-- Day1：演習1・3は講師、演習2は JUnit（`OrderMatcherTest`）。Day2：演習1・4は講師、演習2・3は JUnit（`MyArrayListTest`・`OrderCleanerTest`）。Day3：演習1・4は講師、演習2★・3は JUnit（`PrintQueueTest`・`BracketCheckerTest`）。Day4：演習1・4は講師、演習2・3は JUnit（`MyHashMapTest`・`SalesSummaryTest`）。Day5：演習1は講師、演習2★・3は JUnit（`CategoryTreeTest`・`BreadcrumbTest`）、演習4は JUnit（`FibonacciTest`。時間ではなく呼び出しの回数で確かめる）と講師
+- Day1：演習1・3は講師、演習2は JUnit（`OrderMatcherTest`）。Day2：演習1・4は講師、演習2・3は JUnit（`MyArrayListTest`・`OrderCleanerTest`）。Day3：演習1・4は講師、演習2★・3は JUnit（`PrintQueueTest`・`BracketCheckerTest`）。Day4：演習1・4は講師、演習2・3は JUnit（`MyHashMapTest`・`SalesSummaryTest`）。Day5：演習1は講師、演習2★・3は JUnit（`CategoryTreeTest`・`BreadcrumbTest`）、演習4は JUnit（`FibonacciTest`。時間ではなく呼び出しの回数で確かめる）と講師。Day6：演習1・4は講師、演習2★・3は JUnit（`ProductFinderTest`・`PriceHistoryTest`。時間ではなく、`CountingList` で数えた `get` の回数で確かめる。止まらない二分探索でも、上限の回数でテストが終わる）
 - 実測の演習は、倍率が目安からずれても、測定結果を記録し、コードの処理回数と結びつけて説明できていれば完了
 - 短縮受講の JUnit 完了条件は、★の演習のテストクラスが全件通ること。プロジェクト全体の緑は求めない
 
