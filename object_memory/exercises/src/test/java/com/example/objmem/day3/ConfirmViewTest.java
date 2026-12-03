@@ -21,6 +21,8 @@ class ConfirmViewTest {
     @DisplayName("明細の最後に、送料の行を足して返す")
     void addsShippingRow() {
         assertEquals("[ノート×2, ペン×1, 送料×1]", view.rows(order).toString());
+        Order another = new Order("A002", new ArrayList<>(List.of(new OrderItem("消しゴム", 3))));
+        assertEquals("[消しゴム×3, 送料×1]", view.rows(another).toString());
     }
 
     @Test

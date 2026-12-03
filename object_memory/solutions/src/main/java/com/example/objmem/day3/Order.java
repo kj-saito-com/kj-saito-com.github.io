@@ -26,7 +26,11 @@ public class Order {
         return orderId;
     }
 
-    /** 明細を1行足す。 */
+    /**
+     * 明細を1行足す。
+     *
+     * @param item 足す明細（null は渡さない）
+     */
     public void addItem(OrderItem item) {
         items.add(item);
     }

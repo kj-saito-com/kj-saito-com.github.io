@@ -261,10 +261,10 @@ jobs:
           grep -q 'class="core-badge"' $d/day1.html
           # 短縮ルートの表（進め方のページ）に、通常 Day の★の節（Day3・Day7）が出ていること
           grep -q 'class="short-route"' $d/guide.html
-          grep -q '入れ物を変えられないことと、中身が変わらないことは別' $d/guide.html
+          grep -q '変更できないリストの、中の明細は変わるか' $d/guide.html
           grep -q 'GC ルートからたどれる間は、回収されない' $d/guide.html
           # 短縮ルートの表にある★の節が、Day3 のページにも同じ名前の見出しであること
-          grep -q '<h2.*入れ物を変えられないことと、中身が変わらないことは別 <span class="sec-core">' $d/day3.html
+          grep -q '<h2.*変更できないリストの、中の明細は変わるか <span class="sec-core">' $d/day3.html
           python3 - $d object_memory/_data/curriculum.yml <<'PY'
           import os, re, sys
           from urllib.parse import unquote, urljoin, urlsplit
