@@ -283,7 +283,7 @@ VALUES ('demo', '{pbkdf2}6d9b8764c4873286f2334f50814c2aa8e396b46d85afaeb12d4120d
 
 **データの扱い**
 
-- データは PostgreSQL の `todo` データベース（[開発環境の準備](phase0/setup)の4章で作成）に保存します。アプリを再起動しても、作ったToDoは消えません。
+- データは PostgreSQL の `todo` データベース（[開発環境の準備](phase0/setup)の4節「PostgreSQLを入れる」で作成）に保存します。アプリを再起動しても、作ったToDoは消えません。
 - テーブルの作成と初期データの投入は、`todo` ユーザーとして接続して **自分でSQLを実行** します。
 - **最初の状態に戻したいとき** は、`schema.sql` → `data.sql` の順にもう一度実行します。`schema.sql` の先頭でテーブルを削除（`DROP TABLE IF EXISTS`）しているので、何度実行しても同じ状態から始められます。
 - ブランクプロジェクトには、アプリの起動時にSQLファイルを自動で実行する設定（`TodoEnvConfig` の `dataSourceInitializer`）があります。起動のたびにデータが消えないように、Day12 でこの設定を削除します。
