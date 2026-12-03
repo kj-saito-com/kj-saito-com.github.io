@@ -57,6 +57,14 @@ jobs:
           fi
           printf '%s\n' '(a) 3000' '(b) 3500' '(c) A001' '(d) x は 2件、y は 0件' '(e-1) 3000' | diff - /tmp/day1-2.txt
           grep -q 'java.lang.NullPointerException' /tmp/day1-2.err
+      - name: 動きを確かめるプログラム（Day2 演習1〜3）の結果が、解答例のとおりになる
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day2.Exercise1Main > /tmp/day2-1.txt
+          printf '%s\n' '一覧から取り出した番号：A002[ペン×1]' '画面で入力した番号：A002[ペン×1]' | diff - /tmp/day2-1.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day2.Exercise2Main > /tmp/day2-2.txt
+          printf '%s\n' '編集の前：2件' '編集のあと：2件' '[A001[ノート×2], A002[ペン×3]]' '新規の注文：2件' | diff - /tmp/day2-2.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day2.Exercise3Main > /tmp/day2-3.txt
+          printf '%s\n' '(a) false' '(b) true' '(c) true' '(d) false' '(e) true' '(f) false' | diff - /tmp/day2-3.txt
 
   exercises:
     if: ${{ !github.event.pull_request.draft }}
@@ -91,6 +99,14 @@ jobs:
           fi
           printf '%s\n' '(a) 3000' '(b) 3500' '(c) A001' '(d) x は 2件、y は 0件' '(e-1) 3000' | diff - /tmp/day1-2.txt
           grep -q 'java.lang.NullPointerException' /tmp/day1-2.err
+      - name: 雛形の動き（Day2 演習1〜3）が、問題ページと解答例に載せた結果のとおりになる
+        run: |
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day2.Exercise1Main > /tmp/day2-1.txt
+          printf '%s\n' '一覧から取り出した番号：A002[ペン×1]' '画面で入力した番号：null' | diff - /tmp/day2-1.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day2.Exercise2Main > /tmp/day2-2.txt
+          printf '%s\n' '編集の前：2件' '編集のあと：3件' '[A001[ノート×2], A002[ペン×1], A002[ペン×3]]' '新規の注文：1件' | diff - /tmp/day2-2.txt
+          java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day2.Exercise3Main > /tmp/day2-3.txt
+          printf '%s\n' '(a) false' '(b) true' '(c) true' '(d) false' '(e) true' '(f) false' | diff - /tmp/day2-3.txt
 
   consistency:
     if: ${{ !github.event.pull_request.draft }}

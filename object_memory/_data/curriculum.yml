@@ -26,7 +26,6 @@ phases:
         answer: /answers/day2
         short: "同一性"
         title: "同じとは何か：== と equals"
-        ready: false
       - day: 3
         url: /day3
         answer: /answers/day3
