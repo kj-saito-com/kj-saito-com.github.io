@@ -69,8 +69,9 @@ class InquiryScreenTest {
     @Test
     @DisplayName("同じ会員が2つの画面を開いても、それぞれの画面で確認した内容を受け付ける")
     void twoScreensOfSameMember() {
-        InquiryScreen first = newScreen("佐藤", "東京");
-        InquiryScreen second = newScreen("佐藤", "東京");
+        Member sato = new Member("佐藤", "東京");
+        InquiryScreen first = new InquiryScreen(context.getBean(InquiryService.class), sato);
+        InquiryScreen second = new InquiryScreen(context.getBean(InquiryService.class), sato);
         first.confirm("ノートはいつ届きますか");
         second.confirm("在庫はありますか");
         assertEquals("佐藤さんの問い合わせを受け付けました：ノートはいつ届きますか", first.send(),

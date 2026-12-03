@@ -184,7 +184,7 @@ public int accept() {
 
 `AtomicInteger` は、Java に標準で入っているクラスです（atomic は「それ以上分けられない」という意味）。
 
-ほかに、メソッドに `synchronized` と付ける方法もあります。1つの実体につき、`synchronized` の付いたメソッドを動かせるのは、一度に1つのスレッドだけになります。ほかのスレッドが、同じ実体の `synchronized` の付いたメソッドを呼ぶと、**動いているメソッドが終わるまで** 待ちます。付いていないメソッドは、待たずに動きます。
+ほかに、`accept` のような、`static` の付いていないメソッドに `synchronized` と付ける方法もあります。1つの実体につき、`synchronized` の付いたメソッドを動かせるのは、一度に1つのスレッドだけになります。ほかのスレッドが、同じ実体の `synchronized` の付いたメソッドを呼ぶと、**動いているメソッドが終わるまで** 待ちます。付いていないメソッドは、待たずに動きます。
 
 ## 5. 直す：使う範囲に合わせて置く <span class="sec-core">★重点</span>
 
@@ -368,7 +368,32 @@ public class AppConfig {
 }
 ```
 
-画面を表す `InquiryScreen` は、会員が画面を開くたびに1つ作り、`InquiryService` をコンストラクタで受け取ります。確認ボタンは `confirm(内容)`、送信ボタンは `send()` です。
+画面を表す `InquiryScreen` は、会員が画面を開くたびに1つ作り、`InquiryService` をコンストラクタで受け取ります。
+
+```java
+public class InquiryScreen {
+
+    private final InquiryService service;
+    private final Member member;
+
+    public InquiryScreen(InquiryService service, Member member) {
+        this.service = service;
+        this.member = member;
+    }
+
+    /** 確認ボタンを押す。確認画面に出す文を返す。 */
+    public String confirm(String text) {
+        return service.confirm(member, text);
+    }
+
+    /** 送信ボタンを押す（先に確認ボタンを押しているものとする）。受付の結果を返す。 */
+    public String send() {
+        return service.send();
+    }
+}
+```
+
+佐藤さんと鈴木さんが、同じころに問い合わせます。
 
 ```java
 InquiryService serviceForSato = context.getBean(InquiryService.class);
