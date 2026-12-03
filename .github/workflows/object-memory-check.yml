@@ -82,7 +82,7 @@ jobs:
       - name: 動きを確かめるプログラム（Day5 演習1・2）の結果が、解答例のとおりになる
         run: |
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day5.Exercise1Main > /tmp/day5-1.txt
-          printf '%s\n' '1件目：0410-001 ノート（Web）' '2件目：0410-002 ペン（電話）' '3件目：0410-003 消しゴム（Web）' | diff - /tmp/day5-1.txt
+          printf '%s\n' 'エラー：2件' '2行目：商品名がありません' '3行目：数量は1以上にしてください' '取り込みを中止しました' | diff - /tmp/day5-1.txt
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day5.Exercise2Main > /tmp/day5-2.txt
           printf '%s\n' '(a) 1' '(b) 1' '(c) 3' '(d) 3' '(e) 2' '(f) 2' | diff - /tmp/day5-2.txt
 
@@ -144,7 +144,7 @@ jobs:
       - name: 雛形の動き（Day5 演習1・2）が、問題ページと解答例に載せた結果のとおりになる
         run: |
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day5.Exercise1Main > /tmp/day5-1.txt
-          printf '%s\n' '1件目：0410-001 ノート（Web）' '2件目：0410-001 ペン（電話）' '3件目：0410-002 消しゴム（Web）' | diff - /tmp/day5-1.txt
+          printf '%s\n' 'エラー：0件' '3行を取り込みました' | diff - /tmp/day5-1.txt
           java -Dstdout.encoding=UTF-8 -cp target/classes com.example.objmem.day5.Exercise2Main > /tmp/day5-2.txt
           printf '%s\n' '(a) 1' '(b) 1' '(c) 3' '(d) 3' '(e) 2' '(f) 2' | diff - /tmp/day5-2.txt
 

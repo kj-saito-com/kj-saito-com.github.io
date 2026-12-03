@@ -9,26 +9,26 @@ import java.util.Map;
  */
 public class Exercise2Main {
 
-    /** 呼ぶたびに 1、2、3…と返す */
+    /** 人数を数える。1人足すたびに、それまでの合計を返す */
     static class Counter {
         private int count = 0;
 
-        int next() {
+        int add() {
             count++;
             return count;
         }
     }
 
-    /** 受付係。受け取った Counter で番号を出す */
-    static class Clerk {
+    /** 会場の入口。人が入るたびに、受け取った Counter で数える */
+    static class Gate {
         private final Counter counter;
 
-        Clerk(Counter counter) {
+        Gate(Counter counter) {
             this.counter = counter;
         }
 
-        int serve() {
-            return counter.next();
+        int enter() {
+            return counter.add();
         }
     }
 
@@ -52,35 +52,35 @@ public class Exercise2Main {
     public static void main(String[] args) {
         Counter a1 = new Counter();
         Counter a2 = new Counter();
-        a1.next();
-        a1.next();
-        System.out.println("(a) " + a2.next());
+        a1.add();
+        a1.add();
+        System.out.println("(a) " + a2.add());
 
-        create().next();
-        create().next();
-        System.out.println("(b) " + create().next());
+        create().add();
+        create().add();
+        System.out.println("(b) " + create().add());
 
-        shared().next();
-        shared().next();
-        System.out.println("(c) " + shared().next());
+        shared().add();
+        shared().add();
+        System.out.println("(c) " + shared().add());
 
         Counter d = create();
-        Clerk d1 = new Clerk(d);
-        Clerk d2 = new Clerk(d);
-        d1.serve();
-        d2.serve();
-        System.out.println("(d) " + d1.serve());
+        Gate d1 = new Gate(d);
+        Gate d2 = new Gate(d);
+        d1.enter();
+        d2.enter();
+        System.out.println("(d) " + d1.enter());
 
-        counterOf("web").next();
-        counterOf("phone").next();
-        System.out.println("(e) " + counterOf("web").next());
+        counterOf("east").add();
+        counterOf("west").add();
+        System.out.println("(e) " + counterOf("east").add());
 
         Counter f = new Counter();
-        Clerk f1 = new Clerk(f);
-        Clerk f2 = new Clerk(create());
-        Clerk f3 = new Clerk(f);
-        f1.serve();
-        f2.serve();
-        System.out.println("(f) " + f3.serve());
+        Gate f1 = new Gate(f);
+        Gate f2 = new Gate(create());
+        Gate f3 = new Gate(f);
+        f1.enter();
+        f2.enter();
+        System.out.println("(f) " + f3.enter());
     }
 }
