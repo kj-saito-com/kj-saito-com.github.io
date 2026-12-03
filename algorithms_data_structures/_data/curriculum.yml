@@ -55,11 +55,15 @@ phases:
         url: /day5
         answer: /answers/day5
         short: "再帰"
-        title: "再帰"
-        ready: false
+        title: "再帰：自分自身を呼び出すメソッド"
         core_sections:
           - name: "再帰の基本（終了条件と、呼び出すたびに問題が小さくなること）"
             why: "Day 8 で、木をたどる処理を再帰で読み書きするときに使う"
+          - name: "入れ子のデータを再帰でたどる"
+            why: "Day 8 の二分探索木も、同じ形でたどる"
+            exercise: "演習2（CategoryTreeTest が全件通る）"
+          - name: "エンティティを入れるときの落とし穴"
+            why: "互いに参照し合うエンティティは、ログに出しただけで止まらない再帰になることがある"
       - day: 6
         url: /day6
         answer: /answers/day6
