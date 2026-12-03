@@ -98,7 +98,7 @@ ZIP で始めた場合は Git の履歴がないので、コミットはでき�
 
 ```
 exercises/
-├── pom.xml                         プロジェクトの設定（Java 21、JUnit、Day 6 で使う Spring）
+├── pom.xml                         プロジェクトの設定（Java 21、JUnit、Day 6 で使う Spring、Day 8 で使う Micrometer）
 ├── notes/
 │   └── day1.md  …                  各 Day の記録ファイル（予想や答えを書く）
 └── src/

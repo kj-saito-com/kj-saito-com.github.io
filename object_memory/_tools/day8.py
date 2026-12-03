@@ -23,25 +23,51 @@ def _static(s, y, name):
     return _dot(s, 126, y + 15)
 
 
-def grow():
-    """検索した言葉の数だけ、結果が残る"""
-    s = Svg(720, 290, '検索した言葉の数だけ、検索結果が残っている',
-            'static フィールド SEARCH から、商品を検索するサービスの ProductSearch、その中のキャッシュの Map とたどれる。'
-            'Map には、商品1、商品2、と検索した言葉の数だけ欄があり、それぞれが検索結果の商品100件を指している。1000人が違う言葉で検索すると、欄も検索結果も1000個ずつ増える。どれも、取り除かれない。')
-    a = _static(s, 114, 'SEARCH')
-    s.rect(186, 20, 250, 218, cls='teal', rx=8)
-    s.text(198, 40, 'ProductSearch', cls='t tb teal')
-    s.text(198, 64, 'cache', cls='t mono teal')
-    s.rect(256, 56, 168, 170, cls='purple', rx=4)
+def scene():
+    """通販サイトのアプリが、商品 API を呼び出し、かかった時間を記録する"""
+    s = Svg(720, 250, '通販サイトのアプリが、商品 API を呼び出す',
+            '左から、利用者のブラウザ、通販サイトのアプリ、商品 API の順に並んでいる。利用者が商品ページを開くと、通販サイトのアプリが、商品 API を呼び出す。'
+            '通販サイトのアプリのメモリの中に、記録カードがある。カードには、呼び出し先、回数、合計の時間を書く欄がある。')
+    s.box(20, 60, 130, 64, '利用者', cls='gray', sub='ブラウザ')
+    s.rect(240, 20, 250, 200, cls='teal', rx=8)
+    s.text(365, 44, '通販サイトのアプリ', cls='t tb teal', anchor='middle')
+    s.text(365, 92, '商品ページを作る', cls='t teal', anchor='middle')
+    s.box(590, 60, 110, 64, '商品 API', cls='gray', sub='別のアプリ')
+    s.line(150, 92, 234, 92, arrow=True)
+    s.text(192, 74, '開く', cls='ts', anchor='middle')
+    s.line(490, 92, 584, 92, arrow=True)
+    s.text(537, 74, '呼び出す', cls='ts', anchor='middle')
+    s.rect(262, 124, 206, 80, cls='amber', rx=4)
+    s.text(274, 144, '記録カード', cls='t tb amber')
+    s.text(274, 166, '呼び出し先', cls='ts amber')
+    s.text(274, 188, '回数・合計の時間', cls='ts amber')
+    s.text(506, 164, 'メモリの中にある', cls='ts')
+    s.text(506, 184, '呼び出すたびに書き足す', cls='ts')
+    return s
+
+
+def cards():
+    """商品の数だけ、記録カードが残る"""
+    s = Svg(720, 350, '商品は残らず、記録カードだけが残っている',
+            'static フィールド REGISTRY から、登録簿、その中の Map とたどれる。Map には、/products/1、/products/1/stock、/products/2、と、商品番号の入ったパスの数だけ欄があり、'
+            'それぞれが、別の記録カードを指している。カードに書いてある回数は、商品1のものが1001回、ほかは1回である。商品1000まで表示すると、カードは2000枚になる。'
+            '取得した商品（Product）は、どこからも指されていないので、回収の対象になっている。')
+    a = _static(s, 114, 'REGISTRY')
+    s.rect(186, 20, 290, 250, cls='teal', rx=8)
+    s.text(198, 40, '登録簿（MeterRegistry）', cls='t tb teal')
+    s.text(198, 64, 'Map', cls='t mono teal')
+    s.rect(246, 56, 218, 202, cls='purple', rx=4)
     _arrow(s, a, (180, 129))
-    for i, (k, y) in enumerate((('商品1', 80), ('商品2', 124), ('商品1000', 202))):
-        s.text(268, y, k, cls='t mono purple')
-        p = _dot(s, 402, y)
-        s.box(500, y - 18, 200, 36, '検索結果（商品100件）', cls='amber' if i == 2 else 'teal', bold=False)
-        _arrow(s, p, (494, y))
-    s.text(340, 163, '⋮', cls='t tb purple', anchor='middle')
-    s.text(600, 163, '⋮', cls='t tb', anchor='middle')
-    s.text(20, 270, '新しい言葉で検索されるたびに、欄と検索結果が1つずつ増える。減るところはない', cls='ts amber')
+    rows = (('/products/1', 78, '1001回'), ('/products/1/stock', 118, '1001回'), ('/products/2', 158, '1回'), ('/products/1000/stock', 236, '1回'))
+    for k, y, n in rows:
+        s.text(256, y, k, cls='t mono purple')
+        p = _dot(s, 448, y)
+        s.box(540, y - 16, 160, 32, f'カード：{n}', cls='amber' if '1000/' in k else 'teal', bold=False)
+        _arrow(s, p, (534, y))
+    s.text(350, 197, '⋮', cls='t tb purple', anchor='middle')
+    s.text(620, 197, '⋮', cls='t tb', anchor='middle')
+    s.box(186, 292, 160, 36, '商品（Product）', cls='gray', dashed=True, bold=False)
+    s.text(360, 310, 'どこからも指されていない。回収の対象', cls='ts')
     return s
 
 
@@ -99,29 +125,6 @@ def memory():
     return s
 
 
-def limited():
-    """使った順に並べ、上限を超えたら先頭を取り除く"""
-    s = Svg(720, 250, '使った順に並べ、上限を超えたら、先頭を取り除く',
-            '上限が4件のキャッシュの例。1：A、B、C、D の順に検索した。A が、いちばん長く使われていない。2：もう一度 A を検索すると、A は最後に移り、B が先頭になる。'
-            '3：新しく E を検索すると5件になるので、先頭の B を取り除く。C、D、A、E が残る。')
-    s.text(300, 18, '長く使われていない', cls='ts')
-    s.text(700, 18, '最近使った', cls='ts', anchor='end')
-    s.line(424, 18, 618, 18, arrow=True)
-    rows = [('① A・B・C・D の順に検索', ['A', 'B', 'C', 'D'], None, None),
-            ('② もう一度 A を検索', ['B', 'C', 'D', 'A'], 'A', None),
-            ('③ 新しく E を検索', ['B', 'C', 'D', 'A', 'E'], 'E', 'B')]
-    for i, (label, keys, now, out) in enumerate(rows):
-        y = 40 + i * 60
-        s.text(20, y + 21, label, cls='t tb')
-        x = 300 if len(keys) == 5 else 384
-        for k in keys:
-            s.box(x, y, 68, 42, k, cls='amber' if k == now else 'gray' if k == out else 'purple', dashed=k == out, sw=2 if k == now else 1.2)
-            x += 84
-    s.text(334, 218, '取り除く', cls='ts', anchor='middle')
-    s.text(20, 238, '上限が4件のときの例', cls='ts')
-    return s
-
-
 def quiz():
     """演習2：はじめて見る図。何が注文を残しているか"""
     s = Svg(720, 320, '演習2の図：佐藤さんが、注文の詳細画面を閉じたあと',
@@ -167,17 +170,17 @@ def summary():
     s = Svg(720, 400, 'Day8 のまとめ',
             '4つのまとめ。1：消えるのは、たどれないもの。GC ルートから強参照でたどれなければ、互いに指し合っていても、回収の対象になる。'
             '2：リークは、残り続けるもの。もう使わないのに、たどれるせいで残り、増え続けると OutOfMemoryError になる。'
-            '3：出た行が、原因とは限らない。最後に少し足りなくなった場所に出る。増え続けている入れ物を探し、そこまでの道のりをたどる。'
-            '4：長く生きる入れ物には、上限を。キーが何種類になりうるかと、いつ減るかを、作るときに決める。')
+            '3：出た行が、原因とは限らない。最後に足りなくなった場所に出る。残っているものから、矢印を逆にたどって、持っているものを探す。'
+            '4：何種類まで増えるかを考える。長く生きる入れ物には、自分で作っていないものもある。種類に限りがないなら、残す単位を見直す。')
     cards = [
         (20, 20, 'teal', '① 消えるのは、たどれないもの',
          ['GC ルートから強参照でたどれなければ、', '互いに指し合っていても、', '回収の対象になる']),
         (370, 20, 'coral', '② リークは、残り続けるもの',
          ['もう使わないのに、たどれる', '増え続けると、', 'OutOfMemoryError になる']),
         (20, 210, 'gray', '③ 出た行が、原因とは限らない',
-         ['最後に足りなくなった場所に出る', '増え続けている入れ物を探し、', 'そこまでの道のりをたどる']),
-        (370, 210, 'purple', '④ 長く生きる入れ物には、上限を',
-         ['キーは、何種類になりうるか', 'いつ、減るか', '作るときに決める']),
+         ['最後に足りなくなった場所に出る', '残っているものから、矢印を逆に', 'たどって、持っているものを探す']),
+        (370, 210, 'purple', '④ 何種類まで増えるかを考える',
+         ['長く生きる入れ物は、部品の中にもある', '種類に限りがないなら、', '残す単位を見直す']),
     ]
     for x, y, ramp, title, rows in cards:
         s.rect(x, y, 330, 170, cls=ramp, rx=10, sw=1.5, dashed=ramp == 'coral')
@@ -188,10 +191,10 @@ def summary():
 
 
 FIGURES = {
-    'grow': grow,
+    'scene': scene,
+    'cards': cards,
     'cycle': cycle,
     'memory': memory,
-    'limited': limited,
     'quiz': quiz,
     'summary': summary,
 }
