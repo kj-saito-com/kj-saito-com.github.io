@@ -430,7 +430,8 @@ for (String name : names) {
 }
 
 // (e)  set は空の HashSet<BadKey>。BadKey は、番号 id を1つ持つ record。
-//      equals は id を比べる（record が自動で作る）が、hashCode は、いつも 1 を返すように書いてある
+//      equals は id を比べる（record が自動で作る）が、hashCode は、いつも 1 を返すように書いてある。
+//      キーどうしの大小を比べるメソッド（compareTo）はない
 for (int i = 0; i < n; i++) {
     set.add(new BadKey(i));
 }
