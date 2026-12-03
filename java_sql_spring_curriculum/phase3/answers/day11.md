@@ -283,7 +283,67 @@ TaskService の実際のクラス: com.example.basics.task.TaskService$$SpringCG
 - **クラス名が `TaskService$$SpringCGLIB$$0` になる理由**：Springが `TaskService` を継承した代理のクラスを実行時に作り、そのBeanを渡しているからです（CGLIB は、代理のクラスを作るのに使っているライブラリの名前です）。
 - **`[AOP]` の行が先に出る理由**：`Main` の `System.out.println(taskService.summary())` は、先に `summary()` を最後まで実行してから、その結果を表示します。`summary()` の実行の最後（`finally`）で `[AOP]` の行が表示され、そのあとで `println` が結果を表示するので、この順番になります。
 
-## 演習4: Cookieとセッションの確認問題
+## 演習4: 処理を追う
+
+### 記録の例
+
+```
+# 処理の追い方の記録
+
+## 手順A：コールスタックにあった、自分のパッケージのクラスとメソッド（上から順に）
+1. InMemoryTaskRepository.findUnfinishedTitles()
+2. TaskService.summary()
+3. ExecutionTimeLoggingAspect.logExecutionTime(...)
+4. Main.main(...)
+
+代理のクラスの名前：TaskService$$SpringCGLIB$$0
+
+## 手順B：Main の taskService.summary() の行から、F5 を1回押したときに止まった場所
+- ステップ・フィルターがオン：ExecutionTimeLoggingAspect.logExecutionTime(...)
+- ステップ・フィルターがオフ：CglibAopProxy$DynamicAdvisedInterceptor.intercept(...)（Spring のクラス）
+```
+
+### 手順Aの見方
+
+止まったときのコールスタックは、例えば次のようになっています。どこまでたたまれるかと `collapsed frames` の数は、EclipseやSpringなどのバージョンと設定で変わります。たたまれていないときは、`TaskService$$SpringCGLIB$$0.summary()` が `Main.main` のすぐ上に見えます。
+
+```
+InMemoryTaskRepository.findUnfinishedTitles()        ← 今いる場所
+TaskService.summary()
+10 collapsed frames                                  ← Spring が本物の summary() を呼ぶまで
+ExecutionTimeLoggingAspect.logExecutionTime(...)
+14 collapsed frames                                  ← 開くと、いちばん下に TaskService$$SpringCGLIB$$0.summary() がある
+Main.main(String[])
+```
+
+呼ばれた順番は、下から上です。
+
+1. `Main` が `taskService.summary()` を呼ぶ
+2. `taskService` の中身は代理のクラス `TaskService$$SpringCGLIB$$0` なので、その `summary()` が動く
+3. 代理のクラスが、Springの処理を通して `ExecutionTimeLoggingAspect.logExecutionTime` を呼ぶ
+4. その中の `joinPoint.proceed()` で、本物の `TaskService.summary()` が動く
+5. `TaskService` が `InMemoryTaskRepository.findUnfinishedTitles()` を呼ぶ
+
+演習3の解説で説明した順番を、実際に目で見たことになります。
+
+### 手順Bの見方
+
+| ステップ・フィルター | `F5` を押していったときに止まる場所 |
+|---|---|
+| オン | `ExecutionTimeLoggingAspect.logExecutionTime` → `TaskService.summary()` → `InMemoryTaskRepository.findUnfinishedTitles()` と、自分のコードだけを進む |
+| オフ | `CglibAopProxy$DynamicAdvisedInterceptor.intercept` に入り、そのあと何回押しても、Springの中の行を1つずつ進む |
+
+{% include screenshot.html src="phase3/day11-step-in-on.png" width="697" alt="フィルターがオンのときのコールスタック。いちばん上が ExecutionTimeLoggingAspect.logExecutionTime の19行目" caption="オン：<code>F5</code> を1回押すと、自分のコードで止まる" %}
+
+{% include screenshot.html src="phase3/day11-step-in-off.png" width="697" alt="フィルターがオフのときのコールスタック。いちばん上が CglibAopProxy$DynamicAdvisedInterceptor.intercept" caption="オフ：<code>F5</code> を1回押すと、Springのクラスに入る" %}
+
+オフのときに自分のコードまで進むには、とても多くの回数 `F5` を押すことになります。「ステップインで前から追う」やり方がうまくいかないのは、このためです。
+
+### 考えてみよう
+
+- **`TaskService` から `InMemoryTaskRepository` へは、直接入れる理由**：ポイントカットは `execution(* com.example.basics.task.*Service.*(..))` で、名前が `Service` で終わるクラスだけが対象です。`InMemoryTaskRepository` は対象ではないので、代理のクラスが作られません。`TaskService` が受け取っているのは `InMemoryTaskRepository` そのもので、間にSpringの処理が入らないため、フィルターがオフでもそのまま入れます。**インタフェースを使っているからSpringの中に入るのではなく、代理のクラスがあるから入る** のです。
+
+## 演習5: Cookieとセッションの確認問題
 
 1. **ステートレス**：HTTPのサーバは、リクエストを1回ずつ別々に扱い、前のリクエストのことを覚えていません。そのため、ログインに成功しても、次のリクエストでは「さっきログインした人」かどうかが分かりません。ログインした状態を続けるには、別の仕組みが必要です。
 2. **2回目以降の見分け方**：ログインに成功すると、サーバは利用者の情報を入れる **セッション** をサーバの中に作り、その番号である **セッションID** を、レスポンスの `Set-Cookie` で **Cookie**（`JSESSIONID`）としてブラウザに保存させます。ブラウザは次からのリクエストに必ずこのCookieを付けて送るので、サーバはセッションIDから自分のセッションを探し、「ログイン済みの〇〇さん」だと分かります。

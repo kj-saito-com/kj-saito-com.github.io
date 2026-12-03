@@ -58,6 +58,14 @@ TERASOLUNA では、Service を **インタフェース**（`TodoService`）と 
 
 > Repository はインタフェースだけでした（実装は MyBatis が作る）が、Service は自分で実装クラスを書きます。
 
+<!-- 上の囲みと、次の囲みを分ける -->
+
+> **処理の追い方：`TodoService` から `TodoServiceImpl` へ**
+>
+> Controller（Day15）のコードには `TodoService` しか出てきません。中身を見たいときは、`todoService.create(todo)` の `create` にカーソルを置いて `Ctrl + T`（Mac は `Command + T`）を押し、`TodoServiceImpl` に飛びます。動きを見たいときは、そこにブレークポイントを置きます（手順は [Day11 の2.4節「処理の追い方」](day11#24-処理の追い方)）。
+>
+> Day15 でアプリを動かして止めると、コールスタックの `TodoServiceImpl` と `TodoController` の間に、代理のクラス（`$Proxy38` のような名前）と `TransactionInterceptor` が見えます。3節「トランザクション」で説明する処理をしているクラスです。今日のテストは Spring を使わずに `TodoServiceImpl` を直接呼ぶので、まだ出てきません。
+
 ---
 
 ## 2. 業務エラーの例外
