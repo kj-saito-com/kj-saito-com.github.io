@@ -10,3 +10,8 @@ com.example.objmem.day2.OrderTest.boardKeepsEachNewOrder
 com.example.objmem.day2.OrderTest.boardReplacesEditedOrder
 com.example.objmem.day2.OrderTest.newOrderIsSameOnlyAsItself
 com.example.objmem.day2.OrderTest.sameIdIsSameOrder
+com.example.objmem.day3.ConfirmViewTest.doesNotChangeOrder
+com.example.objmem.day3.OrderTest.addItemDoesNotChangeReturnedList
+com.example.objmem.day3.OrderTest.addItemWorksWithUnmodifiableArgument
+com.example.objmem.day3.OrderTest.constructorCopiesList
+com.example.objmem.day3.OrderTest.returnedListCannotBeChanged

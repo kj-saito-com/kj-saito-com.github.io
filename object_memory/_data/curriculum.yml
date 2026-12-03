@@ -31,11 +31,10 @@ phases:
         answer: /answers/day3
         short: "可変と不変"
         title: "変わるのか：可変と不変"
-        ready: false
         core_sections:
-          - name: "入れ物を変えられないことと、中身が変わらないことは別"
+          - name: "変更できないリストの、中の明細は変わるか"
             why: "Day 4 で、どこまで深く複製するかを決めるときに使う"
-            exercise: "確認の問い"
+            exercise: "演習2（予想・実行・確認の問い）"
       - day: 4
         url: /day4
         answer: /answers/day4
