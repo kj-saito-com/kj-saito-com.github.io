@@ -197,6 +197,7 @@ UPDATE accounts SET balance = balance - 3000 WHERE owner_name = 'Charlie';
 - ③：`current transaction is aborted, commands ignored until end of transaction block` というエラーになります。途中でエラーが起きたトランザクションでは、`ROLLBACK` するまで、`SELECT` もできません。
 - ④：全員が最初の残高に戻っています（Alice 10000、Bob 5000、Charlie 2000）。
 
+<!-- sql-check: skip ②でエラーになった接続で続けて実行するため -->
 ```sql
 -- ④ 取り消してから、もう一度残高を見る
 ROLLBACK;
@@ -226,16 +227,17 @@ A が `ROLLBACK` した瞬間に、B に残高 **10000** と出ます。A の送
 ### 3つの質問の答え
 
 1. 2つの更新を、1つのトランザクションに入れたからです。途中で失敗したトランザクションは、`ROLLBACK` で **全部** 取り消されます（原子性）。`BEGIN` を付けずに1つずつ実行していたら、Alice に足した 3000 は、その場で確定して残っていました。
-2. B の `SELECT … FOR UPDATE` が、同じ行をロックしようとして、A が終わるまで待ったからです。待ったあとで、確定した最新の残高を読むので、A の送金のあとの残高が見えます。
+2. B の `SELECT … FOR UPDATE` が、同じ行をロックしようとして、A が終わるまで待ったからです。待ったあとで、確定した最新の残高を読むので、A の送金のあとの残高が見えます。これは、分離レベルが初期値の `READ COMMITTED` のときの動きです（`REPEATABLE READ` や `SERIALIZABLE` では、待ったあとにエラーになり、トランザクションを始めからやり直します）。
 3. `balance` に付けた `CHECK (balance >= 0)` のおかげです。確かめてから更新するまでの間に、ほかの人が残高を変えるかもしれないので、「確かめてから送る」だけでは足りません。確かめる **前に** ロックすると、自分が終わるまで、ほかの人はその行を変えられません。
 
 > **`CHECK` があれば、ロックはいらない？**：`CHECK` で守れるのは、「残高は0以上」のように、1つの行を見れば分かるルールだけです。たとえば「未完了の ToDo はユーザーごとに5件まで」は、何行あるかを数えないと分からないので、`CHECK` では守れません。Day18 では、数える前に行をロックして、このルールを守ります。また、業務の処理では、制約の違反のエラーをそのまま見せるより、先に確かめて「残高が足りません」と伝える方が親切です。ロックと制約は、両方使うのが基本です。
 
 ## 発展課題1: 送金のストアドプロシージャ
 
-残高を最初に戻し、送金の履歴のテーブルを作ります。
+残高を最初に戻し、送金の履歴のテーブルを作ります。問題ページの準備で作ったテーブルがあっても、このまま実行できるように、先に `transactions` を消しています（`accounts` を参照しているテーブルがあると、`TRUNCATE accounts` はエラーになるため）。
 
 ```sql
+DROP TABLE IF EXISTS transactions;
 TRUNCATE accounts RESTART IDENTITY;
 INSERT INTO accounts (owner_name, balance) VALUES
 ('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
