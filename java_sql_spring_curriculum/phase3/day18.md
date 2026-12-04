@@ -464,7 +464,13 @@ Day17 の「自分のToDoだけを新しい順に取得できる」を消して�
 #### 始める前に
 
 1. Day14 の演習4と同じように、コマンドプロンプト（Mac はターミナル）を2つ開き、どちらも `psql -h localhost -U todo -d todo` でつなぎます（パスワードは `todo`）。この2つを A・B と呼びます。A5:SQL Mk-2 はトランザクションをメニューから操作する作りなので、ここでは使いません。
-2. ブラウザで `demo` としてログインし、ToDo を **未完了4件・完了済み1件以上** にします。A で次の SQL を実行し、`finished` が `f`（未完了）の行が 4 になっていることを確かめます。
+2. A で次の SQL を実行します。この演習を前に途中でやめていたときに、残っている練習用の ToDo を消すためです。初めてなら `DELETE 0` と出ます。
+
+   ```sql
+   DELETE FROM todo WHERE todo_id = 'race-a';
+   ```
+
+3. ブラウザで `demo` としてログインし、ToDo を **未完了4件・完了済み1件以上** にします。A で次の SQL を実行し、`finished` が `f`（未完了）の行が 4 になっていることを確かめます。
 
    ```sql
    SELECT finished, COUNT(*) FROM todo WHERE username = 'demo' GROUP BY finished;
@@ -483,25 +489,35 @@ Day14 の演習4の SQL に、`account` の行をロックする1行を足しま
 
 ①から順に、A と B で交互に実行します。
 
+**① A**：demo の行をロックしてから、未完了を数える
+
 ```sql
--- ① A：demo の行をロックしてから、未完了を数える
 BEGIN;
 SELECT username FROM account WHERE username = 'demo' FOR UPDATE;
-SELECT COUNT(*) FROM todo WHERE username = 'demo' AND finished = false;
-
--- ② B：同じように、demo の行をロックする → 結果が返ってこない。そのまま③へ進む
-BEGIN;
-SELECT username FROM account WHERE username = 'demo' FOR UPDATE;
-
--- ③ A：4件なので、登録して確定する。B の画面も見ておく
-INSERT INTO todo (todo_id, username, todo_title, finished, created_at) VALUES ('race-a', 'demo', 'ToDo A', false, now());
-COMMIT;
-
--- ④ B：未完了を数える
 SELECT COUNT(*) FROM todo WHERE username = 'demo' AND finished = false;
 ```
 
-⑤ B は、出た件数を見て、作成してよいかを判断します。5件以上なら、アプリでは業務エラーになるところなので、`ROLLBACK;` を実行します。
+**② B**：同じように、demo の行をロックする → 結果が返ってこない。そのまま③へ進む
+
+```sql
+BEGIN;
+SELECT username FROM account WHERE username = 'demo' FOR UPDATE;
+```
+
+**③ A**：4件なので、登録して確定する。B の画面も見ておく
+
+```sql
+INSERT INTO todo (todo_id, username, todo_title, finished, created_at) VALUES ('race-a', 'demo', 'ToDo A', false, now());
+COMMIT;
+```
+
+**④ B**：未完了を数える
+
+```sql
+SELECT COUNT(*) FROM todo WHERE username = 'demo' AND finished = false;
+```
+
+⑤ B は、出た件数を見て、作成してよいかを判断します。5件以上なら、アプリでは業務エラーになるところなので、`ROLLBACK;` を実行します。4件以下だったら、途中の手順が違っています。A も B も `ROLLBACK;` を実行してから、「始める前に」の2からやり直します。
 
 ⑥ A で、最後の未完了の件数を数えて、表を埋めます。そのあと、次の確認のために、A が作成した ToDo を消して4件に戻します。
 
@@ -525,7 +541,7 @@ DELETE FROM todo WHERE todo_id = 'race-a';
 
 4. 2つのタブで、作成のボタンを押します。どちらも、読み込み中のまま待つことを確かめます。
 5. A で `COMMIT;` を実行し、2つのタブに出たメッセージを書きます。
-6. 「始める前に」の SQL をもう一度実行し、未完了の件数を確かめます。
+6. 「始める前に」の3の SQL をもう一度実行し、未完了の件数を確かめます。
 
 #### 3. アプリで、「作成」と「未完了に戻す」を同時に行う
 

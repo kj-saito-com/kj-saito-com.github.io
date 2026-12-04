@@ -443,24 +443,37 @@ class TodoServiceImplTest {
 
 ①から順に、A と B で交互に実行します。
 
+**① A**：トランザクションを始めて、未完了を数える
+
 ```sql
--- ① A：トランザクションを始めて、未完了を数える
 BEGIN;
 SELECT COUNT(*) FROM todo_race WHERE finished = false;
+```
 
--- ② B：同じように、トランザクションを始めて、未完了を数える
+**② B**：同じように、トランザクションを始めて、未完了を数える
+
+```sql
 BEGIN;
 SELECT COUNT(*) FROM todo_race WHERE finished = false;
+```
 
--- ③ A：4件以下だったら、登録して、確定する
+**③ A**：4件以下だったら、登録して、確定する
+
+```sql
 INSERT INTO todo_race (todo_id, todo_title, finished, created_at) VALUES ('race-a', 'ToDo A', false, now());
 COMMIT;
+```
 
--- ④ B：②で数えた件数が4件以下だったら、登録して、確定する
+**④ B**：②で数えた件数が4件以下だったら、登録して、確定する
+
+```sql
 INSERT INTO todo_race (todo_id, todo_title, finished, created_at) VALUES ('race-b', 'ToDo B', false, now());
 COMMIT;
+```
 
--- ⑤ A：最後の未完了の件数を数える
+**⑤ A**：最後の未完了の件数を数える
+
+```sql
 SELECT COUNT(*) FROM todo_race WHERE finished = false;
 ```
 
