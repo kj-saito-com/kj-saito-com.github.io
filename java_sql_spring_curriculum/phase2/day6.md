@@ -208,7 +208,7 @@ INSERT INTO employees (first_name, last_name, department_id) VALUES ('Jane', 'Do
 3. インデックスを適切に作成し、クエリのパフォーマンスを向上させる
 
 **制約条件:**
-- トランザクションを適切に使用すること
+- トランザクションを適切に使用すること（`BEGIN`・`COMMIT`・`ROLLBACK` は、A5M2ではなく `psql` を `practice` につないで実行する。A5M2では、途中でエラーになったあとに取り消せないことがあるため）
 - エラーハンドリングを考慮すること
 
 ## 解説と補足
