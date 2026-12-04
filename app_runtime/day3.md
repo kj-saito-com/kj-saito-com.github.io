@@ -66,6 +66,8 @@ python start.py
 
 Mac では、1行目を `export ENV_LABEL=TEST2` にします。
 
+`event=listening` の行が出たら、起動し直せています。`event=listen_failed` と出たときは、ブラウザのタブを閉じ、少し待ってから、もう一度 `python start.py` を実行します（「[演習の準備](setup)」の2節「アプリを起動してみる」の「うまくいかないとき」）。このあとの再起動でも同じです。
+
 ブラウザで、同じページを `F5`（Mac は `Command + R`）で開き直します。帯は `TEST1` のままでしょうか。題名はどうでしょうか。`notes/day3.md` の表の「起動し直したあと」に書きます。
 
 ## 2. 配られた内容を見る
@@ -88,17 +90,17 @@ Mac では、1行目を `export ENV_LABEL=TEST2` にします。
 
 | 名前 | 状態コード | 応答ヘッダーの X-Request-ID |
 |---|---|---|
-| login | 200 | 518d0858 |
-| env-label.js | 200 | 68376fb1 |
+| login | 200 | 43604f9d |
+| env-label.js | 200 | d902670e |
 
 アプリを起動した画面
 
 <!-- log-check: day3 log -->
 ```text
-2026-12-05 01:09:36.182 [start] INFO instance=local event=listening address=127.0.0.1:8000 pid=37224 session_store=memory request_list=fixed
-2026-12-05 01:09:36.182 [start] INFO instance=local event=setting ENV_LABEL=TEST2
-2026-12-05 01:09:37.629 [access] INFO instance=local request_id=518d0858 GET /login 200
-2026-12-05 01:09:37.645 [access] INFO instance=local request_id=68376fb1 GET /assets/env-label.js 200
+2026-12-05 01:28:06.732 [start] INFO instance=local event=listening address=127.0.0.1:8000 pid=44664 session_store=memory request_list=fixed
+2026-12-05 01:28:06.732 [start] INFO instance=local event=setting ENV_LABEL=TEST2
+2026-12-05 01:28:08.167 [access] INFO instance=local request_id=43604f9d GET /login 200
+2026-12-05 01:28:08.175 [access] INFO instance=local request_id=d902670e GET /assets/env-label.js 200
 ```
 
 `login` のレスポンス（`<title>` の行）
@@ -134,12 +136,34 @@ node web/build.mjs
 
 Mac では、1行目を `export ENV_LABEL=TEST2` にします。環境変数は、設定したコマンドプロンプトと、そこから起動したプログラムにだけ渡るので、新しく開いたほうでも設定が要ります。
 
-ブラウザでページを開き直し、帯・題名・届いた `env-label.js` を、表の「ビルドし直したあと」に書きます。
+ブラウザでページを開き直し、帯・題名・届いた `env-label.js` を、表の「ビルドし直したあと」に書きます。さっきと同じように、`X-Request-ID` でアプリのログの行を探し、**同じプロセスが動き続けている**（新しい `event=listening` の行が出ていない）ことも確かめます。
 
 <details markdown="1">
 <summary>アプリを動かせないとき：この記録を読む</summary>
 
-画面の帯は `備品申請 TEST2` になりました。題名は `TEST2` のままで、アプリを起動した画面に、新しい `[start]` の行は出ていません。
+画面の帯は `備品申請 TEST2` になりました。
+
+ブラウザの「ネットワーク」
+
+| 名前 | 状態コード | 応答ヘッダーの X-Request-ID |
+|---|---|---|
+| login | 200 | 24f364ad |
+| env-label.js | 200 | d93bb711 |
+
+アプリを起動した画面に、起動し直したあとの記録に続けて出た行
+
+<!-- log-check: day3 after-log -->
+```text
+2026-12-05 01:28:08.238 [access] INFO instance=local request_id=24f364ad GET /login 200
+2026-12-05 01:28:08.242 [access] INFO instance=local request_id=d93bb711 GET /assets/env-label.js 200
+```
+
+`login` のレスポンス（`<title>` の行）
+
+<!-- log-check: day3 after-title -->
+```html
+<title>ログイン | 備品申請（TEST2）</title>
+```
 
 `env-label.js` のレスポンス
 
@@ -240,7 +264,7 @@ node web/build.mjs a
 python start.py
 ```
 
-Mac では、1行目を `export CATALOG_API_KEY=demo-catalog-key` にします。
+Mac では、1行目を `export CATALOG_API_KEY=demo-catalog-key` にします。`event=listening` の行が出たことを確かめてから、ブラウザに移ります。
 
 <http://localhost:8000/assets/suggest-a.js> を開きます。案Aでブラウザに配られるファイルです。API キーの行を探し、`web/src/suggest-a.js` と見比べます。
 
@@ -271,14 +295,24 @@ const CATALOG_API_KEY = "demo-catalog-key";
 
 **案B**：`suggest-a.js` は `404` になりました。配られた `suggest-b.js` の内容は、元の [`web/src/suggest-b.js`]({{ site.exercises_url }}/web/src/suggest-b.js) と同じで、値に置き換わったところはありません。
 
-「候補を探す」を押したときに、ブラウザが送ったもの（主なヘッダー。Cookie の値は省いています）
+「候補を探す」を押したときに、ブラウザが送ったもの（Chrome の例。**すべてのヘッダー** を載せ、Cookie の値だけ省いています）
 
 ```text
 GET /item-names?q=モニター
-Host: localhost:8000
-Accept: */*
-Cookie: session_id=（値は省略）
-Referer: http://localhost:8000/suggest
+accept: */*
+accept-encoding: gzip, deflate, br, zstd
+accept-language: ja,en-US;q=0.9,en;q=0.8
+connection: keep-alive
+cookie: session_id=（値は省略）
+host: localhost:8000
+referer: http://localhost:8000/suggest
+sec-fetch-dest: empty
+sec-fetch-mode: cors
+sec-fetch-site: same-origin
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36
+sec-ch-ua: "Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
 ```
 
 返ったもの
@@ -293,7 +327,7 @@ Referer: http://localhost:8000/suggest
 <details markdown="1">
 <summary>確かめたら開く：何が、どこまで届いたか</summary>
 
-{% include figure.html src="day3/key.svg" alt="上は案A。ブラウザがカタログを直接呼ぶ。API キーは、配られたファイルに入ってブラウザに届き、カタログからは品名と契約単価がブラウザに届く。下は案B。ブラウザは備品申請アプリに聞き、アプリがカタログを呼ぶ。API キーと契約単価はアプリまでで止まり、ブラウザに届くのは品名だけ。" caption="図3-2　API キーと契約単価が届く範囲" %}
+{% include figure.html src="day3/key.svg" alt="上は案A。備品申請アプリが、API キーの入ったファイルをブラウザに配る。ブラウザは、そのキーを付けてカタログを直接呼び、カタログからは品名と契約単価がブラウザに届く。下は案B。ブラウザは備品申請アプリに聞き、アプリがカタログを呼ぶ。API キーと契約単価はアプリまでで止まり、ブラウザに届くのは品名だけ。" caption="図3-2　API キーと契約単価が届く範囲" %}
 
 - **案A** では、API キーがブラウザに届きます。コードに直接書かなくても、**ビルドのときに値に置き換わる** ので、帯の `TEST1` と同じように、配ったファイルに入ります。画面に出していなくても、開発者ツールで誰でも読めます。契約単価も、カタログの応答をブラウザが直接受け取るので、画面で品名だけに絞る前に届きます。
 - **案B** では、API キーはアプリの中で読み、カタログを呼ぶときに使います。ブラウザに届くのは、アプリが選んで返した品名だけです。

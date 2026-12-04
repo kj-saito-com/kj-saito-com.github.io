@@ -81,8 +81,9 @@ class Day3Test(unittest.TestCase):
         self.assertEqual(log, pages["day3 log"])
         # 起動したまま、ビルドだけをやり直す
         self.build(ENV_LABEL="TEST2")
+        self.assertEqual(self.title(), pages["day3 after-title"])
         self.assertEqual(self.get("/assets/env-label.js").strip(), pages["day3 after"])
-        self.assertIn("TEST2", self.title())
+        self.assertEqual(normalize(self.read_log(2)), pages["day3 after-log"])
 
     def test_what_reaches_the_browser(self):
         pages = dict(blocks("day3.md"))
