@@ -28,9 +28,9 @@ Stream APIはJava 8で導入された機能で、コレクションの要素を�
 1. Eclipseを起動します。
 2. メニューの「ファイル」→「新規」→「Java プロジェクト」を選択します。
 3. プロジェクト名を「JavaStreams_Day5」と入力します。
-4. **「デフォルト・ロケーションの使用」のチェックを外し、「ロケーション」に `C:\work\training\JavaStreams_Day5` と入力します**（Macは `/Users/（自分のユーザー名）/work/training/JavaStreams_Day5`）。チェックを付けたままだと、提出用のリポジトリの外に作られ、提出できません。
+4. **「デフォルト・ロケーションの使用」のチェックを外し、「ロケーション」に `C:\work\training\JavaStreams_Day5` と入力します**（Macは `/Users/（自分のユーザー名）/work/training/JavaStreams_Day5`）。
 5. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
-6. `module-info.java` を作るチェックがあれば、外します（この教材では使いません。あると、使えないクラスが出てコンパイルエラーになることがあります）。
+6. `module-info.java` を作るチェックがあれば、外します。
 7. 「完了」をクリックしてプロジェクトを作成します。
 
 > 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
@@ -300,7 +300,7 @@ for (String name : names) {
 
 1. プロジェクト「JavaStreams_Day5」を右クリックします。
 2. 「新規」→「クラス」を選択します。
-3. 「パッケージ」に、雛形コードの1行目の `package` のあとの名前（例：`streams.basic`）を入力します。違う名前や空欄のまま作ると、雛形を貼り付けたときに1行目がエラーになります。
+3. 「パッケージ」に、雛形コードの1行目の `package` のあとの名前（例：`streams.basic`）を入力します。
 4. 「名前」に作成するクラス名（例：`StreamDemo`）を入力します。
 5. 「public static void main(String[] args)」にチェックを入れます。
 6. 「完了」をクリックしてクラスを作成します。
@@ -1461,7 +1461,7 @@ public class LazyEvaluationDemo {
 
 ## 作業の保存と提出
 
-演習が終わったら、コマンドプロンプトで提出用のリポジトリに移動し（Macは `cd ~/work/training`）、コミットしてプッシュします。
+演習が終わったら、Day1 と同じように、コミットしてプッシュし、プルリクエストを作ります。
 
 ```
 cd /d C:\work\training
@@ -1470,8 +1470,6 @@ git add JavaStreams_Day5
 git commit -m "Day5 Stream APIの演習"
 git push -u origin day05
 ```
-
-`git status` に `JavaStreams_Day5/` が表示されないときは、プロジェクトを `training` フォルダの外に作っていないかを確かめてください。プッシュしたら、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 4. のとおり、プルリクエストを作ります。
 
 ## 解説と補足
 

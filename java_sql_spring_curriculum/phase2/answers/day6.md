@@ -336,7 +336,7 @@ ORDER BY b.price DESC;
 
 1. **トランザクション管理**
    - A5M2は、トランザクションをメニューから操作する作りです。`BEGIN` や `ROLLBACK` をSQLとして実行すると、途中でエラーになったあとに取り消せないことがあります
-   - `BEGIN`・`COMMIT`・`ROLLBACK` をSQLで試すときは、`psql` を使います。Windowsは「SQL Shell (psql)」を開き、`Database` だけ `practice` と打って、ほかは `Enter` を押し、最後に `postgres` ユーザーのパスワードを打ちます。MacはPostgres.appの画面で `practice` をダブルクリックします。`practice=#` と表示されたら、その画面でSQLを実行します
+   - `BEGIN`・`COMMIT`・`ROLLBACK` をSQLで試すときは、`psql` を `practice` につないで使います（Windowsは、`psql` を開いて `Database` を聞かれたら `practice` と打ちます。MacはPostgres.appの画面で `practice` をダブルクリックします）
 
 2. **結果の確認**
    - クエリ実行後、結果タブで出力を確認できます
