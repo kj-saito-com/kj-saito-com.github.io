@@ -6,9 +6,32 @@ title: "Day 2: コレクションフレームワークの効果的な活用"
 
 ## 学習の目的と背景
 
-コレクションフレームワークは、データの格納と操作を効率的に行うためのJavaの重要な機能です。業務アプリケーションでは、リスト、セット、マップなどのコレクションを適切に選択し、効率的に操作することが求められます。特に大量のデータを扱う場合、コレクションの選択と使い方によってパフォーマンスが大きく変わります。
+あるサービスに、次の順番で会員がアクセスしました。
 
-本日の学習では、Javaのコレクションフレームワークの基本から応用までを体系的に学び、実際のコードを書きながら理解を深めていきます。特にArrayListの復習から始め、Set、Mapなどの他のコレクションの特性と使い分けを習得することを目指します。
+```
+user003, user001, user003, user002
+```
+
+この記録を使って、3つのことを頼まれました。
+
+| 依頼 | ほしい結果 |
+|---|---|
+| A. 来た順に、全部残したい | `user003, user001, user003, user002` |
+| B. 来た人を、1人1回ずつ知りたい | `user001, user002, user003`（順番は問わない） |
+| C. 人ごとに、何回来たかを知りたい | `user001` は1回、`user002` は1回、`user003` は2回 |
+
+**先に考える**：`ArrayList` だけを使って、3つとも作るとします。B と C では、1件足すたびに、どんな処理を自分で書く必要がありますか。手元のメモに1〜2文で書いてください。
+
+<details markdown="1">
+<summary>書いたら開く</summary>
+
+B では、足す前に「もう入っていないか」を、リストの中から探す処理が要ります。C では、その人の回数をどこかに持っておき、探して1増やす処理が要ります。
+
+Java には、B のように重複を入れない **Set** と、C のように「人」から「回数」を引ける **Map** が、はじめから用意されています。入れ物を選ぶだけで、探す処理を自分で書かなくて済みます。
+
+</details>
+
+今日は、`ArrayList` の復習から始めて、Set と Map、そのほかのコレクション（データをまとめて入れておく入れ物）を使います。終わったときに、「重複してよいか」「順番は要るか」「何を手がかりに探すか」から、入れ物を自分で選べるようになるのが目標です。
 
 ## 前提知識と準備
 
@@ -646,12 +669,21 @@ public class ProductManager {
 ### 演習3: コレクション選択の実践（難易度：応用）
 
 #### 課題
-以下のシナリオに対して、最適なコレクションを選択し、その理由を説明してください。また、選択したコレクションを使用して簡単な実装を行ってください。
 
-1. ユーザーIDの一意性を保証する必要がある場合
-2. 最近アクセスした10件のドキュメントを履歴として保持する場合
-3. 単語の出現回数をカウントする場合
-4. 優先度付きのタスクキューを実装する場合
+次の4つの要件に合うコレクションを、**自分で選んでから** 実装します。
+
+| 要件 | 重複は？ | 順番は？ | 選ぶ型 | 理由 |
+|---|---|---|---|---|
+| 1. ユーザーIDを登録する。同じIDは、2回登録できないようにする | | | | |
+| 2. 最近開いたドキュメントを、10件まで覚えておく。同じものをもう一度開いたら、いちばん新しい扱いにする。11件目が来たら、いちばん古いものを消す | | | | |
+| 3. 文章の中に、どの単語が何回出てくるかを数える | | | | |
+| 4. タスクを、入れた順ではなく、優先度の高いものから取り出す | | | | |
+
+**進め方**
+
+1. 上の表をメモに写し、コードを書く前に、空いている列を埋めます。迷ったら、「基本概念の解説」に戻って選びます。
+2. 雛形の `// TODO:` を埋めて実行し、要件のとおりに動くことを確かめます。
+3. 動かしてみて、選んだ型を変えたくなったら、変えてかまいません。変えた理由も書きます。
 
 #### 雛形コード
 以下のクラスを作成してください：
@@ -673,13 +705,13 @@ public class CollectionSelectionDemo {
         System.out.println("===== ユーザーIDの一意性を保証する =====");
         
         // TODO: ここに処理を実装
-        // ヒント1: 一意性を保証するためのコレクションを選択（例: HashSet）
-        // ヒント2: いくつかのユーザーIDを追加し、重複を試みる
-        // ヒント3: 結果を表示し、一意性が保証されていることを確認
+        // 1. 表で選んだコレクションを作る
+        // 2. いくつかのユーザーIDを追加し、同じIDをもう一度追加してみる
+        // 3. 結果を表示し、同じIDが1つしか入っていないことを確かめる
         
         // 選択理由の説明
         System.out.println("\n【選択理由】");
-        System.out.println("HashSetを選択しました。理由は...");
+        System.out.println("（選んだ型）を選択しました。理由は...");
         // TODO: ここに選択理由を記述
     }
     
@@ -690,13 +722,13 @@ public class CollectionSelectionDemo {
         System.out.println("\n===== 最近アクセスした10件のドキュメント =====");
         
         // TODO: ここに処理を実装
-        // ヒント1: 順序を保持し、サイズを制限できるコレクションを選択または実装
-        // ヒント2: いくつかのドキュメントにアクセスし、履歴を更新
-        // ヒント3: 結果を表示し、最新の10件のみが保持されていることを確認
+        // 1. 表で選んだコレクションを作る
+        // 2. ドキュメントを12件開き、そのあと、残っている中でいちばん古いものを、もう一度開く
+        // 3. 結果を表示し、新しい10件だけが残っていることと、開き直したものが最新になったことを確かめる
         
         // 選択理由の説明
         System.out.println("\n【選択理由】");
-        System.out.println("LinkedHashMapを選択しました。理由は...");
+        System.out.println("（選んだ型）を選択しました。理由は...");
         // TODO: ここに選択理由を記述
     }
     
@@ -710,13 +742,13 @@ public class CollectionSelectionDemo {
         String text = "Java is a programming language. Java is widely used. Programming in Java is fun.";
         
         // TODO: ここに処理を実装
-        // ヒント1: キーと値のペアを格納できるコレクションを選択（例: HashMap）
-        // ヒント2: テキストを単語に分割し、各単語の出現回数をカウント
-        // ヒント3: 結果を表示
+        // 1. 表で選んだコレクションを作る
+        // 2. テキストを単語に分割し、単語ごとに出現回数を数える
+        // 3. 結果を表示する
         
         // 選択理由の説明
         System.out.println("\n【選択理由】");
-        System.out.println("HashMapを選択しました。理由は...");
+        System.out.println("（選んだ型）を選択しました。理由は...");
         // TODO: ここに選択理由を記述
     }
     
@@ -727,13 +759,13 @@ public class CollectionSelectionDemo {
         System.out.println("\n===== 優先度付きのタスクキュー =====");
         
         // TODO: ここに処理を実装
-        // ヒント1: 優先度に基づいて要素を取り出せるコレクションを選択（例: PriorityQueue）
-        // ヒント2: いくつかのタスクを異なる優先度で追加
-        // ヒント3: タスクを取り出し、優先度順になっていることを確認
+        // 1. 表で選んだコレクションを作る
+        // 2. いくつかのタスクを、優先度の順番とは違う順番で追加する
+        // 3. タスクを1つずつ取り出し、優先度の高い順に出てくることを確かめる
         
         // 選択理由の説明
         System.out.println("\n【選択理由】");
-        System.out.println("PriorityQueueを選択しました。理由は...");
+        System.out.println("（選んだ型）を選択しました。理由は...");
         // TODO: ここに選択理由を記述
     }
     
@@ -747,10 +779,16 @@ public class CollectionSelectionDemo {
 ```
 
 #### 実装ヒント
+
+<details markdown="1">
+<summary>表に、選んだ型と理由を書いたら開く</summary>
+
 1. `uniqueUserIds`メソッドでは、`HashSet`を使用してユーザーIDの一意性を保証します。`HashSet`は重複を許可せず、追加・検索が高速（O(1)）であるため、一意性を保証する用途に適しています。
 2. `recentDocuments`メソッドでは、`LinkedHashMap`を使用して最近アクセスしたドキュメントを保持します。アクセス順序モードを有効にし、サイズが10を超えたら最も古いエントリを削除するようにします。
 3. `wordFrequencyCounter`メソッドでは、`HashMap`を使用して単語の出現回数をカウントします。単語をキー、出現回数を値として格納します。
 4. `priorityTaskQueue`メソッドでは、`PriorityQueue`を使用して優先度付きのタスクキューを実装します。タスクの優先度に基づいてタスクを取り出せるようにします。
+
+</details>
 
 ## 発展演習（オプション）
 
@@ -1125,217 +1163,36 @@ git push -u origin day02
    - 分散性：異なるオブジェクトのハッシュコードはできるだけ均等に分散されるべき
 
 3. **実装例**：
-```java
-@Override
-public boolean equals(Object obj) {
-    if (this == obj) return true;
-    if (obj == null || getClass() != obj.getClass()) return false;
-    Person person = (Person) obj;
-    return age == person.age && Objects.equals(name, person.name);
-}
 
-@Override
-public int hashCode() {
-    return Objects.hash(name, age);
-}
-```
+   ```java
+   @Override
+   public boolean equals(Object obj) {
+       if (this == obj) return true;
+       if (obj == null || getClass() != obj.getClass()) return false;
+       Person person = (Person) obj;
+       return age == person.age && Objects.equals(name, person.name);
+   }
 
-## 実務での活用シーン
+   @Override
+   public int hashCode() {
+       return Objects.hash(name, age);
+   }
+   ```
 
-### 1. データの一時保管と処理
+## 今日のまとめ
 
-業務アプリケーションでは、データベースから取得したデータを一時的にメモリ上に保管し、処理することがよくあります。この場合、適切なコレクションを選択することで、処理効率を向上させることができます。
+冒頭の3つの依頼は、同じ記録から作るのに、合う入れ物が違いました。
 
-```java
-// 顧客データの一時保管と処理
-public List<Customer> processCustomerData(List<Customer> customers) {
-    // 処理結果を格納するリスト
-    List<Customer> processedCustomers = new ArrayList<>(customers.size());
-    
-    // 顧客IDをキー、顧客データを値とするマップ
-    Map<String, Customer> customerMap = new HashMap<>();
-    
-    // 顧客データをマップに格納
-    for (Customer customer : customers) {
-        customerMap.put(customer.getId(), customer);
-    }
-    
-    // 特定の条件に一致する顧客を処理
-    for (Customer customer : customers) {
-        if (customer.getStatus().equals("ACTIVE") && customer.getAge() >= 20) {
-            // 顧客データを処理
-            customer.setProcessed(true);
-            customer.setLastProcessedDate(new Date());
-            
-            // 処理結果を追加
-            processedCustomers.add(customer);
-        }
-    }
-    
-    return processedCustomers;
-}
-```
+| 依頼 | 決め手 | 合う入れ物 |
+|---|---|---|
+| A. 来た順に、全部残す | 重複してよく、順番が要る | `ArrayList` |
+| B. 1人1回ずつ | 重複させない | `HashSet` |
+| C. 人ごとの回数 | 「人」から「回数」を探す | `HashMap` |
 
-### 2. 重複データの排除
+入れ物を選ぶときは、クラスの名前から考えるのではなく、要件を次の順に読みます。
 
-業務データには重複が含まれることがあります。このような場合、`Set`を使用して重複を排除することができます。
+1. 同じものが2回入ってよいか
+2. 順番は要るか。要るなら、入れた順か、使った順か、大きさや優先度の順か
+3. 何を手がかりに取り出すか（何番目か、キーか、優先度か）
 
-```java
-// メールアドレスの重複を排除
-public Set<String> removeDuplicateEmails(List<String> emails) {
-    // HashSetを使用して重複を排除
-    Set<String> uniqueEmails = new HashSet<>(emails);
-    
-    // 重複を排除した結果を返す
-    return uniqueEmails;
-}
-
-// 顧客データの重複を排除（カスタムクラスの場合）
-public Set<Customer> removeDuplicateCustomers(List<Customer> customers) {
-    // HashSetを使用して重複を排除（hashCode()とequals()が正しく実装されている必要がある）
-    Set<Customer> uniqueCustomers = new HashSet<>(customers);
-    
-    // 重複を排除した結果を返す
-    return uniqueCustomers;
-}
-```
-
-### 3. 設定値やマスタデータの管理
-
-アプリケーションの設定値やマスタデータを管理する場合、`Map`を使用することで、キーによる高速な検索が可能になります。
-
-```java
-// 都道府県コードと都道府県名のマッピング
-public Map<String, String> getPrefectureMaster() {
-    Map<String, String> prefectures = new HashMap<>();
-    
-    // 都道府県コードと都道府県名を追加
-    prefectures.put("01", "北海道");
-    prefectures.put("02", "青森県");
-    prefectures.put("03", "岩手県");
-    // ... 他の都道府県も追加
-    
-    return prefectures;
-}
-
-// 設定値の管理
-public class ConfigManager {
-    private Map<String, String> configs = new HashMap<>();
-    
-    public void loadConfigs() {
-        // 設定ファイルから設定値を読み込む
-        // ...
-        
-        // 設定値をマップに格納
-        configs.put("app.name", "SampleApp");
-        configs.put("app.version", "1.0.0");
-        configs.put("db.url", "jdbc:mysql://localhost:3306/mydb");
-        configs.put("db.user", "user");
-        // ...
-    }
-    
-    public String getConfig(String key) {
-        return configs.get(key);
-    }
-    
-    public String getConfig(String key, String defaultValue) {
-        return configs.getOrDefault(key, defaultValue);
-    }
-}
-```
-
-### 4. キャッシュの実装
-
-頻繁にアクセスされるデータをキャッシュすることで、パフォーマンスを向上させることができます。`LinkedHashMap`を使用して、LRU（Least Recently Used）キャッシュを実装することができます。
-
-```java
-// LRUキャッシュの実装
-public class LRUCache<K, V> extends LinkedHashMap<K, V> {
-    private final int capacity;
-    
-    public LRUCache(int capacity) {
-        super(capacity, 0.75f, true);  // アクセス順序モードを有効化
-        this.capacity = capacity;
-    }
-    
-    @Override
-    protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {
-        return size() > capacity;  // キャッシュが最大容量を超えた場合、最も古いエントリを削除
-    }
-}
-
-// LRUキャッシュの使用例
-public class ProductService {
-    private LRUCache<String, Product> productCache = new LRUCache<>(100);  // 最大100件のキャッシュ
-    
-    public Product getProduct(String productId) {
-        // キャッシュから商品を取得
-        Product product = productCache.get(productId);
-        
-        if (product == null) {
-            // キャッシュにない場合はデータベースから取得
-            product = productRepository.findById(productId);
-            
-            if (product != null) {
-                // キャッシュに追加
-                productCache.put(productId, product);
-            }
-        }
-        
-        return product;
-    }
-}
-```
-
-### 5. データのグルーピングと集計
-
-業務データをグループ化して集計する場合、`Map`を使用することで効率的に処理することができます。
-
-```java
-// 部署別の社員数を集計
-public Map<String, Integer> countEmployeesByDepartment(List<Employee> employees) {
-    Map<String, Integer> departmentCounts = new HashMap<>();
-    
-    for (Employee employee : employees) {
-        String department = employee.getDepartment();
-        
-        // 部署ごとにカウントを増やす
-        departmentCounts.put(department, departmentCounts.getOrDefault(department, 0) + 1);
-    }
-    
-    return departmentCounts;
-}
-
-// 部署別の平均給与を計算
-public Map<String, Double> calculateAverageSalaryByDepartment(List<Employee> employees) {
-    // 部署別の給与合計と社員数を管理するマップ
-    Map<String, Integer> departmentTotalSalaries = new HashMap<>();
-    Map<String, Integer> departmentEmployeeCounts = new HashMap<>();
-    
-    for (Employee employee : employees) {
-        String department = employee.getDepartment();
-        int salary = employee.getSalary();
-        
-        // 部署ごとに給与合計を更新
-        departmentTotalSalaries.put(department, departmentTotalSalaries.getOrDefault(department, 0) + salary);
-        
-        // 部署ごとに社員数を更新
-        departmentEmployeeCounts.put(department, departmentEmployeeCounts.getOrDefault(department, 0) + 1);
-    }
-    
-    // 部署別の平均給与を計算
-    Map<String, Double> departmentAverageSalaries = new HashMap<>();
-    
-    for (String department : departmentTotalSalaries.keySet()) {
-        int totalSalary = departmentTotalSalaries.get(department);
-        int employeeCount = departmentEmployeeCounts.get(department);
-        
-        double averageSalary = (double) totalSalary / employeeCount;
-        departmentAverageSalaries.put(department, averageSalary);
-    }
-    
-    return departmentAverageSalaries;
-}
-```
-
-これらの実務での活用シーンを参考に、コレクションフレームワークの重要性と効果的な使い方を理解してください。
+入れ物が要件に合っていると、「もう入っていないか」を探すような処理を、自分で書かなくて済みます。コードを読む人にも、`Set` と書いてあるだけで「重複しない」ことが伝わります。

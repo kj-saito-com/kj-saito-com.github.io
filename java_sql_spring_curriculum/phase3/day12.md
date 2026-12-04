@@ -249,13 +249,13 @@ database.driverClassName=org.h2.Driver
 
 1. `src/main/resources/database/` に `schema.sql` というファイルを作り、`todo` テーブルを作るSQLを書きます。
 
-```sql
--- Day12：Todoチュートリアルと同じ todo テーブル。何度実行しても同じ状態になる
--- TODO: todo テーブルがあれば消す（DROP TABLE IF EXISTS）
+   ```sql
+   -- Day12：Todoチュートリアルと同じ todo テーブル。何度実行しても同じ状態になる
+   -- TODO: todo テーブルがあれば消す（DROP TABLE IF EXISTS）
 
--- TODO: 「3. 作るアプリ」の表のとおりに todo テーブルを作る
---       （列名・型・制約を表と同じにする。主キーは todo_id）
-```
+   -- TODO: 「3. 作るアプリ」の表のとおりに todo テーブルを作る
+   --       （列名・型・制約を表と同じにする。主キーは todo_id）
+   ```
 
 2. `todo` ユーザーで `todo` データベースにつなぎ、`schema.sql` を実行します。次のどちらかの方法で行います。
 

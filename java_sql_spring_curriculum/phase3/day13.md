@@ -8,12 +8,44 @@ title: "Day 13: ドメイン層とRepository（MyBatis）"
 
 Day12で、PostgreSQLにつながる設定と `todo` テーブルを用意しました。今日は、**Javaのプログラムから `todo` テーブルを読み書きする部分** を作ります。
 
+今日の終わりには、次のテストが動くようになります。「牛乳を買う」という ToDo を1件登録し、同じ ID で読み戻して、登録したとおりかを確かめるテストです。今は、細かいところまで読めなくてかまいません。
+
+```java
+@Test
+void createしたToDoをfindByIdで取得できる() {
+    Todo todo = newTodo("牛乳を買う", false, LocalDateTime.of(2026, 4, 1, 9, 0));
+    todoRepository.create(todo);                                        // 登録する
+
+    Optional<Todo> found = todoRepository.findById(todo.getTodoId());   // 読み戻す
+
+    assertTrue(found.isPresent());
+    assertEquals("牛乳を買う", found.get().getTodoTitle());
+    assertFalse(found.get().isFinished());
+    assertEquals(LocalDateTime.of(2026, 4, 1, 9, 0), found.get().getCreatedAt());
+}
+```
+
+動かすと、コンソールに次のようなログが出ます（日時などは省いています。ID は毎回変わります）。
+
+```
+==>  Preparing: INSERT INTO todo ( todo_id, todo_title, finished, created_at ) VALUES ( ?, ?, ?, ? )
+==> Parameters: e81c5525-6b59-4eca-a81c-74e45949a439(String), 牛乳を買う(String), false(Boolean), 2026-04-01T09:00(LocalDateTime)
+<==    Updates: 1
+==>  Preparing: SELECT todo_id, todo_title, finished, created_at FROM todo WHERE todo_id = ?
+==> Parameters: e81c5525-6b59-4eca-a81c-74e45949a439(String)
+<==      Total: 1
+```
+
+テストのコードには、SQL が1つも書いてありません。それでも、`create` を呼ぶと `INSERT` が、`findById` を呼ぶと `SELECT` が、PostgreSQL で実行されています。**この間をつなぐものを、今日作ります。**
+
 | 作るもの | 層 | 役割 |
 |---|---|---|
 | `Todo` | ドメイン層（Model） | ToDo 1件分のデータを入れるクラス。`todo` テーブルの1行に当たる |
 | `TodoRepository` | ドメイン層（Repository） | 「ToDoをIDで探す」「ToDoを登録する」など、データの出し入れの **約束**（インタフェース） |
 | `TodoRepository.xml` | インフラストラクチャ層（MyBatis） | 約束の中身。実際に実行するSQL |
 | `TodoRepositoryTest` | テスト | 本物の PostgreSQL につないで、SQL が正しく動くか確かめる |
+
+演習1〜3で上の3つを順に作り、演習4で、冒頭のテストを動かします。
 
 今日はまだ画面を作りません。作った部品が正しく動くかは、**テスト** で確かめます。画面を作ってからまとめて動かすより、下の層から1つずつ確かめる方が、どこが悪いのかすぐ分かります。
 
@@ -471,6 +503,16 @@ src/main/java/com/example/todo/domain/repository/todo/TodoRepository.java
 src/main/resources/com/example/todo/domain/repository/todo/TodoRepository.xml
 src/test/java/com/example/todo/domain/repository/todo/TodoRepositoryTest.java
 ```
+
+### 冒頭のテストを読み直す
+
+冒頭のテストとログを、もう一度見てください。`todoRepository.create(todo)` から `INSERT` までの間に、今日作ったものが、次の順に使われています。
+
+1. `todo`：登録する1件分のデータ（演習1の `Todo`）
+2. `create`：呼び出す約束（演習2の `TodoRepository`）
+3. `INSERT INTO todo …`：`id="create"` に書いた SQL（演習3の `TodoRepository.xml`）
+
+読み戻す `findById` も同じです。メソッドの名前から XML の `id` を探せば、どの SQL が動くかが分かります。
 
 ### なぜ下の層からテストするのか
 

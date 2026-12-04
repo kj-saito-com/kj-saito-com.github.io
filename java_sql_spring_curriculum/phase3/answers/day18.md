@@ -1581,8 +1581,8 @@ class TodoControllerTest extends WebTestSupport {
 
 ## 演習5: ブラウザで動かす
 
-- 2. ページ切り替えのリンクの URL は、`/todo/list?page=1&size=10&todoTitle=…&finished=` のようになります。`criteriaQuery` で付けた検索条件が、リンクに入っています。
-- 4. `page=99` を開くと、`page.totalElements` は 0 ではなく、`page.numberOfElements`（そのページの件数）が 0 になります。この2つを分けて判定しているので、「ToDoはありません。」ではなく「このページにはToDoがありません」と表示されます。
+- 手順2：ページ切り替えのリンクの URL は、`/todo/list?page=1&size=10&todoTitle=…&finished=` のようになります。`criteriaQuery` で付けた検索条件が、リンクに入っています。
+- 手順4：`page=99` を開くと、`page.totalElements` は 0 ではなく、`page.numberOfElements`（そのページの件数）が 0 になります。この2つを分けて判定しているので、「ToDoはありません。」ではなく「このページにはToDoがありません」と表示されます。
 
 ## 演習6: Day14 の6件が、5件で止まるか確かめる
 

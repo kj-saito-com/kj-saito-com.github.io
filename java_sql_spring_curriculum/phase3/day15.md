@@ -458,18 +458,18 @@ Controller のテストは、Spring MVC と Spring Security の設定を読み�
 
 1. `pom.xml` の、テスト用の `<dependency>`（`spring-test` などがあるところ）に、次の2つを足します。
 
-```xml
-        <dependency>
-            <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.hamcrest</groupId>
-            <artifactId>hamcrest</artifactId>
-            <scope>test</scope>
-        </dependency>
-```
+   ```xml
+           <dependency>
+               <groupId>org.springframework.security</groupId>
+               <artifactId>spring-security-test</artifactId>
+               <scope>test</scope>
+           </dependency>
+           <dependency>
+               <groupId>org.hamcrest</groupId>
+               <artifactId>hamcrest</artifactId>
+               <scope>test</scope>
+           </dependency>
+   ```
 
    （バージョンは、ブランクプロジェクトが読み込んでいる TERASOLUNA の設定で決まるので、書きません）
 

@@ -117,36 +117,36 @@ http.authorizeHttpRequests(authz -> authz.requestMatchers("/**").permitAll());
 
 1. Day12 で作った `src/main/resources/database/schema.sql` を、次のように変えます。
 
-```sql
--- 1周目（Day12〜16）のテーブル。何度実行しても同じ状態になる。
-DROP TABLE IF EXISTS todo;
--- TODO: account テーブルがあれば消す
+   ```sql
+   -- 1周目（Day12〜16）のテーブル。何度実行しても同じ状態になる。
+   DROP TABLE IF EXISTS todo;
+   -- TODO: account テーブルがあれば消す
 
--- Day12：Todoチュートリアルと同じ todo テーブル
-CREATE TABLE todo (
-    todo_id    VARCHAR(36) PRIMARY KEY,
-    todo_title VARCHAR(30) NOT NULL,
-    finished   BOOLEAN     NOT NULL,
-    created_at TIMESTAMP   NOT NULL
-);
+   -- Day12：Todoチュートリアルと同じ todo テーブル
+   CREATE TABLE todo (
+       todo_id    VARCHAR(36) PRIMARY KEY,
+       todo_title VARCHAR(30) NOT NULL,
+       finished   BOOLEAN     NOT NULL,
+       created_at TIMESTAMP   NOT NULL
+   );
 
--- Day16：セキュリティチュートリアルと同じ account テーブル
--- TODO: 次の4列の account テーブルを作る
---   username   VARCHAR(128) 主キー
---   password   VARCHAR(124) NOT NULL（PBKDF2 のハッシュ値は {pbkdf2} を含めて104文字）
---   first_name VARCHAR(128) NOT NULL
---   last_name  VARCHAR(128) NOT NULL
-```
+   -- Day16：セキュリティチュートリアルと同じ account テーブル
+   -- TODO: 次の4列の account テーブルを作る
+   --   username   VARCHAR(128) 主キー
+   --   password   VARCHAR(124) NOT NULL（PBKDF2 のハッシュ値は {pbkdf2} を含めて104文字）
+   --   first_name VARCHAR(128) NOT NULL
+   --   last_name  VARCHAR(128) NOT NULL
+   ```
 
 2. 同じフォルダに `data.sql` を作ります（このファイルは完成版です）。
 
-```sql
--- 動作確認用の初期データ（セキュリティチュートリアルと同じ）
--- ユーザー名 demo / パスワード demo
--- パスワードは「{pbkdf2}」＋PBKDF2のハッシュ値で保存する（{pbkdf2} はハッシュの方式を表す）
-INSERT INTO account (username, password, first_name, last_name)
-VALUES ('demo', '{pbkdf2}6d9b8764c4873286f2334f50814c2aa8e396b46d85afaeb12d4120dfae7c2837943c0fdc1e0d83d307ac28f9f5a4d8df', 'Taro', 'Yamada');
-```
+   ```sql
+   -- 動作確認用の初期データ（セキュリティチュートリアルと同じ）
+   -- ユーザー名 demo / パスワード demo
+   -- パスワードは「{pbkdf2}」＋PBKDF2のハッシュ値で保存する（{pbkdf2} はハッシュの方式を表す）
+   INSERT INTO account (username, password, first_name, last_name)
+   VALUES ('demo', '{pbkdf2}6d9b8764c4873286f2334f50814c2aa8e396b46d85afaeb12d4120dfae7c2837943c0fdc1e0d83d307ac28f9f5a4d8df', 'Taro', 'Yamada');
+   ```
 
 3. Day12 と同じ方法で、`todo` ユーザーで `schema.sql` → `data.sql` の順に実行します。**`schema.sql` を実行すると、それまでに作った ToDo は消えます。**
 

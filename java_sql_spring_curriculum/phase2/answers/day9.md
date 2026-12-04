@@ -794,47 +794,47 @@ SELECT COUNT(*) FROM books_by_year WHERE publication_year >= 2020;
 2. **よく使う集計はマテリアライズドビューにする**
    - 結果を保存しておくビュー。計算済みなので速く読めるが、元のデータが変わっても自動では更新されないので、`REFRESH` するタイミングを決める必要がある。
 
-```sql
-CREATE MATERIALIZED VIEW category_book_stats AS
-SELECT c.name AS category,
-       COUNT(*) AS book_count,
-       AVG(b.price) AS avg_price
-FROM categories c
-JOIN book_categories bc ON c.id = bc.category_id
-JOIN books b ON bc.book_id = b.id
-GROUP BY c.id, c.name;
+   ```sql
+   CREATE MATERIALIZED VIEW category_book_stats AS
+   SELECT c.name AS category,
+          COUNT(*) AS book_count,
+          AVG(b.price) AS avg_price
+   FROM categories c
+   JOIN book_categories bc ON c.id = bc.category_id
+   JOIN books b ON bc.book_id = b.id
+   GROUP BY c.id, c.name;
 
-SELECT * FROM category_book_stats ORDER BY book_count DESC;
+   SELECT * FROM category_book_stats ORDER BY book_count DESC;
 
--- 元のデータが変わったら作り直す
-REFRESH MATERIALIZED VIEW category_book_stats;
-```
+   -- 元のデータが変わったら作り直す
+   REFRESH MATERIALIZED VIEW category_book_stats;
+   ```
 
 3. **遅いクエリを見つける仕組みを入れる**
    - `log_min_duration_statement` を設定すると、指定した時間より遅いSQLがログに出る。
    - 拡張機能 `pg_stat_statements` を入れると、「どのSQLが合計で何秒使ったか」を集計できる。入れるにはサーバーの設定変更と **再起動** が必要なので、研修用のパソコンで試すときだけ、次の手順で行う（管理者ユーザーで実行）。
 
-<!-- sql-check: skip -->
-```sql
--- 1秒以上かかったSQLをログに出す（設定を読み直せば反映される）
-ALTER SYSTEM SET log_min_duration_statement = '1s';
-SELECT pg_reload_conf();
+   <!-- sql-check: skip -->
+   ```sql
+   -- 1秒以上かかったSQLをログに出す（設定を読み直せば反映される）
+   ALTER SYSTEM SET log_min_duration_statement = '1s';
+   SELECT pg_reload_conf();
 
--- pg_stat_statements を読み込む設定（この設定は PostgreSQL の再起動が必要）
-ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements';
--- ここで PostgreSQL を再起動する
---   Windows：「サービス」アプリで postgresql-x64-18 を右クリック →「再起動」
---   Mac（Postgres.app）：「Stop」→「Start」
+   -- pg_stat_statements を読み込む設定（この設定は PostgreSQL の再起動が必要）
+   ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements';
+   -- ここで PostgreSQL を再起動する
+   --   Windows：「サービス」アプリで postgresql-x64-18 を右クリック →「再起動」
+   --   Mac（Postgres.app）：「Stop」→「Start」
 
--- 再起動したあと、使うデータベース（practice）で拡張機能を作る
-CREATE EXTENSION pg_stat_statements;
+   -- 再起動したあと、使うデータベース（practice）で拡張機能を作る
+   CREATE EXTENSION pg_stat_statements;
 
--- 合計時間の長いSQLを10件表示する（PostgreSQL 13 から列名は total_exec_time / mean_exec_time）
-SELECT query, calls, total_exec_time, mean_exec_time, rows
-FROM pg_stat_statements
-ORDER BY total_exec_time DESC
-LIMIT 10;
-```
+   -- 合計時間の長いSQLを10件表示する（PostgreSQL 13 から列名は total_exec_time / mean_exec_time）
+   SELECT query, calls, total_exec_time, mean_exec_time, rows
+   FROM pg_stat_statements
+   ORDER BY total_exec_time DESC
+   LIMIT 10;
+   ```
 
 4. **メモリなどのサーバー設定**
    - `shared_buffers`（データを置いておくメモリ）や `work_mem`（並べ替えや集計に使うメモリ）は、サーバーのメモリ量に合わせて調整する。ただし、値を大きくすれば必ず速くなるわけではない（`work_mem` は同時に動くSQLの数だけ使われるので、大きすぎるとメモリ不足になる）。設定を変えたら、変える前後で実行計画と時間を比べる。

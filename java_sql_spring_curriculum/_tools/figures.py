@@ -15,7 +15,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'assets', 'figures')
-PHASES = ['phase1', 'phase3']
+PHASES = ['phase1', 'phase2', 'phase3']
 
 
 def main(argv):
