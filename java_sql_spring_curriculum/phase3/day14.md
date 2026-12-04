@@ -386,17 +386,98 @@ class TodoServiceImplTest {
 2. 逆に、`when` で設定したのにテストの中で一度も呼ばれなかった設定があると、`UnnecessaryStubbingException` というエラーになります（いらない設定を書いていないかの確認です）。
 3. `verify(todoRepository).create(todo)` は、「`create` が、ちょうどこの `todo` オブジェクトを引数にして呼ばれた」ことを確かめます。
 
-### 演習4: 同時に作成されたときを考える（難易度：発展）
+### 演習4: テストが全部通っても、5件を守れるか（難易度：応用）
 
 #### 課題
 
-次の場面を考えて、質問に答えてください。
+演習3のテストが、全部緑になりました。「未完了が5件なら作成できない」ことも、テストで確かめてあります。これで、未完了は必ず5件までになるでしょうか。
 
-> 未完了の ToDo が4件ある状態で、同じ人が2つのブラウザのタブを開き、ほぼ同時に「作成」ボタンを押しました。
+次の場面を、実際に動かして確かめます。
 
-1. 2つのリクエストは、それぞれ別のトランザクションで `TodoServiceImpl.create` を実行します。両方とも `countByFinished(false)` を実行したとき、どちらも「4件」と数えることはありますか。そうなると、何件になりますか。
-2. `@Transactional` が付いていても、1 の問題は起きます。なぜですか（Day10 の「トランザクション分離レベル」の READ COMMITTED を思い出してください）。
-3. この問題を防ぐには、どのような方法がありますか。Day10 で学んだことを使って考えてください。
+> 未完了の ToDo が4件あります。同じ人が、ブラウザのタブを2つ開いていて、ほぼ同時に「作成」ボタンを押しました。
+
+画面はまだないので、`TodoServiceImpl` の `create` がデータベースに送る SQL を、`psql` から1つずつ打ちます。`psql` を2つ使い、A・B をそれぞれのタブからのリクエストに見立てます。
+
+| `create` の中の動き | `psql` で打つもの |
+|---|---|
+| `@Transactional` がトランザクションを始める | `BEGIN;` |
+| `countByFinished(false)` で、未完了の件数を数える | `SELECT COUNT(*) …` |
+| 5件以上なら業務エラー、4件以下なら先へ進む | 出た件数を見て、自分で判断する |
+| `todoRepository.create(todo)` で登録する | `INSERT INTO todo …` |
+| メソッドが終わり、`@Transactional` が確定する | `COMMIT;` |
+
+**準備**
+
+1. コマンドプロンプト（Mac はターミナル）を2つ開き、どちらでも次を実行します（パスワードは `todo`）。この2つを A・B と呼びます。
+
+   ```
+   psql -h localhost -U todo -d todo
+   ```
+
+2. A で、未完了の件数を数えます。0 でなければ、残っているのは練習で入れたものなので、`DELETE FROM todo;` で消します。
+
+   ```sql
+   SELECT COUNT(*) FROM todo WHERE finished = false;
+   ```
+
+3. A で、未完了の ToDo を4件入れます。
+
+   ```sql
+   INSERT INTO todo (todo_id, todo_title, finished, created_at) VALUES
+   ('race-1', 'ToDo1', false, now()),
+   ('race-2', 'ToDo2', false, now()),
+   ('race-3', 'ToDo3', false, now()),
+   ('race-4', 'ToDo4', false, now());
+   ```
+
+4. 次の表をメモに写し、動かす前に「予想」を書きます。
+
+   | 見るところ | 予想 | 実際 |
+   |---|---|---|
+   | ① で A が数えた件数 | | |
+   | ② で B が数えた件数 | | |
+   | ⑤ で数えた、最後の未完了の件数 | | |
+
+**動かす**
+
+①から順に、A と B で交互に実行します。
+
+```sql
+-- ① A：トランザクションを始めて、未完了を数える
+BEGIN;
+SELECT COUNT(*) FROM todo WHERE finished = false;
+
+-- ② B：同じように、トランザクションを始めて、未完了を数える
+BEGIN;
+SELECT COUNT(*) FROM todo WHERE finished = false;
+
+-- ③ A：4件以下だったら、登録して、確定する
+INSERT INTO todo (todo_id, todo_title, finished, created_at) VALUES ('race-a', 'ToDo A', false, now());
+COMMIT;
+
+-- ④ B：②で数えた件数が4件以下だったら、登録して、確定する
+INSERT INTO todo (todo_id, todo_title, finished, created_at) VALUES ('race-b', 'ToDo B', false, now());
+COMMIT;
+
+-- ⑤ A：最後の未完了の件数を数える
+SELECT COUNT(*) FROM todo WHERE finished = false;
+```
+
+表の「実際」を埋めたら、A で練習用のデータを消し、A も B も `\q` で終わります。
+
+```sql
+DELETE FROM todo WHERE todo_id LIKE 'race-%';
+```
+
+**説明する**
+
+観察した結果を使って、次の3つに答えてください。
+
+1. A も B も、件数を確かめてから登録しました。それでも最後の件数がそうなったのは、なぜですか。
+2. `create_未完了が5件なら作成できない_B01` のテストは、緑のままです。このテストが確かめていることと、確かめていないことは、それぞれ何ですか。
+3. Day10 の送金では、確かめたあとで残高が変わっても、`CHECK (balance >= 0)` がマイナスを止めました。「未完了は5件まで」も、`todo` テーブルの `CHECK` で止められるでしょうか。
+
+**今日は、ここまでにします。** `TodoServiceImpl` は直しません。1周目のアプリには、この問題が残ったままになります。Day18 で、同じ操作をもう一度行って、止められるようにします。
 
 ---
 
