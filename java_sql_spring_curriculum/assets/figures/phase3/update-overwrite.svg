@@ -11,5 +11,5 @@
 <line class="ln" x1="116" y1="230" x2="589" y2="230" stroke-width="1.8" marker-end="url(#arr)"/>
 <text class="ts tb" x="130" y="217" text-anchor="start" dy="0.35em">③ タブ2で説明に「スーパーで」と書いて保存</text>
 <text class="ts" x="130" y="244" text-anchor="start" dy="0.35em">古いタイトル「牛乳を買う」も送る</text>
-<line class="ln ln-coral" x1="589" y1="298" x2="116" y2="298" stroke-width="1.8" marker-end="url(#arr-coral)"/>
+<line class="ln ln-coral" x1="589" y1="298" x2="116" y2="298" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arr-coral)"/>
 <text class="ts tb coral" x="130" y="285" text-anchor="start" dy="0.35em">④ 保存され、タイトルが「牛乳を買う」に戻る</text></svg>

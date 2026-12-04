@@ -253,7 +253,7 @@ def update_comparison(protected):
         message(s, db, tab, 298, '④ 更新は0件。タイトル「牛乳を2本買う」が残る', back=True)
     else:
         # 変更が失われるところなので、注意点の色（coral）にする
-        s.line(db - 6, 298, tab + 6, 298, cls='ln ln-coral', arrow=True, sw=1.8)
+        s.line(db - 6, 298, tab + 6, 298, cls='ln ln-coral', arrow=True, dashed=True, sw=1.8)
         s.text(tab + 20, 285, '④ 保存され、タイトルが「牛乳を買う」に戻る', cls='ts tb coral')
     return s
 
