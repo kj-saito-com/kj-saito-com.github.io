@@ -85,7 +85,10 @@ System.out.println("注文の明細：" + order.getItems().size() + "件");
 
 ## 2. 動かす
 
-予想を書いたら、`Exercise1Main` を実行します（右クリック →「実行」→「Java アプリケーション」）。
+予想を書いたら、`Exercise1Main` を実行します（右クリック →「実行」→「Java アプリケーション」）。結果を `notes/day3.md` の「演習1：実行結果」に書いてから、次を開いて比べてください。
+
+<details markdown="1">
+<summary>実行して、結果を書いたら開く：実行結果と、起きたこと</summary>
 
 ```
 注文の明細：2件
@@ -96,9 +99,16 @@ System.out.println("注文の明細：" + order.getItems().size() + "件");
 
 1回目の表示は、正しく見えます。ところが、2回目には **送料が2行** になり、注文の明細も **4件に増えています**。このまま登録すると、送料が商品として注文に入ってしまいます。
 
-`main` でも `ConfirmView` でも、`addItem` は呼んでいません。結果を `notes/day3.md` の「演習1：実行結果」に書いて、次の図に進んでください。
+`main` でも `ConfirmView` でも、`addItem` は呼んでいません。
+
+</details>
 
 ## 3. 矢印の図で見る
+
+なぜその結果になったのかを、図で確かめます。
+
+<details markdown="1">
+<summary>実行結果を確かめたら開く：図3-1と、その説明</summary>
 
 {% include figure.html src="day3/leak.svg" alt="注文 A001 の final のフィールド items と、確認画面の変数 rows が、同じ1つのリストを指している。確認画面が rows に足した送料の行が、注文の明細にも入っている。final が止めるのは、items の矢印を付け替えることだけで、矢印の先のリストに足し引きすることは止めない。" caption="図3-1　getItems が返したのは、注文が持っているリストそのもの" %}
 
@@ -109,6 +119,8 @@ System.out.println("注文の明細：" + order.getItems().size() + "件");
 Day 1 では、メソッドに **渡した** リストが書き換えられました。今度は、メソッドから **受け取った** リストを書き換えています。矢印が渡る向きが違うだけで、起きていることは同じです。
 
 予想と違っていたところを、`notes/day3.md` に書いておきましょう。
+
+</details>
 
 ## 4. 仕組み：変わるもの、変わらないもの
 
@@ -270,7 +282,10 @@ System.out.println("original：" + original);
 
 ### 動かす
 
-予想を書いたら、`Exercise2Main` を実行します。
+予想を書いたら、`Exercise2Main` を実行します。結果を `notes/day3.md` の「演習2：実行結果」に書いてから、次を開いて比べてください。
+
+<details markdown="1">
+<summary>実行して、結果を書いたら開く：実行結果と、起きたこと</summary>
 
 ```
 copied には足せない
@@ -278,9 +293,16 @@ copied：[ノート×5, ペン×1]
 original：[ノート×5, ペン×1]
 ```
 
-`copied` には足せないのに、**中の明細の数量は変えられました**。しかも、`original` から見ても `5` になっています。結果を `notes/day3.md` の「演習2：実行結果」に書いて、次の図に進んでください。
+`copied` には足せないのに、**中の明細の数量は変えられました**。しかも、`original` から見ても `5` になっています。
+
+</details>
 
 ### 図で見る
+
+なぜその結果になったのかを、図で確かめます。
+
+<details markdown="1">
+<summary>実行結果を確かめたら開く：図3-3と、その説明</summary>
 
 {% include figure.html src="day3/shallow.svg" alt="変数 original は元のリストを、変数 copied は List.copyOf で作った変更できないリストを指している。2つのリストは別の実体だが、欄から出る矢印は、どちらも同じ明細（ノートとペン）を指している。copied から取り出したノートの数量を 2 から 5 に変えると、明細は1つずつしかないので、original から見ても 5 になっている。" caption="図3-3　入れ物は別でも、中の明細は同じ実体" %}
 
@@ -295,6 +317,8 @@ original：[ノート×5, ペン×1]
 <span class="box-title">重要</span>
 **「変わらない」と言えるのは、入れ物が変更できず、中身も不変のときです。** `List.copyOf(…)` に入れた `String` は変わりません。可変の `OrderItem` を入れたときは、入れ物は変わらなくても、中身は変わります。`final` も `record` も同じで、守るのは自分が持っている矢印までです。矢印の先が可変なら、変えられます。
 </div>
+
+</details>
 
 ### 確認の問い
 
