@@ -200,6 +200,19 @@
     });
   }
 
+  /* ---------- 印刷の間だけ、貼り付け用のコードを開く（閉じたままだと、コードが印刷されないため） ---------- */
+  var openedForPrint = [];
+  window.addEventListener('beforeprint', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.paste-code > details:not([open])'), function (d) {
+      d.open = true;
+      openedForPrint.push(d);
+    });
+  });
+  window.addEventListener('afterprint', function () {
+    openedForPrint.forEach(function (d) { d.open = false; });
+    openedForPrint = [];
+  });
+
   /* ---------- 先頭へ戻る ---------- */
   var backToTop = document.getElementById('back-to-top');
   if (backToTop) {
