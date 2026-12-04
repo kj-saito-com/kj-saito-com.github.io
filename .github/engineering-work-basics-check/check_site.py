@@ -30,7 +30,7 @@ HIDDEN_FIGURES = {
     'day4.html': set(),
     'day5.html': set(),
     'day6.html': {'plan'},
-    'day7.html': {'timeline'},
+    'day7.html': set(),
     'day8.html': {'timeline'},
 }
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', 'path'}
