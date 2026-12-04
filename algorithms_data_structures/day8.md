@@ -491,7 +491,7 @@ queue.offer(a002);       // 新しい金額で、場所が決まる
 </div>
 
 <div class="callout" markdown="1">
-**もっと知りたい人へ**：「書き換えられないようにするには、どう作ればよいか」「同じ注文を、複数の場所で持つとはどういうことか」といった話は、別の教材「オブジェクトとメモリ」（準備中）で扱います。
+**もっと知りたい人へ**：「書き換えられないようにするには、どう作ればよいか」「同じ注文を、複数の場所で持つとはどういうことか」といった話は、別の教材「[オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/)」の [Day 3](https://kj-saito-com.github.io/object_memory/day3)（書き換えられない作り方）と [Day 1](https://kj-saito-com.github.io/object_memory/day1)（複数の場所で持つとは）で扱います。
 </div>
 
 ## 7. 他の言語では

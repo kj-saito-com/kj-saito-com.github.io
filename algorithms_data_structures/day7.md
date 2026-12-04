@@ -464,7 +464,7 @@ System.out.println(byAmount.size());    // 3（A003 がない）
 </div>
 
 <div class="callout" markdown="1">
-**もっと知りたい人へ**：「同じとは何か」を、`==`・`equals` から詳しく見る話は、別の教材「オブジェクトとメモリ」（準備中）で扱います。
+**もっと知りたい人へ**：「同じとは何か」を、`==`・`equals` から詳しく見る話は、別の教材「[オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/)」の [Day 2](https://kj-saito-com.github.io/object_memory/day2) で扱います。
 </div>
 
 ## 7. 他の言語では

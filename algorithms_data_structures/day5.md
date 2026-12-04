@@ -376,7 +376,7 @@ System.out.println(order);
 </div>
 
 <div class="callout" markdown="1">
-**もっと知りたい人へ**：「同じ注文とは何か（ID で比べるか、すべてのフィールドで比べるか）」や、「互いに参照し合っているオブジェクトは、いつメモリから消えるのか」といった話は、別の教材「オブジェクトとメモリ」（準備中）で扱います。
+**もっと知りたい人へ**：「同じ注文とは何か（ID で比べるか、すべてのフィールドで比べるか）」や、「互いに参照し合っているオブジェクトは、いつメモリから消えるのか」といった話は、別の教材「[オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/)」の [Day 2](https://kj-saito-com.github.io/object_memory/day2)（同じ注文とは何か）と [Day 8](https://kj-saito-com.github.io/object_memory/day8)（いつメモリから消えるのか）で扱います。
 </div>
 
 ## 7. 他の言語では

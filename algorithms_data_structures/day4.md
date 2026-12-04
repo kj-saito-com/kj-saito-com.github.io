@@ -370,7 +370,7 @@ System.out.println(stock.size());                             // 1（入って�
 </div>
 
 <div class="callout" markdown="1">
-**もっと知りたい人へ**：「エンティティは ID が同じなら同じとみなしてよいか」「まだ ID が決まっていない新規のデータはどう比べるか」といった、`equals` の決め方の詳しい話は、別の教材「オブジェクトとメモリ」（準備中）で扱います。
+**もっと知りたい人へ**：「エンティティは ID が同じなら同じとみなしてよいか」「まだ ID が決まっていない新規のデータはどう比べるか」といった、`equals` の決め方の詳しい話は、別の教材「[オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/)」の [Day 2](https://kj-saito-com.github.io/object_memory/day2) で扱います。
 </div>
 
 ## 7. 他の言語では
