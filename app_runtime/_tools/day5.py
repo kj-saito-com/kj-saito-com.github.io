@@ -61,6 +61,34 @@ def memory():
     return s
 
 
+def processes():
+    """Day 2 との比較：同じプロセスの中では見え、別のプロセスからは見えない"""
+    s = Svg(720, 330, 'Day 2 と Day 5 の、見える範囲の違い',
+            '左は Day 2。1つのプロセスの中で、2人の処理を別々のスレッドが進め、1つの部品のフィールドが両方から見える。右は Day 5。A と B は別々のプロセスで、A のメモリにあるセッションは、B のメモリにはない。')
+    s.text(20, 20, 'Day 2：同じプロセスの、別のスレッド', cls='t tb')
+    s.rect(20, 40, 320, 230, cls='teal', rx=8)
+    s.text(36, 62, 'プロセス', cls='t tb teal')
+    s.box(36, 84, 120, 66, '佐藤さん', cls='gray', sub='スレッド')
+    s.box(36, 184, 120, 66, '鈴木さん', cls='gray', sub='スレッド')
+    s.box(220, 120, 104, 94, '条件', cls='purple', sub='1つを共有')
+    s.line(160, 117, 214, 150, arrow=True)
+    s.line(160, 217, 214, 184, arrow=True)
+    s.text(380, 20, 'Day 5：2つのプロセス', cls='t tb')
+    for name, y in (('A', 40), ('B', 164)):
+        s.rect(380, y, 320, 106, cls='teal', rx=8)
+        s.text(396, y + 22, f'プロセス {name}', cls='t tb teal')
+    s.box(396, 76, 120, 54, 'ログイン', cls='gray')
+    s.box(396, 200, 120, 54, '一覧', cls='gray')
+    s.box(580, 76, 104, 54, 'セッション', cls='purple')
+    s.box(580, 200, 104, 54, 'ない', cls='coral', dashed=True)
+    s.line(520, 103, 574, 103, arrow=True)
+    s.line(520, 227, 574, 227, arrow=True)
+    s.text(20, 294, '見えて困った（上書きされた）', cls='ts amber')
+    s.text(380, 294, '見えなくて困った（見つからない）', cls='ts amber')
+    s.text(20, 316, 'この構成では、B の処理は、A のプロセスのメモリに置いたセッションを見られない', cls='ts amber')
+    return s
+
+
 def shared():
     """答えの図：セッションを DB に置く"""
     s = _frame('セッションを、A と B の両方から見える DB に置いたとき',
@@ -123,5 +151,5 @@ def attachment():
     return s
 
 
-FIGURES = {'setup': setup, 'memory': memory, 'shared': shared,
+FIGURES = {'setup': setup, 'memory': memory, 'processes': processes, 'shared': shared,
            'attachment-screens': attachment_screens, 'attachment': attachment}

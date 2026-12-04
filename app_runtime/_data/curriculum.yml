@@ -20,7 +20,6 @@ phases:
         answer: /answers/day2
         short: "同時に動く処理"
         title: "同じプロセスで同時に処理すると、何を共有するか"
-        ready: false
       - day: 3
         url: /day3
         answer: /answers/day3
