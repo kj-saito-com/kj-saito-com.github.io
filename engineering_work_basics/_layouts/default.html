@@ -76,7 +76,7 @@
                 <span class="day-label">{{ it.short }}</span>
               </a>
               {%- if it.teacher %}
-              <a class="sidebar-teacher{% if here and is_teacher %} is-active{% endif %}" href="{{ it.teacher | relative_url }}"{% if here and is_teacher %} aria-current="page"{% endif %} title="Day {{ it.day }} の講師用の手引き">講師用</a>
+              <a class="sidebar-teacher{% if here and is_teacher %} is-active{% endif %}" href="{{ it.teacher | relative_url }}"{% if here and is_teacher %} aria-current="page"{% endif %} aria-label="Day {{ it.day }} の講師用の手引き">講師用</a>
               {%- endif %}
             </li>
             {%- endfor %}

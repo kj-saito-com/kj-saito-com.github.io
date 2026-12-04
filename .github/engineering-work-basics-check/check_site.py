@@ -135,7 +135,7 @@ def main(site):
     for page, html in pages.items():
         places = {'メニュー': block(html, r'<nav class="sidebar".*?</nav>')}
         if page == 'index.html':
-            places['一覧'] = block(html, r'<div class="phase-cards">.*?</article>')
+            places['一覧'] = block(html, r'<div class="phase-cards">.*?<h2[^>]*id="teacher"')
         for name, part in places.items():
             for d in DAYS:
                 if f'href="{BASE}teacher/{d}"' not in part:

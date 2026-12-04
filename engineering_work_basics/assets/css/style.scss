@@ -362,9 +362,9 @@ html.sidebar-closed .sidebar { display: none; }
 }
 .sidebar-teacher:hover { border-color: var(--accent); color: var(--accent); }
 .sidebar-teacher.is-active {
-  background: var(--accent);
+  background: var(--accent-soft);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-strong);
 }
 
 .sidebar-ext {
