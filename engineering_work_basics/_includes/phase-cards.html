@@ -22,6 +22,7 @@
           <span class="day-num">Day {{ it.day }}</span>
           <span class="day-title">{{ it.title }}</span>
         </a>
+        {%- if it.teacher %}<a class="sidebar-teacher" href="{{ it.teacher | relative_url }}" aria-label="Day {{ it.day }} の講師用の手引き">講師用</a>{% endif %}
       </li>
       {%- endif %}
     {%- endfor %}

@@ -349,6 +349,24 @@ html.sidebar-closed .sidebar { display: none; }
 .day-label { min-width: 0; overflow-wrap: anywhere; }  /* 1語が長すぎるときだけ、はみ出さないよう語の途中でも折り返す */
 
 
+.sidebar-teacher {
+  flex: none;
+  align-self: center;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.sidebar-teacher:hover { border-color: var(--accent); color: var(--accent); }
+.sidebar-teacher.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
 .sidebar-ext {
   display: block;
   margin-top: 24px;
@@ -932,6 +950,7 @@ html.sidebar-closed .sidebar { display: none; }
 }
 .phase-card .day-link:hover .day-title { color: var(--link); text-decoration: underline; }
 .phase-card .day-num { width: 4.2em; font-size: 13px; padding-top: 2px; }
+.phase-card .sidebar-teacher { margin-right: 8px; }
 
 .markdown-body .note {
   padding: 12px 16px;
