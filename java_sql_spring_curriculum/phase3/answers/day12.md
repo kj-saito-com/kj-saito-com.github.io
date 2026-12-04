@@ -23,12 +23,12 @@ todo
     │   ├── resources
     │   │   ├── META-INF/spring/todo-infra.properties   ← データベースの接続先
     │   │   ├── database/H2-schema.sql, H2-dataload.sql
-    │   │   └── i18n/application-messages.properties    ← メッセージ（Day19 で使う）
+    │   │   └── i18n/application-messages.properties    ← メッセージ（Day17 で使う）
     │   └── webapp/WEB-INF
     │       ├── views/welcome/home.jsp                  ← 「Hello world!」の画面
     │       ├── views/common/                           ← エラー画面、共通の設定
     │       └── web.xml
-    └── test/java                                       ← テスト（Day13 から作る）
+    └── test/java                                       ← テスト（生成した直後はない。Day13 で作る）
 ```
 
 ## 演習2: PostgreSQL につなぐ

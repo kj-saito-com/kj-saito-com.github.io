@@ -21,7 +21,7 @@ Repository は「言われたとおりに SQL を実行する」だけで、そ�
 - Day13 の演習が終わっていること（`Todo`、`TodoRepository`、`TodoRepository.xml`）
 - Day10 のトランザクション（`BEGIN`・`COMMIT`・`ROLLBACK`）
 - Day11 の DI と AOP
-- 今日の作業用のブランチ（`day14`）を作っておくこと（前の日のプルリクエストがまだマージされていないときは、[Gitによる資産管理](../phase0/git.md)の「6.5 前の日のレビューを待っているときの始め方」の手順で作ります）
+- 今日の作業用のブランチ（`day14`）を作っておくこと（前の日のプルリクエストがまだマージされていないときは、[Gitによる資産管理](../phase0/git.md)の「8.2 前の日のレビューを待っているときの始め方」の手順で作ります）
 
 ---
 
@@ -86,7 +86,7 @@ throw new BusinessException(messages);                     // 例外に入れて
 ```
 
 - `ResultMessages.error()` で「エラーの」メッセージの入れ物を作ります。ほかに `success()`（成功）、`info()` などがあります。
-- `ResultMessage.fromText("…")` で、文言をそのまま入れます。1周目は Todoチュートリアルと同じく、文言を英語で直接書きます。Day19 で、メッセージをファイルに移します。
+- `ResultMessage.fromText("…")` で、文言をそのまま入れます。1周目は Todoチュートリアルと同じく、文言を英語で直接書きます。Day17 で、メッセージをファイルに移します。
 - `BusinessException` と `ResourceNotFoundException` は、どちらも `RuntimeException`（**非チェック例外**）の仲間です。メソッドに `throws` を書かなくても投げられます。
 
 ---

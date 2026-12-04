@@ -45,7 +45,7 @@ public class AnonymousClassDemo {
         System.out.println("\n===== Comparator<String>インターフェースの実装 =====");
         
         // 文字列の配列
-        String[] names = {"田中", "佐藤", "鈴木", "高橋", "伊藤"};
+        String[] names = {"長谷川", "林", "佐々木", "田中", "五十嵐"};
         
         System.out.println("ソート前: " + Arrays.toString(names));
         
@@ -133,7 +133,7 @@ public class LambdaExpressionDemo {
         System.out.println("\n===== Comparator<String>インターフェースの実装 =====");
         
         // 文字列の配列
-        String[] names = {"田中", "佐藤", "鈴木", "高橋", "伊藤"};
+        String[] names = {"長谷川", "林", "佐々木", "田中", "五十嵐"};
         
         System.out.println("ソート前: " + Arrays.toString(names));
         
@@ -594,8 +594,8 @@ public class MethodReferenceDemo {
         
         System.out.println("大文字に変換した商品名リスト（直接メソッド参照）: " + upperCaseNames2);
         
-        // 2. インスタンスメソッド参照を使用したリストのフィルタリング
-        System.out.println("\n===== インスタンスメソッド参照を使用したリストのフィルタリング =====");
+        // 2. リストの絞り込みと、インスタンスメソッド参照を使用した商品名への変換
+        System.out.println("\n===== リストの絞り込みと、インスタンスメソッド参照を使用した商品名への変換 =====");
         
         // 価格のしきい値
         int priceThreshold = 50000;
@@ -608,7 +608,13 @@ public class MethodReferenceDemo {
         System.out.println("高価な商品（ラムダ式）:");
         expensiveProducts1.forEach(System.out::println);
         
-        // インスタンスメソッド参照を使用したフィルタリング（特定のインスタンスのメソッド）
+        // 絞り込んだ商品を、インスタンスメソッド参照で商品名のリストに変換
+        List<String> expensiveProductNames = expensiveProducts1.stream()
+                                                               .map(Product::getName)
+                                                               .collect(Collectors.toList());
+        System.out.println("高価な商品の名前: " + expensiveProductNames);
+        
+        // 参考: 特定のインスタンスのメソッド参照
         // 注: この場合、各商品に対して同じしきい値でフィルタリングするため、
         // 各商品のisPriceGreaterThanOrEqualメソッドを直接参照することはできません。
         // 代わりに、以下のようにPredicateを作成します。

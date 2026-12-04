@@ -1,10 +1,10 @@
 # サイト全体のナビゲーション（サイドバー、パンくず、前へ・次へ、トップページの一覧）の元データ。
 # ページを増やしたり、タイトルを変えたりしたときは、ここも直す。
-# url はサイト内のパス（baseurl を除き、拡張子 .html なし）。
+# url / teacher はサイト内のパス（baseurl を除き、拡張子 .html なし）。
 # short はサイドバーに出す短い名前。title はトップページの一覧に出す名前（各ページの見出しと合わせる）。
 # 回答例のページはない（答えの例と見る観点は、dayN の中の折りたたみに置く）。
 # ready: false はまだページがない Day。一覧には「準備中」として名前だけ出し、リンクしない。
-# 講師用の手引き（teacher/dayN）は、ここに書かない（受講者のメニューに出さず、TOP の「講師の方へ」からだけリンクする）。
+# teacher は講師用の手引き。タブ・サイドバー・トップページの一覧に「講師用」と出す（前へ・次へには出さない）。
 
 phases:
   - id: phase1
@@ -14,14 +14,17 @@ phases:
     items:
       - day: 1
         url: /day1
+        teacher: /teacher/day1
         short: "仕事の流れ"
         title: "今どこまで進んでいて、次は誰の番か"
       - day: 2
         url: /day2
+        teacher: /teacher/day2
         short: "目的をつかむ"
         title: "細かい情報から目的をつかみ、具体に戻る"
       - day: 3
         url: /day3
+        teacher: /teacher/day3
         short: "図にして比べる"
         title: "頭の中を図にして、相手の図と比べる"
 
@@ -32,10 +35,12 @@ phases:
     items:
       - day: 4
         url: /day4
+        teacher: /teacher/day4
         short: "先に答える"
         title: "相手が知りたいことに答える"
       - day: 5
         url: /day5
+        teacher: /teacher/day5
         short: "確認質問"
         title: "前提のずれに気づき、確認質問をする"
 
@@ -46,13 +51,16 @@ phases:
     items:
       - day: 6
         url: /day6
+        teacher: /teacher/day6
         short: "分けて報告する"
         title: "依頼を作業に分け、見積もり、目的に照らして報告する"
       - day: 7
         url: /day7
+        teacher: /teacher/day7
         short: "一次対応"
         title: "問い合わせ・障害に一次対応する"
       - day: 8
         url: /day8
+        teacher: /teacher/day8
         short: "最終課題"
         title: "最終課題"

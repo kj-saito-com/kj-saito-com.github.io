@@ -188,7 +188,7 @@ System.out.println(order.getAmount());    // 900（1000 に戻らない）
 直し方は、**積むときに複製する** ことです。同じ値を持つ新しい注文を作り、そちらを積みます。
 
 ```java
-// 良い例：その時点の値を写した、新しい注文を積む（悪い例の続きではなく、最初からやり直す）
+// 良い例：その時点の値を写した、新しい注文を積む（悪い例の続きではなく、最初から書いた場合）
 Deque<OrderEntity> history = new ArrayDeque<>();
 OrderEntity order = new OrderEntity("A001", "M-00001", 1000);
 

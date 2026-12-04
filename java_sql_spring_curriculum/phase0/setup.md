@@ -135,7 +135,12 @@ psql --version
 
 `psql (PostgreSQL) 18.…` と表示されればOKです。
 
-**確認**：WindowsはスタートメニューのSQL Shell（psql）、MacはPostgres.appの画面で `postgres` をダブルクリックして、次のSQLを実行します。
+**確認**：次のとおりに `psql`（SQLを打って実行するツール）を開きます。
+
+- **Windows**：スタートメニューの「SQL Shell (psql)」を開きます。`Server`・`Database`・`Port`・`Username` を順に聞かれるので、何も打たずに `Enter` を押します。最後に、インストールのときに決めた `postgres` ユーザーのパスワードを打ちます（打っても画面には出ません）。
+- **Mac**：Postgres.appの画面で `postgres` をダブルクリックします。
+
+`postgres=#` と表示されたら、次のSQLを打って `Enter` を押します。
 
 ```sql
 SELECT version();

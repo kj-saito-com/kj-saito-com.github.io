@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 {%- comment -%}
   カリキュラム共通のレイアウト。
-  ナビゲーション（サイドバー、パンくず、前へ・次へ）は _data/curriculum.yml から作る。
+  ナビゲーション（サイドバー、パンくず、教材⇔講師用の切り替え、前へ・次へ）は _data/curriculum.yml から作る。
 {%- endcomment -%}
 {%- assign cur_path = page.url | remove: ".html" -%}
 {%- if cur_path == "/index" -%}{%- assign cur_path = "/" -%}{%- endif -%}
-{%- assign cur = nil -%}{%- assign cur_phase = nil -%}
+{%- assign cur = nil -%}{%- assign cur_phase = nil -%}{%- assign is_teacher = false -%}
 {%- assign prev = nil -%}{%- assign next = nil -%}{%- assign take_next = false -%}{%- assign last = nil -%}
 {%- for ph in site.data.curriculum.phases -%}
   {%- for it in ph.items -%}
@@ -13,6 +13,8 @@
     {%- if take_next and next == nil -%}{%- assign next = it -%}{%- endif -%}
     {%- if it.url == cur_path -%}
       {%- assign cur = it -%}{%- assign cur_phase = ph -%}{%- assign prev = last -%}{%- assign take_next = true -%}
+    {%- elsif it.teacher and it.teacher == cur_path -%}
+      {%- assign cur = it -%}{%- assign cur_phase = ph -%}{%- assign is_teacher = true -%}{%- assign take_next = true -%}
     {%- endif -%}
     {%- assign last = it -%}
   {%- endfor -%}
@@ -69,10 +71,13 @@
             {%- continue -%}
             {%- endif %}
             <li class="{% if here %}is-current{% endif %}">
-              <a class="sidebar-link{% if here %} is-active{% endif %}" href="{{ it.url | relative_url }}"{% if here %} aria-current="page"{% endif %}>
+              <a class="sidebar-link{% if here and is_teacher == false %} is-active{% endif %}" href="{{ it.url | relative_url }}"{% if here and is_teacher == false %} aria-current="page"{% endif %}>
                 {%- if it.day %}<span class="day-num">Day {{ it.day }}</span>{% endif -%}
                 <span class="day-label">{{ it.short }}</span>
               </a>
+              {%- if it.teacher %}
+              <a class="sidebar-teacher{% if here and is_teacher %} is-active{% endif %}" href="{{ it.teacher | relative_url }}"{% if here and is_teacher %} aria-current="page"{% endif %} aria-label="Day {{ it.day }} の講師用の手引き">講師用</a>
+              {%- endif %}
             </li>
             {%- endfor %}
           </ul>
@@ -91,13 +96,25 @@
             <li><a href="{{ '/' | relative_url }}">カリキュラムTOP</a></li>
             {%- if cur %}
             <li><span class="phase-badge phase-{{ cur_phase.id }}">{{ cur_phase.name }}</span>{{ cur_phase.title | split: "（" | first }}</li>
+            {%- if is_teacher %}
+            <li><a href="{{ cur.url | relative_url }}">Day {{ cur.day }}</a></li>
+            <li aria-current="page">講師用</li>
+            {%- else %}
             <li aria-current="page">{% if cur.day %}Day {{ cur.day }}{% else %}{{ cur.short }}{% endif %}</li>
+            {%- endif %}
             {%- else %}
             <li aria-current="page">{{ page.title }}</li>
             {%- endif %}
           </ol>
         </nav>
         {%- endunless %}
+
+        {%- if cur and cur.teacher %}
+        <div class="tabs" role="navigation" aria-label="教材と講師用の手引きの切り替え">
+          <a class="tab{% unless is_teacher %} is-active{% endunless %}" href="{{ cur.url | relative_url }}"{% unless is_teacher %} aria-current="page"{% endunless %}>教材</a>
+          <a class="tab{% if is_teacher %} is-active{% endif %}" href="{{ cur.teacher | relative_url }}"{% if is_teacher %} aria-current="page"{% endif %}>講師用</a>
+        </div>
+        {%- endif %}
 
         <details class="page-toc" id="page-toc" hidden>
           <summary>このページの目次</summary>
@@ -109,8 +126,14 @@
         </article>
 
         {%- if cur %}
+        {%- comment -%} 講師用の手引きへは、ここからはリンクしない（受講者が、次に読むページだと思って開かないように） {%- endcomment %}
         <nav class="pager" aria-label="前後のページ">
-          {%- if prev %}
+          {%- if is_teacher %}
+          <a class="pager-link pager-prev" href="{{ cur.url | relative_url }}">
+            <span class="pager-dir">← 教材に戻る</span>
+            <span class="pager-title">Day {{ cur.day }}: {{ cur.short }}</span>
+          </a>
+          {%- elsif prev %}
           <a class="pager-link pager-prev" href="{{ prev.url | relative_url }}">
             <span class="pager-dir">← 前へ</span>
             <span class="pager-title">{% if prev.day %}Day {{ prev.day }}: {% endif %}{{ prev.short }}</span>

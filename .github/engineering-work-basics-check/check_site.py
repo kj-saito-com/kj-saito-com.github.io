@@ -6,7 +6,7 @@
 
 1. ページがそろい、図を作るスクリプトが入っていない
 2. ページの中のリンク・図・CSS・JS の行き先（#見出し も）が、すべてある
-3. ページのある Day だけにリンクしている。講師用の手引きへのリンクは TOP だけにある
+3. ページのある Day だけにリンクしている。教材と講師用の手引きを、タブとメニューで行き来でき、「前へ・次へ」と Day の本文からは手引きに進まない
 4. 折りたたみ（details）と囲みの中が HTML になっている
 5. 折りたたみの決まり：初めは閉じておく。中に見出し（h2・h3）と、別の折りたたみを置かない。summary は文字だけ。
    答えの図は、折りたたみの中にだけ置く
@@ -127,11 +127,31 @@ def main(site):
         if (f'href="{BASE}{it["url"][1:]}"' in pages['index.html']) != it['ready']:
             errors.append(f'{it["url"]}: ready={it["ready"]} と、TOP のリンクが合っていない')
 
-    # 講師用の手引きへは、TOP からだけリンクする
+    # 講師用の手引き：どのページのメニューからも、TOP の一覧からも、すべての Day の手引きを開ける
+    def block(html, pattern):
+        m = re.search(pattern, html, re.S)
+        return m.group(0) if m else ''
+
     for page, html in pages.items():
-        linked = re.search(r'href="[^"]*teacher/', html) is not None
-        if linked != (page == 'index.html'):
-            errors.append(f'{page}: 講師用の手引きへのリンクが{"ある" if linked else "ない"}')
+        places = {'メニュー': block(html, r'<nav class="sidebar".*?</nav>')}
+        if page == 'index.html':
+            places['一覧'] = block(html, r'<div class="phase-cards">.*?<h2[^>]*id="teacher"')
+        for name, part in places.items():
+            for d in DAYS:
+                if f'href="{BASE}teacher/{d}"' not in part:
+                    errors.append(f'{page}: {name}に、{d} の講師用の手引きへのリンクがない')
+    # Day のページと手引きは、タブで行き来できる。前へ・次へと、Day の本文からは、手引きに進まない
+    for d in DAYS:
+        for page, active in ((f'{d}.html', d), (f'teacher/{d}.html', f'teacher/{d}')):
+            tabs = re.findall(r'<a class="tab( is-active)?" href="([^"]*)"', block(pages[page], r'<div class="tabs".*?</div>'))
+            want = [(' is-active' if t == active else '', BASE + t) for t in (d, f'teacher/{d}')]
+            if tabs != want:
+                errors.append(f'{page}: 「教材」「講師用」のタブが正しくない {tabs}')
+            pager = block(pages[page], r'<nav class="pager".*?</nav>')
+            if not pager or 'teacher/' in pager:
+                errors.append(f'{page}: 「前へ・次へ」がないか、講師用の手引きにリンクしている')
+        if re.search(r'href="[^"]*teacher/', block(pages[f'{d}.html'], r'<article.*?</article>')):
+            errors.append(f'{d}.html: 本文から、講師用の手引きにリンクしている')
 
     # 本文の折りたたみ・見出し・図
     for page in PAGES:

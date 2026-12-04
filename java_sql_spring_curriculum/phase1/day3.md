@@ -23,11 +23,15 @@ Javaの進化とともに、より簡潔で読みやすいコードを書くた�
 
 ### プロジェクト作成手順
 
+始める前に、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 1. のとおり、提出用のリポジトリ（Phase0 で clone した `training` フォルダ）に、今日の作業用のブランチ（`day03`）を作っておきます。
+
 1. Eclipseを起動します。
 2. メニューの「ファイル」→「新規」→「Java プロジェクト」を選択します。
 3. プロジェクト名を「JavaLambda_Day3」と入力します。
-4. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
-5. 「完了」をクリックしてプロジェクトを作成します。
+4. **「デフォルト・ロケーションの使用」のチェックを外し、「ロケーション」に `C:\work\training\JavaLambda_Day3` と入力します**（Macは `/Users/（自分のユーザー名）/work/training/JavaLambda_Day3`）。
+5. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
+6. `module-info.java` を作るチェックがあれば、外します。
+7. 「完了」をクリックしてプロジェクトを作成します。
 
 > 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
 
@@ -213,9 +217,10 @@ Supplier<ArrayList<String>> s = ArrayList::new;
 
 1. プロジェクト「JavaLambda_Day3」を右クリックします。
 2. 「新規」→「クラス」を選択します。
-3. 「名前」に作成するクラス名（例：`LambdaDemo`）を入力します。
-4. 「public static void main(String[] args)」にチェックを入れます。
-5. 「完了」をクリックしてクラスを作成します。
+3. 「パッケージ」に、雛形コードの1行目の `package` のあとの名前（例：`lambda.basic`）を入力します。
+4. 「名前」に作成するクラス名（例：`LambdaDemo`）を入力します。
+5. 「public static void main(String[] args)」にチェックを入れます。
+6. 「完了」をクリックしてクラスを作成します。
 
 ### ラムダ式の入力支援
 
@@ -279,7 +284,7 @@ public class AnonymousClassDemo {
         System.out.println("\n===== Comparator<String>インターフェースの実装 =====");
         
         // 文字列の配列
-        String[] names = {"田中", "佐藤", "鈴木", "高橋", "伊藤"};
+        String[] names = {"長谷川", "林", "佐々木", "田中", "五十嵐"};
         
         System.out.println("ソート前: " + Arrays.toString(names));
         
@@ -350,7 +355,7 @@ public class LambdaExpressionDemo {
         System.out.println("\n===== Comparator<String>インターフェースの実装 =====");
         
         // 文字列の配列
-        String[] names = {"田中", "佐藤", "鈴木", "高橋", "伊藤"};
+        String[] names = {"長谷川", "林", "佐々木", "田中", "五十嵐"};
         
         System.out.println("ソート前: " + Arrays.toString(names));
         
@@ -634,7 +639,7 @@ public class CustomFunctionalInterfaceDemo {
 メソッド参照を活用して、以下の処理を実装してください：
 
 1. 静的メソッド参照を使用した文字列の変換
-2. インスタンスメソッド参照を使用したリストのフィルタリング
+2. リストの絞り込みと、インスタンスメソッド参照を使用した商品名への変換
 3. コンストラクタ参照を使用したオブジェクトの生成
 
 #### 雛形コード
@@ -707,12 +712,12 @@ public class MethodReferenceDemo {
         // ヒント1: Product.toUpperCaseメソッドを参照するFunctionを作成
         // ヒント2: 商品名のリストを作成し、各商品名を大文字に変換
         
-        // 2. インスタンスメソッド参照を使用したリストのフィルタリング
-        System.out.println("\n===== インスタンスメソッド参照を使用したリストのフィルタリング =====");
+        // 2. リストの絞り込みと、インスタンスメソッド参照を使用した商品名への変換
+        System.out.println("\n===== リストの絞り込みと、インスタンスメソッド参照を使用した商品名への変換 =====");
         
         // TODO: ここにインスタンスメソッド参照を使用したコードを追加
-        // ヒント1: Product::isPriceGreaterThanOrEqualメソッドを参照するPredicateを作成
-        // ヒント2: 商品リストから価格が50000円以上の商品をフィルタリング
+        // ヒント1: ラムダ式 p -> p.isPriceGreaterThanOrEqual(50000) で、価格が50000円以上の商品に絞り込む
+        // ヒント2: Product::getNameを参照して、商品名のリストに変換
         
         // 3. コンストラクタ参照を使用したオブジェクトの生成
         System.out.println("\n===== コンストラクタ参照を使用したオブジェクトの生成 =====");
@@ -761,8 +766,20 @@ public class MethodReferenceDemo {
 
 #### 実装ヒント
 1. 静的メソッド参照では、`Product::toUpperCase`を使用して、商品名を大文字に変換します。
-2. インスタンスメソッド参照では、`Product::isPriceGreaterThanOrEqual`を使用して、価格が指定された閾値以上の商品をフィルタリングします。
+2. 絞り込みはラムダ式で書きます。`isPriceGreaterThanOrEqual` は価格も受け取るので、`Product::isPriceGreaterThanOrEqual` の形では `Predicate<Product>` に代入できません。引数のない `getName` は、`Product::getName` と書けます。
 3. コンストラクタ参照では、`ArrayList::new`を使用して、新しい`ArrayList`インスタンスを生成します。
+
+## 作業の保存と提出
+
+演習が終わったら、Day1 と同じように、コミットしてプッシュし、プルリクエストを作ります。
+
+```
+cd /d C:\work\training
+git status
+git add JavaLambda_Day3
+git commit -m "Day3 ラムダ式の演習"
+git push -u origin day03
+```
 
 ## 解説と補足
 

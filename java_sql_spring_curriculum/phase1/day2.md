@@ -23,11 +23,15 @@ title: "Day 2: コレクションフレームワークの効果的な活用"
 
 ### プロジェクト作成手順
 
+始める前に、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 1. のとおり、提出用のリポジトリ（Phase0 で clone した `training` フォルダ）に、今日の作業用のブランチ（`day02`）を作っておきます。
+
 1. Eclipseを起動します。
 2. メニューの「ファイル」→「新規」→「Java プロジェクト」を選択します。
 3. プロジェクト名を「JavaCollections_Day2」と入力します。
-4. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
-5. 「完了」をクリックしてプロジェクトを作成します。
+4. **「デフォルト・ロケーションの使用」のチェックを外し、「ロケーション」に `C:\work\training\JavaCollections_Day2` と入力します**（Macは `/Users/（自分のユーザー名）/work/training/JavaCollections_Day2`）。
+5. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
+6. `module-info.java` を作るチェックがあれば、外します。
+7. 「完了」をクリックしてプロジェクトを作成します。
 
 > 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
 
@@ -236,9 +240,10 @@ public class Person {
 
 1. プロジェクト「JavaCollections_Day2」を右クリックします。
 2. 「新規」→「クラス」を選択します。
-3. 「名前」に作成するクラス名（例：`CollectionDemo`）を入力します。
-4. 「public static void main(String[] args)」にチェックを入れます。
-5. 「完了」をクリックしてクラスを作成します。
+3. 「パッケージ」に、雛形コードの1行目の `package` のあとの名前（例：`collections.list`）を入力します。
+4. 「名前」に作成するクラス名（例：`CollectionDemo`）を入力します。
+5. 「public static void main(String[] args)」にチェックを入れます。
+6. 「完了」をクリックしてクラスを作成します。
 
 ### hashCode()とequals()の自動生成
 
@@ -1000,6 +1005,18 @@ public class LRUCache<K, V> {
 3. `LinkedHashMap`のサブクラスを作成し、`removeEldestEntry`メソッドをオーバーライドして、キャッシュが最大容量に達した場合に最も古い項目を削除するようにします。
 4. `get`メソッドでは、キャッシュからキーに対応する値を取得します。このメソッドを呼び出すと、そのキーが最近使用されたことになります。
 5. `put`メソッドでは、キャッシュにキーと値のペアを追加します。キャッシュが最大容量に達した場合、最も長い間使われていない項目が自動的に削除されます。
+
+## 作業の保存と提出
+
+演習が終わったら、Day1 と同じように、コミットしてプッシュし、プルリクエストを作ります。
+
+```
+cd /d C:\work\training
+git status
+git add JavaCollections_Day2
+git commit -m "Day2 コレクションの演習"
+git push -u origin day02
+```
 
 ## 解説と補足
 

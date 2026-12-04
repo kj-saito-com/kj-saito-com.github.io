@@ -13,11 +13,17 @@ Day 1 の前に、演習で使う Java のプロジェクトを Eclipse に取�
 
 | ソフト | バージョン | 確かめ方 |
 |---|---|---|
-| Eclipse（Pleiades All in One） | Java 21 が入っているもの | Eclipse が起動できればOK |
+| Eclipse（Pleiades All in One） | 2025-12 以降で、Java 21 が入っているもの | Eclipse を起動し、「ヘルプ」（Mac は「Eclipse」）→「Eclipse IDE について」でバージョンを見る |
 | JDK | 21 | Pleiades に入っている JDK 21 を使う |
-| Git | 2.25 以上（2節「プロジェクトを手に入れる」の方法Aで使う） | コマンドプロンプトで `git --version` |
+| Git | 2.39 以上（2節「プロジェクトを手に入れる」の方法Aで使う） | コマンドプロンプトで `git --version` |
 
 Maven（ライブラリの取得やテストの実行をするツール）は Eclipse に組み込まれているので、別に入れる必要はありません。
+
+- **Eclipse が入っていない、または 2025-12 より古いとき**：最新版を入れます。演習のテストは JUnit 6 を使うので、古い Eclipse では動かないことがあります。
+  - **Windows**：「Pleiades All in One」で検索して配布サイト（willbrains.jp）を開き、最新版の **Java の Full Edition**（JDK も入っているもの）をダウンロードして、`C:\pleiades` のような短いパスに展開します。
+  - **Mac（Apple シリコン）**：同じ配布サイトから Mac 用の Full Edition をダウンロードし、アプリケーションフォルダに入れます。初めて開くときに「開発元を検証できないため開けません」などと表示されたら、配布サイトからダウンロードしたものであることを確かめたうえで、「システム設定」→「プライバシーとセキュリティ」の下のほうにある「このまま開く」を押します。会社のパソコンで許可できないときは、講師か情報システム担当の人に相談してください。
+  - **Mac（Intel）**：Pleiades の Intel 用は 2023 年版で終わっています。Eclipse の公式サイトの「Eclipse IDE for Java Developers」の最新版と、「Eclipse Temurin」の JDK 21 を入れ、Eclipse の設定の「Java」→「Installed JREs」に、入れた JDK 21 を追加してチェックを付けます。メニューは英語になります。
+- **Git が入っていない、または 2.39 より古いとき**：Windows では、「Git for Windows」で検索して公式サイトからインストーラをダウンロードし、選択肢は初期値のまま入れます（入れたあとは、コマンドプロンプトを開き直します）。Mac では、ターミナルで `xcode-select --install` を実行し、出てきた画面に従います（前に入れたものが古いときは、「システム設定」の「ソフトウェアアップデート」で「Command Line Tools」を更新します）。Git を入れずに、2節「プロジェクトを手に入れる」の方法Bで始めることもできます。
 
 ## 2. プロジェクトを手に入れる
 
@@ -55,6 +61,21 @@ Maven（ライブラリの取得やテストの実行をするツール）は Ec
    ```
    git switch -c my-object-memory
    ```
+5. このパソコンで初めて Git を使う人は、自分の名前とメールアドレスを設定します（コミットに記録されます。設定していないと、コミットが `Please tell me who you are` というエラーになります）。先に `git config user.name` と `git config user.email` を実行し、**両方とも表示されれば**、設定済みなので飛ばしてかまいません。何も表示されなかったものを、次のコマンドで設定します（名前とメールアドレスは、自分のものに置き換えます）。
+   ```
+   git config --global user.name "Yamada Taro"
+   git config --global user.email "taro.yamada@example.com"
+   ```
+
+**1日の終わりに、コミットする**
+
+その日の演習と記録ファイルが書けたら、コマンドプロンプトで次を実行します（Mac は、1行目を `cd ~/work/object-memory` にします）。`Day 1` は、その日の番号に変えます。
+
+```
+cd /d C:\work\object-memory
+git add object_memory/exercises
+git commit -m "Day 1 の演習"
+```
 
 > このブランチは、GitHub には push しません（教材のリポジトリには書き込めないので、push しても失敗します）。講師の確認は、自分のパソコンで受けます（[進め方](guide#done)）。
 

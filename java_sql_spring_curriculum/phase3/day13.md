@@ -21,7 +21,7 @@ Day12で、PostgreSQLにつながる設定と `todo` テーブルを用意しま
 
 - Day12 の演習が終わっていること（PostgreSQL につなぐ設定、`todo` テーブル）
 - Phase2 の SQL（`SELECT`、`INSERT`、`UPDATE`、`DELETE`、`COUNT`）
-- 今日の作業用のブランチ（`day13`）を作っておくこと（前の日のプルリクエストがまだマージされていないときは、[Gitによる資産管理](../phase0/git.md)の「6.5 前の日のレビューを待っているときの始め方」の手順で作ります）
+- 今日の作業用のブランチ（`day13`）を作っておくこと（前の日のプルリクエストがまだマージされていないときは、[Gitによる資産管理](../phase0/git.md)の「8.2 前の日のレビューを待っているときの始め方」の手順で作ります）
 
 ---
 
@@ -299,7 +299,18 @@ public interface TodoRepository {
 
 #### 課題
 
-`src/test/java` の下にパッケージ `com.example.todo.domain.repository.todo` を作り、`TodoRepositoryTest` を作ってください。`// TODO:` の3つのテストを完成させます。
+Day12 で生成したプロジェクトには、テストを置く `src/test/java` フォルダがありません。先に作ります。
+
+1. コマンドプロンプトで、アプリのフォルダにフォルダを作ります（Macは `cd ~/work/training/todo` と `mkdir -p src/test/java`）。
+
+   ```
+   cd /d C:\work\training\todo
+   mkdir src\test\java
+   ```
+
+2. Eclipse でプロジェクト `todo` を右クリックし、「Maven」→「プロジェクトの更新」を選んで「OK」を押します。プロジェクトに `src/test/java` が表示されます。
+
+次に、`src/test/java` の下にパッケージ `com.example.todo.domain.repository.todo` を作り、`TodoRepositoryTest` を作ってください。`// TODO:` の3つのテストを完成させます。
 
 雛形のままだと、`// TODO:` の3つのテストは `fail("未実装…")` で **わざと失敗** します。テストを書いたら、その `fail(...)` の行を消してください。テストを書き忘れたまま「全部成功」にならないようにするためです。
 
