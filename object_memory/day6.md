@@ -8,8 +8,8 @@ title: "Day 6: いくつあり、誰と共有しているか：シングルト�
 <span class="box-title">この日の要点</span>
 
 1. 1つのものをみんなで使うときは、**そのフィールドに何を入れてよいか** を先に考える
-2. 状態は、使う範囲に合わせて置く。**1回の呼び出しの間だけ** なら引数とローカル変数、**利用者ごと** なら利用者ごとの実体、**みんなで使う** なら1つの実体
-3. Web アプリでは、いくつもの **スレッド** が同時に動く。どこで割り込まれるかは選べないので、共有の間違いは、**再現を待たずに、コードを読んで** 探す
+2. 状態は、使う範囲に合わせて置く。**1回の呼び出しの間だけ** なら引数とローカル変数、**1回の処理の間** なら、その処理のために作った実体、**みんなで使う** なら1つの実体
+3. Web アプリでは、いくつもの **スレッド**（処理を進める流れ）が同時に動く。1つの処理の途中で、いつ、ほかの処理が進むかは選べないので、共有の間違いは、**再現を待たずに、コードを読んで** 探す
 </div>
 
 ## この日のゴール
@@ -23,128 +23,164 @@ title: "Day 6: いくつあり、誰と共有しているか：シングルト�
 
 ## 1. どこもおかしく見えないコード <span class="sec-core">★重点</span>
 
-会員が商品を注文する画面を作ります。会員（`Member`）は、名前とお届け先を持つ `record` です。
+店の売上を管理する、社内のアプリを作っています。店長が「レポートを作る」ボタンを押すと、社内の文書を保管している **文書サービス** に新しい文書ができ、その店の売上が書き足されます。文書を作って書き込むのは、店長の代わりに動くアプリなので、アプリは、どの店の文書にも書き込めます。できた文書を店長が読むときは、自分の店の文書だけを見られます。文書サービスは、文書を **番号** で区別します。
 
-注文を受け付ける `OrderService` は、アプリに1つだけ作り、すべての画面で使います。
+文書を書く部品が、`DocumentWriter` です。`DocumentStore` は、この演習で使う、文書サービスの代わりです。`create` に題名を渡すと、題名だけが1行目に入った文書を作って、その番号を返します。番号は、1から順に付きます。`append` は、渡した番号の文書の最後に、1行を書き足します。
 
 ```java
-/** 注文を受け付けるサービス。アプリに1つだけ作り、すべての画面で使う */
-public class OrderService {
+public class DocumentWriter {
 
-    private static final OrderService INSTANCE = new OrderService();
+    private final DocumentStore store;
 
-    private Member member;   // 受付中の会員
+    private int documentId;   // 作った文書の番号
 
-    private OrderService() {
+    public DocumentWriter(DocumentStore store) {
+        this.store = store;
     }
 
-    /** アプリに1つだけの OrderService を返す。 */
-    public static OrderService getInstance() {
-        return INSTANCE;
+    /** 新しい文書を作る。 */
+    public void create(String title) {
+        documentId = store.create(title);
     }
 
-    /** 会員の注文の受付を始め、画面の見出しを返す。 */
-    public String start(Member member) {
-        this.member = member;
-        return member.name() + "さんの注文画面";
-    }
-
-    /** 注文を受け付け、お届けの案内を返す。 */
-    public String finish(String productName) {
-        return member.name() + "さんの注文（" + productName + "）を、" + member.address() + "へお届けします";
+    /** 作った文書に、1行を書き足す。 */
+    public void append(String line) {
+        store.append(documentId, line);
     }
 }
 ```
 
-注文画面を表す `OrderScreen` は、会員が画面を開くたびに、1つ作ります。
+1つの文書に書き足すのは、1回とは限りません。書き足すたびに番号を渡さなくて済むように、`DocumentWriter` が、作った文書の番号を覚えておきます。
+
+売上レポートを1つ作る処理は、`ReportTask` に書きます。ボタンが押されるたびに、1つ作り、`begin`、`writeSales` の順に呼びます（2つに分けてあるのは、このあと、処理が進む順番を変えて試すためです）。`SalesTable` は、店ごとの売上の表です。
 
 ```java
-public class OrderScreen {
+public class ReportTask {
 
-    private final OrderService service = OrderService.getInstance();
-    private final Member member;
+    private final DocumentWriter writer;
+    private final SalesTable sales;
+    private final String shopName;
 
-    public OrderScreen(Member member) {
-        this.member = member;
+    public ReportTask(DocumentWriter writer, SalesTable sales, String shopName) {
+        this.writer = writer;
+        this.sales = sales;
+        this.shopName = shopName;
     }
 
-    /** 画面を開く。画面の見出しを返す。 */
-    public String open() {
-        return service.start(member);
+    /** レポートの文書を作る。 */
+    public void begin() {
+        writer.create(shopName + "の売上レポート");
     }
 
-    /** 注文ボタンを押す（先に画面を開いているものとする）。お届けの案内を返す。 */
-    public String order(String productName) {
-        return service.finish(productName);
+    /** 作った文書に、売上を書き足す（先に begin を呼んでいるものとする）。 */
+    public void writeSales() {
+        writer.append(shopName + "の今月：" + sales.thisMonth(shopName) + "万円");
+        writer.append(shopName + "の先月：" + sales.lastMonth(shopName) + "万円");
     }
 }
 ```
 
-佐藤さんと鈴木さんが、同じころに注文します。
+アプリで使う部品は、`AppParts` にまとめてあります。どの店のレポートも、書き込む先は同じ文書サービスです。そこで、`DocumentWriter` を作った人は、「文書サービスに書くための部品」として、ほかの部品と同じように `WRITER` を足しました。
 
 ```java
-OrderScreen satoScreen = new OrderScreen(new Member("佐藤", "東京"));
-OrderScreen suzukiScreen = new OrderScreen(new Member("鈴木", "大阪"));
+/** アプリで使う部品を、まとめたもの */
+public class AppParts {
 
-// 2人が、続けて画面を開く
-System.out.println("佐藤さんの画面：" + satoScreen.open());
-System.out.println("鈴木さんの画面：" + suzukiScreen.open());
+    public static final SalesTable SALES = new SalesTable();
+    public static final DocumentStore STORE = new DocumentStore();
+    public static final DocumentWriter WRITER = new DocumentWriter(STORE);
+}
+```
 
-// そのあとで、それぞれが注文ボタンを押す
-System.out.println("佐藤さんの画面：" + satoScreen.order("ノート"));
-System.out.println("鈴木さんの画面：" + suzukiScreen.order("ペン"));
+東京店の店長の佐藤さんと、大阪店の店長の鈴木さんが、同じころにボタンを押しました。すると、東京店の処理が終わる前に、大阪店の処理も進むことがあります。どこで入れ替わるかは、そのときしだいです。次のコードは、起こりうる順番の1つを、手で並べたものです。
+
+```java
+ReportTask tokyo = new ReportTask(AppParts.WRITER, AppParts.SALES, "東京店");
+ReportTask osaka = new ReportTask(AppParts.WRITER, AppParts.SALES, "大阪店");
+
+// 2つの処理が、続けて文書を作る
+tokyo.begin();   // 1番の文書
+osaka.begin();   // 2番の文書
+
+// そのあとで、それぞれが売上を書き足す
+tokyo.writeSales();
+osaka.writeSales();
+
+System.out.println("--- 1番の文書");
+System.out.println(String.join("\n", AppParts.STORE.read(1)));   // 1行ずつ表示する
+System.out.println("--- 2番の文書");
+System.out.println(String.join("\n", AppParts.STORE.read(2)));   // 1行ずつ表示する
 ```
 
 **動かす前に**、記録ファイル `notes/day6.md` の「演習1：予想」に、次の2つの予想と、そう考えた理由を書いてください。
 
-1. 3行目と4行目（注文ボタンを押したあと）には、何と表示されると思いますか
-2. `OrderScreen`・`OrderService`・`Member` の実体は、それぞれいくつあると思いますか
+1. 1番の文書と2番の文書には、それぞれ何が入っていると思いますか（金額は書かなくてかまいません。題名と、どの店の売上が入るかを書きます）
+2. `ReportTask`・`DocumentWriter`・`DocumentStore` の実体は、それぞれいくつあると思いますか。コードのどの行を見て、そう考えましたか
 
 ## 2. 動かす <span class="sec-core">★重点</span>
 
 予想を書いたら、`Exercise1Main` を実行します（右クリック →「実行」→「Java アプリケーション」）。
 
 ```
-佐藤さんの画面：佐藤さんの注文画面
-鈴木さんの画面：鈴木さんの注文画面
-佐藤さんの画面：鈴木さんの注文（ノート）を、大阪へお届けします
-鈴木さんの画面：鈴木さんの注文（ペン）を、大阪へお届けします
+--- 1番の文書
+東京店の売上レポート
+--- 2番の文書
+大阪店の売上レポート
+東京店の今月：120万円
+東京店の先月：100万円
+大阪店の今月：80万円
+大阪店の先月：90万円
 ```
 
-**佐藤さんの画面に、鈴木さんの名前とお届け先が出ました。** 佐藤さんが頼んだノートも、鈴木さんに届くことになります。例外は出ません。他人の情報が見えてしまう、業務ではとても重い事故です。
+**東京店の売上が、大阪店の文書に書き込まれました。** 佐藤さんのレポートは題名だけです。鈴木さんのレポートには、ほかの店の売上が入っています。例外は出ません。鈴木さんは、本当は見られないはずの、東京店の売上を見てしまいます。業務では、とても重い事故です。
 
 結果を `notes/day6.md` の「演習1：実行結果」に書いて、次の図に進んでください。
 
 ## 3. 矢印の図で見る <span class="sec-core">★重点</span>
 
-{% include figure.html src="day6/shared.svg" alt="佐藤さんの画面と鈴木さんの画面は、別々の実体で、それぞれの会員を指している。しかし、サービスの欄から出る矢印は、どちらも同じ1つの OrderService を指す。OrderService の member の欄は1つしかない。はじめは佐藤さんを指していたが、鈴木さんの画面を開いたときに、鈴木さんへ付け替わった。" caption="図6-1　1つの OrderService を、2つの画面で使っている" %}
+{% include figure.html src="day6/shared.svg" alt="東京店の ReportTask と大阪店の ReportTask は、別々の実体。しかし、writer の欄から出る矢印は、どちらも同じ1つの DocumentWriter を指す。static フィールドの AppParts.WRITER も、同じ DocumentWriter を指す。DocumentWriter の documentId の欄は1つしかない。はじめは 1 だったが、大阪店の文書を作ったときに、2 で上書きされた。DocumentWriter は、1つの DocumentStore を指している。DocumentStore の1番の文書は題名だけで、2番の文書に、東京店と大阪店の売上が両方入っている。" caption="図6-1　1つの DocumentWriter を、2つの ReportTask で使っている" %}
 
-画面は2つ、会員も2人いますが、`OrderService` は1つです。1つしかない実体には、**`member` フィールドも1つしかありません**。
+`ReportTask` は2つありますが、`DocumentWriter` は1つです。1つしかない実体には、**`documentId` フィールドも1つしかありません**。
 
-| 順番 | 動いたこと | `OrderService` の `member` が指す会員 |
-|---|---|---|
-| 1 | 佐藤さんが画面を開く | 佐藤さん |
-| 2 | 鈴木さんが画面を開く | **鈴木さん**（矢印が付け替わる） |
-| 3 | 佐藤さんが注文ボタンを押す | 鈴木さん |
-| 4 | 鈴木さんが注文ボタンを押す | 鈴木さん |
+| 順番 | 動いたこと | `DocumentWriter` の `documentId` | 書き込まれる文書 |
+|---|---|---|---|
+| 1 | 東京店の `begin` | 1 | 1番を作る |
+| 2 | 大阪店の `begin` | **2**（上書きされる） | 2番を作る |
+| 3 | 東京店の `writeSales` | 2 | **2番**（大阪店の文書） |
+| 4 | 大阪店の `writeSales` | 2 | 2番 |
 
-会員の実体が書き換わったわけではありません。佐藤さんの画面も、ずっと佐藤さんを指しています。それなのに `finish` は、画面の会員ではなく、みんなで使っている `member` を見ています。
+東京店の `ReportTask` は、自分の文書の番号を知りません。番号は、みんなで使う `DocumentWriter` に任せていて、そこには、**最後に入れられた番号** しかありません。この順番では、大阪店の 2 です。
 
-予想と違っていたところを、`notes/day6.md` に書いておきましょう。予想が当たった人は、順番2で付け替わった矢印を、コードのどの行が動かしたのかを確かめてください。
+予想と違っていたところを、`notes/day6.md` に書いておきましょう。予想が当たった人は、順番2で番号を上書きしたのが、コードのどの行かを確かめてください。
+
+続けて、次の問いの答えを、`notes/day6.md` の「3節：1人で試すと」に書いてください。
+
+- 開発中に、自分1人で、1つのレポートができあがってから次を作る確認を、何度もしました。この間違いは見つかりません。なぜですか。順番の表を、東京店の `begin` と `writeSales` だけにして考えます
+
+### 実際に起きた話
+
+この題材は、業務用のソフトを作っている monday.com の開発者が、2025年に公開した [記事](https://engineering.monday.com/unmasking-a-hidden-singleton/)（英語）をもとにしています。演習用に、場面としくみを変えてあります。
+
+- レポートを自動で作る機能に、負荷テスト（たくさん呼び出して、耐えられるかを見るテスト）で、何人もが同時にボタンを押す状態を作ると、文書への書き足しに失敗するエラーが、たくさん出ました（ほかの人の文書に書き込まれた、とは書かれていません）
+- エラーの記録を見ると、1つの処理の中に、**2つの違う文書の番号** が出ていました
+- 文書に書く部品が、文書の番号をフィールドに持ったまま、**1つをみんなで使う** 設定で登録されていました。同じ場所にあった、ほかの部品の登録をコピーしたものでした。ほかの部品は状態を持っていなかったので、1つで問題なかったのです
+- レポートは1日に200件ほどで、アプリもたくさん起動していたので、同じ部品を同時に使うことは、めったにありませんでした。負荷テストをするまで、誰も気づきませんでした
+
+クラスも、登録のしかたも、**片方だけを見れば、おかしくありません**。状態を持つクラスを、みんなで使ったことが間違いでした。
 
 ## 4. 仕組み：いくつあり、誰と共有しているか <span class="sec-core">★重点</span>
 
 ### シングルトン
 
-アプリの中に1つだけ作り、みんなで使い回すオブジェクトを、**シングルトン**（singleton）と呼びます。1節「どこもおかしく見えないコード」の `OrderService` がそうです。Java では、主に次の3つの作り方があります。
+アプリの中に1つだけ作り、みんなで使い回すオブジェクトを、**シングルトン**（singleton）と呼びます。1節「どこもおかしく見えないコード」の `DocumentWriter` がそうです。Java では、主に次の3つの作り方があります。
 
 | 作り方 | なぜ1つになるか |
 |---|---|
-| `static` フィールドに入れておき、`getInstance()` で返す | `static` フィールドはクラスに1つ。コンストラクタが `private` なので、外から `new` できない |
+| `static` フィールドに入れておく（`AppParts` の形） | `static` フィールドはクラスに1つ。`AppParts.WRITER` と書けば、どこからでも、同じ1つを使える。コンストラクタを `private` にして、`getInstance()` で返す形にすると、外から `new` もできなくなる |
 | `enum` で書く（`public enum TaxRule { INSTANCE; … }`） | `enum` の定数は、Java が1つだけ作る。外から `new` できない |
 | DI コンテナに登録する | コンテナが1つ作って取っておき、みんなに同じものを渡す（Day 5） |
 
-DI コンテナの場合は、「アプリに1つ」ではなく、「1つのコンテナの中で、登録した部品ごとに1つ」です。クラスそのものはふつうの書き方なので、**クラスだけを見ても、シングルトンとして使われるかどうかは分かりません**。
+「1つ」の範囲は、作り方で違います。`static` フィールドと `enum` は、ふつう、**起動しているアプリ1つにつき1つ** です。同じアプリを2つ起動すれば、それぞれに1つずつあります。DI コンテナの場合は、**1つのコンテナの中で、登録した部品ごとに1つ** です。なお、`AppParts` の形では、ほかの場所で `new DocumentWriter(…)` と書けば、別の実体も作れます。1つなのは、みんなが `AppParts.WRITER` を使うからです。クラスそのものはふつうの書き方なので、**クラスだけを見ても、シングルトンとして使われるかどうかは分かりません**。
 
 シングルトンそのものは、悪いものではありません。作るのが1回で済み、どこからでも同じものを使えます。困るのは、**人や処理によって違うものを、そのフィールドに入れたとき** です。
 
@@ -156,7 +192,7 @@ DI コンテナの場合は、「アプリに1つ」ではなく、「1つのコ
 | **フィールド** | 実体1つにつき1つ | その実体を使う全員 |
 | **`static` フィールド** | クラスに1つ | そのクラスを使う全員 |
 
-シングルトンは実体が1つなので、ふつうのフィールドも、`static` フィールドと同じように、アプリに1つだけになります。
+シングルトンは実体が1つなので、ふつうのフィールドも1つだけで、そのシングルトンを使う全員が共有します。
 
 ローカル変数の箱は、呼び出しごとに別々です。ただし、共有しないのは **箱** だけです。箱の中の矢印が、みんなで使っている実体を指していれば、その実体は共有しています（Day 1）。
 
@@ -166,45 +202,55 @@ Web アプリでは、何人もの利用者の処理が、1つのアプリの中
 
 サーバーは、スレッドをいくつも用意しています。利用者からリクエスト（画面を開く、ボタンを押すなどの要求）が届くと、ふつうは、空いているスレッドの1つが、そのリクエストを受け持ちます。佐藤さんと鈴木さんのリクエストが同じころに届けば、2つのスレッドが同時に動きます。
 
-スレッドがいくつあっても、シングルトンは1つです。ローカル変数はスレッドごとに別々ですが、シングルトンのフィールドは、すべてのスレッドが同じものを使います。
+スレッドがいくつあっても、シングルトンは1つです。ローカル変数の箱は、メソッドの呼び出しごとに別々なので、ほかのスレッドと共有しません。しかし、シングルトンのフィールドは、すべてのスレッドが同じものを使います。
 
 大切なのは、**どのスレッドが、いつ、どこまで進むかを、アプリを書く人は選べない** ことです。進み方は、OS と Java がそのつど決めます。
 
 ### 動かして確かめる：同時に動かすと、毎回同じになるか
 
-1節「どこもおかしく見えないコード」では、割り込む順番を、コードに書いて決めていました。今度は、順番を決めずに、2つのスレッドを同時に動かします。`OrderTask` は、1人の会員が「画面を開いて、注文ボタンを押す」を10万回くり返し、間違った案内が出た回数を数えます。
+1節「どこもおかしく見えないコード」では、割り込む順番を、コードに書いて決めていました。今度は、順番を決めずに、2つのスレッドを同時に動かします。`ReportLoop` の `run` は、次のことを5万回くり返します。1件を書き終えてから、次の1件に進みます。
 
 ```java
-Thread satoThread = new Thread(sato1);       // sato1 は、佐藤さんの OrderTask
-Thread suzukiThread = new Thread(suzuki1);   // suzuki1 は、鈴木さんの OrderTask
-satoThread.start();    // 新しいスレッドで、sato1 の run を始める（終わるのを待たずに、次の行へ進む）
-suzukiThread.start();
-satoThread.join();     // スレッドが終わるまで待つ
-suzukiThread.join();
+ReportTask task = new ReportTask(writer, sales, shopName);
+task.begin();
+task.writeSales();
 ```
 
-`ThreadMain` は、これが終わったあとに、同じことを「1人ずつ順に」（佐藤さんの10万回がすべて終わってから、鈴木さんの10万回）でも動かし、間違った案内の回数を、それぞれ表示します。
+東京店用と大阪店用の `ReportLoop` を1つずつ作り、どちらにも、**同じ1つの `DocumentWriter`**（`writer1`）を渡します。それぞれを、別のスレッドで動かします。`ReportLoop` は、Java の `Runnable` を実装しています。`Runnable` は、「スレッドに渡す仕事を、`run` に書く」という約束です。`Thread` に渡して `start` を呼ぶと、新しいスレッドが、その `run` を動かします。`TIMES` は 50,000 です。
+
+```java
+Thread tokyoThread = new Thread(new ReportLoop(writer1, sales, "東京店", TIMES));
+Thread osakaThread = new Thread(new ReportLoop(writer1, sales, "大阪店", TIMES));
+tokyoThread.start();   // 新しいスレッドで、東京店の run を始める（終わるのを待たずに、次の行へ進む）
+osakaThread.start();
+tokyoThread.join();    // スレッドが終わるまで待つ
+osakaThread.join();
+```
+
+`ThreadMain` は、これが終わったあとに、同じことを「1つずつ順に」（東京店の5万件がすべて終わってから、大阪店の5万件）でも動かします。比べやすいように、`DocumentWriter` と文書の入れ物は、新しく作り直します。表示するのは、間違った文書（ほかの店の行が入っている、行が足りない、など）の数です。
 
 **動かす前に**、`notes/day6.md` の「4節：予想」に、次の2つの予想と、そう考えた理由を書いてください。
 
-1. 「同時に」と「1人ずつ順に」で、間違った案内は、それぞれ出ると思いますか
-2. もう一度実行したら、同じ回数になると思いますか
+1. 「同時に」では、間違った文書ができると思いますか
+2. もう一度実行したら、「同時に」の件数は、同じになると思いますか
+
+「1つずつ順に」は、3節「矢印の図で見る」の問いで考えたとおりになるかを、実行して確かめます。
 
 書いたら、**演習1のコードを直す前に**、`ThreadMain` を3回実行して、結果を書きます。
 
 ### 再現しない間違い
 
-「1人ずつ順に」は、何度動かしても0回です。「同時に」の回数は、ふつう、動かすたびに変わります。スレッドの進み方が変わると、割り込む場所も変わるからです。次の表は、教材を作ったときに、同じコードを、使える CPU の数（同時に進められる処理の数）を変えて3回ずつ動かした結果です。
+「1つずつ順に」は、何度動かしても0件です。「同時に」の件数は、ふつう、動かすたびに変わります。スレッドの進み方が変わると、割り込む場所も変わるからです。次の表は、教材を作ったときに、「同時に」の間違った文書の数を、使える CPU の数（同時に進められる処理の数）を変えて、3回ずつ調べた結果です。Java 21 で、Docker（アプリを、ほかと区切って動かす道具）の `--cpuset-cpus` という設定を使って、CPU の数を制限しました。
 
 | 使える CPU の数 | 1回目 | 2回目 | 3回目 |
 |---|---|---|---|
-| 8個 | 29,597回 | 28,870回 | 33,436回 |
-| 2個 | 5,464回 | 7,612回 | 18,057回 |
-| 1個 | 3回 | 1回 | **0回** |
+| 8個 | 70,042件 | 66,279件 | 78,011件 |
+| 2個 | 5,880件 | 6,270件 | 5,149件 |
+| 1個 | 10件 | 13件 | 10件 |
 
-2人で合わせて20万回注文しています。CPU が1個のときの3回目は、間違いのあるコードなのに、**一度も間違いませんでした**。みなさんの結果がこの表と違っていても、3回とも0回でも、おかしくありません。
+作った文書は、合わせて10万件です。同じコードなのに、半分より多くが間違うことも、**1万件に1件ほどしか間違わない** こともあります。CPU が1個でも間違うのは、東京店のスレッドが終わるのを待たずに、途中で大阪店のスレッドに切り替わることがあるからです。件数は、パソコンや Java の版でも変わります。みなさんの結果がこの表と違っていても、0件でも、おかしくありません。
 
-業務で困るのは、ここです。「ときどき、ほかの人の情報が出る」と連絡を受けて、自分のパソコンで1人で同じ操作をしても、まず起きません。パソコンと本番のサーバーでは、CPU の数も、同時に使う人数も違うからです。
+業務で困るのは、ここです。間違いが起きるのは、`documentId` に自分の文書の番号を入れてから、書き足すためにその番号を読むまでの間に、**別の処理が、番号を上書きしたとき** だけです。使う人が少なく、めったに重ならないアプリでは、長い間、誰も気づかないことがあります。「レポートに、ほかの店の売上が入っている」と連絡を受けて、自分のパソコンで1人で同じ操作をしても、まず起きません。パソコンと本番のサーバーでは、CPU の数も、同時に使う人数も違うからです。
 
 <div class="callout important" markdown="1">
 <span class="box-title">重要</span>
@@ -213,77 +259,88 @@ suzukiThread.join();
 
 - **再現しないことを、「問題がない」の証拠にしない**：割り込む順番が、たまたま合わなかっただけかもしれません
 - **再現を待たずに、コードを読む**：その処理が通るシングルトンと `static` のフィールドを見て、人や処理によって違うものが入っていないかを確かめます
-- **割り込む順番を、自分で決めて確かめる**：1節「どこもおかしく見えないコード」のように、「佐藤さんが開く → 鈴木さんが開く → 佐藤さんが注文する」の順に呼べば、スレッドを使わなくても、毎回同じように間違いを起こせます。そのままテストにできます
-- **「起きなくなった」だけで、「直った」と言わない**：直したと言えるのは、共有していた状態がなくなったことを、コードで確かめたときです
+- **割り込む順番を、自分で決めて確かめる**：1節「どこもおかしく見えないコード」のように、「東京店が作る → 大阪店が作る → 東京店が書き足す」の順に呼べば、スレッドを使わなくても、毎回同じように間違いを起こせます。そのままテストにできます
+- **「起きなくなった」だけで、「直った」と言わない**：どの順番で割り込まれても混ざらない理由を、コードで説明できたときに、直ったと言えます
 </div>
 
 ### 1行の途中にも、割り込まれる
 
 1節「どこもおかしく見えないコード」では、メソッドとメソッドの間に、ほかの人の処理が入りました。スレッドが同時に動いていると、**1つのメソッドの途中や、1行の途中** にも入ります。
 
-たとえば、全員の受付件数を数える `count++` は、1行ですが、中では「読む」「1を足す」「書く」の順に動きます。2人の処理が同時に進むと、次のようになることがあります。
+たとえば、アプリ全体で作ったレポートの数を数える `count++` は、1行ですが、中では「読む」「1を足す」「書く」の順に動きます。2人の処理が同時に進むと、次のようになることがあります。
 
 {% include figure.html src="day6/lost.svg" alt="時間の順に4つのことが起きる。count は、はじめ 10。1：佐藤さんの処理が 10 を読む。2：鈴木さんの処理も 10 を読む。3：佐藤さんの処理が、1を足した 11 を書く。4：鈴木さんの処理も、1を足した 11 を書く。2人分を数えたのに、count は 12 ではなく 11 になる。" caption="図6-2　count++ の途中に、ほかの処理が入る" %}
 
 このずれも、スレッドの進み方しだいで、起きたり起きなかったりします。1人で試している間は気づかず、利用者が増えてから、ときどき数が合わなくなります。
 
-受付件数のように、どうしてもみんなで1つを使いたい数には、「読む・足す・書く」を、ほかのスレッドからは **分けられない1回の更新** として行う部品を使います。同時に足しても、どちらの分も消えません。
+レポートの数のように、どうしてもみんなで1つを使いたい数には、「読む・足す・書く」を、ほかのスレッドからは **分けられない1回の更新** として行う部品を使います。同時に足しても、どちらの分も消えません。
 
 ```java
 private final AtomicInteger count = new AtomicInteger();   // 0 から始まる
 
-public int accept() {
+public int countUp() {
     return count.incrementAndGet();   // 1を足して、足したあとの値を返す
 }
 ```
 
 `AtomicInteger` は、Java に標準で入っているクラスです（atomic は「それ以上分けられない」という意味）。
 
-ほかに、`accept` のような、`static` の付いていないメソッドに `synchronized` と付ける方法もあります。1つの実体につき、`synchronized` の付いたメソッドを動かせるのは、一度に1つのスレッドだけになります。ほかのスレッドが、同じ実体の `synchronized` の付いたメソッドを呼ぶと、**動いているメソッドが終わるまで** 待ちます。付いていないメソッドは、待たずに動きます。
+ほかに、`countUp` のような、`static` の付いていないメソッドに `synchronized` と付ける方法もあります。実体には、**ロック**（鍵）が1つずつあります。このメソッドは、その実体のロックを取ってから動き、終わるとロックを返します。その間に、ほかのスレッドが、**同じ実体のロックを取ろうとすると、返されるまで待ちます**。ロックを取らないメソッドは、待たずに動きます。実体が別なら、ロックも別なので、待ちません。1節「どこもおかしく見えないコード」の `DocumentStore` は、この方法で、同時に呼ばれても文書の一覧が壊れないようにしてあります。
 
 ## 5. 直す：使う範囲に合わせて置く <span class="sec-core">★重点</span>
 
 ### 1回の呼び出しの間だけのものは、引数とローカル変数に
 
-演習1とは別の例で見てみましょう。会員の割引率を使って見積もりを計算する、`EstimateService` です。アプリに1つだけ作り、みんなで使います。
+演習1とは別の例で見てみましょう。会員の割引率を使って見積もりを計算する、`EstimateService` です。アプリに1つだけ作り、みんなで使います。計算が長くなってきたので、小さなメソッドに分けました。そのとき、引数を増やしたくなくて、途中の値をフィールドに移しました。
 
 ```java
-// 悪い例：みんなで使うのに、処理中の値をフィールドに持つ
+// 悪い例：みんなで使うのに、計算中の値をフィールドに持つ
 public class EstimateService {
 
-    private int discountRate;   // 処理中の会員の割引率（％）
     private int total;          // 計算中の合計
+    private int discountRate;   // 計算中の会員の割引率（％）
 
-    public void setDiscountRate(int discountRate) {
+    public int calculate(List<Integer> prices, int discountRate) {
         this.discountRate = discountRate;
+        this.total = 0;
+        addPrices(prices);
+        return applyDiscount();
     }
 
-    public int calculate(List<Integer> prices) {
-        total = 0;
+    private void addPrices(List<Integer> prices) {
         for (int price : prices) {
             total += price;
         }
+    }
+
+    private int applyDiscount() {
         return total * (100 - discountRate) / 100;
     }
 }
 ```
 
-フィールドは2つとも、入れてはいけないものです。
+`calculate` を呼ぶたびに、2つのフィールドに値を入れ直すので、1人ずつ順に使えば、正しく計算できます。しかし、同時に呼ばれると、計算の途中で、ほかの人の `calculate` が合計を 0 に戻したり、割引率を入れ替えたりします。
 
-- `discountRate`：`setDiscountRate` と `calculate` の間に、ほかの会員の `setDiscountRate` が入ると、ほかの会員の割引率で計算します
-- `total`：はじめに 0 に戻しているので、1人ずつ順に使えば、正しく計算できます。しかし、同時に呼ばれると、足している途中で、ほかの人の計算が 0 に戻したり、金額を足したりします
-
-どちらも、**1回の計算の間だけ** あればよいものです。割引率は引数で受け取り、合計はローカル変数にします。
+どちらも、**1回の計算の間だけ** あればよいものです。メソッドを分けたまま、引数と戻り値で渡します。
 
 ```java
-// 良い例：割引率は引数、合計はローカル変数。フィールドはなくなる
+// 良い例：途中の値は、引数と戻り値で渡す。フィールドはなくなる
 public class EstimateService {
 
     public int calculate(List<Integer> prices, int discountRate) {
+        int total = sum(prices);
+        return applyDiscount(total, discountRate);
+    }
+
+    private int sum(List<Integer> prices) {
         int total = 0;
         for (int price : prices) {
             total += price;
         }
+        return total;
+    }
+
+    private int applyDiscount(int total, int discountRate) {
         return total * (100 - discountRate) / 100;
     }
 }
@@ -291,28 +348,49 @@ public class EstimateService {
 
 これで、何人が同時に呼んでも、割引率と合計の箱は、呼び出しごとに別々です。
 
-### 呼び出しをまたいで覚えておくものは、利用者ごとの実体に
+### 1回の処理の間、覚えておくものは、その処理のための実体に
 
-では、「この会員の割引率」は、誰が覚えておけばよいでしょうか。呼ぶ側にある、**利用者ごとに作る実体** です。1節「どこもおかしく見えないコード」なら、画面（`OrderScreen`）がそれに当たります。
+文書の番号は、`begin` で決まり、あとで呼ばれる `writeSales` でも使います。1回の呼び出しだけでは終わらないので、`begin` のローカル変数には置けません。
 
-画面が会員を持ち、`OrderService` を呼ぶたびに渡すと、図は次のように変わります。
+`begin` で決まった番号を、`writeSales` まで、どの実体が持っておけばよいでしょうか。また、その実体は、番号をどのメソッドから受け取り、どのメソッドに渡せばよいでしょうか。**先を読む前に**、`notes/day6.md` の「5節：番号の置き場所」に、自分の案を書いてください。
 
-{% include figure.html src="day6/passed.svg" alt="佐藤さんの画面と鈴木さんの画面は、どちらも同じ1つの OrderService を指す。OrderService には、会員を入れる欄がない。会員を指しているのは、それぞれの画面だけ。画面は、OrderService を呼ぶたびに、自分の会員を引数で渡す。" caption="図6-3　会員は画面が持ち、呼び出しごとに引数で渡す" %}
+置く場所は、**1回の処理のために作る実体** です。1節「どこもおかしく見えないコード」なら、ボタンが押されるたびに1つ作る、`ReportTask` がそれに当たります。`ReportTask` が番号を持ち、`DocumentWriter` を呼ぶたびに渡すと、図は次のように変わります。
 
-`OrderService` は1つのままです。実体を増やしたのではなく、**人によって違うものを、1つのものの中から外へ出しました**。
+{% include figure.html src="day6/passed.svg" alt="東京店の ReportTask と大阪店の ReportTask は、どちらも、AppParts.WRITER と同じ1つの DocumentWriter を指す。DocumentWriter には、番号を入れる欄がない。番号は、それぞれの ReportTask の documentId の欄にあり、東京店は 1、大阪店は 2。書き足すたびに、自分の番号を引数で渡す。DocumentStore の1番の文書には東京店の売上、2番の文書には大阪店の売上が入っている。" caption="図6-3　文書の番号は ReportTask が持ち、書き足すときに引数で渡す" %}
+
+`DocumentWriter` は1つのままです。実体を増やしたのではなく、**レポートごとに違うものを、1つのものの中から外へ出しました**。
+
+### 1つのまま使うか、1回ごとに作るか
+
+直し方は、もう1つあります。`DocumentWriter` に番号を持たせたまま、みんなで使うのをやめて、レポートごとに `new DocumentWriter(store)` と作る方法です。これでも、番号は混ざりません。状態を持つことも、1つを使い回すことも、それだけなら間違いではないからです。
+
+| 直し方 | 向いているもの |
+|---|---|
+| **状態を外に出し、1つのまま使う** | 状態が番号1つのように少なく、引数で渡せるもの。番号がフィールドにないので、ほかの処理に上書きされない。残ったフィールドは、指している先まで確かめる（次の「どこに置くかの決め方」） |
+| **状態を持たせたまま、1回の処理ごとに `new` する** | 状態をためることが、その部品の仕事であるもの（Day 5 の `ErrorList` など）。みんなで使う形で登録しないように、気をつける |
+
+演習1では、`DocumentWriter` を、状態を外に出して直します。番号1つを渡すだけで済み、`AppParts.WRITER` を使うほかの処理の番号も、混ざらなくなるからです。
+
+番号を共有したまま、`begin` から `writeSales` の終わりまでを、1人ずつ順番に動かす方法もあります。番号は混ざりませんが、1人がレポートを作り終えるまで、ほかの全員が待つことになります。
 
 ### どこに置くかの決め方
 
 | そのデータを使う範囲 | 置く場所 | 例 |
 |---|---|---|
 | 1回の呼び出しの間だけ | 引数・ローカル変数 | 計算中の合計 |
-| 利用者ごとに、呼び出しをまたいで | 画面など、利用者ごとの実体。みんなで使うものには、引数で渡す | 注文する会員、入力中の内容 |
-| みんなで使い、**変わらない** | シングルトンのフィールド | ほかのサービス、起動時に読んだ設定 |
-| みんなで使い、**変わる** | シングルトンのフィールド。同時に使える作りにする | 全員の受付件数（`AtomicInteger`） |
+| 1回の処理の間、呼び出しをまたいで | その処理のために作った実体。みんなで使うものには、引数で渡す | 作った文書の番号 |
+| 利用者ごとに、操作をまたいで | 利用者ごとに持つ場所（くわしくは Day 7） | ログインした人、入力中の内容 |
+| みんなで使い、**変わらない** | シングルトンのフィールド | ほかの部品、起動時に読んだ設定 |
+| みんなで使い、**変わる** | シングルトンのフィールド。同時に使える作りにする | 作ったレポートの数（`AtomicInteger`） |
 
-シングルトンのクラスを書いたり、レビューしたりするときは、フィールドを1つずつ見て、「**これは、誰が使っても同じものか**」と考えます。
+シングルトンのクラスを書いたり、レビューしたりするときは、フィールドを1つずつ見て、次の順に考えます。矢印が入っているフィールドは、**指している先の中身** まで見ます。
 
-Day 5 の `ErrorList` は、「1回の取り込み」の中で **共有すべき状態** だったので、1つ作って渡しました。この日の会員は、画面の間で **共有してはいけない状態** です。どちらも、使う範囲を先に決めれば、置く場所が決まります。
+1. **みんなで使ってよいものか**：人や処理によって違うものなら、置く場所を変えます
+2. **あとから変わるか**：みんなで使ってよいもので、あとから変わるなら、同時に使える作りになっているかを確かめます
+
+直したあとの `DocumentWriter` に残る `store` は、指している先の、文書の一覧が変わります。文書の一覧は、みんなで使うものです。そして `DocumentStore` は、`synchronized` で、同時に使える作りにしてあります。だから、`store` は残しておけます。
+
+Day 5 の `ErrorList` は、「1回の取り込み」の中で **共有すべき状態** だったので、1つ作って渡しました。この日の文書の番号は、レポートの間で **共有してはいけない状態** です。どちらも、使う範囲を先に決めれば、置く場所が決まります。
 
 <div class="callout pitfall" markdown="1">
 <span class="box-title">よくある間違い</span>
@@ -324,7 +402,7 @@ Day 5 の `ErrorList` は、「1回の取り込み」の中で **共有すべき
 
 ## 6. フレームワークでは
 
-使ったことがないものは、「そういう場面がある」と知っておけば十分です。
+演習2で使うのは、次の表の **singleton** です。何も指定しなければ、同じコンテナから同じ登録の部品を受け取ると、いつも同じ実体が返ります。ほかは、使ったことがなければ、「そういう場面がある」と知っておけば十分です。
 
 Spring では、Bean をいくつ作り、どの範囲で使い回すかを、**スコープ** と呼びます。
 
@@ -336,7 +414,7 @@ Spring では、Bean をいくつ作り、どの範囲で使い回すかを、**
 
 | 場面 | 誰と共有しているか | 気をつけること |
 |---|---|---|
-| `@Controller`・`@Service`・`@Repository` を付けたクラス | 何も指定しなければ singleton。すべての利用者のリクエストが、同じ1つを使う | フィールドには、ほかの Bean や設定など、誰が使っても同じものだけを入れる。会員や入力された値は、引数で受け取って引数で渡す |
+| `@Controller`（リクエストを受け取る）・`@Service`（業務の処理をする）・`@Repository`（データを読み書きする）を付けて、Bean にしたクラス | 何も指定しなければ singleton。そのコンテナが受け持つ、すべての利用者のリクエストが、同じ1つを使う | フィールドには、ほかの Bean や設定など、誰が使っても同じものだけを入れる。利用者や、入力された値は、引数で受け取って引数で渡す |
 | singleton の Bean が、prototype の Bean をコンストラクタで受け取る | 受け取るのは、singleton の Bean が作られるときの1回だけ。そのあとは、同じ1つを使い続ける | 「prototype にしたから、毎回新しい」とは限らない。1回の処理の間だけ使うものなら、メソッドの中で `new` する |
 | サーブレット（Java で Web のリクエストを受け取るクラス） | ふつうは、1つの実体が、すべてのリクエストを受け持つ | Spring を使わない Web アプリでも、フィールドにリクエストごとの値を入れない |
 
@@ -354,147 +432,155 @@ Spring では、Bean をいくつ作り、どの範囲で使い回すかを、**
 <div class="callout pitfall" markdown="1">
 <span class="box-title">よくある間違い（JavaScript・Python）</span>
 
-- JavaScript（Node.js）のサーバーで、モジュールの先頭に `let member;` と書き、リクエストごとに入れ替えると、1節「どこもおかしく見えないコード」と同じように混ざります。JavaScript のコードは、ふつう1つのスレッドで動きますが、`await` でデータベースなどの返事を待っている間に、**ほかのリクエストの処理が進む** からです
-- Python で、クラスの直下に `errors = []` と書くと、Java の `static` フィールドと同じく、クラスに1つです。`self.errors.append(…)` で足すと、**すべての実体から見えます**。実体ごとに持つなら、`__init__` の中で `self.errors = []` と書きます
+- JavaScript（Node.js）のサーバーで、モジュールの先頭に `let documentId;` と書き、リクエストごとに入れ替えると、番号を入れてから読むまでの間に `await` があれば、1節「どこもおかしく見えないコード」と同じように混ざります。JavaScript のコードは、ふつう1つのスレッドで動きますが、`await` でデータベースなどの返事を待っている間に、**ほかのリクエストの処理が進む** からです
+- Python で、クラスの直下に `errors = []` と書くと、Java の `static` フィールドと同じく、クラスに1つです。`self.errors.append(…)` で足すと、**すべての実体から見えます**。実体に同じ名前のものがなければ、クラスのものを読むからです。一方、`self.errors = []` のように **代入** すると、その実体だけのものができます。実体ごとに持つなら、`__init__` の中で `self.errors = []` と書きます
 </div>
 
 ## 8. 演習
 
 演習は3つです。演習1と演習2は<span class="sec-core">★重点</span>で、短縮して実施するときも必ずやります。予想や答えは、記録ファイル `notes/day6.md` に書きます。
 
-### 演習1：ほかの会員の情報が出ないようにする <span class="sec-core">★重点</span>
+### 演習1：レポートの書き込み先を直す <span class="sec-core">★重点</span>
 
-1節「どこもおかしく見えないコード」の `OrderService` と `OrderScreen` を直します。
+1節「どこもおかしく見えないコード」の `DocumentWriter` と `ReportTask` を直します。
 
-- **ファイル**：`src/main/java/com/example/objmem/day6/` の `OrderService.java` と `OrderScreen.java`
-- **書き換える場所**：それぞれの `// TODO: 演習1` の部分
-- **テスト**：`src/test/java/com/example/objmem/day6/OrderScreenTest.java`
+- **ファイル**：`src/main/java/com/example/objmem/day6/` の `DocumentWriter.java` と `ReportTask.java`
+- **書き換える場所**：それぞれの `// TODO: 演習1` の部分（`DocumentWriter` のフィールドと `create`・`append`、`ReportTask` のフィールドと `begin`・`writeSales`）
+- **テスト**：`src/test/java/com/example/objmem/day6/ReportTaskTest.java`
 
 **手順**
 
-1. まだなら、1節「どこもおかしく見えないコード」の予想と、2節「動かす」の実行結果、4節「仕組み：いくつあり、誰と共有しているか」の `ThreadMain` の予想と結果を、`notes/day6.md` に書きます。
-2. **書き換える前に**、次の2つの問いの答えを `notes/day6.md` に書きます。
-   - 開発中に、自分1人で画面を開いて注文する確認を何度しても、この間違いは見つかりません。なぜですか
-   - `start` と `finish` の両方に `synchronized` を付けると、`Exercise1Main` の結果は正しくなりますか。なぜですか
-3. `OrderScreenTest` を実行します。5件のうち2件が赤になることを確かめます。
-4. `OrderService` と `OrderScreen` を直します。条件は次のとおりです。
-   - どの順で呼ばれても、それぞれの画面の会員の名前とお届け先を返す
-   - `OrderService` の実体は、1つのまま
-   - `OrderService` のフィールドは、`INSTANCE` だけにする
-   - 注文ボタンは、画面を開いたあとに押すものとする
-5. もう一度 `OrderScreenTest` を実行し、5件すべて緑になれば完成です。
-6. `Exercise1Main` をもう一度実行し、佐藤さんの画面に、佐藤さんの名前と東京が出ることを確かめます。
-7. `ThreadMain` をもう一度、3回実行し、「同時に」も毎回0回になることを確かめます。
-8. 最後に、次の問いの答えを `notes/day6.md` に書きます。
-   - 直す前のコードでも、`ThreadMain` の「同時に」が0回になることがあります。それでも「直った」と言えるのは、何を確かめたからですか
+1. まだなら、1節「どこもおかしく見えないコード」の予想と、2節「動かす」の実行結果、3節「矢印の図で見る」の問い、4節「仕組み：いくつあり、誰と共有しているか」の `ThreadMain` の予想と結果、5節「直す」の番号の置き場所を、`notes/day6.md` に書きます。
+2. **書き換える前に**、次の問いの答えを `notes/day6.md` に書きます。
+   - `DocumentWriter` の `create` と `append` の両方に `synchronized` を付けると、`Exercise1Main` の結果は正しくなりますか。なぜですか
+3. `ReportTaskTest` を実行します。7件のうち3件が赤になることを確かめます。
+4. `DocumentWriter` と `ReportTask` を直します。条件は次のとおりです。
+   - 何人が、どの順で使っても、それぞれが作った文書に書き足す
+   - `DocumentWriter` は、1つのまま、みんなで使う
+   - `DocumentWriter` のフィールドは、`store` だけにする
+   - `ReportTask` に、`static` フィールドは作らない
+   - `DocumentStore` の `create` が返した番号を、そのまま使う
+   - `writeSales` は、`begin` のあとに呼ぶものとする
+5. もう一度 `ReportTaskTest` を実行し、7件すべて緑になることを確かめます。
+6. `Exercise1Main` をもう一度実行し、1番の文書に東京店の売上だけ、2番の文書に大阪店の売上だけが入ることを確かめて、結果を `notes/day6.md` に書きます。
+7. `ThreadMain` をもう一度、3回実行し、「同時に」も毎回0件になることを確かめて、結果を `notes/day6.md` に書きます。
+8. 直す前のコードでも、作るレポートが少なければ、「同時に」が0件になることがあります。0件だっただけでは、直ったとは言えません。最後に、混ざらない理由をコードで確かめて、次の2つの問いの答えを `notes/day6.md` に書きます。
+   - 東京店が文書を作った直後に、大阪店も文書を作りました。東京店が次に呼ぶ `append` に渡る番号は、どの行で決まったものですか。大阪店の処理は、それを書き換えられますか
+   - 2つのスレッドが同時に `DocumentStore` の `create` を呼んでも、同じ番号が2回返ることはありません。`DocumentStore.java` のどこが、それを守っていますか
 
-`OrderService` の `member` フィールドを消すと、コンパイルエラーが出ます。赤い印が付いた場所が、「会員を受け取る必要がある場所」です。
+`DocumentWriter` の `documentId` フィールドを消すと、コンパイルエラーが出ます。赤い印が付いた場所が、「文書の番号を、外とやり取りする必要がある場所」です。
 
-### 演習2：Spring の Bean でも確かめる <span class="sec-core">★重点</span>
+### 演習2：1つにしてよい部品を見分ける <span class="sec-core">★重点</span>
 
-今度は、問い合わせの画面です。内容を入力して確認ボタンを押すと、確認の文が出ます。送信ボタンを押すと、受け付けます。
+同じ売上の表を使って、今度は、Spring で部品を組み立てるアプリの例を見ます（`AppParts` は使いません）。作るのは、「売上をダウンロードする」ボタンです。押すと、その店の売上が、CSV（値をカンマで区切った、表のファイル）で手に入ります。この演習では、画面やファイルは作りません。ボタンが押されたときに呼ばれる `download` を呼び、返ってきた文字列（ファイルの中身）を表示して確かめます。
+
+CSV の文字は、`CsvBuilder` で組み立てます。`addRow` で1行ずつ足していき、最後に `build` で受け取ります。
 
 ```java
-public class InquiryService {
+public class CsvBuilder {
 
-    private Member member;   // 問い合わせ中の会員
-    private String text;     // 問い合わせの内容
+    private final StringBuilder text = new StringBuilder();   // ここまでに足した行
 
-    /** 確認画面に出す文を返す。 */
-    public String confirm(Member member, String text) {
-        this.member = member;
-        this.text = text;
-        return member.name() + "さん、この内容で送りますか：" + text;
+    /** 値をカンマでつないで、1行を足す。 */
+    public void addRow(Object... values) {
+        for (int i = 0; i < values.length; i++) {
+            if (i > 0) {
+                text.append(",");
+            }
+            text.append(values[i]);
+        }
+        text.append("\n");
     }
 
-    /** 問い合わせを受け付け、受付の結果を返す。 */
-    public String send() {
-        return member.name() + "さんの問い合わせを受け付けました：" + text;
+    /** 足したすべての行を、1つの文字列で返す。 */
+    public String build() {
+        return text.toString();
     }
 }
 ```
 
-`InquiryService` には、`static` も `getInstance` もありません。ふつうのクラスです。これを、Spring の DI コンテナに登録します。
+ダウンロードを受け持つのは、`CsvDownload` です。
+
+```java
+public class CsvDownload {
+
+    private final SalesTable sales;
+    private final CsvBuilder csv;
+
+    public CsvDownload(SalesTable sales, CsvBuilder csv) {
+        this.sales = sales;
+        this.csv = csv;
+    }
+
+    /** 店の売上の CSV を返す。 */
+    public String download(String shopName) {
+        csv.addRow("店", "今月", "先月");
+        csv.addRow(shopName, sales.thisMonth(shopName), sales.lastMonth(shopName));
+        return csv.build();
+    }
+}
+```
+
+このアプリでは、部品を作るコードを `AppConfig` に集めて、Spring の DI コンテナに登録しています（Day 5 の5節「直す：1つを作って、渡す」）。「使う部品は、自分で `new` せずに、コンストラクタで受け取る」という書き方にそろえているので、`CsvBuilder` も、ほかの部品と同じように登録しました。`CsvDownload` には、コンテナが `SalesTable` と `CsvBuilder` を渡します。
 
 ```java
 @Configuration
 public class AppConfig {
 
     @Bean
-    public InquiryService inquiryService() {
-        return new InquiryService();
+    public SalesTable salesTable() {
+        return new SalesTable();
+    }
+
+    @Bean
+    public CsvBuilder csvBuilder() {
+        return new CsvBuilder();
+    }
+
+    @Bean
+    public CsvDownload csvDownload(SalesTable salesTable, CsvBuilder csvBuilder) {
+        return new CsvDownload(salesTable, csvBuilder);
     }
 }
 ```
 
-画面を表す `InquiryScreen` は、会員が画面を開くたびに1つ作り、`InquiryService` をコンストラクタで受け取ります。
+佐藤さんが東京店の売上をダウンロードし、**そのあとで**、鈴木さんが大阪店の売上をダウンロードします。
 
 ```java
-public class InquiryScreen {
+CsvDownload forSato = context.getBean(CsvDownload.class);
+System.out.println("佐藤さんのファイル");
+System.out.print(forSato.download("東京店"));
 
-    private final InquiryService service;
-    private final Member member;
-
-    public InquiryScreen(InquiryService service, Member member) {
-        this.service = service;
-        this.member = member;
-    }
-
-    /** 確認ボタンを押す。確認画面に出す文を返す。 */
-    public String confirm(String text) {
-        return service.confirm(member, text);
-    }
-
-    /** 送信ボタンを押す（先に確認ボタンを押しているものとする）。受付の結果を返す。 */
-    public String send() {
-        return service.send();
-    }
-}
-```
-
-佐藤さんと鈴木さんが、同じころに問い合わせます。
-
-```java
-InquiryService serviceForSato = context.getBean(InquiryService.class);
-InquiryService serviceForSuzuki = context.getBean(InquiryService.class);
-InquiryScreen satoScreen = new InquiryScreen(serviceForSato, new Member("佐藤", "東京"));
-InquiryScreen suzukiScreen = new InquiryScreen(serviceForSuzuki, new Member("鈴木", "大阪"));
-
-// 2人が、続けて確認ボタンを押す
-System.out.println("佐藤さんの画面：" + satoScreen.confirm("ノートはいつ届きますか"));
-System.out.println("鈴木さんの画面：" + suzukiScreen.confirm("ペンを返品したいです"));
-
-// そのあとで、それぞれが送信ボタンを押す
-System.out.println("佐藤さんの画面：" + satoScreen.send());
-System.out.println("鈴木さんの画面：" + suzukiScreen.send());
+CsvDownload forSuzuki = context.getBean(CsvDownload.class);
+System.out.println("鈴木さんのファイル");
+System.out.print(forSuzuki.download("大阪店"));
 ```
 
 `context` は DI コンテナで、`getBean` は、登録した部品をコンテナから受け取るメソッドです。
 
-- **ファイル**：`src/main/java/com/example/objmem/day6/` の `InquiryService.java` と `InquiryScreen.java`（`AppConfig.java` は変更しない）
-- **書き換える場所**：`// TODO: 演習2` のある2つのクラス。フィールドも、どのメソッドも書き換えてかまいません
-- **テスト**：`src/test/java/com/example/objmem/day6/InquiryScreenTest.java`
+- **ファイル**：`src/main/java/com/example/objmem/day6/` の `CsvDownload.java` と `AppConfig.java`（`CsvBuilder.java` と `SalesTable.java` は変更しない）
+- **書き換える場所**：`// TODO: 演習2` のある2つのクラス
+- **テスト**：`src/test/java/com/example/objmem/day6/CsvDownloadTest.java`
 
 **手順**
 
-1. **動かす前に**、3行目に何と表示されるかと、`InquiryService` の実体がいくつあるかの予想を、理由と一緒に `notes/day6.md` に書きます。
+1. **動かす前に**、鈴木さんのファイルに何が入っているかと、`CsvBuilder` の実体がいくつあるかの予想を、理由と一緒に `notes/day6.md` に書きます。
 2. `Exercise2Main` を実行して、結果を書きます。予想と違っていたら、理由も書きます。
-3. **書き換える前に**、次の問いの答えを `notes/day6.md` に書きます。
-   - 確認した内容（`text`）は、確認ボタンから送信ボタンまで、覚えておく必要があります。どのクラスのフィールドに置きますか。なぜですか
-4. `InquiryScreenTest` を実行します。6件のうち3件が赤になることを確かめます。
-5. `InquiryService` と `InquiryScreen` を直します。条件は次のとおりです。
-   - どの順で呼ばれても、それぞれの画面の会員と、その画面で最後に確認した内容を受け付ける
-   - `InquiryService` の Bean は、1つのまま（`AppConfig` は変更しない）
-   - `InquiryService` は、フィールドを持たない
-   - 送信ボタンは、確認ボタンのあとに押すものとする
-6. もう一度 `InquiryScreenTest` を実行し、6件すべて緑になれば完成です。
-7. `Exercise2Main` をもう一度実行し、それぞれの画面に、自分の問い合わせが出ることを確かめます。
+3. **書き換える前に**、`notes/day6.md` の表に、`SalesTable`・`CsvBuilder`・`CsvDownload` のそれぞれについて、**今のコードのまま**、1つをみんなで使ってよいかどうかと、その理由を書きます。どのクラスも、ファイルを開いて、フィールドを1つずつ見て考えます（`SalesTable` は、作ったあとに表が変わるかどうかを、コメントではなくコードで確かめ、根拠にした行も書きます）。
+4. `CsvDownloadTest` を実行します。5件のうち3件が赤になることを確かめます。
+5. `CsvDownload` と `AppConfig` を直します。条件は次のとおりです。
+   - 何回、どの順で呼ばれても、頼まれた店の売上だけが入っている
+   - `SalesTable` と `CsvDownload` の Bean は、1つのまま
+   - `CsvBuilder` は、書き換えずに使う。Bean にはしない
+   - `CsvDownload` のフィールドは、`sales` だけにする
+6. もう一度 `CsvDownloadTest` を実行し、5件すべて緑になれば完成です。
+7. `Exercise2Main` をもう一度実行し、鈴木さんのファイルに、大阪店の売上だけが入っていることを確かめて、結果を `notes/day6.md` に書きます。
 
 ### 演習3：どこまで共有しているかを読む
 
 次の (a)〜(f) で何が表示されるかを予想します。コードは動かさず、読んで答えます。`notes/day6.md` に、**予想と、その理由**（どの変数がいくつあり、誰と共有しているか）を書きます。
 
-(a)〜(c) は、受付の窓口です。`accept()` を呼ぶと、1人数えて、数えたあとの人数を返します。
+(a)〜(c) は、受付の窓口です。`accept()` を呼ぶと、1人数えて、数えたあとの人数を返します。`static class` の `static` は、クラスを `Exercise3Main` の中に書くために付けたものです。**実体やフィールドの数には関係しません**。`new` すれば、実体はいくつでも作れます。
 
 ```java
 static class Desk {
@@ -613,17 +699,18 @@ System.out.println(total);
 <div class="done-check" markdown="1">
 <span class="box-title">完了チェック</span>
 
-- ★ 演習1（講師が確認）：**動かす前の予想と理由・実行結果・予想と違っていた理由** が `notes/day6.md` に書いてある（予想は外れていてよい）
-- ★ 4節の `ThreadMain`（講師が確認）：**動かす前の予想と理由・直す前の3回の結果** が書いてある（予想は外れていてよい。回数は人によって違い、0回でもよい）
-- ★ 演習1（JUnit で確認）：**`OrderScreenTest` が5件すべて緑** になった。書き換える前の2つの問いと、最後の問いにも答えてある
+- ★ 演習1（講師が確認）：**動かす前の予想と理由・実行結果・予想と違っていた理由** と、3節・5節の問いの答えが `notes/day6.md` に書いてある（予想は外れていてよい）
+- ★ 4節の `ThreadMain`（講師が確認）：**動かす前の予想と理由・直す前の3回の結果** が書いてある（予想は外れていてよい。件数は人によって違い、0件でもよい）
+- ★ 演習1（JUnit で確認）：**`ReportTaskTest` が7件すべて緑** になった。書き換える前の問い・直したあとの `ThreadMain` の結果・最後の問いの答えも書いてある
 - ★ 演習2（講師が確認）：**動かす前の予想と理由・実行結果** が書いてある（予想は外れていてよい）
-- ★ 演習2（JUnit で確認）：**`InquiryScreenTest` が6件すべて緑** になった。書き換える前の問いにも答えてある
+- ★ 演習2（JUnit で確認）：**`CsvDownloadTest` が5件すべて緑** になった。書き換える前の表と、直したあとの結果も書いてある
+- ★ 演習2（講師が確認）：直した `download` が、**呼ばれるたびに `CsvBuilder` を作って** 使っている（テストでは確かめていないので、コードを見せる）
 - 演習3（講師が確認）：(a)〜(f) の **予想と理由・実行結果** と、(c) の矢印の図、最後の問いの答えが書いてある（予想は外れていてよい）
 </div>
 
 ## 10. まとめ
 
-{% include figure.html src="day6/summary.svg" alt="Day6のまとめ。1：1回の呼び出しの間だけ使うもの。引数とローカル変数に置く。呼び出しごとに別々になる。2：利用者ごとに覚えておくもの。画面など、利用者ごとの実体に置き、サービスには引数で渡す。3：みんなで使うもの。1つの実体のフィールドに置ける。変わるなら、同時に使える作りにする。4：ときどき起きる間違い。再現しなくても、フィールドを見て、人や処理で違うものがないかを確かめる。2人が交互に使うテストを書く。" caption="図6-4　Day 6 のまとめ" %}
+{% include figure.html src="day6/summary.svg" alt="4つのまとめ。1：1回の呼び出しの間だけ使うもの。引数とローカル変数に置く。呼び出しごとに別々になる。2：1回の処理の間、呼び出しをまたいで使うもの。その処理のために作った実体に置き、みんなで使う部品には引数で渡す。3：みんなで使うもの。1つの実体のフィールドに置ける。変わらないものは、そのまま置く。変わるものは、同時に使える作りにする。4：ときどき起きる間違い。再現しなくても、フィールドを見て、人や処理で違うものがないかを確かめる。2つの処理を交互に進めるテストを書く。" caption="図6-4　Day 6 のまとめ" %}
 
 最後に、ページの先頭の「この日の要点」をもう一度読んでください。
 
