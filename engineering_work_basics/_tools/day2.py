@@ -1,4 +1,4 @@
-"""Day2（細かい情報から目的をつかみ、具体に戻る）の図を作る。出力先: assets/figures/day2/"""
+"""Day2（依頼の目的をつかむ）の図を作る。出力先: assets/figures/day2/"""
 from parts import W, points
 from svgkit import Svg
 

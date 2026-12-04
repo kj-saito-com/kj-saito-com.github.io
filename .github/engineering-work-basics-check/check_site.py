@@ -20,7 +20,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 HERE = os.path.dirname(os.path.abspath(__file__))
 COURSE = os.path.normpath(os.path.join(HERE, '..', '..', 'engineering_work_basics'))
 BASE = '/engineering_work_basics/'
-DAYS = ['day1', 'day2', 'day3', 'day4', 'day5', 'day6', 'day7', 'day8']   # 公開している Day
+DAYS = ['day1', 'day2', 'day3', 'day4', 'day5', 'day6', 'day7', 'day8', 'day9']   # 公開している Day
 PAGES = ['index.html'] + [f'{d}.html' for d in DAYS] + [f'teacher/{d}.html' for d in DAYS]
 # 問題ページで、折りたたみの中にだけ置く図（受講者が書く前に見えると、答えになる）
 HIDDEN_FIGURES = {
@@ -29,9 +29,10 @@ HIDDEN_FIGURES = {
     'day3.html': {'first-flow', 'fixed-flow'},
     'day4.html': set(),
     'day5.html': set(),
-    'day6.html': {'plan'},
-    'day7.html': set(),
+    'day6.html': set(),
+    'day7.html': {'plan'},
     'day8.html': set(),
+    'day9.html': set(),
 }
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', 'path'}
 
@@ -121,7 +122,7 @@ def main(site):
             items[-1]['url'] = line.split(':', 1)[1].strip()
         elif items and re.match(r'\s*ready:\s*false', line):
             items[-1]['ready'] = False
-    if len(items) != 8:
+    if len(items) != 9:
         errors.append(f'Day の数が {len(items)}')
     for it in items:
         if (f'href="{BASE}{it["url"][1:]}"' in pages['index.html']) != it['ready']:

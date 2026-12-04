@@ -1,8 +1,8 @@
 ---
 layout: default
-title: "Day 1: 今どこまで進んでいて、次は誰の番か"
+title: "Day 1: 仕事の流れをつかむ"
 ---
-# Day 1: 今どこまで進んでいて、次は誰の番か
+# Day 1: 仕事の流れをつかむ
 
 <div class="key-points" markdown="1">
 <span class="box-title">この日の要点</span>
