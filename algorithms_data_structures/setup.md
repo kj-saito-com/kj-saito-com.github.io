@@ -15,12 +15,12 @@ Day 1 の前に、演習で使う Java のプロジェクトを Eclipse に取�
 |---|---|---|
 | Eclipse（Pleiades All in One） | 2025-12 以降で、Java 21 が入っているもの | Eclipse を起動し、「ヘルプ」→「Eclipse IDE について」でバージョンを見る |
 | JDK | 21 | Pleiades に入っている JDK 21 を使う |
-| Git | 2.40 以上（2節「プロジェクトを手に入れる」の方法Aで使う） | コマンドプロンプトで `git --version` |
+| Git | 2.39 以上（2節「プロジェクトを手に入れる」の方法Aで使う） | コマンドプロンプトで `git --version` |
 
 Maven は Eclipse に組み込まれているので、別に入れる必要はありません。
 
-- **Eclipse が入っていない、または 2025-12 より古いとき**：「Pleiades All in One」で検索して配布サイトを開き、最新版の **Java の Full Edition**（JDK も入っているもの）をダウンロードして、`C:\pleiades` のような短いパスに展開します。演習のテストは JUnit 6 を使うので、古い Eclipse では動かないことがあります。
-- **Git が入っていない、または 2.40 より古いとき**：「Git for Windows」で検索して公式サイトからインストーラをダウンロードし、選択肢は初期値のまま入れます（入れたあとは、コマンドプロンプトを開き直します）。Git を入れずに、2節「プロジェクトを手に入れる」の方法Bで始めることもできます。
+- **Eclipse が入っていない、または 2025-12 より古いとき**：「Pleiades All in One」で検索して配布サイトを開き、最新版の **Java の Full Edition**（JDK も入っているもの）をダウンロードして、`C:\pleiades` のような短いパスに展開します（Mac は `.dmg` を開き、アプリケーションフォルダに入れます。Pleiades は Intel の Mac 用が 2023 年版で終わっているので、Intel の Mac では、公式サイトの「Eclipse IDE for Java Developers」の最新版と、「Eclipse Temurin」の JDK 21 を入れます。メニューは英語になります）。演習のテストは JUnit 6 を使うので、古い Eclipse では動かないことがあります。
+- **Git が入っていない、または 2.39 より古いとき**：Windows では、「Git for Windows」で検索して公式サイトからインストーラをダウンロードし、選択肢は初期値のまま入れます（入れたあとは、コマンドプロンプトを開き直します）。Mac では、ターミナルで `xcode-select --install` を実行し、出てきた画面に従います（前に入れたものが古いときは、「システム設定」の「ソフトウェアアップデート」で「Command Line Tools」を更新します）。Git を入れずに、2節「プロジェクトを手に入れる」の方法Bで始めることもできます。
 
 ## 2. プロジェクトを手に入れる
 
@@ -58,7 +58,7 @@ Maven は Eclipse に組み込まれているので、別に入れる必要は�
    ```
    git switch -c my-algorithms
    ```
-5. このパソコンで初めて Git を使う人は、自分の名前とメールアドレスを設定します（コミットに記録されます。設定していないと、コミットが `Please tell me who you are` というエラーになります）。`git config user.name` を実行して名前が表示されれば、設定済みなので飛ばしてかまいません。
+5. このパソコンで初めて Git を使う人は、自分の名前とメールアドレスを設定します（コミットに記録されます。設定していないと、コミットが `Please tell me who you are` というエラーになります）。先に `git config user.name` と `git config user.email` を実行し、**両方とも表示されれば**、設定済みなので飛ばしてかまいません。何も表示されなかったものを、次のコマンドで設定します（名前とメールアドレスは、自分のものに置き換えます）。
    ```
    git config --global user.name "Yamada Taro"
    git config --global user.email "taro.yamada@example.com"
