@@ -369,7 +369,7 @@ Day 3 の「Undo のスタックに積んだ注文を書き換えると、履歴
 </div>
 
 <div class="callout" markdown="1">
-**もっと知りたい人へ**：「メソッドから受け取ったものは、新しいのか、使い回しなのか」「書き換えられないようにするには、どう作ればよいか」といった話は、別の教材「オブジェクトとメモリ」（準備中）で扱います。
+**もっと知りたい人へ**：「メソッドから受け取ったものは、新しいのか、使い回しなのか」「書き換えられないようにするには、どう作ればよいか」といった話は、別の教材「[オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/)」の [Day 5](https://kj-saito-com.github.io/object_memory/day5)（新しいのか、使い回しなのか）と [Day 3](https://kj-saito-com.github.io/object_memory/day3)（書き換えられない作り方）で扱います。
 </div>
 
 ## 7. 他の言語では

@@ -211,7 +211,7 @@ System.out.println(order.getAmount());    // 1000（書き換える前の金額�
 </div>
 
 <div class="callout" markdown="1">
-**もっと知りたい人へ**：上の書き方で足りるのは、フィールドが `String` や `int` のように、あとから中身が変わらない値だけだからです。エンティティの中に `List` や別のエンティティがあるときの複製は、別の教材「オブジェクトとメモリ」（準備中）で扱います。
+**もっと知りたい人へ**：上の書き方で足りるのは、フィールドが `String` や `int` のように、あとから中身が変わらない値だけだからです。エンティティの中に `List` や別のエンティティがあるときの複製は、別の教材「[オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/)」の [Day 4](https://kj-saito-com.github.io/object_memory/day4) で扱います。
 </div>
 
 ## 7. 他の言語では

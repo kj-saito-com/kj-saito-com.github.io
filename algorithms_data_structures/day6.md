@@ -392,7 +392,7 @@ List に入っているのは注文への **参照** なので、`orders` に触
 Day 4 の「`HashMap` に入れたあとで、キーのフィールドを書き換えると引けなくなる」（[Day 4 のトピック](day4#entity-pitfalls)）と、根は同じです。**入れたときの値をもとに場所を決めたデータ構造は、あとで値が変わったことに気づきません**。
 
 <div class="callout" markdown="1">
-**もっと知りたい人へ**：「同じ注文を、複数の場所で持つとはどういうことか」「書き換えられないようにするには、どう複製すればよいか」といった話は、別の教材「オブジェクトとメモリ」（準備中）で扱います。
+**もっと知りたい人へ**：「同じ注文を、複数の場所で持つとはどういうことか」「書き換えられないようにするには、どう複製すればよいか」といった話は、別の教材「[オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/)」の [Day 1](https://kj-saito-com.github.io/object_memory/day1)（複数の場所で持つとは）、[Day 3](https://kj-saito-com.github.io/object_memory/day3)（外から書き換えられない作り方）、[Day 4](https://kj-saito-com.github.io/object_memory/day4)（片方の書き換えが、もう片方に伝わらない複製）で扱います。
 </div>
 
 ## 7. 他の言語では

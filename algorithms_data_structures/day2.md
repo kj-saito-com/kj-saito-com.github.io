@@ -326,7 +326,7 @@ orders.removeIf(o -> cancelledIds.contains(o.getOrderId()));
 </div>
 
 <div class="callout" markdown="1">
-**もっと知りたい人へ**：参照のしくみや、エンティティを複製する方法の詳しい話は、別の教材「オブジェクトとメモリ」（準備中）で扱います。
+**もっと知りたい人へ**：参照のしくみや、エンティティを複製する方法の詳しい話は、別の教材「[オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/)」の [Day 1](https://kj-saito-com.github.io/object_memory/day1)（参照のしくみ）と [Day 4](https://kj-saito-com.github.io/object_memory/day4)（複製する方法）で扱います。
 </div>
 
 ## 7. 他の言語では

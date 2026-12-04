@@ -156,7 +156,7 @@ for (OrderEntity order : orders) {
 キーが重ならず、i 件目も要らないことが分かっているなら、`LinkedHashMap` 1つで済ませてもかまいません。
 
 <div class="callout" markdown="1">
-**もっと知りたい人へ**：参照のしくみや、入れ物だけを複製するか中身まで複製するか（シャローコピーとディープコピー）は、データ構造ではなく Java のオブジェクトのしくみの話です。別の教材「オブジェクトとメモリ」（準備中）で扱います。
+**もっと知りたい人へ**：参照のしくみや、入れ物だけを複製するか中身まで複製するか（シャローコピーとディープコピー）は、データ構造ではなく Java のオブジェクトのしくみの話です。別の教材「[オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/)」の [Day 1](https://kj-saito-com.github.io/object_memory/day1)（参照のしくみ）と [Day 4](https://kj-saito-com.github.io/object_memory/day4)（どこまで複製するか）で扱います。
 </div>
 
 ### エンティティを入れるときの落とし穴
