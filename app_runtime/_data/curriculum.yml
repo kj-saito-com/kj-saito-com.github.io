@@ -36,7 +36,6 @@ phases:
         answer: /answers/day4
         short: "コンテナと接続先"
         title: "コンテナに移すと、接続先はどう変わるか"
-        ready: false
       - day: 5
         url: /day5
         answer: /answers/day5

@@ -195,12 +195,13 @@ python3 engineering_work_basics/_tools/figures.py
 python3 engineering_work_basics/_tools/figures.py --check
 ```
 
-Webアプリが動くしくみと調べ方は、次のとおりです。1行目と2行目は、初めてのときだけ実行します。`check_day5.py` は Docker が要り、ポート 8090 と、Compose のプロジェクト名 `bihin-day5` を使うので、ほかの worktree と同時には動かせません。
+Webアプリが動くしくみと調べ方は、次のとおりです。1行目と2行目は、初めてのときだけ実行します。`check_day4.py` と `check_day5.py` は Docker が要り、ポート 8090 と、Compose のプロジェクト名 `bihin-day4`・`bihin-day5` を使うので、同時にも、ほかの worktree と一緒にも動かせません。
 
 ```
 python3 -m venv app_runtime/exercises/.venv
 app_runtime/exercises/.venv/bin/python -m pip install -r app_runtime/exercises/requirements.txt   # Windows の Git Bash では .venv/Scripts/python
 (cd app_runtime/exercises && .venv/bin/python -m unittest discover tests)
+python3 app_runtime/exercises/tests/check_day4.py
 python3 app_runtime/exercises/tests/check_day5.py
 
 python3 app_runtime/_tools/figures.py
