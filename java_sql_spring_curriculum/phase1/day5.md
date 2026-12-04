@@ -6,9 +6,35 @@ title: "Day 5: Stream APIとループ処理の比較と選択"
 
 ## 学習の目的と背景
 
-Stream APIはJava 8で導入された機能で、コレクションの要素を宣言的に処理するための強力な手段を提供します。従来のループ処理と比較して、コードの可読性向上や並列処理の容易さなどの利点がありますが、適切な使用場面を理解することが重要です。
+社員の一覧から、「開発部で、30歳以上の人の名前」を取り出します。次の2つは、同じ結果になります。
 
-本日の学習では、Stream APIの基本から応用までを体系的に学び、従来のループ処理との比較を通じて、それぞれの長所と短所を理解し、適切な選択ができるようになることを目指します。また、パフォーマンスの観点からも両者を比較し、実務での効果的な活用方法を習得します。
+```java
+// A. ループ
+List<String> names = new ArrayList<>();
+for (User user : users) {
+    if (user.getDepartment().equals("開発") && user.getAge() >= 30) {
+        names.add(user.getName());
+    }
+}
+
+// B. Stream API
+List<String> names = users.stream()
+        .filter(user -> user.getDepartment().equals("開発"))
+        .filter(user -> user.getAge() >= 30)
+        .map(User::getName)
+        .collect(Collectors.toList());
+```
+
+**先に考える**：あなたなら、どちらで書きますか。選んだ理由も、手元のメモに1〜2文で書いてください。Stream API を初めて見る人は、どちらが読みやすいかだけでもかまいません。
+
+「新しい書き方だから」「速そうだから」は、本当に理由になるでしょうか。今日は、2つの根拠を自分で集めて、最後にもう一度この問いに戻ります。
+
+| 演習 | 集める根拠 |
+|---|---|
+| 演習2 | **速さ**：同じ結果になる処理を両方で書き、時間を測る |
+| 演習3 | **読みやすさと直しやすさ**：3つの場面で、どちらが合うかを選ぶ |
+
+終わったときに、処理の内容を見て、どちらで書くかを理由と一緒に決められるようになるのが目標です。
 
 ## 前提知識と準備
 
@@ -785,6 +811,8 @@ public class StreamPerformanceDemo {
 2. 大量のログファイルから特定のパターンに一致する行を抽出し、集計する
 3. 複数のデータソースから取得したデータを結合し、変換して出力する
 
+**コードを書く前に**、3つのシナリオのそれぞれについて、どちらで書くかと、その理由をメモに書きます。書いてみて変えたくなったら、変えてかまいません。どちらを選ぶかに、唯一の正解はありません。
+
 #### 雛形コード
 以下のクラスを作成してください：
 
@@ -1062,9 +1090,17 @@ public class ReadabilityDemo {
 ```
 
 #### 実装ヒント
+
+<details markdown="1">
+<summary>どちらで書くかを決めて、理由を書いたら開く</summary>
+
+次のヒントは、解答例と同じ選び方をした場合の書き方です。違う選び方をしていても、結果が同じなら問題ありません。
+
 1. `findUsersScenario1`メソッドでは、Stream APIを使用して、`filter(u -> u.getAge() >= 30 && u.getDepartment().equals("開発") && u.getSalary() >= 500000)`のように条件に一致するユーザーをフィルタリングします。
 2. `analyzeLogsScenario2`メソッドでは、Stream APIを使用して、`filter(log -> log.getLevel().equals("ERROR"))`でERRORレベルのログエントリをフィルタリングし、`collect(Collectors.groupingBy(LogEntry::getMessage, Collectors.counting()))`でメッセージごとに出現回数を集計します。
 3. `processOrdersScenario3`メソッドでは、ループ処理を使用して、注文情報と製品情報とユーザー情報を結合し、注文詳細を作成します。この場合、複数のデータソースを結合する処理は、ループ処理の方が理解しやすい場合があります。
+
+</details>
 
 ## 発展演習（オプション）
 
@@ -1588,81 +1624,15 @@ Stream APIのパフォーマンスは、使用する操作や処理するデー�
 5. **ボックス化とアンボックス化**：
    - プリミティブ型のボックス化とアンボックス化のオーバーヘッドを避けるために、`IntStream`、`LongStream`、`DoubleStream`などのプリミティブ型のStreamを使用することを検討してください。
 
-## 実務での活用シーン
+## 今日のまとめ
 
-### 1. データ変換パイプライン
+冒頭の「A と B の、どちらで書くか」に戻ります。初めに書いた理由を読み返し、今日の結果を使って、もう一度書いてみてください。
 
-Stream APIは、データの変換パイプラインを構築するのに適しています。複数の変換操作を連鎖させることで、データを段階的に処理することができます。
+| 根拠 | 今日したこと | 選ぶときの使い方 |
+|---|---|---|
+| 速さ | 演習2で、結果が同じことを確かめてから、時間を測った | 速さで選ぶのは、測って差があり、その差が困るときだけ |
+| 読みやすさと直しやすさ | 演習3で、3つの場面に合う書き方を選んだ | 「絞る・変える・集める」が並ぶ処理は Stream API、途中の分岐や例外の処理が多いものはループが、読みやすいことが多い |
 
-```java
-// ユーザーのリストから、30歳以上のユーザーの名前を取得し、アルファベット順にソートする
-List<String> sortedNames = users.stream()
-                               .filter(user -> user.getAge() >= 30)
-                               .map(User::getName)
-                               .sorted()
-                               .collect(Collectors.toList());
-```
+冒頭の例は、条件で絞って、名前を取り出すだけなので、Stream API にすると、していることが上から順に読めます。ただし、条件がこのくらいなら、ループでも十分に読めます。
 
-このようなデータ変換パイプラインは、ETL（Extract, Transform, Load）処理や、データの前処理、クレンジング、正規化などのタスクで活用できます。
-
-### 2. 集計処理
-
-Stream APIは、データの集計処理に適しています。`collect`メソッドと`Collectors`クラスを組み合わせることで、様々な集計操作を行うことができます。
-
-```java
-// 部門ごとの平均給与を計算する
-Map<String, Double> averageSalaryByDepartment = employees.stream()
-                                                      .collect(Collectors.groupingBy(
-                                                          Employee::getDepartment,
-                                                          Collectors.averagingDouble(Employee::getSalary)
-                                                      ));
-
-// 給与の合計、平均、最小、最大を計算する
-DoubleSummaryStatistics salaryStats = employees.stream()
-                                            .collect(Collectors.summarizingDouble(Employee::getSalary));
-System.out.println("合計: " + salaryStats.getSum());
-System.out.println("平均: " + salaryStats.getAverage());
-System.out.println("最小: " + salaryStats.getMin());
-System.out.println("最大: " + salaryStats.getMax());
-System.out.println("件数: " + salaryStats.getCount());
-```
-
-このような集計処理は、レポート生成、データ分析、ダッシュボード表示などのタスクで活用できます。
-
-### 3. 並列処理
-
-Stream APIの並列処理機能は、大量のデータを効率的に処理するのに適しています。特に、CPUバウンドな処理（計算量の多い処理）で効果的です。
-
-```java
-// 大量の数値の合計を並列処理で計算する
-long sum = numbers.parallelStream()
-                 .mapToLong(Long::valueOf)
-                 .sum();
-
-// 大量のファイルを並列処理で処理する
-Files.list(Paths.get("/path/to/directory"))
-     .parallel()
-     .filter(Files::isRegularFile)
-     .forEach(file -> processFile(file));
-```
-
-このような並列処理は、バッチ処理、データマイニング、シミュレーション、画像処理などのタスクで活用できます。
-
-### 4. 条件検索と抽出
-
-Stream APIは、条件に一致する要素を検索し、抽出するのに適しています。`filter`メソッドと`findFirst`、`findAny`、`anyMatch`などのメソッドを組み合わせることで、効率的に検索を行うことができます。
-
-```java
-// 特定の条件に一致する最初のユーザーを検索する
-Optional<User> user = users.stream()
-                          .filter(u -> u.getName().equals("Alice"))
-                          .findFirst();
-
-// 特定の条件に一致するユーザーが存在するかどうかを確認する
-boolean exists = users.stream()
-                     .anyMatch(u -> u.getAge() > 30 && u.getDepartment().equals("開発"));
-```
-
-このような条件検索と抽出は、検索機能、フィルタリング機能、バリデーション機能などのタスクで活用できます。
-
-これらの実務での活用シーンを参考に、Stream APIを効果的に活用してください。Stream APIは、コードの可読性、保守性、効率性を向上させる強力なツールです。
+配属先では、まわりのコードがどちらで書かれているかも、大事な理由になります。選んだ理由を一言で説明できれば、レビューで聞かれても困りません。

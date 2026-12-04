@@ -6,9 +6,42 @@ title: "Day 4: 例外処理の設計と実装"
 
 ## 学習の目的と背景
 
-例外処理は、プログラムの実行中に発生する異常な状況を適切に処理するための重要なメカニズムです。適切な例外処理を行うことで、プログラムの堅牢性と保守性を向上させることができます。特に業務アプリケーションでは、ユーザー入力エラー、ネットワーク障害、データベース接続エラーなど、様々な例外状況に対応する必要があります。
+毎朝、売上のファイルを読み込むプログラムが動いています。ある朝、ファイルが届いていなくて、読み込みに失敗しました。画面には、次の1行だけが出ました。
 
-本日の学習では、Javaの例外処理の基本から応用までを体系的に学び、チェック例外と非チェック例外の適切な使い分け、独自例外クラスの設計、効果的な例外処理パターンなどを習得することを目指します。
+```
+エラーが発生しました
+```
+
+プログラムの中では、次のように書いてありました。
+
+```java
+} catch (IOException e) {
+    throw new FileOperationException("エラーが発生しました");
+}
+```
+
+このプログラムには、失敗を知りたい人が2人います。**使っている人** と、**原因を調べる人** です。
+
+**先に考える**：次の表をメモに写して、埋めてください。
+
+| 誰に | 何が分かれば、次の行動に移れるか |
+|---|---|
+| 使っている人（売上の担当者） | |
+| 原因を調べる人（開発者） | |
+
+<details markdown="1">
+<summary>書いたら開く</summary>
+
+たとえば、次のとおりです。
+
+- **使っている人**：「売上のファイルが見つかりません」のように、何が起きたかと、どのファイルかが分かれば、ファイルを送る担当者に連絡できます。Java のクラス名や行番号を見せられても、困ります。
+- **原因を調べる人**：どのファイルを、プログラムのどこで読もうとして、もともと何という例外が出たのかが必要です。
+
+上のコードは、どちらにも足りません。さらに、`catch` で受け取った `e`（もともとの例外）を **捨てている** ので、あとから調べることもできません。
+
+</details>
+
+今日は、失敗したときに、必要な人に必要なことが伝わるように、例外の投げ方と受け取り方を学びます。演習3で、もともとの例外を残したまま、分かりやすい例外に変えるコードを書きます。
 
 ## 前提知識と準備
 
@@ -577,6 +610,9 @@ public class UserRegistrationSystem {
 ### 演習3: 例外の変換とラッピング（難易度：応用）
 
 #### 課題
+
+冒頭の「エラーが発生しました」を、使っている人にも、原因を調べる人にも役立つ形に直します。
+
 ファイル操作ユーティリティを実装し、以下の例外処理を行ってください：
 1. 低レベルの例外（`IOException`）を高レベルの例外（`FileOperationException`）に変換
 2. 例外の連鎖を使用して、元の例外情報を保持
@@ -748,6 +784,16 @@ public class FileUtils {
 2. `readLines`メソッドでは、`try-with-resources`構文を使用してファイルを読み込み、`IOException`をキャッチして`FileOperationException`に変換します。
 3. `writeLines`メソッドでは、`try-with-resources`構文を使用してファイルに書き込み、`IOException`をキャッチして`FileOperationException`に変換します。
 4. `copyFile`メソッドでは、`readLines`メソッドと`writeLines`メソッドを使用してファイルをコピーし、`FileOperationException`をキャッチして適切なメッセージを追加して再スローします。
+
+#### 確かめる：もともとの例外を渡さないと、何が消えるか
+
+全部動いたら、冒頭のコードと同じことを、わざと試します。
+
+1. `main` の「ファイル読み込みのテスト（存在しないファイル）」の出力（`ファイル操作エラー:` と `原因:` の2行）を、メモに写します。
+2. `readLines` の中で、例外を作っているところから、もともとの例外（`e`）を渡すのをやめて、メッセージだけにします。
+3. もう一度実行し、同じ2行がどう変わるかを、**予想してから** 確かめます。
+4. 確かめたら、元に戻します。
+5. 冒頭の表に戻り、2行の出力のどちらが「使っている人」に、どちらが「原因を調べる人」に役立つかを書きます。
 
 ## 発展演習（オプション）
 
@@ -1151,203 +1197,19 @@ Java 7で導入された`try-with-resources`構文には、以下のような利
 4. **可読性の向上**：
    - リソースの宣言と使用が一箇所にまとまり、コードの可読性が向上する
 
-## 実務での活用シーン
+## 今日のまとめ
 
-### 1. 外部リソースアクセス
+冒頭のプログラムは、`エラーが発生しました` としか教えてくれませんでした。演習3のあとは、同じ失敗から、2つのことが分かります。
 
-ファイル、データベース、ネットワークなどの外部リソースにアクセスする際には、様々な例外が発生する可能性があります。適切な例外処理を行うことで、エラー状況を適切に処理し、リソースのリークを防ぐことができます。
+| 誰に | 役立つもの | コードでしたこと |
+|---|---|---|
+| 使っている人 | `ファイルが見つかりません: …` というメッセージ | 何が起きたかと、どのファイルかを書いた |
+| 原因を調べる人 | `原因: java.io.FileNotFoundException: …` と、スタックトレース | もともとの例外を、新しい例外に渡した |
 
-```java
-// データベース接続の例
-public List<User> getAllUsers() throws DatabaseException {
-    try (Connection conn = dataSource.getConnection();
-         PreparedStatement stmt = conn.prepareStatement("SELECT * FROM users");
-         ResultSet rs = stmt.executeQuery()) {
-        
-        List<User> users = new ArrayList<>();
-        while (rs.next()) {
-            User user = new User();
-            user.setId(rs.getString("id"));
-            user.setName(rs.getString("name"));
-            user.setEmail(rs.getString("email"));
-            users.add(user);
-        }
-        return users;
-    } catch (SQLException e) {
-        throw new DatabaseException("ユーザー情報の取得に失敗しました", e);
-    }
-}
-```
+例外を受け取ったら、次の順に考えます。
 
-### 2. ビジネスロジックのバリデーション
+1. ここで直せるか（別のファイルを使う、もう一度試すなど）。直せるなら、ここで処理する
+2. 直せないなら、呼び出した側に分かる例外に変えて投げる。**もともとの例外は必ず渡す**
+3. 何もせずに `catch` を終わらせない。失敗したことに、誰も気づけなくなる
 
-ビジネスロジックにおけるバリデーションエラーは、適切な例外として表現することができます。チェック例外を使用することで、呼び出し元に明示的にエラー処理を要求することができます。
-
-```java
-// 送金処理の例
-public void transfer(Account fromAccount, Account toAccount, BigDecimal amount) throws InsufficientFundsException, AccountNotFoundException {
-    // アカウントの存在確認
-    if (fromAccount == null) {
-        throw new AccountNotFoundException("送金元アカウントが見つかりません");
-    }
-    if (toAccount == null) {
-        throw new AccountNotFoundException("送金先アカウントが見つかりません");
-    }
-    
-    // 残高確認
-    if (fromAccount.getBalance().compareTo(amount) < 0) {
-        throw new InsufficientFundsException("残高不足です。現在の残高: " + fromAccount.getBalance());
-    }
-    
-    // 送金処理
-    fromAccount.withdraw(amount);
-    toAccount.deposit(amount);
-    
-    // トランザクション記録
-    transactionRepository.recordTransfer(fromAccount, toAccount, amount);
-}
-```
-
-### 3. 階層化されたエラー処理
-
-多層アーキテクチャ（例：コントローラ、サービス、リポジトリ）では、各層で適切な例外処理を行うことが重要です。低レベルの例外を高レベルの例外に変換することで、抽象化レベルに適した例外を提供することができます。
-
-```java
-// リポジトリ層
-public User findById(String userId) throws RepositoryException {
-    try {
-        // データベースアクセス
-        return jdbcTemplate.queryForObject(
-            "SELECT * FROM users WHERE id = ?",
-            new Object[]{userId},
-            userRowMapper
-        );
-    } catch (EmptyResultDataAccessException e) {
-        return null;  // ユーザーが見つからない場合はnullを返す
-    } catch (DataAccessException e) {
-        throw new RepositoryException("ユーザー情報の取得に失敗しました", e);
-    }
-}
-
-// サービス層
-public User getUserById(String userId) throws UserNotFoundException, ServiceException {
-    try {
-        User user = userRepository.findById(userId);
-        if (user == null) {
-            throw new UserNotFoundException("ユーザーID '" + userId + "' が見つかりません");
-        }
-        return user;
-    } catch (RepositoryException e) {
-        throw new ServiceException("ユーザー情報の取得中にエラーが発生しました", e);
-    }
-}
-
-// コントローラ層
-@GetMapping("/users/{userId}")
-public ResponseEntity<UserDto> getUser(@PathVariable String userId) {
-    try {
-        User user = userService.getUserById(userId);
-        return ResponseEntity.ok(userMapper.toDto(user));
-    } catch (UserNotFoundException e) {
-        return ResponseEntity.notFound().build();
-    } catch (ServiceException e) {
-        logger.error("ユーザー情報の取得中にエラーが発生しました", e);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-    }
-}
-```
-
-### 4. リトライメカニズム
-
-一時的なエラー（例：ネットワーク障害、データベース接続エラー）が発生した場合、リトライメカニズムを実装することで、処理の成功率を向上させることができます。
-
-```java
-// リトライメカニズムの例
-public <T> T executeWithRetry(Callable<T> task, int maxRetries, long retryDelayMs) throws Exception {
-    int retryCount = 0;
-    Exception lastException = null;
-    
-    while (retryCount <= maxRetries) {
-        try {
-            return task.call();
-        } catch (Exception e) {
-            lastException = e;
-            
-            // リトライ可能なエラーかどうかを判断
-            if (!isRetryableException(e) || retryCount >= maxRetries) {
-                throw e;
-            }
-            
-            // リトライ前に待機
-            retryCount++;
-            logger.warn("エラーが発生しました。リトライします ({}/{}): {}", retryCount, maxRetries, e.getMessage());
-            Thread.sleep(retryDelayMs * retryCount);  // 指数バックオフ
-        }
-    }
-    
-    // ここには到達しないはずだが、コンパイラのために必要
-    throw lastException;
-}
-
-// リトライ可能な例外かどうかを判断
-private boolean isRetryableException(Exception e) {
-    return e instanceof IOException ||
-           e instanceof SQLException ||
-           e instanceof TimeoutException;
-}
-
-// 使用例
-public User getUserFromExternalService(String userId) throws ServiceException {
-    try {
-        return executeWithRetry(
-            () -> externalService.getUser(userId),
-            3,  // 最大リトライ回数
-            1000  // リトライ間隔（ミリ秒）
-        );
-    } catch (Exception e) {
-        throw new ServiceException("外部サービスからのユーザー情報取得に失敗しました", e);
-    }
-}
-```
-
-### 5. グレースフルデグラデーション
-
-一部の機能がエラーになった場合でも、システム全体が停止しないように、グレースフルデグラデーション（優雅な機能低下）を実装することができます。
-
-```java
-// グレースフルデグラデーションの例
-public UserProfileResponse getUserProfile(String userId) {
-    UserProfileResponse response = new UserProfileResponse();
-    
-    // 基本ユーザー情報の取得
-    try {
-        User user = userService.getUserById(userId);
-        response.setUser(user);
-    } catch (Exception e) {
-        logger.error("ユーザー情報の取得に失敗しました", e);
-        response.setUserError("ユーザー情報の取得に失敗しました");
-    }
-    
-    // ユーザーの注文履歴の取得
-    try {
-        List<Order> orders = orderService.getOrdersByUserId(userId);
-        response.setOrders(orders);
-    } catch (Exception e) {
-        logger.error("注文履歴の取得に失敗しました", e);
-        response.setOrdersError("注文履歴の取得に失敗しました");
-    }
-    
-    // ユーザーのレビュー履歴の取得
-    try {
-        List<Review> reviews = reviewService.getReviewsByUserId(userId);
-        response.setReviews(reviews);
-    } catch (Exception e) {
-        logger.error("レビュー履歴の取得に失敗しました", e);
-        response.setReviewsError("レビュー履歴の取得に失敗しました");
-    }
-    
-    return response;
-}
-```
-
-これらの実務での活用シーンを参考に、適切な例外処理を設計し、実装してください。適切な例外処理は、プログラムの堅牢性と保守性を向上させる重要な要素です。
+このあと Phase3 で作る Web アプリでも、利用者の画面には分かりやすいメッセージを出し、詳しい内容はログに残します。考え方は、今日と同じです。

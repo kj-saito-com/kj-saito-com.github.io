@@ -6,9 +6,45 @@ title: "Day 1: 入出力処理の基本と応用"
 
 ## 学習の目的と背景
 
-入出力処理はあらゆるプログラムの基本となる重要な要素です。ファイルの読み書き、ネットワーク通信、ユーザーとのインタラクションなど、多くの場面で入出力処理が必要となります。特に業務システムでは、ログファイルの出力や分析、CSVやExcelファイルの処理、設定ファイルの読み込みなど、様々な入出力処理が求められます。
+Webサーバーは、誰かがページを開くたびに、ログファイルに1行ずつ記録します。次の10行は、その一部です。
 
-本日の学習では、Javaにおける入出力処理の基本から応用までを体系的に学び、実際のコードを書きながら理解を深めていきます。特にファイル入出力の効率的な実装方法や、実務でよく使われるログファイル解析の手法を習得することを目指します。
+```
+192.168.1.1 - - [28/May/2025:10:15:32 +0900] "GET /index.html HTTP/1.1" 200 1234
+192.168.1.2 - - [28/May/2025:10:16:45 +0900] "GET /about.html HTTP/1.1" 200 2345
+192.168.1.1 - - [28/May/2025:10:17:21 +0900] "GET /contact.html HTTP/1.1" 200 3456
+192.168.1.3 - - [28/May/2025:10:18:10 +0900] "GET /nonexistent.html HTTP/1.1" 404 567
+192.168.1.2 - - [28/May/2025:10:19:05 +0900] "GET /index.html HTTP/1.1" 200 1234
+192.168.1.4 - - [28/May/2025:10:20:30 +0900] "GET /error.html HTTP/1.1" 500 789
+192.168.1.1 - - [28/May/2025:10:21:15 +0900] "GET /products.html HTTP/1.1" 200 4567
+192.168.1.3 - - [28/May/2025:10:22:40 +0900] "GET /about.html HTTP/1.1" 200 2345
+192.168.1.4 - - [28/May/2025:10:23:55 +0900] "GET /nonexistent.html HTTP/1.1" 404 567
+192.168.1.2 - - [28/May/2025:10:25:12 +0900] "GET /contact.html HTTP/1.1" 200 3456
+```
+
+`" 200 1234` の `200` は、うまく返せたことを表す番号です。`404` は「ページが見つからない」、`500` は「サーバーの中でエラーが起きた」という意味です。
+
+**この中に、うまく返せなかったアクセスは何回ありますか。** 10行なら、目で数えられます。では、1日分の数十万行だったらどうでしょうか。
+
+今日の演習2では、このファイルを読んで、次のように集計するプログラムを書きます。
+
+```
+合計アクセス数: 10
+
+ステータスコード別アクセス数:
+  200: 7回 (70.0%)
+  500: 1回 (10.0%)
+  404: 2回 (20.0%)
+```
+
+（ステータスコードの並ぶ順番は、このとおりでなくてかまいません）
+
+そのために、ファイルを1行ずつ読むことと、結果をファイルに書くことを、順に練習します。
+
+| 演習 | すること | 業務での例 |
+|---|---|---|
+| 演習1 | 1行読んでは、1行書く | ほかの演習の土台になる |
+| 演習2 | 1行ずつ読んで、数える | アクセスログから、エラーの数を調べる |
+| 演習3 | 1行ずつ読んで、条件に合う行だけを書く | CSVファイルから、必要な人だけを取り出す |
 
 ## 前提知識と準備
 
@@ -738,181 +774,14 @@ Day1 では、書いたソース（`src` フォルダ）だけをコミットし
    - チャネルとバッファを使用した効率的なI/O
    - メモリマップドファイルによる大容量ファイルの効率的な処理
 
-## 実務での活用シーン
+## 今日のまとめ
 
-### 1. ログ解析システム
+冒頭のログは、10行なら目で数えられました。演習2のプログラムは、行が増えても、同じコードのまま数えられます。1行ずつ読んで処理するので、ファイル全体をメモリに読み込む必要もありません。
 
-Webサーバーやアプリケーションサーバーのログファイルを解析して、アクセス統計やエラー分析を行うシステムを開発する場合、効率的なファイル入出力処理が必要です。
+3つの演習は、どれも同じ形をしています。
 
-```java
-// 日次ログファイルを解析して統計情報を生成
-public void generateDailyStatistics(String logFile, String outputFile) throws IOException {
-    Map<String, Integer> urlCounts = new HashMap<>();
-    Map<String, Integer> errorCounts = new HashMap<>();
-    
-    try (BufferedReader reader = new BufferedReader(new FileReader(logFile, StandardCharsets.UTF_8))) {
-        String line;
-        while ((line = reader.readLine()) != null) {
-            // ログエントリを解析
-            LogEntry entry = LogParser.parse(line);
-            
-            // URLごとのアクセス数をカウント
-            String url = entry.getUrl();
-            urlCounts.put(url, urlCounts.getOrDefault(url, 0) + 1);
-            
-            // エラーの場合はエラーコードごとにカウント
-            if (entry.getStatusCode() >= 400) {
-                String errorCode = String.valueOf(entry.getStatusCode());
-                errorCounts.put(errorCode, errorCounts.getOrDefault(errorCode, 0) + 1);
-            }
-        }
-    }
-    
-    // 統計情報をファイルに出力
-    try (BufferedWriter writer = new BufferedWriter(new FileWriter(outputFile, StandardCharsets.UTF_8))) {
-        writer.write("URL別アクセス数:\n");
-        for (Map.Entry<String, Integer> entry : urlCounts.entrySet()) {
-            writer.write(entry.getKey() + ": " + entry.getValue() + "\n");
-        }
-        
-        writer.write("\nエラーコード別件数:\n");
-        for (Map.Entry<String, Integer> entry : errorCounts.entrySet()) {
-            writer.write(entry.getKey() + ": " + entry.getValue() + "\n");
-        }
-    }
-}
-```
+1. ファイルを開く（`try-with-resources` で、終わったら必ず閉じる）
+2. `readLine()` が `null` を返すまで、1行ずつ読む
+3. 1行ごとに、書く・数える・選ぶのどれかをする
 
-### 2. データ変換ツール
-
-異なるシステム間でデータを連携する際に、あるフォーマットから別のフォーマットにデータを変換するツールを開発する場合、効率的なファイル入出力処理が必要です。
-
-この例も、値を引用符で囲んでおらず、値の中にカンマ・引用符・改行が入っていないCSVファイルが前提です。`split(",", -1)` の `-1` は、行の最後の値が空のときも、空の文字として残すための指定です（`split(",")` だと、最後の空の値が捨てられます）。
-
-```java
-// CSVファイルをJSONファイルに変換
-public void convertCsvToJson(String csvFile, String jsonFile) throws IOException {
-    List<Map<String, String>> records = new ArrayList<>();
-    
-    try (BufferedReader reader = new BufferedReader(new FileReader(csvFile, StandardCharsets.UTF_8))) {
-        String line = reader.readLine();
-        if (line == null) {
-            return; // 空のファイル
-        }
-        
-        // ヘッダー行を解析
-        String[] headers = line.split(",", -1);
-        
-        // データ行を解析
-        while ((line = reader.readLine()) != null) {
-            String[] values = line.split(",", -1);
-            Map<String, String> record = new HashMap<>();
-            
-            for (int i = 0; i < headers.length && i < values.length; i++) {
-                record.put(headers[i], values[i]);
-            }
-            
-            records.add(record);
-        }
-    }
-    
-    // JSONファイルに出力
-    try (BufferedWriter writer = new BufferedWriter(new FileWriter(jsonFile, StandardCharsets.UTF_8))) {
-        writer.write("[\n");
-        
-        for (int i = 0; i < records.size(); i++) {
-            writer.write("  {\n");
-            
-            Map<String, String> record = records.get(i);
-            int j = 0;
-            for (Map.Entry<String, String> entry : record.entrySet()) {
-                writer.write("    \"" + entry.getKey() + "\": \"" + entry.getValue() + "\"");
-                if (j < record.size() - 1) {
-                    writer.write(",");
-                }
-                writer.write("\n");
-                j++;
-            }
-            
-            writer.write("  }");
-            if (i < records.size() - 1) {
-                writer.write(",");
-            }
-            writer.write("\n");
-        }
-        
-        writer.write("]\n");
-    }
-}
-```
-
-### 3. 設定管理システム
-
-アプリケーションの設定を管理するシステムを開発する場合、プロパティファイルやXMLファイルを読み書きする効率的な入出力処理が必要です。
-
-```java
-// 複数環境（開発、テスト、本番）の設定を管理
-public class EnvironmentConfigManager {
-    private Map<String, Properties> envConfigs = new HashMap<>();
-    private String configDir;
-    
-    public EnvironmentConfigManager(String configDir) {
-        this.configDir = configDir;
-    }
-    
-    // 全環境の設定を読み込む
-    public void loadAllEnvironments() throws IOException {
-        String[] environments = {"dev", "test", "prod"};
-        
-        for (String env : environments) {
-            Properties props = new Properties();
-            String configFile = configDir + "/" + env + ".properties";
-            
-            try (FileInputStream fis = new FileInputStream(configFile)) {
-                props.load(fis);
-                envConfigs.put(env, props);
-                System.out.println(env + "環境の設定を読み込みました。");
-            } catch (FileNotFoundException e) {
-                System.out.println(env + "環境の設定ファイルが見つかりません。");
-            }
-        }
-    }
-    
-    // 特定の環境の設定を取得
-    public Properties getEnvironmentConfig(String environment) {
-        return envConfigs.get(environment);
-    }
-    
-    // 全環境の特定の設定値を比較
-    public void comparePropertyAcrossEnvironments(String propertyKey) {
-        System.out.println("プロパティ「" + propertyKey + "」の環境別設定値:");
-        
-        for (Map.Entry<String, Properties> entry : envConfigs.entrySet()) {
-            String env = entry.getKey();
-            Properties props = entry.getValue();
-            String value = props.getProperty(propertyKey, "未設定");
-            
-            System.out.println(env + ": " + value);
-        }
-    }
-    
-    // 特定の環境の設定を更新して保存
-    public void updateAndSaveEnvironmentConfig(String environment, String key, String value) throws IOException {
-        Properties props = envConfigs.get(environment);
-        if (props == null) {
-            System.out.println(environment + "環境の設定が読み込まれていません。");
-            return;
-        }
-        
-        props.setProperty(key, value);
-        
-        String configFile = configDir + "/" + environment + ".properties";
-        try (FileOutputStream fos = new FileOutputStream(configFile)) {
-            props.store(fos, environment + "環境の設定 - 更新日時: " + new Date());
-            System.out.println(environment + "環境の設定を更新しました。");
-        }
-    }
-}
-```
-
-これらの実務での活用シーンを参考に、入出力処理の重要性と効率的な実装方法を理解してください。
+変わるのは3だけです。配属先でファイルを扱う仕事を頼まれたら、「1行ごとに何をするのか」を先に決めると、残りは今日の形がそのまま使えます。読み書きするときは、文字コード（今日は UTF-8）も必ず確かめてください。
