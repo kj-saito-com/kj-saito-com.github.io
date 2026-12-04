@@ -28,7 +28,7 @@ Day12からは、TERASOLUNA（Springをもとにした開発基盤）を使っ�
 **前提**
 
 - Phase0の[開発環境の準備](../phase0/setup.md)で、Eclipse・Java 21・Mavenが入っていること（Mavenは演習2で使います）
-- [Gitによる資産管理](../phase0/git.md)の流れで、今日の作業用のブランチ（`day11`）を作っておくこと
+- [Gitによる資産管理](../phase0/git.md)の8.1「毎日の提出の流れ」で、今日の作業用のブランチ（`day11`）を作っておくこと
 
 ---
 
