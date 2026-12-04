@@ -35,9 +35,9 @@ Phase2（Day6〜10）のSQLは、練習用のデータベース `practice` の�
 1. A5M2で、環境構築で登録した接続（ユーザー `postgres`。Macは自分のユーザー名）を開きます。初めはデータベース `postgres` につながっています。
 2. SQLエディタ（SQLを書いて実行する画面）を開き、次のSQLを実行します。
 
-```sql
-CREATE DATABASE practice ENCODING 'UTF8';
-```
+   ```sql
+   CREATE DATABASE practice ENCODING 'UTF8';
+   ```
 
 3. 接続の設定で、データベース名を `postgres` から `practice` に変えた接続をもう1つ登録し、そちらにつなぎ直します。**これ以降のSQLは、すべて `practice` につないで実行します。**
 

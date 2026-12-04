@@ -111,35 +111,40 @@ int result = addition.calculate(5, 3);  // 結果: 8
 ラムダ式の構文は、以下のようなバリエーションがあります：
 
 1. **引数なし**：
-```java
-Runnable r = () -> System.out.println("Hello");
-```
+
+   ```java
+   Runnable r = () -> System.out.println("Hello");
+   ```
 
 2. **引数1つ（型推論可能な場合は括弧を省略可能）**：
-```java
-Consumer<String> c = s -> System.out.println(s);
-```
+
+   ```java
+   Consumer<String> c = s -> System.out.println(s);
+   ```
 
 3. **引数2つ以上**：
-```java
-BiFunction<Integer, Integer, Integer> f = (a, b) -> a + b;
-```
+
+   ```java
+   BiFunction<Integer, Integer, Integer> f = (a, b) -> a + b;
+   ```
 
 4. **複数の文を含む場合**：
-```java
-Comparator<String> c = (s1, s2) -> {
-    int result = s1.length() - s2.length();
-    if (result == 0) {
-        result = s1.compareTo(s2);
-    }
-    return result;
-};
-```
+
+   ```java
+   Comparator<String> c = (s1, s2) -> {
+       int result = s1.length() - s2.length();
+       if (result == 0) {
+           result = s1.compareTo(s2);
+       }
+       return result;
+   };
+   ```
 
 5. **明示的な型指定**：
-```java
-BiFunction<Integer, Integer, Integer> f = (Integer a, Integer b) -> a + b;
-```
+
+   ```java
+   BiFunction<Integer, Integer, Integer> f = (Integer a, Integer b) -> a + b;
+   ```
 
 ### 5. メソッド参照
 
@@ -151,25 +156,29 @@ BiFunction<Integer, Integer, Integer> f = (Integer a, Integer b) -> a + b;
 メソッド参照には、以下の4種類があります：
 
 1. **静的メソッド参照**：
-```java
-Function<String, Integer> f = Integer::parseInt;
-```
+
+   ```java
+   Function<String, Integer> f = Integer::parseInt;
+   ```
 
 2. **特定オブジェクトのインスタンスメソッド参照**：
-```java
-String str = "Hello";
-Supplier<Integer> s = str::length;
-```
+
+   ```java
+   String str = "Hello";
+   Supplier<Integer> s = str::length;
+   ```
 
 3. **特定の型のインスタンスメソッド参照**：
-```java
-Function<String, Integer> f = String::length;
-```
+
+   ```java
+   Function<String, Integer> f = String::length;
+   ```
 
 4. **コンストラクタ参照**：
-```java
-Supplier<ArrayList<String>> s = ArrayList::new;
-```
+
+   ```java
+   Supplier<ArrayList<String>> s = ArrayList::new;
+   ```
 
 ### 6. ラムダ式と匿名クラスの違い
 

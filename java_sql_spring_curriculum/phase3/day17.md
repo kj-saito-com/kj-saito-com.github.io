@@ -145,13 +145,13 @@ todoTitle = タイトル
 2. 更新画面を開いたときの `version` を、画面の隠し項目（`<form:hidden path="version" />`）に入れておき、更新のときに送り返してもらいます。
 3. 更新の SQL で、`version` が画面を開いたときと同じ行だけを更新し、同時に `version` を1増やします。
 
-```sql
-UPDATE todo
-SET todo_title = #{todoTitle}, todo_description = #{todoDescription}, finished = #{finished},
-    version = version + 1
-WHERE todo_id = #{todoId}
-  AND version = #{version}
-```
+   ```sql
+   UPDATE todo
+   SET todo_title = #{todoTitle}, todo_description = #{todoDescription}, finished = #{finished},
+       version = version + 1
+   WHERE todo_id = #{todoId}
+     AND version = #{version}
+   ```
 
 4. 先に誰かが更新していると `version` が増えているので、条件に合う行がなく、**更新件数が 0** になります。Repository の `update` は `false` を返し、Service は業務エラー（`e.td.todo.8004`）にします。
 
@@ -229,18 +229,18 @@ todoTitle = タイトル
 
 1. **移行の前に、引き継がれたことを確かめるための ToDo を1件作ります。** Day16 の演習1で `schema.sql` を実行したので、今は ToDo が1件もないかもしれません。アプリを起動して `demo` でログインし、タイトル「移行前のToDo」の ToDo を作成してください（演習1でメッセージファイルを変えただけなので、アプリは Day16 と同じように動きます）。アプリを起動できないときは、次の SQL で入れても構いません。
 
-```sql
-INSERT INTO todo (todo_id, todo_title, finished, created_at)
-VALUES ('before-day17', '移行前のToDo', false, CURRENT_TIMESTAMP);
-```
+   ```sql
+   INSERT INTO todo (todo_id, todo_title, finished, created_at)
+   VALUES ('before-day17', '移行前のToDo', false, CURRENT_TIMESTAMP);
+   ```
 
    作ったら、アプリを止めておきます。
 2. 統一仕様の「5.4 データベース」にある「Day17 のテーブル変更」の SQL を、`src/main/resources/database/migration-day17.sql` として保存します。
 3. Day12 と同じ方法で、`todo` ユーザーで実行します。
 
-```
-psql -h localhost -U todo -d todo -f src/main/resources/database/migration-day17.sql
-```
+   ```
+   psql -h localhost -U todo -d todo -f src/main/resources/database/migration-day17.sql
+   ```
 
 4. `schema.sql` も、統一仕様の「5.4 データベース」の完成形の `todo` テーブル（`username`・`todo_description`・`version` と外部キー、インデックス入り）に書き換えます。これからテーブルを作り直すときは、`schema.sql` → `data.sql` を実行すれば、今日の形になります。
 5. 次の SQL で、手順1で作った「移行前のToDo」が残っていて、`username` が `demo`、`version` が 1、`todo_description` が空（`NULL`）になっていることを確かめます。
