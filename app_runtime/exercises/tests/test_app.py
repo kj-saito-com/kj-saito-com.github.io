@@ -120,6 +120,14 @@ class StartTest(unittest.TestCase):
         self.assertIn("event=listen_failed", second.stdout.readline())
         self.assertEqual(second.wait(timeout=10), 1)
 
+        # 止めたら、ブラウザの接続が残っていても、同じポートで起動し直せる
+        with socket.create_connection(("127.0.0.1", port)) as browser:
+            browser.sendall(b"GET /login HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            self.assertTrue(browser.recv(100).startswith(b"HTTP/1.1 200"))
+            process.kill()
+            process.wait()
+            self.assertIn("event=listening", self.start(port).stdout.readline())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,7 +5,7 @@ from svgkit import Svg
 def devtools():
     """開発者ツールの、見る場所"""
     s = Svg(720, 330, '開発者ツールの「ネットワーク」で見る場所',
-            '左に通信の一覧、右に選んだ通信の詳しい内容がある。1：ログを保持にチェックを付ける。2：一覧で login と requests の行を見る。'
+            '左に通信の一覧、右に選んだ通信の詳しい内容がある。1：ログを保持にチェックを付ける。2：操作すると行が増えるので、見たい行を選ぶ。'
             '3：行を選ぶと、右の「ヘッダー」に、要求のメソッドと応答コード、応答ヘッダーの X-Request-ID が出る。')
     s.rect(16, 16, 688, 298, cls='gray', rx=8)
     s.text(32, 38, 'ネットワーク', cls='t tb')
@@ -18,22 +18,22 @@ def devtools():
     s.text(240, 80, '種類', cls='ts')
     for i, name in enumerate(('login', 'login', 'requests')):
         y = 108 + i * 34
-        if i == 2:
+        if i == 0:
             s.rect(24, y - 15, 298, 30, cls='amber', rx=4, sw=2)
         s.text(32, y, name, cls='t mono')
-        s.text(170, y, '200', cls='t mono')
+        s.text(170, y, '…', cls='t mono')
         s.text(240, y, 'document', cls='ts mono')
     s.text(32, 222, '② 操作すると、行が増える。', cls='t')
     s.text(32, 246, '　 見たい行をクリックする', cls='t')
     s.text(350, 80, '③ ヘッダー', cls='t tb')
-    for y, name, value in ((112, '要求 URL', 'http://localhost:8000/requests'), (142, '要求メソッド', 'GET'), (172, '状態コード', '200 OK')):
+    for y, name, value in ((112, '要求 URL', 'http://localhost:8000/login'), (142, '要求メソッド', 'GET'), (172, '状態コード', '200 など')):
         s.text(350, y, name, cls='ts')
         s.text(446, y, value, cls='ts mono')
     s.line(344, 196, 692, 196)
     s.text(350, 216, '応答ヘッダー', cls='t tb')
     s.rect(344, 234, 340, 32, cls='amber', rx=4, sw=2)
     s.text(354, 250, 'X-Request-ID', cls='t mono amber')
-    s.text(520, 250, '10b10cc1', cls='t mono amber')
+    s.text(480, 250, '8文字の英数字', cls='t amber')
     s.text(350, 290, '文字や並び順は、ブラウザで少し違う', cls='ts')
     return s
 
