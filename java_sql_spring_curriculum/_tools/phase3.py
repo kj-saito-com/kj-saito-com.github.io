@@ -258,6 +258,44 @@ def update_comparison(protected):
     return s
 
 
+def count_limit(locked):
+    """Day14・18：未完了4件のときに、2つの処理が同時に作成する"""
+    a, d, b = 100, 360, 620
+    if locked:
+        s = Svg(720, 366, '数える前に同じ行をロックする',
+                '未完了が4件ある。Aが account の demo の行をロックし、4件と数える。Bも同じ行をロックしようとして待つ。'
+                'Aが登録して確定し、5件になる。ロックが外れてBが進み、5件と数えるので、作成しない。')
+    else:
+        s = Svg(720, 366, '2人とも4件と数えて、6件になる',
+                '未完了が4件ある。Aが数えて4件、Bも数えて4件。Aが登録して確定し、5件になる。'
+                'Bは4件と数えたまま登録して確定し、6件になる。')
+    bottom = 320
+    lanes(s, [(a, 'A', 'teal', 'タブ1の作成', 150), (d, 'データベース', 'gray', '最初の未完了：4件', 190),
+              (b, 'B', 'teal', 'タブ2の作成', 150)], 14, bottom)
+
+    def step(x, y, label, below, cls='', dashed=False):
+        """x（A か B）からデータベースへの矢印。文字は、その間に書く"""
+        s.line(x + (6 if x < d else -6), y, d - (6 if x < d else -6), y,
+               cls='ln' + (f' ln-{cls}' if cls else ''), arrow=True, dashed=dashed, sw=1.8)
+        left = (a if x < d else d) + 16
+        s.text(left, y - 13, label, cls='ts tb' + (f' {cls}' if cls else ''))
+        s.text(left, y + 14, below, cls='ts' + (f' {cls}' if cls else ''))
+
+    if locked:
+        step(a, 104, '① demo の行をロックして数える', '4件 → 作成してよい')
+        step(b, 164, '② 同じ行をロックしようとする', '結果が返らない（待つ）', cls='amber', dashed=True)
+        step(a, 224, '③ 登録して確定する', '未完了は5件。ロックが外れる')
+        step(b, 284, '④ ロックできたので数える', '5件 → 作成しない')
+        s.text(d, 344, '最後の未完了：5件', cls='t tb teal', anchor='middle')
+    else:
+        step(a, 104, '① 未完了を数える', '4件 → 作成してよい')
+        step(b, 164, '② 未完了を数える', '4件 → 作成してよい')
+        step(a, 224, '③ 登録して確定する', '未完了は5件になる')
+        step(b, 284, '④ 4件のつもりで登録して確定', '未完了は6件になる', cls='coral', dashed=True)
+        s.text(d, 344, '最後の未完了：6件', cls='t tb coral', anchor='middle')
+    return s
+
+
 FIGURES = {
     'client-server': client_server,
     'session': session,
@@ -268,5 +306,7 @@ FIGURES = {
     'todo-create': todo_create,
     'login': login,
     'update-overwrite': lambda: update_comparison(protected=False),
+    'count-race': lambda: count_limit(locked=False),
+    'count-lock': lambda: count_limit(locked=True),
     'update-version': lambda: update_comparison(protected=True),
 }
