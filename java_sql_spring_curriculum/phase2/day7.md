@@ -37,7 +37,7 @@ Day6 と同じように、`day07` ブランチを作り、書いたSQLと記録�
 SELECT p.name AS publisher, COUNT(b.id) AS book_count
 FROM publishers p
 JOIN books b ON b.publisher_id = p.id
-GROUP BY p.name
+GROUP BY p.id, p.name
 ORDER BY book_count DESC, p.name;
 ```
 
