@@ -23,6 +23,7 @@ BASE = '/app_runtime/'
 DAYS = {
     'day1': {'flow'},
     'day2': {'field', 'argument'},
+    'day3': {'timing', 'key'},
     'day5': {'memory', 'processes', 'shared'},
 }
 PAGES = ['index.html', 'setup.html', 'logs.html'] + [f'{d}.html' for d in DAYS] + [f'answers/{d}.html' for d in DAYS]

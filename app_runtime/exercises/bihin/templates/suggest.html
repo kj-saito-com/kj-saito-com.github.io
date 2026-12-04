@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}品名の候補{% endblock %}
+{% block main %}
+<h1>品名の候補</h1>
+<form id="suggest">
+  <input name="q" value="モニター" aria-label="品名の一部" required>
+  <button>候補を探す</button>
+</form>
+<ul id="names"></ul>
+<script type="module" src="/assets/suggest-b.js"></script>
+{% endblock %}

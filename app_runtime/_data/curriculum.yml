@@ -25,7 +25,6 @@ phases:
         answer: /answers/day3
         short: "ビルドと設定"
         title: "ビルドしたコードと設定は、どこへ行くか"
-        ready: false
 
   - id: phase2
     name: "後半"

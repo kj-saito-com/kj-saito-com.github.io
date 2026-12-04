@@ -34,6 +34,8 @@ def main():
     server = create_server(app, sockets=[sock])
     log.start("INFO", event="listening", address=f"{host}:{port}", pid=os.getpid(),
               session_store=app.config["SESSION_STORE"], request_list=app.config["REQUEST_LIST"])
+    if app.config["ENV_LABEL"]:
+        log.start("INFO", event="setting", ENV_LABEL=app.config["ENV_LABEL"])
     server.run()
     log.start("INFO", event="stopped")
 

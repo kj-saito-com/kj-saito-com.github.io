@@ -2,16 +2,20 @@
 import os
 import secrets
 import traceback
+from pathlib import Path
 
-from flask import Flask, g, redirect, render_template, request
+from flask import Flask, g, jsonify, redirect, render_template, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
-from . import log, request_list, sessions
+from . import catalog, log, request_list, sessions
 
 # 教材用のデモ利用者。実際のアプリでは、パスワードをそのままコードに書かない
 DEMO_USERS = {"sato": {"password": "demo", "name": "佐藤"}}
 
 COOKIE_NAME = "session_id"
+
+# ブラウザに配るファイルの置き場所。web/build.mjs で作る（Day 3）
+DIST = Path(__file__).resolve().parent.parent / "web/dist"
 
 
 def create_app():
@@ -21,6 +25,22 @@ def create_app():
     session_store = sessions.create(app.config["SESSION_STORE"])
     requests_source = (request_list.PostgresRequestList() if app.config["REQUEST_LIST"] == "postgres"
                        else request_list.FixedRequestList())
+
+    # 環境の表示名（Day 3）。アプリの起動時に1回だけ読む
+    env_label = os.environ.get("ENV_LABEL", "")
+    app.config["ENV_LABEL"] = env_label
+    app.json.ensure_ascii = False   # 日本語を、そのまま読める形で返す
+
+    @app.context_processor
+    def template_values():
+        return {"env_label": env_label}
+
+    @app.get("/assets/<path:name>")
+    def assets(name):
+        # 種類を決めておく（Windows の設定によっては、.js が JavaScript として返らないことがある）
+        response = send_from_directory(DIST, name, mimetype="text/javascript", conditional=False)
+        response.cache_control.no_store = True   # ブラウザに取っておかせず、開くたびに配る
+        return response
 
     @app.before_request
     def assign_request_id():
@@ -72,6 +92,17 @@ def create_app():
         rows = requests_source.search(status)
         return render_template("requests.html", name=DEMO_USERS[user_id]["name"], rows=rows,
                                status=status, statuses=request_list.STATUSES)
+
+    @app.get("/suggest")
+    def suggest():
+        return redirect("/login") if current_user() is None else render_template("suggest.html")
+
+    @app.get("/item-names")
+    def item_names():
+        if current_user() is None:
+            return jsonify(error="login_required"), 401
+        items = catalog.find_items(request.args.get("q", ""))
+        return jsonify([item["name"] for item in items])
 
     @app.post("/logout")
     def logout():
