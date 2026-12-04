@@ -655,14 +655,16 @@ public class ConfigManager {
 ```
 cd /d C:\work\training
 git status
-git add JavaIO_Day1
+git add JavaIO_Day1/src
 git commit -m "Day1 入出力処理の演習"
 git push -u origin day01
 ```
 
+Day1 では、書いたソース（`src` フォルダ）だけをコミットします。演習で読み書きしたファイルは、教材に載っているサンプルか、自分で用意した画像などなので、提出しません。**自分の写真や書類を間違えて送らないように、`JavaIO_Day1` をまとめて `git add` しないでください。**
+
 `git status` に `JavaIO_Day1/` が表示されないときは、プロジェクトを `training` フォルダの外に作っていないかを確かめてください。プッシュしたら、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 4. のとおり、プルリクエストを作ります。
 
-> `.class` ファイルや Eclipse の設定ファイル、`.log` のファイルは、Phase0 で作った `.gitignore` によって、コミットされません。演習2の `access.log` も入りませんが、教材に載っているものと同じなので、提出しなくてかまいません。
+> `.class` ファイルや Eclipse の設定ファイル、`.log` のファイルは、Phase0 で作った `.gitignore` によって、コミットされません。
 >
 > Day2 からは、日ごとに新しいブランチでプロジェクトを作ります。前の日のプルリクエストがまだマージされていないと、Eclipse で前の日のプロジェクトのファイルが消えたように見えますが、前の日のブランチに残っています。マージして、`main` に取り込んだあとに作ったブランチでは、また表示されます。
 
