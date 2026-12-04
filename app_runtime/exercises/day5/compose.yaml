@@ -30,6 +30,12 @@ services:
       LIST_APP: ${LIST_APP:-app-b}
     volumes:
       - ./router/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    healthcheck:
+      # 待ち受けが始まったかを見るだけで、アプリには何も送らない
+      test: ["CMD", "nc", "-z", "127.0.0.1", "80"]
+      interval: 1s
+      timeout: 5s
+      retries: 30
     depends_on:
       app-a:
         condition: service_healthy

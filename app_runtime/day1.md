@@ -16,7 +16,7 @@ title: "Day 1: ブラウザの向こうで何が動くか"
 
 <div class="callout important" markdown="1">
 <span class="box-title">先に書く</span>
-演習のフォルダの `notes/day1.md` を開いてください。これが、この件の **調査メモ** です。「最初に見たい情報」に、**あなたなら最初に何を見たいか** を1つ書き、そう思った理由も書きます。知らない言葉を使う必要はありません。
+演習のフォルダの `notes/day1.md` を開いてください。これが、この件の **調査メモ** です（ファイルがない人は、[GitHub にある同じファイル]({{ site.exercises_url }}/notes/day1.md)の中身を、自分のメモにコピーして使います）。「最初に見たい情報」に、**あなたなら最初に何を見たいか** を1つ書き、そう思った理由も書きます。知らない言葉を使う必要はありません。
 </div>
 
 ## この日のゴール
@@ -29,11 +29,16 @@ title: "Day 1: ブラウザの向こうで何が動くか"
 
 まず、自分のパソコンでアプリを動かし、報告と同じ操作をします。まだ準備をしていない人は、「[演習の準備](setup)」の1節「演習のファイルを手に入れる」と2節「アプリを起動してみる」を済ませます。
 
-演習のフォルダで `activate` を実行してから、アプリを起動します。
+コマンドプロンプトで演習のフォルダに移動し、アプリを起動します。行の先頭に `(.venv)` が出ていれば、1行目は要りません。
 
 ```
+.venv\Scripts\activate
 python start.py
 ```
+
+Mac では、1行目を `source .venv/bin/activate` にします。
+
+次の行が出れば、起動できています。
 
 ```text
 2026-12-05 10:32:10.856 [start] INFO instance=local event=listening address=127.0.0.1:8000 pid=17920 session_store=memory request_list=fixed
@@ -123,11 +128,11 @@ python start.py
 ```python
 @app.get("/requests")
 def show_requests():
-    user_id = current_user()           # ログイン中の人を調べる
+    user_id = current_user()   # ログイン中の利用者を調べる。いなければ None（値がないこと）になる
     if user_id is None:
-        return redirect("/login")      # ログインしていなければ、ログイン画面へ転送する
+        return redirect("/login")
     ...
-    return render_template("requests.html", ...)   # 一覧の画面を作って返す
+    return render_template("requests.html", ...)
 ```
 
 `show_requests()` を呼び出している行は、このアプリのコードのどこにもありません。呼び出すのは **Flask** です。Flask は、リクエストを受け取り、URL に合う関数を呼び、返ってきた画面をブラウザに送ります。`@app.get("/requests")` は、「`GET /requests` が届いたら、次の関数を呼ぶ」と Flask に伝える印です。
@@ -136,15 +141,15 @@ def show_requests():
 
 <div class="callout important" markdown="1">
 <span class="box-title">先に書く</span>
-報告では、申請一覧を開くと、ログイン画面が出ました。上のコードで、**そうなるのは、どの行を通ったとき** でしょうか。調査メモの「症状が出るときに通る行」に書いてください。
+報告では、申請一覧を開くと、ログイン画面が出ました。上のコードの中で、**報告の症状を説明できるのは、どの行** でしょうか。そう考えた理由と一緒に、調査メモの「症状を説明できる行」に書いてください。
 </div>
 
 <details markdown="1">
-<summary>書いたら開く：症状が出るときに通る行</summary>
+<summary>書いたら開く：症状を説明できる行</summary>
 
-`return redirect("/login")` です。その前の `if user_id is None:` から、アプリが「ログインしていない人だ」と判断したときに通ることが分かります。
+`return redirect("/login")` です。`redirect` は、「別の場所を開いてください」と返す **転送** で、行き先はログイン画面です。その前の `if user_id is None:` から、アプリが「ログインしていない人だ」と判断したときに通る行だと分かります。
 
-報告の人は、直前にログインできていました。それなのに、一覧を開くときには、ログインしていないと判断されたことになります。**なぜそう判断したかは、このコードだけでは分かりません。** 症状が出たときの記録が必要です。手元では起きなかったので、Day 5 で、検証環境と同じ構成を動かして確かめます。
+検証環境でも、この行を通ったのでしょうか。そうだとすれば、直前にログインできたのに、なぜログインしていないと判断されたのでしょうか。**コードから言えるのは「この行を通れば、症状と同じ画面になる」まで** です。実際に通ったかどうかと、その理由は、症状が出たときの記録で確かめます。手元では起きなかったので、Day 5 で、検証環境と同じ構成を動かします。
 
 </details>
 

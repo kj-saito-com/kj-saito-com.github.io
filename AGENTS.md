@@ -195,7 +195,7 @@ python3 engineering_work_basics/_tools/figures.py
 python3 engineering_work_basics/_tools/figures.py --check
 ```
 
-Webアプリが動くしくみと調べ方は、次のとおりです。1行目と2行目は、初めてのときだけ実行します。`check_day5.py` は Docker が要り、ポート 8090 を使います。
+Webアプリが動くしくみと調べ方は、次のとおりです。1行目と2行目は、初めてのときだけ実行します。`check_day5.py` は Docker が要り、ポート 8090 と、Compose のプロジェクト名 `bihin-day5` を使うので、ほかの worktree と同時には動かせません。
 
 ```
 python3 -m venv app_runtime/exercises/.venv

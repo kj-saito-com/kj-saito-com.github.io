@@ -8,6 +8,7 @@
 終わったら、コンテナと DB の中身を消す。
 """
 import http.cookiejar
+import os
 import subprocess
 import sys
 import urllib.error
@@ -34,8 +35,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+# シェルに同じ名前の変数があると、--env-file の値より優先されるので、取り除いて動かす
+ENV = {k: v for k, v in os.environ.items() if k not in ("LIST_APP", "SESSION_STORE")}
+
+
 def compose(*args):
-    result = subprocess.run(["docker", "compose", *args], cwd=DAY5, stdout=subprocess.PIPE,
+    result = subprocess.run(["docker", "compose", *args], cwd=DAY5, env=ENV, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, encoding="utf-8")
     if result.returncode:
         sys.exit(f"NG: docker compose {' '.join(args)}\n{result.stdout}")

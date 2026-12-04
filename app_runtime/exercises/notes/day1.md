@@ -20,9 +20,10 @@ Day 1 で書き始め、Day 5 で続きを書きます。Cookie やパスワー�
 
 - 対応づけに使った情報：
 
-## 症状が出るときに通る行（`bihin/web.py` の show_requests）
+## 症状を説明できる行（`bihin/web.py` の show_requests）
 
-- 
+- 行：
+- そう考えた理由：
 
 ## アプリを止めたら
 
