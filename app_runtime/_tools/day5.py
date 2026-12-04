@@ -105,7 +105,7 @@ def shared():
     s.line(574, 110, 606, 164, arrow=True)
     s.line(606, 238, 574, 290, arrow=True)
     s.box(20, 258, 110, 60, 'Cookie', cls='purple', sub='セッション ID')
-    s.text(20, 404, '振り分けも Cookie も同じ。変わったのは、セッションの置き場所だけ', cls='ts amber')
+    s.text(20, 404, '振り分けは同じで、Cookie はどちらの回でも送られた。違うのは、セッションの置き場所だけ', cls='ts amber')
     return s
 
 

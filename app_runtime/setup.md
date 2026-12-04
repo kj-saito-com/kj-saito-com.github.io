@@ -56,6 +56,12 @@ cd app_runtime/exercises
    cd /d C:\work\kj-saito-com.github.io-main\app_runtime\exercises
    ```
 
+Mac では、ダウンロードした ZIP をダブルクリックして展開し、ターミナルで移動します。「ダウンロード」フォルダに展開したときの例です。
+
+```
+cd ~/Downloads/kj-saito-com.github.io-main/app_runtime/exercises
+```
+
 この教材では、この `exercises` フォルダを **演習のフォルダ** と呼びます。`dir`（Mac では `ls`）を実行して、`start.py` が見えれば、正しい場所にいます。
 
 | 中身 | 何に使うか |
