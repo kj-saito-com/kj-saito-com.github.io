@@ -19,7 +19,10 @@ Day 1 の前に、演習で使う Java のプロジェクトを Eclipse に取�
 
 Maven は Eclipse に組み込まれているので、別に入れる必要はありません。
 
-- **Eclipse が入っていない、または 2025-12 より古いとき**：「Pleiades All in One」で検索して配布サイトを開き、最新版の **Java の Full Edition**（JDK も入っているもの）をダウンロードして、`C:\pleiades` のような短いパスに展開します（Mac は `.dmg` を開き、アプリケーションフォルダに入れます。Pleiades は Intel の Mac 用が 2023 年版で終わっているので、Intel の Mac では、公式サイトの「Eclipse IDE for Java Developers」の最新版と、「Eclipse Temurin」の JDK 21 を入れます。メニューは英語になります）。演習のテストは JUnit 6 を使うので、古い Eclipse では動かないことがあります。
+- **Eclipse が入っていない、または 2025-12 より古いとき**：最新版を入れます。演習のテストは JUnit 6 を使うので、古い Eclipse では動かないことがあります。
+  - **Windows**：「Pleiades All in One」で検索して配布サイト（willbrains.jp）を開き、最新版の **Java の Full Edition**（JDK も入っているもの）をダウンロードして、`C:\pleiades` のような短いパスに展開します。
+  - **Mac（Apple シリコン）**：同じ配布サイトから Mac 用の Full Edition をダウンロードし、アプリケーションフォルダに入れます。初めて開くときに「開発元を検証できないため開けません」などと表示されたら、配布サイトからダウンロードしたものであることを確かめたうえで、「システム設定」→「プライバシーとセキュリティ」の下のほうにある「このまま開く」を押します。会社のパソコンで許可できないときは、講師か情報システム担当の人に相談してください。
+  - **Mac（Intel）**：Pleiades の Intel 用は 2023 年版で終わっています。Eclipse の公式サイトの「Eclipse IDE for Java Developers」の最新版と、「Eclipse Temurin」の JDK 21 を入れます。メニューは英語になります。
 - **Git が入っていない、または 2.39 より古いとき**：Windows では、「Git for Windows」で検索して公式サイトからインストーラをダウンロードし、選択肢は初期値のまま入れます（入れたあとは、コマンドプロンプトを開き直します）。Mac では、ターミナルで `xcode-select --install` を実行し、出てきた画面に従います（前に入れたものが古いときは、「システム設定」の「ソフトウェアアップデート」で「Command Line Tools」を更新します）。Git を入れずに、2節「プロジェクトを手に入れる」の方法Bで始めることもできます。
 
 ## 2. プロジェクトを手に入れる
