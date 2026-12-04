@@ -253,7 +253,7 @@ SELECT pg_reload_conf();  -- 設定を読み直して反映する
 
 `ALTER SYSTEM` は設定ファイル（`postgresql.auto.conf`）に書き込むだけなので、`pg_reload_conf()` で読み直すか、PostgreSQLを再起動するまで反映されません。2つの文をまとめて実行すると、`ALTER SYSTEM cannot run inside a transaction block` というエラーになることがあるので、1文ずつ実行します。
 
-試したあとは、次の2文も1文ずつ実行して、元の設定に戻します。
+試したあとは、次の2文も1文ずつ実行して、元に戻します。`RESET` は、`ALTER SYSTEM` で書き込んだ値を消します。業務のデータベースなど、前から `ALTER SYSTEM` で値を決めてある環境では、その値も消えるので、先に `SHOW log_min_duration_statement;` で今の値を控えておき、その値を `ALTER SYSTEM SET` で設定し直します。
 
 ```sql
 ALTER SYSTEM RESET log_min_duration_statement;

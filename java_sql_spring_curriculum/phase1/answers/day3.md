@@ -594,8 +594,8 @@ public class MethodReferenceDemo {
         
         System.out.println("大文字に変換した商品名リスト（直接メソッド参照）: " + upperCaseNames2);
         
-        // 2. インスタンスメソッド参照を使用したリストのフィルタリング
-        System.out.println("\n===== インスタンスメソッド参照を使用したリストのフィルタリング =====");
+        // 2. リストのフィルタリング（ラムダ式）と、商品名への変換（インスタンスメソッド参照）
+        System.out.println("\n===== リストのフィルタリング（ラムダ式）と、商品名への変換（インスタンスメソッド参照） =====");
         
         // 価格のしきい値
         int priceThreshold = 50000;
@@ -608,7 +608,13 @@ public class MethodReferenceDemo {
         System.out.println("高価な商品（ラムダ式）:");
         expensiveProducts1.forEach(System.out::println);
         
-        // インスタンスメソッド参照を使用したフィルタリング（特定のインスタンスのメソッド）
+        // 絞り込んだ商品を、インスタンスメソッド参照で商品名のリストに変換
+        List<String> expensiveProductNames = expensiveProducts1.stream()
+                                                               .map(Product::getName)
+                                                               .collect(Collectors.toList());
+        System.out.println("高価な商品の名前: " + expensiveProductNames);
+        
+        // 参考: 特定のインスタンスのメソッド参照
         // 注: この場合、各商品に対して同じしきい値でフィルタリングするため、
         // 各商品のisPriceGreaterThanOrEqualメソッドを直接参照することはできません。
         // 代わりに、以下のようにPredicateを作成します。
