@@ -13,11 +13,14 @@ Day 1 の前に、演習で使う Java のプロジェクトを Eclipse に取�
 
 | ソフト | バージョン | 確かめ方 |
 |---|---|---|
-| Eclipse（Pleiades All in One） | Java 21 が入っているもの | Eclipse が起動できればOK |
+| Eclipse（Pleiades All in One） | 2025-12 以降で、Java 21 が入っているもの | Eclipse を起動し、「ヘルプ」→「Eclipse IDE について」でバージョンを見る |
 | JDK | 21 | Pleiades に入っている JDK 21 を使う |
-| Git | 2.25 以上（2節「プロジェクトを手に入れる」の方法Aで使う） | コマンドプロンプトで `git --version` |
+| Git | 2.40 以上（2節「プロジェクトを手に入れる」の方法Aで使う） | コマンドプロンプトで `git --version` |
 
 Maven（ライブラリの取得やテストの実行をするツール）は Eclipse に組み込まれているので、別に入れる必要はありません。
+
+- **Eclipse が入っていない、または 2025-12 より古いとき**：「Pleiades All in One」で検索して配布サイトを開き、最新版の **Java の Full Edition**（JDK も入っているもの）をダウンロードして、`C:\pleiades` のような短いパスに展開します。演習のテストは JUnit 6 を使うので、古い Eclipse では動かないことがあります。
+- **Git が入っていない、または 2.40 より古いとき**：「Git for Windows」で検索して公式サイトからインストーラをダウンロードし、選択肢は初期値のまま入れます（入れたあとは、コマンドプロンプトを開き直します）。Git を入れずに、2節「プロジェクトを手に入れる」の方法Bで始めることもできます。
 
 ## 2. プロジェクトを手に入れる
 
@@ -55,6 +58,21 @@ Maven（ライブラリの取得やテストの実行をするツール）は Ec
    ```
    git switch -c my-object-memory
    ```
+5. このパソコンで初めて Git を使う人は、自分の名前とメールアドレスを設定します（コミットに記録されます。設定していないと、コミットが `Please tell me who you are` というエラーになります）。`git config user.name` を実行して名前が表示されれば、設定済みなので飛ばしてかまいません。
+   ```
+   git config --global user.name "Yamada Taro"
+   git config --global user.email "taro.yamada@example.com"
+   ```
+
+**1日の終わりに、コミットする**
+
+その日の演習と記録ファイルが書けたら、コマンドプロンプトで次を実行します（Mac は、1行目を `cd ~/work/object-memory` にします）。`Day 1` は、その日の番号に変えます。
+
+```
+cd /d C:\work\object-memory
+git add object_memory/exercises
+git commit -m "Day 1 の演習"
+```
 
 > このブランチは、GitHub には push しません（教材のリポジトリには書き込めないので、push しても失敗します）。講師の確認は、自分のパソコンで受けます（[進め方](guide#done)）。
 

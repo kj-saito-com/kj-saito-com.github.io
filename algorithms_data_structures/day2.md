@@ -279,7 +279,7 @@ System.out.println(orders.get(0).getAmount());   // 900（リストの中の注�
 このあとで `orders` の金額を合計すると、割引後の金額で計算されてしまいます。計算した値を使いたいだけなら、エンティティを書き換えず、別の変数に入れます。
 
 ```java
-// 良い例：計算した値は別の変数に入れる（悪い例の続きではなく、最初からやり直す）
+// 良い例：計算した値は別の変数に入れる（悪い例の続きではなく、最初から書いた場合）
 List<OrderEntity> orders = new ArrayList<>();
 orders.add(new OrderEntity("A001", "M-00001", 1000));
 
