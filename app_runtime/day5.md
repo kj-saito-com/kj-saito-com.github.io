@@ -164,7 +164,7 @@ B のログ（`docker compose logs --no-log-prefix app-b`）
 <div class="callout important" markdown="1">
 <span class="box-title">先に書く</span>
 1. ブラウザは、一覧を開くとき、Cookie を送っていましたか。B は、その ID のセッションを見つけましたか
-2. セッションは、どこに置かれていると思いますか。`notes/day5.md` の「仮説の図」に、ブラウザ・A・B・DB を箱で描き（文字だけでもかまいません）、**Cookie** と **セッション** がある場所を書き込みます
+2. ログインのときに作られたセッションは、**A と B の、どちらから見える** と思いますか。設定（`SESSION_STORE=memory`）と、A・B のログを根拠に考えます。`notes/day5.md` の「仮説の図」に、ブラウザ・A・B・DB を箱で描き（文字だけでもかまいません）、**Cookie** と **セッション** がある場所を書き込みます
 3. 調査メモの「原因の仮説と、根拠になった行」を書きます
 </div>
 

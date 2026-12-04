@@ -56,6 +56,12 @@ cd app_runtime/exercises
    cd /d C:\work\kj-saito-com.github.io-main\app_runtime\exercises
    ```
 
+Mac では、ダウンロードした ZIP をダブルクリックして展開し、ターミナルで移動します。「ダウンロード」フォルダに展開したときの例です。
+
+```
+cd ~/Downloads/kj-saito-com.github.io-main/app_runtime/exercises
+```
+
 この教材では、この `exercises` フォルダを **演習のフォルダ** と呼びます。`dir`（Mac では `ls`）を実行して、`start.py` が見えれば、正しい場所にいます。
 
 | 中身 | 何に使うか |
@@ -154,9 +160,15 @@ docker version
 docker compose version
 ```
 
-両方とも、エラーにならずにバージョンが表示されれば使えます。`docker version` は、`Client` と `Server` の両方が出ることを確かめます。
+両方とも、エラーにならずにバージョンが表示されることを確かめます。`docker version` では、次の2つを見ます。
+
+- `Client` と `Server` の両方が出ている
+- `Server` のほうの `OS/Arch` が、`linux/amd64` のように **`linux`** で始まっている（この教材のコンテナは、Linux 用です）
+
+うまくいかないときは、次のようにします。
 
 - 入っていないときは、[Docker Desktop](https://docs.docker.com/desktop/) を入れます。会社の規模によって有料の契約が必要なので、**会社で使ってよいソフトを、先に講師か情報システム担当の人に確かめてください**。別のソフト（Rancher Desktop など）でも、上の2つのコマンドが使えれば進められます。
+- `Server` の `OS/Arch` が `windows` で始まるときは、Windows 用のコンテナを動かす設定になっています。画面右下の通知領域にある Docker のアイコンを右クリックし、「Switch to Linux containers...」を選びます。
 - `Server` が出ず、つながらないというエラーになるときは、Docker Desktop が起動していません。スタートメニューから起動し、準備が終わるまで待ちます。
 
 ### 4.2 コンテナを、一度起動しておく

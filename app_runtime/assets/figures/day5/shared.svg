@@ -18,4 +18,4 @@
 <line class="ln" x1="574" y1="110" x2="606" y2="164" stroke-width="1.5" marker-end="url(#arr)"/>
 <line class="ln" x1="606" y1="238" x2="574" y2="290" stroke-width="1.5" marker-end="url(#arr)"/>
 <g class="purple"><rect x="20" y="258" width="110" height="60" rx="6" stroke-width="1.2"/><text class="t tb" x="75" y="279" text-anchor="middle" dy="0.35em">Cookie</text><text style="font-size:13px" x="75" y="299" text-anchor="middle" dy="0.35em">セッション ID</text></g>
-<text class="ts amber" x="20" y="404" text-anchor="start" dy="0.35em">振り分けも Cookie も同じ。変わったのは、セッションの置き場所だけ</text></svg>
+<text class="ts amber" x="20" y="404" text-anchor="start" dy="0.35em">振り分けは同じで、Cookie はどちらの回でも送られた。違うのは、セッションの置き場所だけ</text></svg>

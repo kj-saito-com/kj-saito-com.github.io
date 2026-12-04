@@ -13,6 +13,7 @@
 | `algorithms_data_structures/` | アルゴリズムとデータ構造 10日間 | https://kj-saito-com.github.io/algorithms_data_structures/ |
 | `object_memory/` | オブジェクトとメモリ 8日間 | https://kj-saito-com.github.io/object_memory/ |
 | `engineering_work_basics/` | ITエンジニアの仕事の基礎 全9 Day | https://kj-saito-com.github.io/engineering_work_basics/ |
+| `app_runtime/` | Webアプリが動くしくみと調べ方 5日間 | https://kj-saito-com.github.io/app_runtime/ |
 
 設計メモは `docs/` にあります（サイトには公開しません）。作業の前に、関係するものを読んでください。
 
@@ -130,7 +131,7 @@
 
 ## Webアプリが動くしくみと調べ方（`app_runtime/`）
 
-全5 Day がそろうまで公開しない（`jekyll-gh-pages.yml` と README の一覧に入れない）。設計は `docs/app-runtime-design.md` に従う。
+設計は `docs/app-runtime-design.md` に従う。
 
 - **対象**：Web アプリを初めて引き継ぐ人。特定の言語・Docker・開発者ツール・ほかの教材の受講歴は前提にしない
 - **ファイル**：`index.md`（TOP・進め方）、`setup.md`（演習の準備）、`logs.md`（記録の読み方。参照用）、`dayN.md` と `answers/dayN.md`。演習のアプリは `exercises/`（サイトには公開しない）、記録ファイルは `exercises/notes/dayN.md`。`notes/day1.md` は調査メモで、Day 5 でも使う
@@ -140,7 +141,7 @@
 - **ログ**：教材に載せるログは、実際に動かして取る。コードブロックは ```` ```text ```` で書く（長い行を折り返して、右端の結果が隠れないようにする）。前の行に `<!-- log-check: 条件 インスタンス -->` を付けると、CI が実行結果と比べる（時刻・ID・プロセスの番号は除く）。Cookie・パスワード・セッション ID の値は、ログにも教材にも書かない
 - **再現**：時刻やアクセス順の偶然に頼らない。Day 5 は、同じ入口 URL・同じ振り分けで、保存先だけを変えて比べる
 - **図の色**：灰＝ブラウザ、緑（teal）＝動いているもの、紫＝置いてあるデータ、点線のオレンジ（coral）＝見つからない・届かないところ、琥珀＝強調したい1か所。色だけで区別しない
-- **CI**：アプリと Day 5 の環境は `app-runtime-check.yml`、サイトは `pages-build-check.yml` と `.github/app-runtime-check/check_site.py`。Day を足したら、このスクリプトの `DAYS`（折りたたみの中にだけ置く図も書く）と、`_tools/figures.py` の `DAYS` に足す
+- **CI**：アプリと、Day 4・5 の環境は `app-runtime-check.yml`、サイトは `pages-build-check.yml` と `.github/app-runtime-check/check_site.py`。Day を足したら、このスクリプトの `DAYS`（折りたたみの中にだけ置く図も書く）と、`_tools/figures.py` の `DAYS` に足す
 
 ## 手元で確かめるコマンド
 
