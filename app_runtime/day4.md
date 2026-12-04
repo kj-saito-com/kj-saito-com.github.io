@@ -82,7 +82,7 @@ docker compose --env-file settings/1-localhost.env up --detach --build --wait
    ```
    docker compose logs --no-log-prefix app
    ```
-3. **アプリケーションログ**：同じ ID の、`ERROR` の行を探します。その下に、`Traceback` から始まる **例外の記録** が続きます。例外は、処理を続けられない失敗のことです。
+3. **アプリケーションログ**：同じ ID の、`ERROR` の行を探します。その下に、`Traceback` から始まる **例外の記録** が続きます。**例外** は、処理の途中で起きた異常を知らせるしくみです。この例では、一覧を返す処理がそこで中断し、代わりに、アプリがエラーの画面と `500` を返しました。
 4. DB が動いているかを見ます。`STATUS` に `healthy` とあれば、起動して、**自分のコンテナの中では** 接続を受け付けています。
    ```
    docker compose ps
