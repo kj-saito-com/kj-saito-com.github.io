@@ -242,7 +242,7 @@ def update_comparison(protected):
             'タブ2が古いタイトルと新しい説明「スーパーで」を送る。' + outcome)
     tab, db = 110, 595
     lanes(s, [(tab, 'タブ1・タブ2', 'gray', '同じ ToDo の編集画面', 190),
-              (db, 'データベース', 'teal', '最初のタイトル：牛乳を買う', 220)], 14, 318)
+              (db, 'データベース', 'gray', '最初のタイトル：牛乳を買う', 220)], 14, 318)
     message(s, tab, db, 100, '① 2つのタブで編集画面を開く',
             ['両方の画面に「牛乳を買う」と表示' + (' ／ version = 1' if protected else '')])
     message(s, tab, db, 165, '② タブ1で「牛乳を2本買う」と保存',

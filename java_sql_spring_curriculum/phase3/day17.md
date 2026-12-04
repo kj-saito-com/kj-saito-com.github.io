@@ -672,7 +672,7 @@ INSERT INTO account SELECT 'hanako', password, 'Hanako', 'Sato' FROM account WHE
    <!-- AND version = #{version} -->
    ```
 
-2. Tomcat を再起動し、`demo` でログインします。war ファイルを Tomcat に置いて動かしている人は、`mvn package -DskipTests` で作り直して、置き換えます（条件を外すと失敗するテストがあるので、今回だけテストを飛ばします）。
+2. Tomcat を再起動します。war ファイルを Tomcat に置いて動かしている人は、Tomcat を止める → `mvn package -DskipTests` で `todo.war` を作り直す → `webapps` フォルダの `todo.war` を置き換える → Tomcat を起動する、の順に進めます（条件を外すと失敗するテストがあるので、今回だけテストを飛ばします）。起動したら、`demo` でログインします。
 3. タイトルが「牛乳を買う」、説明が空の ToDo を作ります。
 4. その ToDo の「Edit」を、`Ctrl`（Mac は `Command`）を押しながら2回クリックし、編集画面を2つのタブで開きます。
 5. タブ1で、タイトルを「牛乳を2本買う」に変えて「Update」を押します。
@@ -690,7 +690,7 @@ INSERT INTO account SELECT 'hanako', password, 'Hanako', 'Sato' FROM account WHE
 
    `nothing to commit, working tree clean` と出れば、戻っています。Eclipse では、プロジェクトを右クリック →「リフレッシュ」で、戻した内容を読み込みます。
 2. `mvn test` を実行し、`Tests run: 33, Failures: 0, Errors: 0` になることを確かめます。条件が外れたままだと、楽観ロックを確かめる2件が失敗します。
-3. Tomcat を再起動し、`demo` でログインします（war ファイルの人は、`mvn package` で作り直して、置き換えます）。
+3. Tomcat を再起動し、`demo` でログインします。war ファイルの人は、1回目の手順2と同じ順番で進めます。今度はテストを飛ばさず、`mvn package` で作り直します。
 4. 1回目の ToDo を削除してから、1回目の手順3〜6と同じ操作をします。
 5. 一覧を別のタブで開き、表の「2回目」を埋めます。
 
