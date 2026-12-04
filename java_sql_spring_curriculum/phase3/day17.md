@@ -70,7 +70,24 @@ throw new BusinessException(ResultMessages.error().add("e.td.todo.8002"));
 
 **日本語を書くための設定**
 
-`.properties` ファイルは、もともと日本語をそのまま書けない形式です（`こ` のような書き方が必要でした）。ブランクプロジェクトの `ApplicationContextConfig` の `messageSource` に `setDefaultEncoding("UTF-8")` を足すと、UTF-8 で書いた日本語をそのまま読めるようになります。
+今回の演習では、メッセージファイルを UTF-8 で保存し、日本語をそのまま書きます。
+
+```properties
+i.td.todo.0001 = ToDoを作成しました。
+```
+
+そのために、`ApplicationContextConfig` の `messageSource` に `setDefaultEncoding("UTF-8")` を足します（演習1「メッセージをファイルに移す」の①）。足さないと、日本語を表せない昔からの文字コード（ISO-8859-1）で読まれ、画面の日本語が文字化けします。
+
+> **古いプロジェクトで `\u3053` のような文字を見かけたら**
+>
+> `.properties` ファイルは、もともと ISO-8859-1 で読む決まりだったので、日本語は、1文字ずつ番号に置き換えて書いていました。この書き方を **Unicode エスケープ** といいます。たとえば `\u3053` は「こ」、`\u306e` は「の」を表すので、次の2行は同じ文言になります。
+>
+> ```properties
+> message1 = この
+> message2 = \u3053\u306e
+> ```
+>
+> 今回の演習では、`message1` のように書きます。`\u3053` のような書き方は、使いません。
 
 **入力チェックのメッセージも、分かりやすい日本語にする**
 
