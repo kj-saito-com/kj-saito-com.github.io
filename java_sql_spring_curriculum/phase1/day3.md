@@ -6,9 +6,24 @@ title: "Day 3: ラムダ式と匿名クラスの適切な使い分け"
 
 ## 学習の目的と背景
 
-Javaの進化とともに、より簡潔で読みやすいコードを書くための機能が追加されてきました。Java 8で導入されたラムダ式はその代表的な例です。ラムダ式は匿名クラスの代替として使用でき、コードの可読性と保守性を向上させることができます。
+Java では、「あとで実行する処理」を、その場で書いて渡せます。書き方は2つあります。次の2つは、どちらも「こんにちは」と表示する処理です。
 
-本日の学習では、匿名クラスとラムダ式の基本概念から、それらの違いと適切な使い分けまでを体系的に学びます。実際のコードを書きながら、それぞれの特性と利点を理解し、実務で効果的に活用できるようになることを目指します。
+```java
+// 匿名クラス（名前を付けずに、その場で作るクラス）
+Runnable a = new Runnable() {
+    @Override
+    public void run() {
+        System.out.println("こんにちは");
+    }
+};
+
+// ラムダ式（Java 8 から使える書き方）
+Runnable b = () -> System.out.println("こんにちは");
+```
+
+ラムダ式の方がずっと短いので、「匿名クラスを短く書けるようにしたもの」に見えます。**では、匿名クラスをラムダ式に書き換えても、いつも同じ動きになるでしょうか。**
+
+今日は、まず短いコードで結果を予想し、動かしてから、2つの書き方の違いと使い分けを学びます。終わったときに、匿名クラスをラムダ式に書き換えてよいかどうかを、理由を付けて判断できるようになるのが目標です。
 
 ## 前提知識と準備
 
@@ -34,6 +49,62 @@ Javaの進化とともに、より簡潔で読みやすいコードを書くた�
 7. 「完了」をクリックしてプロジェクトを作成します。
 
 > 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
+
+## 最初に予想する
+
+プロジェクトに、次のクラスを作ります（パッケージは `lambda.quiz`）。匿名クラスとラムダ式の中で、どちらも `this` を表示します。`toString()` は、オブジェクトを文字にするときに呼ばれるメソッドです。
+
+```java
+package lambda.quiz;
+
+public class ThisQuiz {
+
+    @Override
+    public String toString() {
+        return "ThisQuiz";
+    }
+
+    public void show() {
+        Runnable anonymous = new Runnable() {
+            @Override
+            public void run() {
+                System.out.println("匿名クラス: " + this);
+            }
+
+            @Override
+            public String toString() {
+                return "Runnable";
+            }
+        };
+
+        Runnable lambda = () -> System.out.println("ラムダ式: " + this);
+
+        anonymous.run();
+        lambda.run();
+    }
+
+    public static void main(String[] args) {
+        new ThisQuiz().show();
+    }
+}
+```
+
+1. **動かす前に**、2行の出力が何になるかを予想し、理由と一緒にメモに書きます。
+2. 実行して、予想と比べます。
+
+<details markdown="1">
+<summary>実行したら開く</summary>
+
+```
+匿名クラス: Runnable
+ラムダ式: ThisQuiz
+```
+
+同じ `this` と書いたのに、指しているものが違います。匿名クラスは、名前がなくても **クラス** なので、中の `this` は、その場で作った匿名クラスのオブジェクトです。ラムダ式は、新しいクラスの中身を書いているのではないので、中の `this` は、外側の `ThisQuiz` のオブジェクトのままです。
+
+つまり、`this` を使っている匿名クラスは、そのままラムダ式に書き換えると、動きが変わることがあります。ほかの違いは、6節「ラムダ式と匿名クラスの違い」と、演習3で確かめます。
+
+</details>
 
 ## 基本概念の解説
 
@@ -400,10 +471,21 @@ public class LambdaExpressionDemo {
 ### 演習3: ラムダ式と匿名クラスの比較（難易度：応用）
 
 #### 課題
-ラムダ式と匿名クラスの違いを理解するために、以下の点を比較するプログラムを作成してください：
-1. `this`の参照の違い
-2. 変数のシャドーイングの違い
-3. 外部変数の参照の違い
+
+「最初に予想する」で見た `this` のほかにも、匿名クラスとラムダ式には違いがあります。次の3つを、1つのプログラムで比べます。
+
+| 比べること | 予想：匿名クラス | 予想：ラムダ式 | 実際 |
+|---|---|---|---|
+| 1. `this` は、どのクラスのオブジェクトか | | | |
+| 2. 外側のローカル変数と同じ名前の変数を、中で宣言できるか。できるなら、`var` と書くとどちらの値になるか | | | |
+| 3. 外側の配列 `counter` の中身を1増やせるか。匿名クラス → ラムダ式の順に1回ずつ実行したあと、`counter[0]` はいくつか | | | |
+
+**進め方**
+
+1. 表をメモに写し、動かす前に予想を書きます。
+2. 雛形の `// TODO:` を埋めて実行し、「実際」を書きます。
+3. 2 のラムダ式は、コメントにしてある `String var = …` の行を、コメントから外してみて、Eclipse に何と表示されるかを記録します。確かめたら、コメントに戻します。
+4. 予想と違ったところについて、なぜそうなるのかを1文で書きます。
 
 #### 雛形コード
 以下のクラスを作成してください：
@@ -430,7 +512,7 @@ public class LambdaVsAnonymousDemo {
             public void run() {
                 // TODO: ここにthisを使った処理を追加
                 // ヒント1: thisが何を参照しているか確認
-                // ヒント2: 外部クラスのインスタンス変数にアクセスする方法を確認
+                // ヒント2: 外側のクラスのインスタンス変数 instanceVar も表示してみる
             }
         };
         
@@ -470,7 +552,7 @@ public class LambdaVsAnonymousDemo {
         // ラムダ式での変数のシャドーイング
         Runnable lambdaRunnable = () -> {
             // TODO: ここに外部変数と同名の変数を宣言しようとしてみる
-            // String var = "ラムダ式内変数";  // コンパイルエラーになるはず
+            // String var = "ラムダ式内変数";
             
             // TODO: ここにvarを使った処理を追加
             // ヒント: varが何を参照しているか確認
@@ -490,7 +572,6 @@ public class LambdaVsAnonymousDemo {
         System.out.println("\n===== 外部変数の参照の違い =====");
         
         // 外部変数
-        // counter 自体（どの配列を指すか）は変えないので「実質的にfinal」のまま。中身は変えられる
         int[] counter = {0};
         
         // 匿名クラスでの外部変数の参照
@@ -527,9 +608,24 @@ public class LambdaVsAnonymousDemo {
 ```
 
 #### 実装ヒント
-1. `compareThis`メソッドでは、匿名クラス内の`this`は匿名クラス自身を参照し、ラムダ式内の`this`は囲むクラス（`LambdaVsAnonymousDemo`）を参照することを確認します。
-2. `compareShadowing`メソッドでは、匿名クラス内で外部変数と同名の変数を宣言できますが、ラムダ式内では外部変数と同名の変数を宣言するとコンパイルエラーになることを確認します。
-3. `compareExternalVarReference`メソッドでは、匿名クラスとラムダ式の両方で外部変数を参照できますが、その変数は実質的にfinal（代入し直さない）である必要があることを確認します。配列の変数自体は代入し直さず、中身だけを変える方法も確認します。
+
+<details markdown="1">
+<summary>予想を書いたら開く（コードの書き方）</summary>
+
+1. `compareThis`：`System.out.println("匿名クラス内のthis: " + this);` のように、`this` をそのまま表示します。`クラス名@英数字` の形で出るので、クラス名の部分を見比べます。
+2. `compareShadowing`：匿名クラスでは、コメントにしてある `String var = …` の行を、コメントから外して使います。`run()` の中で `var` を表示します。ラムダ式では、まずコメントのまま `var` を表示します。
+3. `compareExternalVarReference`：`counter[0]++;` と書いてから、`counter[0]` を表示します。
+
+</details>
+
+<details markdown="1">
+<summary>動かして、「実際」を書いたら開く（結果の説明）</summary>
+
+1. `compareThis`：匿名クラスの中の `this` は、匿名クラス自身のオブジェクトです。ラムダ式の中の `this` は、囲むクラス（`LambdaVsAnonymousDemo`）のオブジェクトです。
+2. `compareShadowing`：匿名クラスの中では、外側のローカル変数と同じ名前の変数を宣言できます。ラムダ式の中で宣言すると、コンパイルエラーになります。
+3. `compareExternalVarReference`：どちらからも、外側のローカル変数を使えます。ただし、その変数は実質的にfinal（代入し直さない）でなければなりません。`counter` は、どの配列を指すかを変えていないので、この決まりを守っています。変えているのは、配列の中身だけです。
+
+</details>
 
 ## 発展演習（オプション）
 
@@ -884,100 +980,16 @@ git push -u origin day03
    - 式の評価は、結果が必要になるまで遅延されます。
    - 例：`Stream`のパイプラインは、終端操作が呼び出されるまで評価されません。
 
-## 実務での活用シーン
+## 今日のまとめ
 
-### 1. イベント処理
+冒頭の「匿名クラスをラムダ式に書き換えても、いつも同じ動きになるか」への答えは、**いつもではない** です。書き換える前に、匿名クラスが次のどれかに当てはまらないかを確かめます。
 
-ラムダ式は、GUIアプリケーションやWebアプリケーションでのイベント処理に適しています。
+| 匿名クラスが、こうなっている | ラムダ式に書き換えると |
+|---|---|
+| 抽象メソッド（中身を書く必要があるメソッド）が1つだけのインタフェースではないものを、もとにしている | ラムダ式では書けない |
+| その1つのほかにも、メソッドを書いている（「最初に予想する」の `toString()` など） | 書いたメソッドがなくなり、動きが変わることがある |
+| フィールド（値を覚えておく変数）を持っている | ラムダ式には、フィールドを書けない |
+| 中で `this` を使っている。または、`toString()` のように、オブジェクトを書かずに自分のメソッドを呼んでいる（`this.toString()` と同じ意味） | 指すものが、外側のオブジェクトに変わる |
+| 外側のローカル変数と同じ名前の変数を、中で宣言している | コンパイルエラーになる |
 
-```java
-// ボタンクリックイベントの処理（匿名クラスを使用）
-button.addActionListener(new ActionListener() {
-    @Override
-    public void actionPerformed(ActionEvent e) {
-        System.out.println("ボタンがクリックされました");
-    }
-});
-
-// ボタンクリックイベントの処理（ラムダ式を使用）
-button.addActionListener(e -> System.out.println("ボタンがクリックされました"));
-```
-
-### 2. コレクション操作
-
-ラムダ式とStream APIを組み合わせることで、コレクションの操作を簡潔に記述できます。
-
-```java
-// 商品リストから価格が10000円以上の商品を抽出し、名前のリストを作成（従来の方法）
-List<String> expensiveProductNames = new ArrayList<>();
-for (Product product : products) {
-    if (product.getPrice() >= 10000) {
-        expensiveProductNames.add(product.getName());
-    }
-}
-
-// 商品リストから価格が10000円以上の商品を抽出し、名前のリストを作成（ラムダ式とStream APIを使用）
-List<String> expensiveProductNames = products.stream()
-    .filter(product -> product.getPrice() >= 10000)
-    .map(Product::getName)
-    .collect(Collectors.toList());
-```
-
-### 3. 非同期処理
-
-ラムダ式は、非同期処理やマルチスレッド処理にも適しています。
-
-```java
-// 非同期タスクの実行（匿名クラスを使用）
-ExecutorService executor = Executors.newSingleThreadExecutor();
-executor.submit(new Callable<String>() {
-    @Override
-    public String call() throws Exception {
-        return "非同期タスクの結果";
-    }
-});
-
-// 非同期タスクの実行（ラムダ式を使用）
-ExecutorService executor = Executors.newSingleThreadExecutor();
-executor.submit(() -> "非同期タスクの結果");
-```
-
-### 4. 依存性の注入とファクトリパターン
-
-ラムダ式は、依存性の注入やファクトリパターンの実装にも活用できます。
-
-```java
-// 商品ファクトリー（匿名クラスを使用）
-ProductFactory laptopFactory = new ProductFactory() {
-    @Override
-    public Product createProduct() {
-        return new Product("ノートパソコン", 120000, "電化製品");
-    }
-};
-
-// 商品ファクトリー（ラムダ式を使用）
-ProductFactory laptopFactory = () -> new Product("ノートパソコン", 120000, "電化製品");
-```
-
-### 5. バリデーションとビジネスルール
-
-ラムダ式は、バリデーションやビジネスルールの実装にも適しています。
-
-```java
-// バリデーションルール（匿名クラスを使用）
-Validator<String> notEmptyValidator = new Validator<String>() {
-    @Override
-    public boolean validate(String value) {
-        return value != null && !value.isEmpty();
-    }
-};
-
-// バリデーションルール（ラムダ式を使用）
-Validator<String> notEmptyValidator = value -> value != null && !value.isEmpty();
-
-// 複数のバリデーションルールの組み合わせ
-Validator<String> emailValidator = value -> value.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,6}$");
-Validator<String> passwordValidator = value -> value.length() >= 8 && value.matches(".*[A-Z].*") && value.matches(".*[0-9].*");
-```
-
-これらの実務での活用シーンを参考に、ラムダ式と匿名クラスの適切な使い分けを理解し、効果的に活用してください。
+どれにも当てはまらない短い処理なら、ラムダ式にすると読みやすくなります。Eclipse には、匿名クラスをラムダ式に変換する機能があります。使うときも、上の表を見れば、変換してよいかを自分で判断できます。
