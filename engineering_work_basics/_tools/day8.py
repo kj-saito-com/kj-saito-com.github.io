@@ -3,27 +3,6 @@ from parts import W, points
 from svgkit import Svg
 
 
-def timeline():
-    """5節：二重に予約されるまで（起きた順。縦の線は時間の流れ）"""
-    s = Svg(W, 272, '二重に予約されるまで',
-            '上から順に、先月の末：くり返し予約を出した。昨日16時40分：営業部が、いつもの画面で予約した（512）。'
-            '昨日17時10分：総務部が、くり返し予約で予約した（518）。今朝：2件とも、今日の11時の第2会議室に入っている。'
-            '総務部の予約から今朝へ、点線の矢印と「なぜできた？ 未確認」。')
-    rows = [('先月の末', '「くり返し予約」を出した', None),
-            ('昨日16:40', '営業部が予約した（512）', 'いつもの画面から'),
-            ('昨日17:10', '総務部が予約した（518）', '「くり返し予約」から'),
-            ('今朝', '2件とも入っている', '今日の11時・第2会議室')]
-    ys = [8, 66, 124, 220]
-    s.line(96, ys[0] + 22, 96, ys[-1] + 22)
-    for (when, what, sub), y in zip(rows, ys):
-        s.text(84, y + 22, when, cls='t tb', anchor='end')
-        s.line(90, y + 22, 102, y + 22, sw=4)
-        s.box(114, y, 278, 44, what, cls='gray', sub=sub, rx=2)
-    s.line(240, 170, 240, 216, cls='ln ln-coral', arrow=True, dashed=True)
-    s.text(252, 193, 'なぜできた？ 未確認', cls='t tb coral')
-    return s
-
-
 def summary():
     s = Svg(W, 206, '教材全体のまとめ：仕事の話を受け取ったら',
             '1、相手が実現したいことは何か。または、何が起きているか。'
@@ -34,4 +13,4 @@ def summary():
     return s
 
 
-FIGURES = {'timeline': timeline, 'summary': summary}
+FIGURES = {'summary': summary}
