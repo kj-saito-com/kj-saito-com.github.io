@@ -477,6 +477,10 @@ Controller のテストは、Spring MVC と Spring Security の設定を読み�
 
 #### 雛形コード：`com.example.todo.app.WebTestSupport`（完成版）
 
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：WebTestSupport.java</summary>
+
 ```java
 package com.example.todo.app;
 
@@ -515,6 +519,9 @@ public abstract class WebTestSupport {
     }
 }
 ```
+
+</details>
+</div>
 
 #### 雛形コード：`com.example.todo.app.todo.TodoControllerTest`
 

@@ -168,14 +168,30 @@
         btn.type = 'button';
         btn.className = 'copy-button';
         btn.textContent = 'コピー';
+        var resetCopyLabel;
+        function showCopyResult(label) {
+          btn.textContent = label;
+          btn.classList.add('is-done');
+          clearTimeout(resetCopyLabel);
+          resetCopyLabel = setTimeout(function () {
+            btn.textContent = 'コピー';
+            btn.classList.remove('is-done');
+          }, 1600);
+        }
         btn.addEventListener('click', function () {
-          navigator.clipboard.writeText(code.innerText.replace(/\n$/, '')).then(function () {
-            btn.textContent = 'コピーしました';
-            btn.classList.add('is-done');
-            setTimeout(function () { btn.textContent = 'コピー'; btn.classList.remove('is-done'); }, 1600);
+          navigator.clipboard.writeText(code.textContent.replace(/\n$/, '')).then(function () {
+            showCopyResult('コピーしました');
+          }, function () {
+            showCopyResult('コピー失敗');
           });
         });
-        tools.appendChild(btn);
+        var pasteCode = block.closest('.paste-code');
+        if (pasteCode) {
+          pasteCode.appendChild(btn);
+          pasteCode.classList.add('has-copy');
+        } else {
+          tools.appendChild(btn);
+        }
       }
       if (tools.childNodes.length) {
         block.classList.add('has-tools');

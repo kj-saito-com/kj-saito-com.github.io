@@ -631,6 +631,10 @@ class LoginTest extends WebTestSupport {
 
 **③ `com.example.todo.app.account.AccountControllerTest`（完成版）**
 
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：AccountControllerTest.java</summary>
+
 ```java
 package com.example.todo.app.account;
 
@@ -667,6 +671,9 @@ class AccountControllerTest extends WebTestSupport {
     }
 }
 ```
+
+</details>
+</div>
 
 #### 動かし方
 
