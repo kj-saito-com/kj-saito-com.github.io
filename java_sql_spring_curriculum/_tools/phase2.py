@@ -1,5 +1,5 @@
 """Phase2 の図を作る。出力先: assets/figures/phase2/"""
-from phase3 import lanes
+from phase3 import lanes, message
 from svgkit import Svg
 
 
@@ -30,7 +30,8 @@ def transfer(locked):
         step(a, 104, '① ロックして読む', '10000 → 送れる')
         step(b, 164, '② ロックして読もうとする', '結果が返らない（待つ）', cls='amber', dashed=True)
         step(a, 224, '③④ 8000 を引いて確定する', '残高は 2000。ロックが外れる')
-        step(b, 284, '⑤ 待っていた結果が出る', '2000 → 5000 は送らない')
+        # ②の SELECT の結果が、ここで返ってくる（新しい問い合わせではないので、口座から B への矢印にする）
+        message(s, d, b, 284, '⑤ ②の結果が返ってくる', ['2000 → 5000 は送らない'], back=True)
     else:
         step(a, 104, '① ロックせずに読む', '10000 → 送れる')
         step(b, 164, '② ロックせずに読む', '10000 → 送れる')

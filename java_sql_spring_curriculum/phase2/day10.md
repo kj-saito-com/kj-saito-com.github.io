@@ -37,7 +37,7 @@ Day6 と同じように、`day10` ブランチを作り、書いたSQLと記録�
 
 Day10 の演習では、Day6〜9 の書籍管理データベースとは別のテーブル（口座、従業員など）を作ります。発展課題2では `books` や `authors` という同じ名前で形の違うテーブルを作るので、**新しいデータベース `day10` を作って、その中で演習します**。
 
-A5:SQL Mk-2 の管理者ユーザーの接続（データベース `postgres` か `practice`）で、次のSQLを実行します。
+Windows は、A5:SQL Mk-2 の管理者ユーザーの接続（データベース `postgres` か `practice`）で、次のSQLを実行します。Mac は、pgAdmin 4 で `postgres` データベースを右クリックし、「Query Tool」を開いて実行します。
 
 ```sql
 CREATE DATABASE day10 ENCODING 'UTF8';
@@ -49,7 +49,7 @@ CREATE DATABASE day10 ENCODING 'UTF8';
 
 **準備**
 
-この課題では、A5:SQL Mk-2 ではなく **`psql` を2つ** 使います。`psql` は、SQL を1つずつ打って実行する、PostgreSQL 付属のツールです（「開発環境の準備」の4節「PostgreSQLを入れる」で一度使っています）。A5:SQL Mk-2 は、トランザクションをメニューから操作する作りで、`BEGIN` や `ROLLBACK` を SQL として実行すると、途中でエラーになったあとに取り消せないことがあるためです。
+この課題では、A5:SQL Mk-2 や pgAdmin 4 ではなく、**`psql` を2つ** 使います。`psql` は、SQL を1つずつ打って実行する、PostgreSQL 付属のツールです（「開発環境の準備」の4節「PostgreSQLを入れる」で一度使っています）。A5:SQL Mk-2 は、トランザクションをメニューから操作する作りで、`BEGIN` や `ROLLBACK` を SQL として実行すると、途中でエラーになったあとに取り消せないことがあるためです。
 
 1. `psql` を2つ開いて、どちらも `day10` データベースにつなぎます。この2つを A・B と呼び、別の利用者に見立てます。
    - **Windows**：スタートメニューの「SQL Shell (psql)」を開きます。`Server`・`Port`・`Username` は何も打たずに Enter を押し、`Database` だけ `day10` と打ちます。最後に `postgres` ユーザーのパスワードを打ちます（打っても画面には出ません）。これをもう一度行い、2つ目の画面を開きます。
@@ -273,11 +273,13 @@ SELECT owner_name, balance FROM accounts ORDER BY id;
 
 ### 課題1: トラブルシューティング
 
-SQL がエラーになったときに、エラーメッセージを手がかりに原因を探す練習です。この課題は、A5:SQL Mk-2 で行います。
+SQL がエラーになったときに、エラーメッセージを手がかりに原因を探す練習です。この課題は、Day6〜9 と同じツール（Windows は A5:SQL Mk-2、Mac は pgAdmin 4）で行います。
 
 **準備**
 
-1. Day6 と同じ手順で、データベース名を `day10` にした接続を登録し、つなぎ直します。
+1. データベース `day10` につなぎます。
+   - **Windows**：Day6 と同じ手順で、データベース名を `day10` にした接続を登録し、つなぎ直します。
+   - **Mac**：pgAdmin 4 の左の一覧で `day10` を右クリックし、「Query Tool」を開きます（一覧にないときは、「Databases」を右クリックして「Refresh」を選びます）。
 2. この課題で使うテーブルとデータを作ります。
 
    ```sql
@@ -394,7 +396,7 @@ INSERT INTO accounts (owner_name, balance) VALUES
 
 ## 今日のまとめ
 
-初めの場面では、A と B が2人とも「送れる」と判断しても、残高はマイナスになりませんでした。ただし、守り方は2つあり、防いでいるものが違います。
+初めの場面では、A と B が2人とも「送れる」と判断しても、残高はマイナスになりませんでした。今日は、データを守る仕組みを3つ使いました。防いでいるものは、それぞれ違います。
 
 | 守り方 | 防いだこと | 見た観察 |
 |---|---|---|
@@ -871,22 +873,22 @@ String query = "SELECT * FROM users WHERE username = '" + username + "' AND pass
 
 1. プリペアドステートメントの使用
 
-```java
-// 説明を簡単にするため、パスワードをそのまま比べている。
-// 実際には、パスワードはハッシュ化して保存し、アプリ側で照合する（Phase3 で扱う）
-String query = "SELECT * FROM users WHERE username = ? AND password = ?";
-PreparedStatement stmt = connection.prepareStatement(query);
-stmt.setString(1, username);
-stmt.setString(2, password);
-```
+   ```java
+   // 説明を簡単にするため、パスワードをそのまま比べている。
+   // 実際には、パスワードはハッシュ化して保存し、アプリ側で照合する（Phase3 で扱う）
+   String query = "SELECT * FROM users WHERE username = ? AND password = ?";
+   PreparedStatement stmt = connection.prepareStatement(query);
+   stmt.setString(1, username);
+   stmt.setString(2, password);
+   ```
 
 2. 入力値のバリデーション
 
-```java
-if (!username.matches("[a-zA-Z0-9]+")) {
-    throw new IllegalArgumentException("Invalid username");
-}
-```
+   ```java
+   if (!username.matches("[a-zA-Z0-9]+")) {
+       throw new IllegalArgumentException("Invalid username");
+   }
+   ```
 
 3. 最小権限の原則
 
