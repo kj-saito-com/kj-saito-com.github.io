@@ -158,6 +158,24 @@ VALUES
 (6, 1), (6, 2); -- Design Patterns: Programming, Software Engineering
 ```
 
+### 最後に確かめる
+
+```sql
+-- 登録した本を1冊選び、著者・出版社とつないで表示する
+SELECT b.title, a.first_name, a.last_name, p.name AS publisher, b.price
+FROM books b
+JOIN publishers p ON p.id = b.publisher_id
+JOIN book_authors ba ON ba.book_id = b.id
+JOIN authors a ON a.id = ba.author_id
+WHERE b.title = 'Clean Code';
+```
+
+| title | first_name | last_name | publisher | price |
+|---|---|---|---|---|
+| Clean Code | Robert | Martin | Addison-Wesley | 44.99 |
+
+著者が4人いる本（`Design Patterns`）で試すと、著者ごとに1行ずつ、4行になります。
+
 ## 課題2: データベース操作の実践
 
 ```sql
