@@ -59,6 +59,12 @@ jobs:
         with:
           source: ./engineering_work_basics
           destination: ./_site/engineering_work_basics
+      # サブサイト5: app_runtime
+      - name: Build app_runtime
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./app_runtime
+          destination: ./_site/app_runtime
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 

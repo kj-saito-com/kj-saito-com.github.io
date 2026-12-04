@@ -49,7 +49,7 @@ title: 記録の読み方
 |---|---|
 | `login_succeeded`・`login_failed` | ログインに成功した・失敗した |
 | `session_lookup` | ログインしている人かどうかを調べた。`cookie=` は、ブラウザがセッション用の Cookie を送ってきたか（`present`＝あり、`absent`＝なし）。`result=` は、その ID のログイン状態が見つかったか（`found`＝あり、`not_found`＝なし）。Cookie とセッションは [Day 5](day5) で扱う |
-| `unhandled_error` | 処理の途中で失敗した。続く行に、失敗した場所が出る |
+| `unhandled_error` | 処理の途中で失敗した。続く行に、失敗した場所（例外の記録）が出る。読み方は [Day 4](day4) で扱う |
 
 `ERROR` の行があっても、その1行だけで原因は決まりません。**同じリクエスト ID の、前後の行** も読みます。
 
