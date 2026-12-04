@@ -58,7 +58,10 @@ System.out.println("注文一覧の合計：" + total(orders) + "円");   // tot
 
 ## 2. 動かす <span class="sec-core">★重点</span>
 
-予想を書いたら、`Exercise1Main` を実行します（右クリック →「実行」→「Java アプリケーション」）。
+予想を書いたら、`Exercise1Main` を実行します（右クリック →「実行」→「Java アプリケーション」）。結果を `notes/day1.md` の「演習1：実行結果」に書いてから、次を開いて比べてください。
+
+<details markdown="1">
+<summary>実行して、結果を書いたら開く：実行結果と、起きたこと</summary>
 
 ```
 受け付けた注文：4件
@@ -69,11 +72,16 @@ System.out.println("注文一覧の合計：" + total(orders) + "円");   // tot
 
 割引対象の2件は、正しい結果です。ところが、**注文一覧まで2件に減っています**。合計も、4件分の 24,500円ではなく 20,000円です。
 
-`main` には、`orders` から注文を取り除く行はありません。それなのに減っています。結果を `notes/day1.md` の「演習1：実行結果」に書いて、次の図に進んでください。
+`main` には、`orders` から注文を取り除く行はありません。それなのに減っています。
+
+</details>
 
 ## 3. 矢印の図で見る <span class="sec-core">★重点</span>
 
-メモリの上では、次のことが起きていました。
+なぜその結果になったのかを、図で確かめます。
+
+<details markdown="1">
+<summary>実行結果を確かめたら開く：図1-1と、その説明</summary>
 
 {% include figure.html src="day1/shared-list.svg" alt="上（removeIf の前）：main の変数 orders と、selectTargets の引数 orders が、同じ1つのリストを指している。リストには4つの欄があり、注文 A001・A002・A003・A004 を指している。下（removeIf の後）：リストの欄が A002 と A003 の2つに減った。リストは1つしかないので、main の orders からたどっても2件になっている。" caption="図1-1　2つの orders は、同じ1つのリストを指している" %}
 
@@ -84,6 +92,8 @@ System.out.println("注文一覧の合計：" + total(orders) + "円");   // tot
 メソッドに渡したとき、リストは複製されていませんでした。渡されたのは **矢印** だけです。
 
 予想と違っていたところを、`notes/day1.md` に書いておきましょう。予想が当たった人は、「同じリストを指しているから」という理由まで合っていたかを確かめてください。
+
+</details>
 
 ## 4. 仕組み：変数は何を持っているか <span class="sec-core">★重点</span>
 
