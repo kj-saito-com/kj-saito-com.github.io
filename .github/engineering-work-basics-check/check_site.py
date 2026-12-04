@@ -26,7 +26,7 @@ PAGES = ['index.html'] + [f'{d}.html' for d in DAYS] + [f'teacher/{d}.html' for 
 HIDDEN_FIGURES = {
     'day1.html': {'places'},
     'day2.html': {'up-down'},
-    'day3.html': {'template', 'two-readings', 'redrawn', 'first-flow', 'fixed-flow'},
+    'day3.html': {'first-flow', 'fixed-flow'},
     'day4.html': set(),
     'day5.html': {'two-scopes'},
     'day6.html': {'plan'},
