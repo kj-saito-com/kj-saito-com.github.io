@@ -14,5 +14,6 @@ object_memory/**/.project
 object_memory/**/.classpath
 object_memory/**/.settings/
 
-# Webアプリが動くしくみと調べ方の演習：Python の部品の置き場所
+# Webアプリが動くしくみと調べ方の演習：Python の部品の置き場所と、ビルドで作るファイル
 app_runtime/exercises/.venv/
+app_runtime/exercises/web/dist/

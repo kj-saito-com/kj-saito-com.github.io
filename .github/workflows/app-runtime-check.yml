@@ -42,7 +42,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: アプリのテスト（ページに載せた Day 1 のログとも比べる）
+      - uses: actions/setup-node@v4   # Day 3 のビルドで使う
+        with:
+          node-version: '22'
+      - name: アプリのテスト（ページに載せた記録とも比べる）
         run: |
           python -m pip install --disable-pip-version-check -r requirements.txt
           python -m unittest discover tests

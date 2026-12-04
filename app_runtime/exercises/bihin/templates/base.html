@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}{% endblock %} | 備品申請</title>
+<title>{% block title %}{% endblock %} | 備品申請{% if env_label %}（{{ env_label }}）{% endif %}</title>
 <link rel="icon" href="data:,">
 <style>
   body { margin: 0; background: #f4f5f7; color: #1f2328; font-family: "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; line-height: 1.7; }
@@ -22,10 +22,11 @@
 </style>
 </head>
 <body>
-<header><strong>備品申請</strong>{% block user %}{% endblock %}</header>
+<header><strong>備品申請{% if env_label %} <span id="env-label"></span>{% endif %}</strong>{% block user %}{% endblock %}</header>
 <main>
 {% block main %}{% endblock %}
 </main>
 <footer>教材用の架空のアプリです</footer>
+{% if env_label %}<script src="/assets/env-label.js"></script>{% endif %}
 </body>
 </html>
