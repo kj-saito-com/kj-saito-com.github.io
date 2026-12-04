@@ -6,18 +6,22 @@ title: "Day 5: Stream APIとループ処理の比較と選択"
 
 ## 学習の目的と背景
 
-社員の一覧から、「開発部で、30歳以上の人の名前」を取り出します。次の2つは、同じ結果になります。
+社員の一覧から、「開発部で、30歳以上の人の名前」を取り出します。次の A と B は、同じ結果になります。
+
+**A. ループ**
 
 ```java
-// A. ループ
 List<String> names = new ArrayList<>();
 for (User user : users) {
     if (user.getDepartment().equals("開発") && user.getAge() >= 30) {
         names.add(user.getName());
     }
 }
+```
 
-// B. Stream API
+**B. Stream API**
+
+```java
 List<String> names = users.stream()
         .filter(user -> user.getDepartment().equals("開発"))
         .filter(user -> user.getAge() >= 30)
