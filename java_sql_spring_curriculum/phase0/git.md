@@ -196,7 +196,7 @@ git log --oneline
 
 | 項目 | 入力する内容 |
 |---|---|
-| Repository name | `training`（講師から名前の指示があれば、それに従う） |
+| Repository name | `training`（講師から名前の指示があれば、それに従い、この教材の `training` をその名前に読み替える） |
 | Visibility（公開範囲） | **Private**（自分と招待した人だけが見られる） |
 | Add README | **オン**にする（`main` ブランチが最初から作られ、すぐにcloneできるようになる） |
 | Add .gitignore | なし（No .gitignore）のまま。`.gitignore`（コミットしないファイルを書いておくファイル）は、7節「チームでの流れ」で自分で追加する |
@@ -437,8 +437,8 @@ Day1からは、7節「チームでの流れ」と同じことを、日ごとの
    git push -u origin day01
    ```
 
-4. 7.3「GitHubに送って、プルリクエストを作る」の 2.〜5. と同じように、講師をレビュアーに選んで、プルリクエストを作ります。タイトルは `Day1 入出力処理` のようにします。
-5. 指摘があれば、7.4「レビューを受けて、マージする」の 1.・2. と同じように、そのプルリクエストのブランチで直し、もう一度レビューを依頼します。次の日の作業を始めていたら、今の作業をコミットし、`git switch day01` のように、指摘を受けた日のブランチに移ってから直します。
+4. 7.3「GitHubに送って、プルリクエストを作る」の 2.〜5. と同じように、講師をレビュアーに選んで、プルリクエストを作ります。`day00` のところは、その日のブランチ（例：`day01`）に読み替えます。タイトルは `Day1 入出力処理` のようにします。
+5. 指摘があれば、7.4「レビューを受けて、マージする」の 1.・2. と同じように、そのプルリクエストのブランチで直し、もう一度レビューを依頼します。次の日の作業を始めていたら、今の作業をコミットし、`git switch day01` のように、指摘を受けた日のブランチに移って直し、終わったら `git switch day02` のように元のブランチに戻ります。
 6. 講師が承認したら、「Merge pull request」→「Confirm merge」を押して、自分で `main` に取り込みます。
 
 次の日は、また 1. から始めます。`git pull` で、マージした前の日の変更が手元の `main` に取り込まれます。
@@ -536,7 +536,7 @@ fatal: Could not read from remote repository.
 
 **原因**：今いるフォルダのリポジトリに、`origin`（GitHub側のリポジトリの場所）が登録されていません。このカリキュラムでは、`training` ではなく `git-practice` で実行しているときに起きます。`git-practice` で `git pull` を実行したときは、代わりに `There is no tracking information for the current branch.` と、`git push` だけを実行したときは `fatal: No configured push destination.` と表示されます。原因と対処は同じです。
 
-**対処**：`git-practice` に `origin` を登録する必要はありません。エラーのメッセージに `git remote add …` と案内が出ることがありますが、実行しないでください。`training` フォルダに移動して（Macは `cd ~/work/training`）、`origin` があることを確かめてから、やり直します。
+**対処**：`git-practice` に `origin` を登録する必要はありません。エラーのメッセージに `git remote add …` と案内が出ることがありますが、実行しないでください。`training` フォルダに移動して（Macは `cd ~/work/training`）、`origin` があることを確かめてから、ブランチを作るところからやり直します（`git-practice` で作ったブランチやコミットは、`training` には移りません）。
 
 ```
 cd /d C:\work\training
