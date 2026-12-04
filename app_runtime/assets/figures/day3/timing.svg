@@ -3,17 +3,17 @@
 <text class="t tb" x="530" y="18" text-anchor="start" dy="0.35em">ブラウザに届くもの</text>
 <rect class="gray" x="8" y="40" width="704" height="126" rx="8" stroke-width="1.2"/>
 <text class="t tb gray" x="20" y="60" text-anchor="start" dy="0.35em">ビルドのとき</text>
-<g class="gray"><rect x="20" y="78" width="190" height="54" rx="6" stroke-width="1.2"/><text class="t tb mono" x="115" y="96" text-anchor="middle" dy="0.35em">node web/build.mjs</text><text style="font-size:13px" x="115" y="116" text-anchor="middle" dy="0.35em">ENV_LABEL を読む</text></g>
-<g class="teal"><rect x="270" y="78" width="190" height="54" rx="6" stroke-width="1.2"/><text class="t tb" x="365" y="96" text-anchor="middle" dy="0.35em">env-label.js</text><text style="font-size:13px" x="365" y="116" text-anchor="middle" dy="0.35em">web/dist のファイル</text></g>
-<g class="purple"><rect x="530" y="78" width="170" height="54" rx="6" stroke-width="1.2"/><text class="t tb" x="615" y="96" text-anchor="middle" dy="0.35em">帯</text><text style="font-size:13px" x="615" y="116" text-anchor="middle" dy="0.35em">ファイルの中の値</text></g>
+<g class="teal"><rect x="20" y="78" width="190" height="54" rx="6" stroke-width="1.2"/><text class="t tb mono" x="115" y="96" text-anchor="middle" dy="0.35em">node web/build.mjs</text><text style="font-size:13px" x="115" y="116" text-anchor="middle" dy="0.35em">ENV_LABEL を読む</text></g>
+<g class="purple"><rect x="270" y="78" width="190" height="54" rx="6" stroke-width="1.2"/><text class="t tb" x="365" y="96" text-anchor="middle" dy="0.35em">env-label.js</text><text style="font-size:13px" x="365" y="116" text-anchor="middle" dy="0.35em">web/dist のファイル</text></g>
+<g class="gray"><rect x="530" y="78" width="170" height="54" rx="6" stroke-width="1.2"/><text class="t tb" x="615" y="96" text-anchor="middle" dy="0.35em">帯</text><text style="font-size:13px" x="615" y="116" text-anchor="middle" dy="0.35em">ファイルの中の値</text></g>
 <line class="ln" x1="214" y1="105" x2="264" y2="105" stroke-width="1.5" marker-end="url(#arr)"/>
 <line class="ln" x1="464" y1="105" x2="524" y2="105" stroke-width="1.5" marker-end="url(#arr)"/>
 <text class="ts amber" x="270" y="150" text-anchor="start" dy="0.35em">次にビルドするまで、値は変わらない</text>
 <rect class="gray" x="8" y="184" width="704" height="126" rx="8" stroke-width="1.2"/>
 <text class="t tb gray" x="20" y="204" text-anchor="start" dy="0.35em">サーバーの起動のとき</text>
-<g class="gray"><rect x="20" y="222" width="190" height="54" rx="6" stroke-width="1.2"/><text class="t tb mono" x="115" y="240" text-anchor="middle" dy="0.35em">python start.py</text><text style="font-size:13px" x="115" y="260" text-anchor="middle" dy="0.35em">ENV_LABEL を読む</text></g>
-<g class="teal"><rect x="270" y="222" width="190" height="54" rx="6" stroke-width="1.2"/><text class="t tb" x="365" y="240" text-anchor="middle" dy="0.35em">アプリのプロセス</text><text style="font-size:13px" x="365" y="260" text-anchor="middle" dy="0.35em">メモリの中の値</text></g>
-<g class="purple"><rect x="530" y="222" width="170" height="54" rx="6" stroke-width="1.2"/><text class="t tb" x="615" y="240" text-anchor="middle" dy="0.35em">題名</text><text style="font-size:13px" x="615" y="260" text-anchor="middle" dy="0.35em">HTML の中の値</text></g>
+<g class="teal"><rect x="20" y="222" width="190" height="54" rx="6" stroke-width="1.2"/><text class="t tb mono" x="115" y="240" text-anchor="middle" dy="0.35em">python start.py</text><text style="font-size:13px" x="115" y="260" text-anchor="middle" dy="0.35em">ENV_LABEL を読む</text></g>
+<g class="purple"><rect x="270" y="222" width="190" height="54" rx="6" stroke-width="1.2"/><text class="t tb" x="365" y="240" text-anchor="middle" dy="0.35em">ENV_LABEL の値</text><text style="font-size:13px" x="365" y="260" text-anchor="middle" dy="0.35em">アプリのプロセスのメモリ</text></g>
+<g class="gray"><rect x="530" y="222" width="170" height="54" rx="6" stroke-width="1.2"/><text class="t tb" x="615" y="240" text-anchor="middle" dy="0.35em">題名</text><text style="font-size:13px" x="615" y="260" text-anchor="middle" dy="0.35em">HTML の中の値</text></g>
 <line class="ln" x1="214" y1="249" x2="264" y2="249" stroke-width="1.5" marker-end="url(#arr)"/>
 <line class="ln" x1="464" y1="249" x2="524" y2="249" stroke-width="1.5" marker-end="url(#arr)"/>
 <text class="ts amber" x="270" y="294" text-anchor="start" dy="0.35em">次に起動するまで、値は変わらない</text>
