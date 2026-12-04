@@ -85,7 +85,7 @@ def processes():
     s.line(520, 227, 574, 227, arrow=True)
     s.text(20, 294, '見えて困った（上書きされた）', cls='ts amber')
     s.text(380, 294, '見えなくて困った（見つからない）', cls='ts amber')
-    s.text(20, 316, 'メモリの中身が見えるのは、同じプロセスの中だけ', cls='ts amber')
+    s.text(20, 316, 'この構成では、B の処理は、A のプロセスのメモリに置いたセッションを見られない', cls='ts amber')
     return s
 
 

@@ -19,4 +19,4 @@
 <line class="ln" x1="520" y1="227" x2="574" y2="227" stroke-width="1.5" marker-end="url(#arr)"/>
 <text class="ts amber" x="20" y="294" text-anchor="start" dy="0.35em">見えて困った（上書きされた）</text>
 <text class="ts amber" x="380" y="294" text-anchor="start" dy="0.35em">見えなくて困った（見つからない）</text>
-<text class="ts amber" x="20" y="316" text-anchor="start" dy="0.35em">メモリの中身が見えるのは、同じプロセスの中だけ</text></svg>
+<text class="ts amber" x="20" y="316" text-anchor="start" dy="0.35em">この構成では、B の処理は、A のプロセスのメモリに置いたセッションを見られない</text></svg>
