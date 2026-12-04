@@ -190,7 +190,7 @@ Exception in thread "main" java.lang.OutOfMemoryError: Java heap space
 `Exercise1Main` で、商品1000までのページを表示したあとの図です。この日の図では、**灰色の点線の箱** は、回収の対象になった実体か、メソッドが終わってなくなった変数です。
 
 <details markdown="1">
-<summary>実行結果を確かめたら開く：図8-2と、その説明</summary>
+<summary>実行結果と、自分の考えを書いたら開く：図8-2と、その説明</summary>
 
 {% include figure.html src="day8/cards.svg" alt="static フィールド REGISTRY から、登録簿、その中の Map とたどれる。Map には、/products/1、/products/1/stock、/products/2、と、商品番号の入ったパスの数だけ欄があり、それぞれが、別の記録カード（Timer の実体）を指している。Timer に書いてある回数は、商品1のものが1001回、ほかは1回である。商品1000まで表示すると、Timer は2000個になる。取得した商品（Product）は、どこからも指されていないので、回収の対象になっている。" caption="図8-2　商品は残らず、記録カードだけが残っている" %}
 
