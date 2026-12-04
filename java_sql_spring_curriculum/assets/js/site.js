@@ -167,14 +167,22 @@
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'copy-button';
-        btn.textContent = 'コピー';
+        /* 貼り付け用のコードは、どのファイルのボタンかが読み上げで分かるように、名前にファイル名を足す */
+        var pasteCode = block.closest('.paste-code');
+        var pasteSummary = pasteCode && pasteCode.querySelector('summary');
+        var pasteName = pasteSummary ? pasteSummary.textContent.trim().replace(/^貼り付け用：/, '') : '';
+        function setCopyLabel(label) {
+          btn.textContent = label;
+          if (pasteName) btn.setAttribute('aria-label', label + '：' + pasteName);
+        }
+        setCopyLabel('コピー');
         var resetCopyLabel;
         function showCopyResult(label) {
-          btn.textContent = label;
+          setCopyLabel(label);
           btn.classList.add('is-done');
           clearTimeout(resetCopyLabel);
           resetCopyLabel = setTimeout(function () {
-            btn.textContent = 'コピー';
+            setCopyLabel('コピー');
             btn.classList.remove('is-done');
           }, 1600);
         }
@@ -185,7 +193,6 @@
             showCopyResult('コピー失敗');
           });
         });
-        var pasteCode = block.closest('.paste-code');
         if (pasteCode) {
           pasteCode.appendChild(btn);
           pasteCode.classList.add('has-copy');

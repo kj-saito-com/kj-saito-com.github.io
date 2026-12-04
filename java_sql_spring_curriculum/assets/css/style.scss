@@ -1068,4 +1068,7 @@ html.sidebar-closed .sidebar { display: none; }
   .site-header, .sidebar, .sidebar-backdrop, .tabs, .page-toc, .pager, .site-footer, .back-to-top, .copy-button { display: none !important; }
   .main { max-width: none; padding: 0; }
   body { background: #fff; }
+  /* 折りたたみの余白で幅が狭くなるので、行末が切れないように折り返す */
+  .markdown-body .paste-code pre,
+  .markdown-body .paste-code pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
