@@ -86,7 +86,7 @@ throw new BusinessException(messages);                     // 例外に入れて
 ```
 
 - `ResultMessages.error()` で「エラーの」メッセージの入れ物を作ります。ほかに `success()`（成功）、`info()` などがあります。
-- `ResultMessage.fromText("…")` で、文言をそのまま入れます。1周目は Todoチュートリアルと同じく、文言を英語で直接書きます。Day19 で、メッセージをファイルに移します。
+- `ResultMessage.fromText("…")` で、文言をそのまま入れます。1周目は Todoチュートリアルと同じく、文言を英語で直接書きます。Day17 で、メッセージをファイルに移します。
 - `BusinessException` と `ResourceNotFoundException` は、どちらも `RuntimeException`（**非チェック例外**）の仲間です。メソッドに `throws` を書かなくても投げられます。
 
 ---

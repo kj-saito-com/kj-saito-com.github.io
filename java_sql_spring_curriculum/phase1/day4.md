@@ -23,11 +23,15 @@ title: "Day 4: 例外処理の設計と実装"
 
 ### プロジェクト作成手順
 
+始める前に、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 1. のとおり、提出用のリポジトリ（Phase0 で clone した `training` フォルダ）に、今日の作業用のブランチ（`day04`）を作っておきます。
+
 1. Eclipseを起動します。
 2. メニューの「ファイル」→「新規」→「Java プロジェクト」を選択します。
 3. プロジェクト名を「JavaExceptions_Day4」と入力します。
-4. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
-5. 「完了」をクリックしてプロジェクトを作成します。
+4. **「デフォルト・ロケーションの使用」のチェックを外し、「ロケーション」に `C:\work\training\JavaExceptions_Day4` と入力します**（Macは `/Users/（自分のユーザー名）/work/training/JavaExceptions_Day4`）。チェックを付けたままだと、提出用のリポジトリの外に作られ、提出できません。
+5. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
+6. `module-info.java` を作るチェックがあれば、外します（この教材では使いません。あると、使えないクラスが出てコンパイルエラーになることがあります）。
+7. 「完了」をクリックしてプロジェクトを作成します。
 
 > 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
 
@@ -186,9 +190,10 @@ try {
 
 1. プロジェクト「JavaExceptions_Day4」を右クリックします。
 2. 「新規」→「クラス」を選択します。
-3. 「名前」に作成するクラス名（例：`ExceptionDemo`）を入力します。
-4. 「public static void main(String[] args)」にチェックを入れます。
-5. 「完了」をクリックしてクラスを作成します。
+3. 「パッケージ」に、雛形コードの1行目の `package` のあとの名前（例：`exceptions.basic`）を入力します。違う名前や空欄のまま作ると、雛形を貼り付けたときに1行目がエラーになります。
+4. 「名前」に作成するクラス名（例：`ExceptionDemo`）を入力します。
+5. 「public static void main(String[] args)」にチェックを入れます。
+6. 「完了」をクリックしてクラスを作成します。
 
 ### 例外処理の自動生成
 
@@ -228,6 +233,18 @@ try {
 2. ファイル読み込み中のエラーの例外処理
 3. リソースの適切なクローズ（try-with-resources構文を使用）
 
+#### テスト用入力ファイル（sample.txt）
+
+プロジェクト「JavaExceptions_Day4」を右クリックし、「新規」→「ファイル」で `sample.txt` を作り、次の内容を保存します。`src` の中ではなく、**プロジェクト直下** に置きます。
+
+```
+1行目です
+2行目です
+3行目です
+```
+
+`non_existing_file.txt` は、ファイルがないときの動きを確かめるためのものなので、作りません。
+
 #### 雛形コード
 以下のクラスを作成してください：
 
@@ -237,6 +254,7 @@ package exceptions.basic;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 基本的な例外処理を学ぶためのデモクラス
@@ -1015,6 +1033,20 @@ public class ExceptionPerformanceDemo {
 3. `measureExceptionPerformance`メソッドでは、指定されたエラー率で`calculateDepthWithExceptions`メソッドを呼び出し、例外をキャッチして処理します。実行時間を測定して返します。
 4. `measureReturnValuePerformance`メソッドでは、指定されたエラー率で`calculateDepthWithReturnValue`メソッドを呼び出し、戻り値をチェックしてエラー処理します。実行時間を測定して返します。
 5. 測定結果を考察し、例外処理と戻り値を使用したエラー処理のパフォーマンスの違いを説明します。
+
+## 作業の保存と提出
+
+演習が終わったら、コマンドプロンプトで提出用のリポジトリに移動し（Macは `cd ~/work/training`）、コミットしてプッシュします。
+
+```
+cd /d C:\work\training
+git status
+git add JavaExceptions_Day4
+git commit -m "Day4 例外処理の演習"
+git push -u origin day04
+```
+
+`git status` に `JavaExceptions_Day4/` が表示されないときは、プロジェクトを `training` フォルダの外に作っていないかを確かめてください。プッシュしたら、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 4. のとおり、プルリクエストを作ります。
 
 ## 解説と補足
 

@@ -72,9 +72,9 @@ throw new BusinessException(ResultMessages.error().add("e.td.todo.8002"));
 
 `.properties` ファイルは、もともと日本語をそのまま書けない形式です（`こ` のような書き方が必要でした）。ブランクプロジェクトの `ApplicationContextConfig` の `messageSource` に `setDefaultEncoding("UTF-8")` を足すと、UTF-8 で書いた日本語をそのまま読めるようになります。
 
-**入力チェックのメッセージも日本語にする**
+**入力チェックのメッセージも、分かりやすい日本語にする**
 
-Bean Validation のメッセージ（`size must be between 1 and 30` など）も、同じファイルで日本語にできます。
+Bean Validation のもともとのメッセージ（「1 から 30 の間のサイズにしてください」など。ブラウザの言語が英語なら `size must be between 1 and 30`）も、同じファイルで、項目名の入った文に変えられます。
 
 ```properties
 NotNull = {0}を入力してください。
@@ -159,6 +159,8 @@ WHERE todo_id = #{todoId}
 ## 実践課題（演習）
 
 完成版のコードは、[`reference-app/final`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/final)（Day19 まで終えた形）です。今日の時点の形は、解答ページに載せています。
+
+> 演習3で Repository のメソッドを変えると、それを使う Service・Controller・テストに、**演習6が終わるまで赤い印（コンパイルエラー）が残ります**。途中のテストは、演習6の「動かし方」で、最後にまとめて動かします。
 
 ### 演習1: メッセージをファイルに移す（難易度：基本）
 
@@ -549,7 +551,25 @@ public class TodoServiceImpl implements TodoService {
     }
 ```
 
-**④ `todo/list.jsp`**
+**④ `styles.css` と `todo/list.jsp`**
+
+- 画面の見た目の指定を、ほかの画面からも使えるように、`list.jsp` から `styles.css` に移す。`src/main/webapp/resources/app/css/styles.css` の **最後に** 次の内容を足し、`list.jsp` の `<style>` から `</style>` までを消す（`.pagination` は Day18 のページ切り替えで使う）
+
+```css
+/* ---- ToDoアプリで追加したスタイル ---- */
+.header { margin-bottom: 20px; }
+.header .app-name { font-weight: 700; margin-right: 20px; }
+.header .login-user { margin-right: 10px; }
+form.inline { display: inline; margin: 0; }
+.alert { padding: 8px 12px; margin-bottom: 20px; border: 1px solid; }
+.alert-error, .alert-danger { color: #a94442; border-color: #ebccd1; background: #f2dede; }
+.alert-success { color: #3c763d; border-color: #d6e9c6; background: #dff0d8; }
+.text-error { color: #a94442; }
+.note { font-size: 12px; color: #999; }
+.strike { text-decoration: line-through; }
+.pagination { list-style: none; padding: 0; }
+.pagination li { display: inline; margin-right: 6px; }
+```
 
 - 作成フォームを `<table>` にして、タイトルの下に説明の入力欄（`<form:textarea path="todoDescription" rows="2" cols="40" />`）とエラーメッセージを置く
 - 一覧を `<table class="todo-list">` にして、タイトル・説明・作成日時・操作（Edit のリンク、Finish、Delete）の列を表示する
@@ -594,7 +614,7 @@ public class TodoServiceImpl implements TodoService {
 - 更新できること、同じ画面（`version` = 1）からもう一度送ると楽観ロックでエラーになること（B05）
 - 一覧に自分の ToDo だけが表示されること（B03）
 - 他人の ToDo の更新画面・削除が 404 になること（B03）
-- タイトルが空なら、`NotNull` の入力エラーになること
+- タイトルが送られてこなければ（`null` なら）、`NotNull` の入力エラーになること
 
 #### 動かし方
 
@@ -605,7 +625,7 @@ public class TodoServiceImpl implements TodoService {
 #### 課題
 
 1. `demo` でログインし、演習2で作った「移行前のToDo」が一覧に残っていることを確かめる（移行で `demo` のものとして引き継いだ）。
-2. 説明付きで ToDo を作成し、メッセージが日本語（「ToDoを作成しました。」）で表示されることを確かめる。空のタイトルで作成すると「タイトルを入力してください。」と表示される。
+2. 説明付きで ToDo を作成し、メッセージが日本語（「ToDoを作成しました。」）で表示されることを確かめる。空のタイトルで作成すると「タイトルは1〜30文字で入力してください。」と表示される（ブラウザは空の文字列を送るので、`null` を調べる `@NotNull` ではなく、`@Size` のエラーになる）。
 3. 「Edit」で更新画面を開き、タイトルと説明を変えて更新できることを確かめる。
 4. **楽観ロック**：同じ ToDo の更新画面を2つのタブで開き、タブ1で更新したあと、タブ2で更新する。タブ2で「ほかの画面で先に更新されました。」と表示され、タブ1の内容が残っていることを確かめる。
 5. **持ち主**：2人目のアカウントを作り（アカウント登録画面は Day19 で作るので、今日は SQL で入れる）、`demo` の ToDo が見えないことを確かめる。
@@ -631,7 +651,7 @@ INSERT INTO account SELECT 'hanako', password, 'Hanako', 'Sato' FROM account WHE
 | Repository | `TodoRepository`（XML）、`AccountRepository`（XML） | ユーザーごとの一覧・件数、楽観ロックの更新、アカウントの登録 |
 | Service | `TodoService`、`TodoServiceImpl` | 持ち主のチェック（B03）、更新（B05）、メッセージコード |
 | アプリケーション層 | `TodoForm`、`TodoMapper`、`TodoController` | ログイン中のユーザー、更新画面 |
-| 画面 | `todo/list.jsp`、`todo/updateForm.jsp` | 説明・作成日時、更新画面 |
+| 画面 | `todo/list.jsp`、`todo/updateForm.jsp`、`styles.css` | 説明・作成日時、更新画面、見た目の指定 |
 | テスト | `TestData`、各テスト | 2人目のユーザー、B03・B05 |
 
 1つの機能（持ち主、更新）を足すために、全部の層を直したことを確かめてください。

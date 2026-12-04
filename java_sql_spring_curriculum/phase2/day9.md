@@ -246,12 +246,19 @@ FROM pg_stat_user_indexes;
 スロークエリログを有効にすると、実行時間が長いクエリを記録できます。
 
 ```sql
--- スロークエリログの設定（管理者ユーザーで実行する）
+-- スロークエリログの設定（管理者ユーザーで、1文ずつ実行する）
 ALTER SYSTEM SET log_min_duration_statement = 1000; -- 1000ミリ秒以上のクエリをログに記録
 SELECT pg_reload_conf();  -- 設定を読み直して反映する
 ```
 
-`ALTER SYSTEM` は設定ファイル（`postgresql.auto.conf`）に書き込むだけなので、`pg_reload_conf()` で読み直すか、PostgreSQLを再起動するまで反映されません。
+`ALTER SYSTEM` は設定ファイル（`postgresql.auto.conf`）に書き込むだけなので、`pg_reload_conf()` で読み直すか、PostgreSQLを再起動するまで反映されません。2つの文をまとめて実行すると、`ALTER SYSTEM cannot run inside a transaction block` というエラーになることがあるので、1文ずつ実行します。
+
+試したあとは、次の2文も1文ずつ実行して、元の設定に戻します。
+
+```sql
+ALTER SYSTEM RESET log_min_duration_statement;
+SELECT pg_reload_conf();
+```
 
 #### クエリのキャンセルと終了
 
@@ -266,6 +273,10 @@ SELECT pg_terminate_backend(12345);
 ```
 
 ## 実践課題（演習）
+
+### 書いたSQLの保存と提出
+
+始める前に、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 1. のとおり、提出用のリポジトリ（`training` フォルダ）に `day09` ブランチを作ります。その一番上に `day09` フォルダを作り（例：`C:\work\training\day09`）、書いたSQL（例：`kadai1.sql`）と、答えや記録のファイル（例：`notes.md`）は、その中に保存します。終わったら、`training` フォルダで `git add day09` を実行してコミットし、`day09` をプッシュして、プルリクエストを作ります。
 
 ### 演習の準備：データを大量に増やす
 

@@ -23,11 +23,15 @@ Stream APIはJava 8で導入された機能で、コレクションの要素を�
 
 ### プロジェクト作成手順
 
+始める前に、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 1. のとおり、提出用のリポジトリ（Phase0 で clone した `training` フォルダ）に、今日の作業用のブランチ（`day05`）を作っておきます。
+
 1. Eclipseを起動します。
 2. メニューの「ファイル」→「新規」→「Java プロジェクト」を選択します。
 3. プロジェクト名を「JavaStreams_Day5」と入力します。
-4. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
-5. 「完了」をクリックしてプロジェクトを作成します。
+4. **「デフォルト・ロケーションの使用」のチェックを外し、「ロケーション」に `C:\work\training\JavaStreams_Day5` と入力します**（Macは `/Users/（自分のユーザー名）/work/training/JavaStreams_Day5`）。チェックを付けたままだと、提出用のリポジトリの外に作られ、提出できません。
+5. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
+6. `module-info.java` を作るチェックがあれば、外します（この教材では使いません。あると、使えないクラスが出てコンパイルエラーになることがあります）。
+7. 「完了」をクリックしてプロジェクトを作成します。
 
 > 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
 
@@ -296,9 +300,10 @@ for (String name : names) {
 
 1. プロジェクト「JavaStreams_Day5」を右クリックします。
 2. 「新規」→「クラス」を選択します。
-3. 「名前」に作成するクラス名（例：`StreamDemo`）を入力します。
-4. 「public static void main(String[] args)」にチェックを入れます。
-5. 「完了」をクリックしてクラスを作成します。
+3. 「パッケージ」に、雛形コードの1行目の `package` のあとの名前（例：`streams.basic`）を入力します。違う名前や空欄のまま作ると、雛形を貼り付けたときに1行目がエラーになります。
+4. 「名前」に作成するクラス名（例：`StreamDemo`）を入力します。
+5. 「public static void main(String[] args)」にチェックを入れます。
+6. 「完了」をクリックしてクラスを作成します。
 
 ### Stream APIのコード補完
 
@@ -1453,6 +1458,20 @@ public class LazyEvaluationDemo {
 2. `findFirstPerfectNumber`メソッドでは、`IntStream.range(start, end + 1)`を使用して範囲内の数値のStreamを作成し、`filter(LazyEvaluationDemo::isPerfect)`を使用して完全数のみをフィルタリングし、`findFirst()`を使用して最初の要素を取得し、`orElse(-1)`を使用して見つからない場合のデフォルト値を設定します。
 3. `generateFibonacciSequence`メソッドでは、`Stream.iterate(new int[]{0, 1}, f -> new int[]{f[1], f[0] + f[1]})`を使用して無限Streamを作成し、`map(f -> f[0])`を使用して最初の要素を抽出し、`limit(n)`を使用して最初のn個の要素を取得し、`collect(Collectors.toList())`を使用して結果をリストに変換します。
 4. `demonstrateLazyAndShortCircuitEvaluation`メソッドでは、遅延評価と短絡評価を示すデモを実行します。遅延評価では、中間操作（filter, map, peekなど）を連鎖させ、終端操作を呼び出さない場合は中間操作が実行されないことを示します。短絡評価では、findFirst, findAny, anyMatch, allMatch, noneMatchなどの短絡終端操作を使用し、結果が確定した時点で処理が終了することを示します。
+
+## 作業の保存と提出
+
+演習が終わったら、コマンドプロンプトで提出用のリポジトリに移動し（Macは `cd ~/work/training`）、コミットしてプッシュします。
+
+```
+cd /d C:\work\training
+git status
+git add JavaStreams_Day5
+git commit -m "Day5 Stream APIの演習"
+git push -u origin day05
+```
+
+`git status` に `JavaStreams_Day5/` が表示されないときは、プロジェクトを `training` フォルダの外に作っていないかを確かめてください。プッシュしたら、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 4. のとおり、プルリクエストを作ります。
 
 ## 解説と補足
 

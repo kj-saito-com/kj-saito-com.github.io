@@ -299,7 +299,18 @@ public interface TodoRepository {
 
 #### 課題
 
-`src/test/java` の下にパッケージ `com.example.todo.domain.repository.todo` を作り、`TodoRepositoryTest` を作ってください。`// TODO:` の3つのテストを完成させます。
+Day12 で生成したプロジェクトには、テストを置く `src/test/java` フォルダがありません。先に作ります。
+
+1. コマンドプロンプトで、アプリのフォルダにフォルダを作ります（Macは `cd ~/work/training/todo` と `mkdir -p src/test/java`）。
+
+   ```
+   cd /d C:\work\training\todo
+   mkdir src\test\java
+   ```
+
+2. Eclipse でプロジェクト `todo` を右クリックし、「Maven」→「プロジェクトの更新」を選んで「OK」を押します。プロジェクトに `src/test/java` が表示されます。
+
+次に、`src/test/java` の下にパッケージ `com.example.todo.domain.repository.todo` を作り、`TodoRepositoryTest` を作ってください。`// TODO:` の3つのテストを完成させます。
 
 雛形のままだと、`// TODO:` の3つのテストは `fail("未実装…")` で **わざと失敗** します。テストを書いたら、その `fail(...)` の行を消してください。テストを書き忘れたまま「全部成功」にならないようにするためです。
 

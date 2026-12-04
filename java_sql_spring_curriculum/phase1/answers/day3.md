@@ -45,7 +45,7 @@ public class AnonymousClassDemo {
         System.out.println("\n===== Comparator<String>インターフェースの実装 =====");
         
         // 文字列の配列
-        String[] names = {"田中", "佐藤", "鈴木", "高橋", "伊藤"};
+        String[] names = {"長谷川", "林", "佐々木", "田中", "五十嵐"};
         
         System.out.println("ソート前: " + Arrays.toString(names));
         
@@ -133,7 +133,7 @@ public class LambdaExpressionDemo {
         System.out.println("\n===== Comparator<String>インターフェースの実装 =====");
         
         // 文字列の配列
-        String[] names = {"田中", "佐藤", "鈴木", "高橋", "伊藤"};
+        String[] names = {"長谷川", "林", "佐々木", "田中", "五十嵐"};
         
         System.out.println("ソート前: " + Arrays.toString(names));
         

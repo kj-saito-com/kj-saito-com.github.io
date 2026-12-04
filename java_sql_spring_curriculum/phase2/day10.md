@@ -10,6 +10,8 @@ title: "Day 10: SQLトラブルシューティングとトランザクション�
 
 ## 学習内容の解説
 
+> ここのSQLとコマンドは、書き方の見本です。**実行しません**（使っているテーブルは、Day6〜9 の `practice` のものとは違います。ユーザーを作るSQLなど、実行すると残るものもあります）。実行するのは「実践課題（演習）」からです。
+
 ### 1. SQLトラブルシューティングの基本
 
 #### 一般的なSQLエラーとその解決方法
@@ -17,13 +19,15 @@ title: "Day 10: SQLトラブルシューティングとトランザクション�
 **構文エラー**
 
 ```sql
--- エラー例: カンマの欠落
-SELECT id name FROM employees;
--- エラーメッセージ: ERROR: syntax error at or near "name"
+-- エラー例: FROM のつづりの間違い
+SELECT id, name FORM employees;
+-- エラーメッセージ: ERROR: syntax error at or near "employees"
 
 -- 修正例
 SELECT id, name FROM employees;
 ```
+
+列の間のカンマを忘れた `SELECT id name FROM employees;` は、**エラーになりません**。`id` 列に `name` という別名を付けた、と解釈されるからです。
 
 **テーブルや列の不存在**
 
@@ -79,7 +83,7 @@ INSERT INTO tasks (id, employee_id) VALUES (1, 1);
 A5M2などのSQLクライアントツールでは、クエリの実行時間が表示されます。また、PostgreSQLのスロークエリログを有効にすることで、実行時間が長いクエリを記録できます。
 
 ```sql
--- スロークエリログの設定（管理者ユーザーで実行する）
+-- スロークエリログの設定（管理者ユーザーで、1文ずつ実行する）
 ALTER SYSTEM SET log_min_duration_statement = 1000; -- 1000ミリ秒以上のクエリをログに記録
 SELECT pg_reload_conf();  -- 設定を読み直して反映する
 ```
@@ -567,6 +571,10 @@ ssl_key_file = 'server.key'
 ```
 
 ## 実践課題（演習）
+
+### 書いたSQLの保存と提出
+
+始める前に、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 1. のとおり、提出用のリポジトリ（`training` フォルダ）に `day10` ブランチを作ります。その一番上に `day10` フォルダを作り（例：`C:\work\training\day10`）、書いたSQL（例：`kadai1.sql`）と、答えや記録のファイル（例：`notes.md`）は、その中に保存します。終わったら、`training` フォルダで `git add day10` を実行してコミットし、`day10` をプッシュして、プルリクエストを作ります。
 
 ### 演習の準備：Day10用のデータベースを作る
 

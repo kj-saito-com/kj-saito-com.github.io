@@ -454,8 +454,18 @@ curl -i https://（教材のトップページのURL）
 </project>
 ```
 
-3. Eclipseのメニューで「ファイル」→「インポート」→「Maven」→「既存 Maven プロジェクト」を選び、ルート・ディレクトリーに `spring-basics` フォルダを指定して「完了」を押します。Mavenが必要なライブラリをダウンロードします（初回は数分かかります）。
-4. `src/main/java` の下に、パッケージ `com.example.basics` と `com.example.basics.task` を作ります（`src/main/java` を右クリック →「新規」→「パッケージ」）。
+3. コマンドプロンプトで `spring-basics` フォルダに移動し、ソースとテストを置くフォルダを作ります。先に作っておくと、次のインポートで Eclipse がソースのフォルダとして認識します。
+
+   ```
+   cd /d C:\work\training\spring-basics
+   mkdir src\main\java
+   mkdir src\test\java
+   ```
+
+   Macでは、`cd ~/work/training/spring-basics` のあとに `mkdir -p src/main/java src/test/java` を実行します。
+
+4. Eclipseのメニューで「ファイル」→「インポート」→「Maven」→「既存 Maven プロジェクト」を選び、ルート・ディレクトリーに `spring-basics` フォルダを指定して「完了」を押します。Mavenが必要なライブラリをダウンロードします（初回は数分かかります）。
+5. `src/main/java` の下に、パッケージ `com.example.basics` と `com.example.basics.task` を作ります（`src/main/java` を右クリック →「新規」→「パッケージ」）。
 
 > **用語解説：Maven と pom.xml**
 > `pom.xml` は、「このプロジェクトはJava 21で、Springのこのバージョンを使う」といった情報を書くファイルです。Mavenはこれを読んで、必要なライブラリ（jarファイル）をインターネットから自動でダウンロードします。ライブラリを手で探して入れる必要はありません。
