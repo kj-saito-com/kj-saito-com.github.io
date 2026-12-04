@@ -744,6 +744,17 @@ html.sidebar-closed .sidebar { display: none; }
 .copy-button:hover { color: var(--accent); border-color: var(--accent); }
 @media (hover: none) { .copy-button { opacity: 1; } }
 
+.paste-code { position: relative; }
+.markdown-body .paste-code.has-copy > details > summary { padding-inline-end: 9em; }
+.paste-code > .copy-button {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 8px;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 1;
+}
+
 /* Rouge のトークン */
 .highlight .c, .highlight .c1, .highlight .cm, .highlight .cd, .highlight .cs, .highlight .ch, .highlight .cpf { color: var(--hl-comment); font-style: italic; }
 .highlight .cp { color: var(--hl-keyword); }
@@ -1057,4 +1068,7 @@ html.sidebar-closed .sidebar { display: none; }
   .site-header, .sidebar, .sidebar-backdrop, .tabs, .page-toc, .pager, .site-footer, .back-to-top, .copy-button { display: none !important; }
   .main { max-width: none; padding: 0; }
   body { background: #fff; }
+  /* 折りたたみの余白で幅が狭くなるので、行末が切れないように折り返す */
+  .markdown-body .paste-code pre,
+  .markdown-body .paste-code pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }

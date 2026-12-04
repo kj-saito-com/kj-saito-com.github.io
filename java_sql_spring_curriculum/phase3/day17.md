@@ -312,6 +312,10 @@ SELECT todo_title, username, version, todo_description FROM todo WHERE todo_titl
 
 「他人の ToDo は扱えない」ことを確かめるには、テストの中で別のユーザーと、そのユーザーの ToDo を作る必要があります。何度も書くことになるので、テスト用のデータを作るクラスを用意します。`src/test/java` の `com.example.todo.domain.repository` パッケージに作ってください（完成版です）。
 
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：TestData.java</summary>
+
 ```java
 package com.example.todo.domain.repository;
 
@@ -355,6 +359,9 @@ public final class TestData {
     }
 }
 ```
+
+</details>
+</div>
 
 `TodoRepositoryTest` を、`TestData` を使う形に書き換えてください。`@BeforeEach` で `repo_me` と `repo_other` の2つのアカウントを作り、次の6つのテストにします（解答ページに完成形があります）。
 
@@ -567,6 +574,10 @@ public class TodoServiceImpl implements TodoService {
 
 - 画面の見た目の指定を、ほかの画面からも使えるように、`list.jsp` から `styles.css` に移す。`src/main/webapp/resources/app/css/styles.css` の **最後に** 次の内容を足し、`list.jsp` の `<style>` から `</style>` までを消す（`.pagination` は Day18 のページ切り替えで使う）
 
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：styles.css の最後に足す内容</summary>
+
 ```css
 /* ---- ToDoアプリで追加したスタイル ---- */
 .header { margin-bottom: 20px; }
@@ -582,6 +593,9 @@ form.inline { display: inline; margin: 0; }
 .pagination { list-style: none; padding: 0; }
 .pagination li { display: inline; margin-right: 6px; }
 ```
+
+</details>
+</div>
 
 - 作成フォームを `<table>` にして、タイトルの下に説明の入力欄（`<form:textarea path="todoDescription" rows="2" cols="40" />`）とエラーメッセージを置く
 - 一覧を `<table class="todo-list">` にして、タイトル・説明・作成日時・操作（Edit のリンク、Finish、Delete）の列を表示する

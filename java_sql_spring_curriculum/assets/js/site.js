@@ -167,15 +167,38 @@
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'copy-button';
-        btn.textContent = 'コピー';
+        /* 貼り付け用のコードは、どのファイルのボタンかが読み上げで分かるように、名前にファイル名を足す */
+        var pasteCode = block.closest('.paste-code');
+        var pasteSummary = pasteCode && pasteCode.querySelector('summary');
+        var pasteName = pasteSummary ? pasteSummary.textContent.trim().replace(/^貼り付け用：/, '') : '';
+        function setCopyLabel(label) {
+          btn.textContent = label;
+          if (pasteName) btn.setAttribute('aria-label', label + '：' + pasteName);
+        }
+        setCopyLabel('コピー');
+        var resetCopyLabel;
+        function showCopyResult(label) {
+          setCopyLabel(label);
+          btn.classList.add('is-done');
+          clearTimeout(resetCopyLabel);
+          resetCopyLabel = setTimeout(function () {
+            setCopyLabel('コピー');
+            btn.classList.remove('is-done');
+          }, 1600);
+        }
         btn.addEventListener('click', function () {
-          navigator.clipboard.writeText(code.innerText.replace(/\n$/, '')).then(function () {
-            btn.textContent = 'コピーしました';
-            btn.classList.add('is-done');
-            setTimeout(function () { btn.textContent = 'コピー'; btn.classList.remove('is-done'); }, 1600);
+          navigator.clipboard.writeText(code.textContent.replace(/\n$/, '')).then(function () {
+            showCopyResult('コピーしました');
+          }, function () {
+            showCopyResult('コピー失敗');
           });
         });
-        tools.appendChild(btn);
+        if (pasteCode) {
+          pasteCode.appendChild(btn);
+          pasteCode.classList.add('has-copy');
+        } else {
+          tools.appendChild(btn);
+        }
       }
       if (tools.childNodes.length) {
         block.classList.add('has-tools');
@@ -183,6 +206,19 @@
       }
     });
   }
+
+  /* ---------- 印刷の間だけ、貼り付け用のコードを開く（閉じたままだと、コードが印刷されないため） ---------- */
+  var openedForPrint = [];
+  window.addEventListener('beforeprint', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.paste-code > details:not([open])'), function (d) {
+      d.open = true;
+      openedForPrint.push(d);
+    });
+  });
+  window.addEventListener('afterprint', function () {
+    openedForPrint.forEach(function (d) { d.open = false; });
+    openedForPrint = [];
+  });
 
   /* ---------- 先頭へ戻る ---------- */
   var backToTop = document.getElementById('back-to-top');

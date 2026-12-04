@@ -392,6 +392,10 @@ curl -i https://（教材のトップページのURL）
 1. 提出用のリポジトリ（Phase0 で clone したフォルダ。`day11` ブランチにしておく）の一番上に、`spring-basics` フォルダを作ります。リポジトリの外に作ると、プッシュしても提出されません。
 2. `spring-basics` フォルダに、次の `pom.xml` を作ります（このファイルは完成版です。そのまま使ってください）。
 
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：spring-basics フォルダの pom.xml</summary>
+
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -453,6 +457,9 @@ curl -i https://（教材のトップページのURL）
     </build>
 </project>
 ```
+
+</details>
+</div>
 
 3. コマンドプロンプトで `spring-basics` フォルダに移動し、ソースとテストを置くフォルダを作ります。先に作っておくと、次のインポートで Eclipse がソースのフォルダとして認識します。
 
