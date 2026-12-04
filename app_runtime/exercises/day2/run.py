@@ -93,9 +93,13 @@ def create_app(mode):
     return app
 
 
+# このパソコンの中だけの通信なので、会社のプロキシの設定があっても使わない
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def send(url, user, answers):
     http_request = urllib.request.Request(f"{url}/count?status={USERS[user][1]}", headers={"X-Demo-User": user})
-    with urllib.request.urlopen(http_request, timeout=30) as response:
+    with opener.open(http_request, timeout=30) as response:
         answers[user] = (response.headers["X-Request-ID"], response.read().decode())
 
 
