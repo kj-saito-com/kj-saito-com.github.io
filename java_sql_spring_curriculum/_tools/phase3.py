@@ -234,24 +234,27 @@ def login():
 
 
 def update_comparison(protected):
-    """Day17：同じ ToDo を二つのタブで編集する。"""
+    """Day17：同じ ToDo を2つのタブで編集する。"""
     title = '古い画面からの保存を止める' if protected else '古いタイトルで上書きされる'
     outcome = 'タブ2は更新できず、タブ1のタイトルが残る。' if protected else 'タブ2から送られた古いタイトルで上書きされる。'
-    s = Svg(720, 318, title,
-            '二つのタブで「牛乳を買う」を開く。タブ1が「牛乳を2本買う」と保存し、'
+    s = Svg(720, 336, title,
+            '2つのタブで「牛乳を買う」を開く。タブ1が「牛乳を2本買う」と保存し、'
             'タブ2が古いタイトルと新しい説明「スーパーで」を送る。' + outcome)
     tab, db = 110, 595
     lanes(s, [(tab, 'タブ1・タブ2', 'gray', '同じ ToDo の編集画面', 190),
-              (db, 'データベース', 'teal', '最初のタイトル：牛乳を買う', 220)], 14, 300)
-    message(s, tab, db, 100, '① 二つのタブで編集画面を開く',
+              (db, 'データベース', 'teal', '最初のタイトル：牛乳を買う', 220)], 14, 318)
+    message(s, tab, db, 100, '① 2つのタブで編集画面を開く',
             ['両方の画面に「牛乳を買う」と表示' + (' ／ version = 1' if protected else '')])
     message(s, tab, db, 165, '② タブ1で「牛乳を2本買う」と保存',
             ['DB のタイトルが変更される' + (' ／ version = 2' if protected else '')])
     message(s, tab, db, 230, '③ タブ2で説明に「スーパーで」と書いて保存',
             ['古いタイトル「牛乳を買う」も送る' + (' ／ version = 1' if protected else '')])
-    message(s, db, tab, 280,
-            '④ 更新は0件。タイトル「牛乳を2本買う」が残る' if protected
-            else '④ 保存され、タイトルが「牛乳を買う」に戻る', back=protected)
+    if protected:
+        message(s, db, tab, 298, '④ 更新は0件。タイトル「牛乳を2本買う」が残る', back=True)
+    else:
+        # 変更が失われるところなので、注意点の色（coral）にする
+        s.line(db - 6, 298, tab + 6, 298, cls='ln ln-coral', arrow=True, sw=1.8)
+        s.text(tab + 20, 285, '④ 保存され、タイトルが「牛乳を買う」に戻る', cls='ts tb coral')
     return s
 
 
