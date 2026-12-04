@@ -744,6 +744,15 @@ html.sidebar-closed .sidebar { display: none; }
 .copy-button:hover { color: var(--accent); border-color: var(--accent); }
 @media (hover: none) { .copy-button { opacity: 1; } }
 
+.paste-code { position: relative; }
+.markdown-body .paste-code.has-copy > details > summary { padding-inline-end: 9em; }
+.paste-code > .copy-button {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 8px;
+  opacity: 1;
+}
+
 /* Rouge のトークン */
 .highlight .c, .highlight .c1, .highlight .cm, .highlight .cd, .highlight .cs, .highlight .ch, .highlight .cpf { color: var(--hl-comment); font-style: italic; }
 .highlight .cp { color: var(--hl-keyword); }
