@@ -1,4 +1,4 @@
-"""Day5（前提のずれに気づき、確認質問をする）の図を作る。出力先: assets/figures/day5/"""
+"""Day5（話の前提をそろえる）の図を作る。出力先: assets/figures/day5/"""
 from parts import W, person, points, thing
 from svgkit import Svg
 

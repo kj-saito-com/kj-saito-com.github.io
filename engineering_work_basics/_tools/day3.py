@@ -1,4 +1,4 @@
-"""Day3（図にして、相手の図と比べる）の図を作る。出力先: assets/figures/day3/"""
+"""Day3（図にして整理する）の図を作る。出力先: assets/figures/day3/"""
 from parts import W, person as _person, points, step as _step, thing as _thing
 from svgkit import Svg
 

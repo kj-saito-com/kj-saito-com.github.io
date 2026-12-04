@@ -1,4 +1,4 @@
-"""Day1（今どこまで進んでいて、次は誰の番か）の図を作る。出力先: assets/figures/day1/"""
+"""Day1（仕事の流れをつかむ）の図を作る。出力先: assets/figures/day1/"""
 from parts import W, points, thing
 from svgkit import Svg
 

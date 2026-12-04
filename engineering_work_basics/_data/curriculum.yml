@@ -9,58 +9,63 @@
 phases:
   - id: phase1
     name: "土台"
-    title: "受け取って、まとめて、図にする（Day 1〜3）"
+    title: "仕事の話を整理する（Day 1〜3）"
     summary: "仕事の流れと役割をつかみ、細かい情報から目的をまとめ、頭の中を図にして相手と比べます。"
     items:
       - day: 1
         url: /day1
         teacher: /teacher/day1
-        short: "仕事の流れ"
-        title: "今どこまで進んでいて、次は誰の番か"
+        short: "仕事の流れをつかむ"
+        title: "仕事の流れをつかむ"
       - day: 2
         url: /day2
         teacher: /teacher/day2
-        short: "目的をつかむ"
-        title: "細かい情報から目的をつかみ、具体に戻る"
+        short: "依頼の目的をつかむ"
+        title: "依頼の目的をつかむ"
       - day: 3
         url: /day3
         teacher: /teacher/day3
-        short: "図にして比べる"
-        title: "頭の中を図にして、相手の図と比べる"
+        short: "図にして整理する"
+        title: "図にして整理する"
 
   - id: phase2
     name: "会話"
-    title: "返答のずれに気づいて直す（Day 4〜5）"
-    summary: "相手が知りたいことに先に答え、違うものを思い浮かべていそうなときに質問で確かめます。"
+    title: "相手と話を進める（Day 4〜6）"
+    summary: "相手が知りたいことに先に答え、違うものを思い浮かべていそうなときは質問で確かめます。自分からも、相談したり、判断を頼んだりします。"
     items:
       - day: 4
         url: /day4
         teacher: /teacher/day4
-        short: "先に答える"
+        short: "相手が知りたいことに答える"
         title: "相手が知りたいことに答える"
       - day: 5
         url: /day5
         teacher: /teacher/day5
-        short: "確認質問"
-        title: "前提のずれに気づき、確認質問をする"
-
-  - id: phase3
-    name: "応用"
-    title: "組み合わせて仕事に使う（Day 6〜8）"
-    summary: "依頼を作業に分けて報告し、問い合わせや障害に一次対応します。最後に、初めてのシステムで確かめます。"
-    items:
+        short: "話の前提をそろえる"
+        title: "話の前提をそろえる"
       - day: 6
         url: /day6
         teacher: /teacher/day6
-        short: "分けて報告する"
-        title: "依頼を作業に分け、見積もり、目的に照らして報告する"
+        short: "相談する・判断を頼む"
+        title: "相談する・判断を頼む"
+
+  - id: phase3
+    name: "応用"
+    title: "実務で使う（Day 7〜9）"
+    summary: "見通しが変わったときに伝え、問い合わせや障害に一次対応します。最後に、初めてのシステムで確かめます。"
+    items:
       - day: 7
         url: /day7
         teacher: /teacher/day7
-        short: "一次対応"
-        title: "問い合わせ・障害に一次対応する"
+        short: "見通しが変わったら伝える"
+        title: "見通しが変わったら伝える"
       - day: 8
         url: /day8
         teacher: /teacher/day8
+        short: "障害の連絡に対応する"
+        title: "障害の連絡に対応する"
+      - day: 9
+        url: /day9
+        teacher: /teacher/day9
         short: "最終課題"
         title: "最終課題"

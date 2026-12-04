@@ -1,8 +1,8 @@
 ---
 layout: default
-title: "Day 2: 細かい情報から目的をつかみ、具体に戻る"
+title: "Day 2: 依頼の目的をつかむ"
 ---
-# Day 2: 細かい情報から目的をつかみ、具体に戻る
+# Day 2: 依頼の目的をつかむ
 
 <div class="key-points" markdown="1">
 <span class="box-title">この日の要点</span>

@@ -1,8 +1,8 @@
 ---
 layout: default
-title: "Day 3: 頭の中を図にして、相手の図と比べる"
+title: "Day 3: 図にして整理する"
 ---
-# Day 3: 頭の中を図にして、相手の図と比べる
+# Day 3: 図にして整理する
 
 <div class="key-points" markdown="1">
 <span class="box-title">この日の要点</span>
