@@ -19,7 +19,7 @@ from pathlib import Path
 from pagelog import blocks, normalize
 
 EXERCISES = Path(__file__).resolve().parent.parent
-DAY5 = EXERCISES / "day5"
+COMPOSE_DIR = EXERCISES / "day5"   # check_day4.py からは day4 に替えて使う
 ENTRY = "http://localhost:8090"
 
 # 条件の名前 → 一覧を処理するインスタンス、照会の結果、応答コード、転送先
@@ -36,11 +36,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 # シェルに同じ名前の変数があると、--env-file の値より優先されるので、取り除いて動かす
-ENV = {k: v for k, v in os.environ.items() if k not in ("LIST_APP", "SESSION_STORE")}
+ENV = {k: v for k, v in os.environ.items() if k not in ("LIST_APP", "SESSION_STORE", "DB_HOST")}
 
 
 def compose(*args):
-    result = subprocess.run(["docker", "compose", *args], cwd=DAY5, env=ENV, stdout=subprocess.PIPE,
+    result = subprocess.run(["docker", "compose", *args], cwd=COMPOSE_DIR, env=ENV, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, encoding="utf-8")
     if result.returncode:
         sys.exit(f"NG: docker compose {' '.join(args)}\n{result.stdout}")

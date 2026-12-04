@@ -1,5 +1,6 @@
 # 「Webアプリが動くしくみと調べ方」の演習のアプリを確かめる
 #   - アプリを1つ動かす形（Day 1）で、テストが通り、ページに載せたログと同じ記録になる（Windows と Linux、使う Python の古い版と新しい版）
+#   - Day 4 の環境（アプリと DB）で、接続先の2つの設定の結果が設計どおりになる
 #   - Day 5 の環境（2インスタンス・DB・入口）で、3つの条件の結果が設計どおりになり、何度やっても同じ記録になる
 # PR のときに加えて、毎月1回も動かす（イメージや部品が変わって動かなくなったことに気づくため）
 name: Webアプリが動くしくみの確認
@@ -49,6 +50,15 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check -r requirements.txt
           python -m unittest discover tests
+
+  # Day 4 と Day 5 は同じポートを使うので、ジョブを分ける
+  day4:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Day 4 の2つの設定を、2回ずつ確かめる（ページに載せたログとも比べる）
+        run: python3 tests/check_day4.py 2
 
   day5:
     if: ${{ !github.event.pull_request.draft }}

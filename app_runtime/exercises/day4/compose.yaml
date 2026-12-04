@@ -1,0 +1,41 @@
+# Day 4 の環境：アプリと DB を、別々のコンテナで動かす
+# アプリから見た DB の接続先（DB_HOST）は、settings フォルダのファイルで決める
+name: bihin-day4
+
+services:
+  app:
+    build: ..
+    image: bihin-app
+    ports:
+      - "127.0.0.1:8090:8000"   # 外から届く 8090 番を、コンテナの中の 8000 番につなぐ
+    environment:
+      HOST: 0.0.0.0
+      TZ: Asia/Tokyo
+      INSTANCE: app
+      DB_HOST: ${DB_HOST:-localhost}
+      DB_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # 待ち受けが始まったかを見るだけで、HTTP のリクエストは送らない（アクセスログに混ざらないように）
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2).close()"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: bihin
+      POSTGRES_USER: bihin
+      POSTGRES_PASSWORD: bihin
+      TZ: Asia/Tokyo
+    volumes:
+      - ../db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # -h を付けて、初期化が終わってから（外からつなげるようになってから）「使える」とみなす
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "bihin", "-d", "bihin"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
