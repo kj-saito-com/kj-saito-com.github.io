@@ -6,11 +6,409 @@ title: "Day 10: SQLトラブルシューティングとトランザクション�
 
 ## 学習の目的と背景
 
-データベースシステムの運用において、問題が発生した際の効果的なトラブルシューティングとトランザクション管理は非常に重要なスキルです。本日の学習では、PostgreSQLにおける一般的な問題の診断・解決方法と、データの整合性を保つためのトランザクション管理について学びます。これらのスキルは、安定したデータベースシステムの運用と保守に不可欠です。
+Alice の口座に、10000 入っています。この口座から、A が 8000 を、B が 5000 を、ほぼ同時に送ろうとしています。A も B も、送る前に残高を確かめます。
 
-## 学習内容の解説
+**2人とも「10000 あるから送れる」と判断したら、どうなるでしょうか。**
 
-> ここのSQLとコマンドは、書き方の見本です。**実行しません**（使っているテーブルは、Day6〜9 の `practice` のものとは違います。ユーザーを作るSQLなど、実行すると残るものもあります）。実行するのは「実践課題（演習）」からです。
+今日は、2つの接続からこの送金を実際に動かし、データベースが残高をどう守るのかを確かめます。そのあと、エラーになる SQL を、エラーメッセージを手がかりに直します。
+
+終わったときに、次のことができるようになるのが目標です。
+
+- 途中で失敗した処理を、トランザクションで全部取り消せる
+- 行ロックと `CHECK` が、それぞれ何を防ぐのかを、観察した結果を使って説明できる
+- エラーメッセージから、SQL の間違いの場所と種類を見つけられる
+
+## 今日の進め方
+
+1. データベース `day10` を作る
+2. **課題2「送金を、2つの接続で観察する」**（今日の中心なので、先に行います）
+3. **課題1「トラブルシューティング」**
+4. 時間があれば、発展課題1・2
+
+課題の番号は、解答例の番号と同じです。使う SQL は、課題の中で、使う直前に説明します。分離レベル、バックアップ、セキュリティなどの説明は、ページの後ろの「参考」にあります。先に読む必要はありません。
+
+## 実践課題（演習）
+
+### 書いたSQLの保存と提出
+
+Day6 と同じように、`day10` ブランチを作り、書いたSQLと記録は、提出用のリポジトリの `day10` フォルダに保存して提出します。
+
+### 演習の準備：Day10用のデータベースを作る
+
+Day10 の演習では、Day6〜9 の書籍管理データベースとは別のテーブル（口座、従業員など）を作ります。発展課題2では `books` や `authors` という同じ名前で形の違うテーブルを作るので、**新しいデータベース `day10` を作って、その中で演習します**。
+
+A5:SQL Mk-2 の管理者ユーザーの接続（データベース `postgres` か `practice`）で、次のSQLを実行します。
+
+```sql
+CREATE DATABASE day10 ENCODING 'UTF8';
+```
+
+### 課題2: 送金を、2つの接続で観察する
+
+送金は、「送金元の残高を減らす」「送金先の残高を増やす」の2つの更新でできています。片方だけ更新されたり、残高が足りないのに送れたりすると困ります。それをデータベースがどう防ぐのかを、SQL を1つずつ実行して観察します。
+
+**準備**
+
+この課題では、A5:SQL Mk-2 ではなく **`psql` を2つ** 使います。`psql` は、SQL を1つずつ打って実行する、PostgreSQL 付属のツールです（「開発環境の準備」の4節「PostgreSQLを入れる」で一度使っています）。A5:SQL Mk-2 は、トランザクションをメニューから操作する作りで、`BEGIN` や `ROLLBACK` を SQL として実行すると、途中でエラーになったあとに取り消せないことがあるためです。
+
+1. `psql` を2つ開いて、どちらも `day10` データベースにつなぎます。この2つを A・B と呼び、別の利用者に見立てます。
+   - **Windows**：スタートメニューの「SQL Shell (psql)」を開きます。`Server`・`Port`・`Username` は何も打たずに Enter を押し、`Database` だけ `day10` と打ちます。最後に `postgres` ユーザーのパスワードを打ちます（打っても画面には出ません）。これをもう一度行い、2つ目の画面を開きます。
+   - **Mac**：Postgres.app の画面で `day10` をダブルクリックします。これを2回行います。
+
+   `day10=#` と表示されれば、SQL を打てます。
+
+2. A で、口座のテーブルを作ります。
+
+   ```sql
+   CREATE TABLE accounts (
+       id SERIAL PRIMARY KEY,
+       owner_name VARCHAR(100) NOT NULL,
+       balance NUMERIC(15, 2) NOT NULL CHECK (balance >= 0)
+   );
+
+   INSERT INTO accounts (owner_name, balance) VALUES
+   ('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
+   ```
+
+   `CHECK (balance >= 0)` は、残高をマイナスにできないようにする制約です。
+
+3. 次の表を、記録用のファイルに写します。**各観察を動かす前に、「予想」を埋めます。** 予想が外れていてもかまいません。
+
+   | 観察 | 確かめること | 予想 | 実際の結果 |
+   |---|---|---|---|
+   | 1 | ④のあと、Alice の残高はいくらか | | |
+   | 2 | ②の B の結果は、いつ返ってくるか。残高はいくらと出るか | | |
+   | 3 | A が取り消したとき、B の残高はいくらと出るか | | |
+   | 4 | 最初の `SELECT` に `FOR UPDATE` を付けないと、②の B の残高はいくらと出るか。B の送金はどうなるか | | |
+
+分離レベルは変えずに、初期値の `READ COMMITTED` のまま行います。トランザクションの途中かどうかは、`psql` の行の先頭の表示で分かります。
+
+| 表示 | 意味 |
+|---|---|
+| `day10=#` | トランザクションの外にいる |
+| `day10=*#` | トランザクションの途中（まだ確定していない） |
+| `day10=!#` | トランザクションの途中でエラーになった（`ROLLBACK;` するまで、ほかの SQL は実行できない） |
+
+**観察1：途中で失敗したら、どうなるか**
+
+2つの更新を、1つの **トランザクション** にまとめます。トランザクションは、「全部を確定するか、全部を取り消すか」のどちらかにする、ひとまとまりの処理です。
+
+| 打つもの | 意味 |
+|---|---|
+| `BEGIN;` | トランザクションを始める |
+| `COMMIT;` | ここまでの変更を確定する。ほかの接続からも見えるようになる |
+| `ROLLBACK;` | ここまでの変更を全部取り消す |
+
+Charlie（残高 2000）から Alice に、3000 を送ります。A だけを使い、①から順に実行してください。②と③はエラーになります。エラーメッセージも記録します（パソコンの設定によって、英語か日本語で出ます）。
+
+**①** 送金先に足す
+
+```sql
+BEGIN;
+UPDATE accounts SET balance = balance + 3000 WHERE owner_name = 'Alice';
+SELECT owner_name, balance FROM accounts ORDER BY id;
+```
+
+**②** 送金元から引く
+
+```sql
+UPDATE accounts SET balance = balance - 3000 WHERE owner_name = 'Charlie';
+```
+
+**③** 今の残高を見る
+
+```sql
+SELECT owner_name, balance FROM accounts ORDER BY id;
+```
+
+**④** 取り消してから、もう一度残高を見る
+
+```sql
+ROLLBACK;
+SELECT owner_name, balance FROM accounts ORDER BY id;
+```
+
+**観察2：読む前に行をロックすると、どうなるか**
+
+ページの初めの場面です。Alice（残高 10000）から、A が Bob に 8000 を、B が Charlie に 5000 を、同時に送ろうとしています。どちらも、先に残高を確かめてから送ります。
+
+残高を確かめる `SELECT` の最後に、`FOR UPDATE` を付けます。「このあと更新するつもりなので、読む行を **ロックする**」という意味です。ロックは、トランザクションが終わる（`COMMIT` か `ROLLBACK`）まで続きます。
+
+A の表示が `day10=#` に戻っていることを確かめてから、A で残高を最初に戻します。どの観察も、同じ残高から始めるためです。
+
+```sql
+TRUNCATE accounts RESTART IDENTITY;
+INSERT INTO accounts (owner_name, balance) VALUES
+('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
+```
+
+①から順に、A と B で交互に実行してください。**②で B に結果が出ても出なくても、B にはそれ以上何も打たず、A で③に進みます。**
+
+**① A**：Alice の行をロックして、残高を確かめる
+
+```sql
+BEGIN;
+SELECT balance FROM accounts WHERE owner_name = 'Alice' FOR UPDATE;
+```
+
+**② B**：同じように、Alice の行をロックして、残高を確かめる
+
+```sql
+BEGIN;
+SELECT balance FROM accounts WHERE owner_name = 'Alice' FOR UPDATE;
+```
+
+**③ A**：Bob に 8000 を送る（まだ確定しない）。打ったら、B の画面も見る
+
+```sql
+UPDATE accounts SET balance = balance - 8000 WHERE owner_name = 'Alice';
+UPDATE accounts SET balance = balance + 8000 WHERE owner_name = 'Bob';
+```
+
+**④ A**：確定する。打ったら、B の画面も見る
+
+```sql
+COMMIT;
+```
+
+⑤ B に出た残高を見て、Charlie に 5000 を送ってよいかを判断します。送れないなら、B で `ROLLBACK;` を実行します。送れるなら、B で次の SQL を実行します。
+
+```sql
+UPDATE accounts SET balance = balance - 5000 WHERE owner_name = 'Alice';
+UPDATE accounts SET balance = balance + 5000 WHERE owner_name = 'Charlie';
+COMMIT;
+```
+
+⑥ A で、最後の残高を見て記録します。
+
+```sql
+SELECT owner_name, balance FROM accounts ORDER BY id;
+```
+
+**観察3：先の送金が取り消されたら、どうなるか**
+
+A も B も、表示が `day10=#` に戻っていることを確かめてから、A で残高を最初に戻します。
+
+```sql
+TRUNCATE accounts RESTART IDENTITY;
+INSERT INTO accounts (owner_name, balance) VALUES
+('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
+```
+
+観察2の①〜⑥を、もう一度行います。変えるのは④だけで、A は `COMMIT;` の代わりに `ROLLBACK;` を実行します。⑤の判断が変わるかを見てください。
+
+**観察4：読む前に行をロックしないと、どうなるか**
+
+もう一度、A も B も `day10=#` に戻っていることを確かめてから、A で残高を最初に戻します。
+
+```sql
+TRUNCATE accounts RESTART IDENTITY;
+INSERT INTO accounts (owner_name, balance) VALUES
+('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
+```
+
+今度は、①と②の `SELECT` に `FOR UPDATE` を付けません。ほかは観察2と同じです。
+
+**① A**：ロックせずに、残高を確かめる
+
+```sql
+BEGIN;
+SELECT balance FROM accounts WHERE owner_name = 'Alice';
+```
+
+**② B**：同じように、ロックせずに、残高を確かめる
+
+```sql
+BEGIN;
+SELECT balance FROM accounts WHERE owner_name = 'Alice';
+```
+
+**③ A**：Bob に 8000 を送る（まだ確定しない）
+
+```sql
+UPDATE accounts SET balance = balance - 8000 WHERE owner_name = 'Alice';
+UPDATE accounts SET balance = balance + 8000 WHERE owner_name = 'Bob';
+```
+
+**④ A**：確定する
+
+```sql
+COMMIT;
+```
+
+⑤ **②で B に出た残高だけを見て**、Charlie に 5000 を送ってよいかを判断します。送れると思ったら、B で次の SQL を1つずつ実行します。途中でエラーになったら、そこでやめて `ROLLBACK;` を実行します。
+
+```sql
+UPDATE accounts SET balance = balance - 5000 WHERE owner_name = 'Alice';
+UPDATE accounts SET balance = balance + 5000 WHERE owner_name = 'Charlie';
+COMMIT;
+```
+
+⑥ A で、最後の残高を見て記録します。
+
+```sql
+SELECT owner_name, balance FROM accounts ORDER BY id;
+```
+
+表の「実際の結果」が埋まったら、観察2と観察4を図で見比べます。
+
+<details markdown="1">
+<summary>4つの観察を終えたら開く：観察2と観察4の図</summary>
+
+{% include figure.html src="phase2/transfer-lock.svg" alt="Alice の残高は10000。Aが行をロックして読み、10000。Bも同じ行をロックしようとして待つ。Aが8000を送って確定し、残高は2000。ロックが外れてBが読むと2000なので、5000は送らない。" caption="観察2：Bは、Aの送金が終わったあとの残高を読む" %}
+
+{% include figure.html src="phase2/transfer-nolock.svg" alt="Alice の残高は10000。Aがロックせずに読み、10000。Bもロックせずに読み、10000。Aが8000を送って確定し、残高は2000。Bは10000のつもりで5000を引こうとするが、残高がマイナス3000になるので CHECK がエラーにする。" caption="観察4：Bは、古い残高で「送れる」と判断する" %}
+
+</details>
+
+**完了の条件**
+
+- 4つの観察の、予想と実際の結果が書いてある
+- 最後に、どの接続にもトランザクションが残っていない（A も B も、表示が `day10=#` に戻っている）
+- 次の4つに、観察した結果を使って答えてある
+  1. 観察1で、Alice の残高が増えたままにならなかったのは、なぜですか。
+  2. 観察2で、B が A の送金のあとの残高を見られたのは、なぜですか。
+  3. 観察4で、残高がマイナスにならなかったのは、何のおかげですか。「残高を確かめてから送る」だけでは足りないのは、なぜですか。
+  4. 観察2と観察4は、最後の残高が同じです。B の人にとっては、何が違いましたか。ロックと `CHECK` が、それぞれ何を防いだのかを書いてください。
+
+### 課題1: トラブルシューティング
+
+SQL がエラーになったときに、エラーメッセージを手がかりに原因を探す練習です。この課題は、A5:SQL Mk-2 で行います。
+
+**準備**
+
+1. Day6 と同じ手順で、データベース名を `day10` にした接続を登録し、つなぎ直します。
+2. この課題で使うテーブルとデータを作ります。
+
+   ```sql
+   CREATE TABLE departments (
+       department_id INTEGER PRIMARY KEY,
+       department_name VARCHAR(50) NOT NULL,
+       location VARCHAR(50)
+   );
+
+   CREATE TABLE employees (
+       employee_id INTEGER PRIMARY KEY,
+       first_name VARCHAR(50) NOT NULL,
+       last_name VARCHAR(50) NOT NULL,
+       salary NUMERIC(10, 2),
+       department_id INTEGER REFERENCES departments (department_id)
+   );
+
+   INSERT INTO departments (department_id, department_name, location) VALUES
+   (30, 'Sales', 'Tokyo'),
+   (40, 'IT', 'Osaka');
+
+   INSERT INTO employees (employee_id, first_name, last_name, salary, department_id) VALUES
+   (1, 'Taro', 'Yamada', 6000, 30),
+   (2, 'Hanako', 'Suzuki', 4500, 30),
+   (3, 'Ichiro', 'Sato', 7000, 40);
+   ```
+
+**課題**
+
+以下のSQLクエリに含まれるエラーを特定し、修正してください。**実際に実行して、エラーメッセージを確かめてから** 直しましょう。エラーメッセージには、原因の場所（`at or near "salary"` など）やどの制約に違反したかが書かれています。
+
+**クエリ1:**
+```sql
+SELECT employee_id, first_name last_name, salary
+FROM employees
+WHERE department_id = 10
+ORDER salary DESC;
+```
+
+**クエリ2:**
+```sql
+INSERT INTO departments (department_id, department_name, location)
+VALUES (10, 'Finance', 'New York');
+INSERT INTO employees (employee_id, first_name, last_name, salary, department_id)
+VALUES (101, 'John', 'Doe', 5000, 20);
+UPDATE employees
+SET department_id = 10
+WHERE employee_id = 101;
+DELETE FROM departments
+WHERE department_id = 20;
+```
+
+**クエリ3:**
+```sql
+SELECT e.employee_id, e.first_name, e.last_name, d.department_name
+FROM employees e
+JOIN departments d ON e.department_id = d.department_id
+WHERE salary > 5000
+GROUP BY department_name;
+```
+
+原因が分からないときは、後ろの「参考」の1節「SQLトラブルシューティングの基本」に、よくあるエラーの例があります。
+
+**要件:**
+1. 各クエリのエラーを特定し、エラーの種類（構文エラー、制約違反など）を説明してください。
+2. 修正したクエリを作成してください。
+3. エラーを防ぐためのベストプラクティスを提案してください。
+
+### 発展課題1: 送金のストアドプロシージャ（任意）
+
+> ここから先は、時間に余裕がある人向けです。Phase3 の ToDo アプリでは、ストアドプロシージャもトリガーも使いません（業務の処理は Java で書きます）。配属先でデータベースの中に処理があるシステムを担当するときに、戻ってきて取り組んでもかまいません。
+
+課題2の送金を、口座の持ち主の名前と金額を渡すと動くストアドプロシージャにしてください。
+
+**始める前に**、課題2の続きの残高のままだと、解答例と結果が変わります。`psql` で残高を最初に戻してから、履歴のテーブルを作ってください。
+
+```sql
+TRUNCATE accounts RESTART IDENTITY;
+INSERT INTO accounts (owner_name, balance) VALUES
+('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
+```
+
+**要件:**
+1. 送金の履歴のテーブル `transactions`（id, from_account, to_account, amount, transaction_date）を作ります。`from_account` と `to_account` は、`accounts.id` を参照します。
+2. ストアドプロシージャは、次の条件を満たすようにします。
+   - 送金元の残高が不足している場合は、エラーにする（残高と履歴は変わらない）
+   - 送金できたら、履歴を1件記録する
+3. 正常な送金、残高不足の送金、逆向きの同時の送金（Alice → Charlie と Charlie → Alice）を試してください。
+
+### 発展課題2: 制約とトリガーで、データの整合性を守る（任意）
+
+書籍管理システムのデータ整合性を確保するための制約とトリガーを実装してください。
+
+**要件:**
+1. 以下のテーブルを作成してください：
+   - books: id, title, author_id, publisher_id, publication_year, price, stock
+   - authors: id, name, birth_year, nationality
+   - publishers: id, name, country
+   - orders: id, customer_id, order_date, status
+   - order_items: id, order_id, book_id, quantity, price
+
+2. 以下の制約を実装してください：
+   - 書籍のタイトルは必須
+   - 書籍の価格は0より大きい
+   - 書籍の在庫数は0以上
+   - 注文のステータスは'pending', 'shipped', 'delivered', 'cancelled'のいずれか
+
+3. 以下のトリガーを実装してください：
+   - 注文が作成されたとき、対応する書籍の在庫を減少させる
+   - 注文がキャンセルされたとき、対応する書籍の在庫を元に戻す
+   - 書籍の価格が変更されたとき、変更履歴を記録する
+
+4. データ整合性を検証するためのテストケースを作成してください。
+
+## 今日のまとめ
+
+初めの場面では、A と B が2人とも「送れる」と判断しても、残高はマイナスになりませんでした。ただし、守り方は2つあり、防いでいるものが違います。
+
+| 守り方 | 防いだこと | 見た観察 |
+|---|---|---|
+| トランザクション（`BEGIN` 〜 `COMMIT`・`ROLLBACK`） | 片方の更新だけが残ること | 1 |
+| 行ロック（`SELECT … FOR UPDATE`） | 確かめてから更新するまでの間に、ほかの人が残高を変えること | 2・3 |
+| `CHECK (balance >= 0)` | 判断が古くなっていても、マイナスの残高が保存されること | 4 |
+
+ロックしている間、同じ行をロックしようとした B は待たされました。実際のシステムでも、ロックしたまま長く待つと、ほかの人の処理が止まります。ロックしてから確定するまでは、短くします。
+
+**Day14 への問い**：残高は、1つの行を見ればマイナスかどうか分かるので、`CHECK` で守れました。では、「未完了の ToDo は5件まで」のように、**いくつもの行を数えないと分からないルール** はどうでしょうか。Day14 で ToDo アプリを作るときに、実際に動かして確かめます。
+
+## 参考：必要になったときに読む
+
+> ここのSQLとコマンドは、書き方の見本です。**実行しません**（使っているテーブルは、演習で作るものとは違います。ユーザーを作るSQLなど、実行すると残るものもあります）。
 
 ### 1. SQLトラブルシューティングの基本
 
@@ -569,359 +967,3 @@ ssl = on
 ssl_cert_file = 'server.crt'
 ssl_key_file = 'server.key'
 ```
-
-## 実践課題（演習）
-
-### 書いたSQLの保存と提出
-
-Day6 と同じように、`day10` ブランチを作り、書いたSQLと記録は、提出用のリポジトリの `day10` フォルダに保存して提出します。
-
-### 演習の準備：Day10用のデータベースを作る
-
-Day10 の演習では、Day6〜9 の書籍管理データベースとは別のテーブル（従業員、口座など）を作ります。発展課題2では `books` や `authors` という同じ名前で形の違うテーブルを作るので、**新しいデータベース `day10` を作って、その中で演習します**。
-
-1. 管理者ユーザーの接続（データベース `postgres` か `practice`）で、次のSQLを実行します。
-
-   ```sql
-   CREATE DATABASE day10 ENCODING 'UTF8';
-   ```
-
-2. Day6 と同じ手順で、データベース名を `day10` にした接続を登録し、つなぎ直します。
-3. 課題1で使うテーブルとデータを作ります。
-
-```sql
-CREATE TABLE departments (
-    department_id INTEGER PRIMARY KEY,
-    department_name VARCHAR(50) NOT NULL,
-    location VARCHAR(50)
-);
-
-CREATE TABLE employees (
-    employee_id INTEGER PRIMARY KEY,
-    first_name VARCHAR(50) NOT NULL,
-    last_name VARCHAR(50) NOT NULL,
-    salary NUMERIC(10, 2),
-    department_id INTEGER REFERENCES departments (department_id)
-);
-
-INSERT INTO departments (department_id, department_name, location) VALUES
-(30, 'Sales', 'Tokyo'),
-(40, 'IT', 'Osaka');
-
-INSERT INTO employees (employee_id, first_name, last_name, salary, department_id) VALUES
-(1, 'Taro', 'Yamada', 6000, 30),
-(2, 'Hanako', 'Suzuki', 4500, 30),
-(3, 'Ichiro', 'Sato', 7000, 40);
-```
-
-### 課題1: トラブルシューティング
-
-以下のSQLクエリに含まれるエラーを特定し、修正してください。**実際に実行して、エラーメッセージを確かめてから** 直しましょう。エラーメッセージには、原因の場所（`at or near "salary"` など）やどの制約に違反したかが書かれています。
-
-**クエリ1:**
-```sql
-SELECT employee_id, first_name last_name, salary
-FROM employees
-WHERE department_id = 10
-ORDER salary DESC;
-```
-
-**クエリ2:**
-```sql
-INSERT INTO departments (department_id, department_name, location)
-VALUES (10, 'Finance', 'New York');
-INSERT INTO employees (employee_id, first_name, last_name, salary, department_id)
-VALUES (101, 'John', 'Doe', 5000, 20);
-UPDATE employees
-SET department_id = 10
-WHERE employee_id = 101;
-DELETE FROM departments
-WHERE department_id = 20;
-```
-
-**クエリ3:**
-```sql
-SELECT e.employee_id, e.first_name, e.last_name, d.department_name
-FROM employees e
-JOIN departments d ON e.department_id = d.department_id
-WHERE salary > 5000
-GROUP BY department_name;
-```
-
-**要件:**
-1. 各クエリのエラーを特定し、エラーの種類（構文エラー、制約違反など）を説明してください。
-2. 修正したクエリを作成してください。
-3. エラーを防ぐためのベストプラクティスを提案してください。
-
-### 課題2: 送金を、2つの接続で観察する
-
-送金は、「送金元の残高を減らす」「送金先の残高を増やす」の2つの更新でできています。片方だけ更新されたり、残高が足りないのに送れたりすると困ります。それをデータベースがどう防ぐのかを、SQL を1つずつ実行して観察します。ここで見る行ロックは、Day18 で ToDo アプリに使います。
-
-**準備**
-
-この課題では、A5:SQL Mk-2 ではなく **`psql` を2つ** 使います。`psql` は、SQL を1つずつ打って実行する、PostgreSQL 付属のツールです（「開発環境の準備」の4節「PostgreSQLを入れる」で一度使っています）。A5:SQL Mk-2 は、トランザクションをメニューから操作する作りで、`BEGIN` や `ROLLBACK` を SQL として実行すると、途中でエラーになったあとに取り消せないことがあるためです。
-
-1. `psql` を2つ開いて、どちらも `day10` データベースにつなぎます。この2つを A・B と呼び、別の利用者に見立てます。
-   - **Windows**：スタートメニューの「SQL Shell (psql)」を開きます。`Server`・`Port`・`Username` は何も打たずに Enter を押し、`Database` だけ `day10` と打ちます。最後に `postgres` ユーザーのパスワードを打ちます（打っても画面には出ません）。これをもう一度行い、2つ目の画面を開きます。
-   - **Mac**：Postgres.app の画面で `day10` をダブルクリックします。これを2回行います。
-
-   `day10=#` と表示されれば、SQL を打てます。貼り付けるときは、`--` で始まる説明の行は貼らなくてかまいません。
-
-2. A で、口座のテーブルを作ります。
-
-   ```sql
-   CREATE TABLE accounts (
-       id SERIAL PRIMARY KEY,
-       owner_name VARCHAR(100) NOT NULL,
-       balance NUMERIC(15, 2) NOT NULL CHECK (balance >= 0)
-   );
-
-   INSERT INTO accounts (owner_name, balance) VALUES
-   ('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
-   ```
-
-   `CHECK (balance >= 0)` は、残高をマイナスにできないようにする制約です。
-
-3. 次の表を、記録用のファイルに写します。**各観察を動かす前に、「予想」を埋めます。** 予想が外れていてもかまいません。
-
-   | 観察 | 確かめること | 予想 | 実際の結果 |
-   |---|---|---|---|
-   | 1 | ④のあと、Alice の残高はいくらか | | |
-   | 2 | ②の B の結果は、いつ返ってくるか。残高はいくらと出るか | | |
-   | 3 | A が取り消したとき、B の残高はいくらと出るか | | |
-   | 4 | `FOR UPDATE` を付けないと、②の B の残高はいくらと出るか。B の送金はどうなるか | | |
-
-分離レベルは変えずに、初期値の `READ COMMITTED` のまま行います。トランザクションの途中かどうかは、`psql` の行の先頭の表示で分かります。
-
-| 表示 | 意味 |
-|---|---|
-| `day10=#` | トランザクションの外にいる |
-| `day10=*#` | トランザクションの途中（まだ確定していない） |
-| `day10=!#` | トランザクションの途中でエラーになった（`ROLLBACK;` するまで、ほかの SQL は実行できない） |
-
-**観察1：途中で失敗したら、どうなるか**
-
-Charlie（残高 2000）から Alice に、3000 を送ります。A だけを使い、①から順に実行してください。②と③はエラーになります。エラーメッセージも記録します（パソコンの設定によって、英語か日本語で出ます）。
-
-```sql
--- ① 送金先に足す
-BEGIN;
-UPDATE accounts SET balance = balance + 3000 WHERE owner_name = 'Alice';
-SELECT owner_name, balance FROM accounts ORDER BY id;
-
--- ② 送金元から引く
-UPDATE accounts SET balance = balance - 3000 WHERE owner_name = 'Charlie';
-
--- ③ 今の残高を見る
-SELECT owner_name, balance FROM accounts ORDER BY id;
-
--- ④ 取り消してから、もう一度残高を見る
-ROLLBACK;
-SELECT owner_name, balance FROM accounts ORDER BY id;
-```
-
-**観察2：同じ口座から、同時に送ろうとしたら、どうなるか**
-
-Alice（残高 10000）から、A が Bob に 8000 を、B が Charlie に 5000 を、同時に送ろうとしています。どちらも、先に残高を確かめてから送ります。①から順に、A と B で交互に実行してください。
-
-```sql
--- ① A：Alice の行をロックして、残高を確かめる
-BEGIN;
-SELECT balance FROM accounts WHERE owner_name = 'Alice' FOR UPDATE;
-
--- ② B：同じように、Alice の行をロックして、残高を確かめる
-BEGIN;
-SELECT balance FROM accounts WHERE owner_name = 'Alice' FOR UPDATE;
-
--- ③ A：Bob に 8000 を送る（まだ確定しない）
-UPDATE accounts SET balance = balance - 8000 WHERE owner_name = 'Alice';
-UPDATE accounts SET balance = balance + 8000 WHERE owner_name = 'Bob';
-
--- ④ A：確定する
-COMMIT;
-```
-
-⑤ B に出た残高を見て、Charlie に 5000 を送ってよいかを判断します。送れないなら `ROLLBACK;`、送れるなら次の2つの `UPDATE` と `COMMIT;` を、B で実行します。
-
-```sql
-UPDATE accounts SET balance = balance - 5000 WHERE owner_name = 'Alice';
-UPDATE accounts SET balance = balance + 5000 WHERE owner_name = 'Charlie';
-```
-
-**観察3：先の送金が取り消されたら、どうなるか**
-
-残高を最初に戻してから（下の SQL）、観察2をもう一度行います。今度は、④で A が `COMMIT;` の代わりに `ROLLBACK;` を実行します。⑤の判断が変わるかを見てください。
-
-```sql
-TRUNCATE accounts RESTART IDENTITY;
-INSERT INTO accounts (owner_name, balance) VALUES
-('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
-```
-
-**観察4：ロックしなかったら、どうなるか**
-
-もう一度、残高を最初に戻します。今度は、①と②の `SELECT` から `FOR UPDATE` を外し、④は `COMMIT;` にします。⑤では、**②で B に出た残高だけを見て** 判断し、送れると思ったら `UPDATE` を実行してください。エラーになったら `ROLLBACK;` を実行します。
-
-**完了の条件**
-
-- 4つの観察の、予想と実際の結果が書いてある
-- 最後に、どの接続にもトランザクションが残っていない（A も B も、表示が `day10=#` に戻っている）
-- 次の3つに、観察した結果を使って答えてある
-  1. 観察1で、Alice の残高が増えたままにならなかったのは、なぜですか。
-  2. 観察2で、B が A の送金のあとの残高を見られたのは、なぜですか。
-  3. 観察4で、残高がマイナスにならなかったのは、何のおかげですか。「残高を確かめてから送る」だけでは足りないのは、なぜですか。
-
-### 発展課題1: 送金のストアドプロシージャ（任意）
-
-> ここから先は、時間に余裕がある人向けです。Phase3 の ToDo アプリでは、ストアドプロシージャもトリガーも使いません（業務の処理は Java で書きます）。配属先でデータベースの中に処理があるシステムを担当するときに、戻ってきて取り組んでもかまいません。
-
-課題2の送金を、口座の持ち主の名前と金額を渡すと動くストアドプロシージャにしてください。
-
-**始める前に**、課題2の続きの残高のままだと、解答例と結果が変わります。`psql` で残高を最初に戻してから、履歴のテーブルを作ってください。
-
-```sql
-TRUNCATE accounts RESTART IDENTITY;
-INSERT INTO accounts (owner_name, balance) VALUES
-('Alice', 10000), ('Bob', 5000), ('Charlie', 2000);
-```
-
-**要件:**
-1. 送金の履歴のテーブル `transactions`（id, from_account, to_account, amount, transaction_date）を作ります。`from_account` と `to_account` は、`accounts.id` を参照します。
-2. ストアドプロシージャは、次の条件を満たすようにします。
-   - 送金元の残高が不足している場合は、エラーにする（残高と履歴は変わらない）
-   - 送金できたら、履歴を1件記録する
-3. 正常な送金、残高不足の送金、逆向きの同時の送金（Alice → Charlie と Charlie → Alice）を試してください。
-
-### 発展課題2: 制約とトリガーで、データの整合性を守る（任意）
-
-書籍管理システムのデータ整合性を確保するための制約とトリガーを実装してください。
-
-**要件:**
-1. 以下のテーブルを作成してください：
-   - books: id, title, author_id, publisher_id, publication_year, price, stock
-   - authors: id, name, birth_year, nationality
-   - publishers: id, name, country
-   - orders: id, customer_id, order_date, status
-   - order_items: id, order_id, book_id, quantity, price
-
-2. 以下の制約を実装してください：
-   - 書籍のタイトルは必須
-   - 書籍の価格は0より大きい
-   - 書籍の在庫数は0以上
-   - 注文のステータスは'pending', 'shipped', 'delivered', 'cancelled'のいずれか
-
-3. 以下のトリガーを実装してください：
-   - 注文が作成されたとき、対応する書籍の在庫を減少させる
-   - 注文がキャンセルされたとき、対応する書籍の在庫を元に戻す
-   - 書籍の価格が変更されたとき、変更履歴を記録する
-
-4. データ整合性を検証するためのテストケースを作成してください。
-
-## 解説と補足
-
-### トラブルシューティングのアプローチ
-
-SQLのトラブルシューティングでは、以下のアプローチが効果的です：
-
-1. **エラーメッセージの確認**: PostgreSQLのエラーメッセージは詳細で、問題の特定に役立ちます。
-2. **段階的な検証**: 複雑なクエリは、より小さな部分に分解して検証します。
-3. **実行計画の分析**: パフォーマンス問題の場合、EXPLAINコマンドを使用して実行計画を分析します。
-4. **テスト環境での再現**: 本番環境での問題を、テスト環境で再現して安全に検証します。
-5. **ログの確認**: PostgreSQLのログファイルには、エラーや警告が記録されています。
-
-### トランザクション設計のベストプラクティス
-
-1. **トランザクションの範囲を最小限に**: 長時間のトランザクションはロックの競合を引き起こす可能性があります。
-2. **適切な分離レベルの選択**: 要件に応じて、適切なトランザクション分離レベルを選択します。
-3. **デッドロックの回避**: テーブルへのアクセス順序を一貫させることで、デッドロックを回避します。
-4. **エラー処理の実装**: トランザクション内でのエラーを適切に処理し、必要に応じてロールバックします。
-5. **セーブポイントの活用**: 長いトランザクション内で、部分的なロールバックが必要な場合はセーブポイントを使用します。
-
-### データ整合性確保のための多層防御
-
-データ整合性を確保するためには、複数の層での対策が効果的です：
-
-1. **アプリケーション層**: 入力値のバリデーションと適切なエラー処理
-2. **データベース層**: 制約、トリガー、ストアドプロシージャの活用
-3. **トランザクション管理**: 適切なトランザクション境界と分離レベルの設定
-4. **バックアップと復元**: 定期的なバックアップと復元手順の確立
-5. **監視とアラート**: 異常の早期検出と対応
-
-### A5M2でのトラブルシューティング機能
-
-A5M2などのSQLクライアントツールでは、以下の機能を活用してトラブルシューティングを行えます：
-
-1. **SQLエディタ**: 構文ハイライトとエラー表示
-2. **実行計画ビューア**: クエリの実行計画を視覚的に表示
-3. **テーブル構造ビューア**: テーブルの構造と制約を確認
-4. **データビューア**: クエリ結果を表形式で表示
-5. **ログビューア**: データベースログを表示
-6. **トランザクション制御**: トランザクションの開始、コミット、ロールバックを制御
-
-## 実務での活用シーン
-
-### トラブルシューティングの実務シーン
-
-1. **本番環境でのパフォーマンス低下**
-   - スロークエリの特定と最適化
-   - インデックスの追加や再構築
-   - 統計情報の更新
-
-2. **アプリケーションエラーの調査**
-   - SQLエラーの特定と修正
-   - データ整合性の問題の解決
-   - 接続問題の診断
-
-3. **ロック競合の解決**
-   - ブロッキングプロセスの特定と終了
-   - トランザクション設計の見直し
-   - 分離レベルの調整
-
-4. **データ移行中の問題**
-   - 制約違反の解決
-   - データ型の不一致の修正
-   - 大量データ処理のパフォーマンス最適化
-
-### トランザクション管理の実務シーン
-
-1. **金融取引システム**
-   - 口座間送金処理
-   - 複数の更新を原子的に実行
-   - 整合性を保ちながらの並行処理
-
-2. **在庫管理システム**
-   - 在庫の減少と注文処理の同期
-   - 在庫不足の検出と処理
-   - 複数ユーザーからの同時アクセス管理
-
-3. **予約システム**
-   - 空席状況の確認と予約の同期
-   - 二重予約の防止
-   - キャンセル処理と在庫の復元
-
-4. **マスターデータ管理**
-   - 関連テーブル間の整合性維持
-   - 履歴管理と変更追跡
-   - バッチ処理での一括更新
-
-### データ整合性確保の実務シーン
-
-1. **顧客情報管理システム**
-   - 個人情報の整合性確保
-   - 重複データの防止
-   - データ品質の維持
-
-2. **会計システム**
-   - 仕訳の整合性確保（借方と貸方の一致）
-   - 会計期間の締め処理
-   - 監査証跡の維持
-
-3. **製造管理システム**
-   - 部品表（BOM）の整合性確保
-   - 製造指示と在庫の同期
-   - 品質データの追跡
-
-4. **コンテンツ管理システム**
-   - バージョン管理と変更履歴
-   - 関連コンテンツ間の整合性
-   - 公開状態の管理
