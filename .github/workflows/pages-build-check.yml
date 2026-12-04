@@ -52,6 +52,12 @@ jobs:
         with:
           source: ./engineering_work_basics
           destination: ./_site/engineering_work_basics
+      # まだ公開していない教材（公開するときに、jekyll-gh-pages.yml にも足す）
+      - name: Build app_runtime
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./app_runtime
+          destination: ./_site/app_runtime
 
       - name: 成果物に reference-app が入っていないことを確認する
         run: |
@@ -360,6 +366,12 @@ jobs:
 
       - name: ITエンジニアの仕事の基礎：ページと図があり、答えが開く前に見えないことを確認する
         run: python3 .github/engineering-work-basics-check/check_site.py _site/engineering_work_basics
+
+      - name: Webアプリが動くしくみと調べ方：図がスクリプトから作った結果と同じことを確認する
+        run: python3 app_runtime/_tools/figures.py --check
+
+      - name: Webアプリが動くしくみと調べ方：ページと図があり、答えの図が開く前に見えないことを確認する
+        run: python3 .github/app-runtime-check/check_site.py _site/app_runtime
 
       # レビュー用に、ビルドしたサイトをダウンロードできるようにする（Actions の実行結果の Artifacts）
       - name: ビルドしたサイトを保存する（プレビュー用）

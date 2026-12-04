@@ -1,0 +1,2 @@
+# Windows で clone しても、コンテナの中で読むファイルの改行を LF のままにする
+* text=auto eol=lf

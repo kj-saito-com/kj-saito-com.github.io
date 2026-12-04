@@ -1,0 +1,10 @@
+[
+  {"no": 1041, "item": "外付けキーボード", "applicant": "佐藤", "status": "承認待ち", "date": "2026-11-24"},
+  {"no": 1042, "item": "モニター（27インチ）", "applicant": "鈴木", "status": "承認済み", "date": "2026-11-25"},
+  {"no": 1043, "item": "ノートPC用スタンド", "applicant": "高橋", "status": "承認待ち", "date": "2026-11-25"},
+  {"no": 1044, "item": "USB-C ハブ", "applicant": "佐藤", "status": "差し戻し", "date": "2026-11-26"},
+  {"no": 1045, "item": "ヘッドセット", "applicant": "田中", "status": "承認待ち", "date": "2026-11-27"},
+  {"no": 1046, "item": "ホワイトボード用マーカー", "applicant": "鈴木", "status": "承認済み", "date": "2026-11-27"},
+  {"no": 1047, "item": "延長コード（3m）", "applicant": "田中", "status": "承認待ち", "date": "2026-11-30"},
+  {"no": 1048, "item": "Webカメラ", "applicant": "高橋", "status": "承認待ち", "date": "2026-12-01"}
+]

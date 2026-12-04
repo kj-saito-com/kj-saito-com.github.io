@@ -21,6 +21,7 @@
 | `docs/curriculum-map.md` | 教材全体の地図（6つの教材の層・参照の向き・作る順番） |
 | `docs/algorithms_data_structures-design.md` | アルゴリズムとデータ構造の設計メモ（全体像・★の決まり・書き方の決まり・次にやること） |
 | `docs/object-memory-design.md` | オブジェクトとメモリの設計メモ（構成・各 Day の主演習・作る順番・次にやること） |
+| `docs/app-runtime-design.md` | Webアプリが動くしくみと調べ方の設計書（各 Day の問い・観察・到達条件、サンプルとログの仕様、公開の条件） |
 | `docs/engineering-work-basics-design.md` | ITエンジニアの仕事の基礎の設計メモ（到達目標・題材・各 Day の詳細・評価の決まり・次にやること） |
 | `java_sql_spring_curriculum/spec.md` | Java・SQL・Spring の統一仕様と、教材を書くときの決まり（8節「教材を書くときのルール」） |
 
@@ -127,6 +128,20 @@
 - **図の幅は 400px**（スマートフォンでも文字が読めるように）。図のすぐ下に、同じ内容を文でも書き、図が見られない人も同じ問いに取り組めるようにする
 - **CI**：`pages-build-check.yml` で確かめる。決まりを確かめるスクリプトは `.github/engineering-work-basics-check/check_site.py`。ページや、折りたたみの中にだけ置く図を増やしたら、このスクリプトの一覧にも足す
 
+## Webアプリが動くしくみと調べ方（`app_runtime/`）
+
+全5 Day がそろうまで公開しない（`jekyll-gh-pages.yml` と README の一覧に入れない）。設計は `docs/app-runtime-design.md` に従う。
+
+- **対象**：Web アプリを初めて引き継ぐ人。特定の言語・Docker・開発者ツール・ほかの教材の受講歴は前提にしない
+- **ファイル**：`index.md`（TOP・進め方）、`setup.md`（演習の準備）、`logs.md`（記録の読み方。参照用）、`dayN.md` と `answers/dayN.md`。演習のアプリは `exercises/`（サイトには公開しない）、記録ファイルは `exercises/notes/dayN.md`。`notes/day1.md` は調査メモで、Day 5 でも使う
+- **呼び名**：人は「佐藤さん」など、インスタンスは A・B（人を A・B と呼ばない）。「リクエスト ID」と「セッション ID」を、ただの「ID」で混ぜない
+- **先に書く**：`callout important` の「先に書く」のあとに、答えと答えの図を `<details markdown="1">` で置く。`<summary>` は文字だけにし、答えを書かない。中に見出し（h2・h3）と別の `<details>` を置かない
+- **動かせない人の経路**：演習のたびに、「アプリを動かせないとき」の折りたたみに、同じ問いに答えられる記録を置く
+- **ログ**：教材に載せるログは、実際に動かして取る。コードブロックは ```` ```text ```` で書く（長い行を折り返して、右端の結果が隠れないようにする）。前の行に `<!-- log-check: 条件 インスタンス -->` を付けると、CI が実行結果と比べる（時刻・ID・プロセスの番号は除く）。Cookie・パスワード・セッション ID の値は、ログにも教材にも書かない
+- **再現**：時刻やアクセス順の偶然に頼らない。Day 5 は、同じ入口 URL・同じ振り分けで、保存先だけを変えて比べる
+- **図の色**：灰＝ブラウザ、緑（teal）＝動いているもの、紫＝置いてあるデータ、点線のオレンジ（coral）＝見つからない・届かないところ、琥珀＝強調したい1か所。色だけで区別しない
+- **CI**：アプリと Day 5 の環境は `app-runtime-check.yml`、サイトは `pages-build-check.yml` と `.github/app-runtime-check/check_site.py`。Day を足したら、このスクリプトの `DAYS`（折りたたみの中にだけ置く図も書く）と、`_tools/figures.py` の `DAYS` に足す
+
 ## 手元で確かめるコマンド
 
 どれもリポジトリ直下で、上から順に実行できます。bash 用の書き方です（Windows では Git Bash で実行します。`|| true` と行末の `\` はコマンドプロンプトでは使えません）。
@@ -178,6 +193,18 @@ ITエンジニアの仕事の基礎は、次のとおりです。ページの確
 ```
 python3 engineering_work_basics/_tools/figures.py
 python3 engineering_work_basics/_tools/figures.py --check
+```
+
+Webアプリが動くしくみと調べ方は、次のとおりです。1行目と2行目は、初めてのときだけ実行します。`check_day5.py` は Docker が要り、ポート 8090 を使います。
+
+```
+python3 -m venv app_runtime/exercises/.venv
+app_runtime/exercises/.venv/bin/python -m pip install -r app_runtime/exercises/requirements.txt   # Windows の Git Bash では .venv/Scripts/python
+(cd app_runtime/exercises && .venv/bin/python -m unittest discover tests)
+python3 app_runtime/exercises/tests/check_day5.py
+
+python3 app_runtime/_tools/figures.py
+python3 app_runtime/_tools/figures.py --check
 ```
 
 Jekyll の本番どおりのビルドは GitHub Actions（`pages-build-check.yml`）で確かめます。手元に Ruby がなくてもかまいません。

@@ -1,0 +1,12 @@
+title: Webアプリが動くしくみと調べ方
+description: 同じアプリなのに、動かし方を変えると結果が変わるのはなぜか。ブラウザの通信とログを根拠に、Webアプリのどこで何が起きたかを調べる教材
+baseurl: "/app_runtime"
+# ヘッダーとフッターの「GitHub」リンク先
+repository_url: "https://github.com/kj-saito-com/kj-saito-com.github.io"
+# 演習のアプリのリンク先（GitHub 上のフォルダ）
+exercises_url: "https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/app_runtime/exercises"
+# テーマは使わず、_layouts/default.html と assets/css/style.scss で見た目を決める。
+# 演習のアプリ（exercises）はサイトに出さない（GitHub で見る）。
+# 図を作るスクリプトは _tools に置く（先頭が _ のフォルダは Jekyll が出力しない）
+exclude:
+  - exercises

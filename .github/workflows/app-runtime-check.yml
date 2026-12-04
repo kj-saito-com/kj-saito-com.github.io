@@ -1,0 +1,56 @@
+# 「Webアプリが動くしくみと調べ方」の演習のアプリを確かめる
+#   - アプリを1つ動かす形（Day 1）で、テストが通り、ページに載せたログと同じ記録になる（Windows と Linux、使う Python の古い版と新しい版）
+#   - Day 5 の環境（2インスタンス・DB・入口）で、3つの条件の結果が設計どおりになり、何度やっても同じ記録になる
+# PR のときに加えて、毎月1回も動かす（イメージや部品が変わって動かなくなったことに気づくため）
+name: Webアプリが動くしくみの確認
+
+on:
+  pull_request:
+    # draft の間はジョブを動かさない（各ジョブの if）。「Ready for review」にしたとき（ready_for_review）と、そのあとの push で動かす
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app_runtime/**'
+      - '.github/workflows/app-runtime-check.yml'
+  schedule:
+    # 毎月1日 9:43（日本時間）
+    - cron: '43 0 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同じ PR に続けて push したら、古い実行を止めて最後の1回だけにする（定期実行・手動実行は止めない）
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: app_runtime/exercises
+
+jobs:
+  app:
+    if: ${{ !github.event.pull_request.draft }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ['3.10', '3.14']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: アプリのテスト（ページに載せた Day 1 のログとも比べる）
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements.txt
+          python -m unittest discover tests
+
+  day5:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Day 5 の3つの条件を、2回ずつ確かめる（ページに載せたログとも比べる）
+        run: python3 tests/check_day5.py 2

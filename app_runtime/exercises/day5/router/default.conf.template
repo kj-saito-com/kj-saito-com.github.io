@@ -1,0 +1,21 @@
+# 学習用の振り分け：何度やっても同じ順になるように、URL で振り分け先を決めている
+server {
+    listen 80;
+
+    # アプリのコンテナを作り直しても、新しい住所（IP アドレス）に送れるように、毎回たずね直す
+    resolver 127.0.0.11 valid=1s;
+    set $login_app app-a;
+    set $list_app ${LIST_APP};
+
+    proxy_set_header Host $http_host;
+
+    # ログインは、いつも A に送る
+    location = /login {
+        proxy_pass http://$login_app:8000;
+    }
+
+    # 申請一覧などは、LIST_APP で決めたほうに送る
+    location / {
+        proxy_pass http://$list_app:8000;
+    }
+}

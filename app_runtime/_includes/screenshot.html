@@ -1,0 +1,10 @@
+{%- comment -%}
+  画面の切り抜き（PNG）を入れる。画像は assets/screenshots/ の下に置く。
+  使い方: {% include screenshot.html src="phase3/day11-call-stack.png" width="640" alt="画面の中身を文章で説明" caption="画像の見出し" %}
+  画像は2倍の解像度で撮り、width には画像の横幅の半分（表示する大きさ）を書く。
+  見てほしい場所には、オレンジの枠（手順があるときは手順の番号）を付ける。
+  alt の中でダブルクォートを使うときは、&quot; と書く。
+  狭い画面では、文字が小さくなりすぎないように、画像だけを横にスクロールする（figure.html と同じ）。
+  手順のリストの中（字下げした行）でも使えるように、HTML は改行せずに1行で書く。
+{%- endcomment -%}
+<figure class="fig fig-shot"><div class="fig-scroll" tabindex="0" role="region" aria-label="画面：{{ include.caption | default: '画面の例' | strip_html }}"><img src="{{ '/assets/screenshots/' | append: include.src | relative_url }}" style="width: {{ include.width }}px" alt="{{ include.alt }}" loading="lazy"></div>{% if include.caption %}<figcaption>{{ include.caption }}</figcaption>{% endif %}</figure>

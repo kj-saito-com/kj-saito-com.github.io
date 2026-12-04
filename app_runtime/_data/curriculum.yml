@@ -1,0 +1,46 @@
+# サイト全体のナビゲーション（サイドバー、パンくず、前へ・次へ、トップページの一覧）の元データ。
+# ページを増やしたり、タイトルを変えたりしたときは、ここも直す。
+# url / answer はサイト内のパス（baseurl を除き、拡張子 .html なし）。
+# short はサイドバーに出す短い名前。title はトップページの一覧に出す名前（各ページの見出しと合わせる）。
+# ready: false はまだページがない Day。一覧には「準備中」として名前だけ出し、リンクしない。
+
+phases:
+  - id: phase1
+    name: "前半"
+    title: "1つのアプリの中で起きること（Day 1〜3）"
+    summary: "アプリを手元で1つ動かし、リクエスト、同時に動く処理、設定が読まれる時点を、記録で確かめます。"
+    items:
+      - day: 1
+        url: /day1
+        answer: /answers/day1
+        short: "ブラウザの向こう"
+        title: "ブラウザの向こうで何が動くか"
+      - day: 2
+        url: /day2
+        answer: /answers/day2
+        short: "同時に動く処理"
+        title: "同じプロセスで同時に処理すると、何を共有するか"
+        ready: false
+      - day: 3
+        url: /day3
+        answer: /answers/day3
+        short: "ビルドと設定"
+        title: "ビルドしたコードと設定は、どこへ行くか"
+        ready: false
+
+  - id: phase2
+    name: "後半"
+    title: "分けて動かし、増やす（Day 4・5）"
+    summary: "アプリと DB を別々のコンテナで動かし、アプリを2つに増やします。最後に、Day 1 の報告の原因を突き止めます。"
+    items:
+      - day: 4
+        url: /day4
+        answer: /answers/day4
+        short: "コンテナと接続先"
+        title: "コンテナに移すと、接続先はどう変わるか"
+        ready: false
+      - day: 5
+        url: /day5
+        answer: /answers/day5
+        short: "2インスタンス"
+        title: "2インスタンスに増やすと、なぜログイン画面に戻るか"
