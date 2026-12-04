@@ -236,10 +236,15 @@ UPDATE accounts SET balance = balance + 8000 WHERE owner_name = 'Bob';
 COMMIT;
 ```
 
-⑤ **②で B に出た残高だけを見て**、Charlie に 5000 を送ってよいかを判断します。送れると思ったら、B で次の SQL を1つずつ実行します。途中でエラーになったら、そこでやめて `ROLLBACK;` を実行します。
+⑤ **②で B に出た残高だけを見て**、Charlie に 5000 を送ってよいかを判断します。送れないなら、B で `ROLLBACK;` を実行します。送れると思ったら、まず B で、Alice の残高を減らします。
 
 ```sql
 UPDATE accounts SET balance = balance - 5000 WHERE owner_name = 'Alice';
+```
+
+エラーになったら、メッセージと行の先頭の表示を記録してから、B で `ROLLBACK;` を実行します。エラーにならなかったら、B で続きを実行します。
+
+```sql
 UPDATE accounts SET balance = balance + 5000 WHERE owner_name = 'Charlie';
 COMMIT;
 ```

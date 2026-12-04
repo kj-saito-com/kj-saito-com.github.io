@@ -14,6 +14,6 @@
 <text class="ts tb" x="116" y="211" text-anchor="start" dy="0.35em">③④ 8000 を引いて確定する</text>
 <text class="ts" x="116" y="238" text-anchor="start" dy="0.35em">残高は 2000。ロックが外れる</text>
 <line class="ln ln-teal" x1="366" y1="284" x2="614" y2="284" stroke-width="1.8" marker-end="url(#arr-teal)"/>
-<text class="ts tb teal" x="380" y="271" text-anchor="start" dy="0.35em">⑤ ②の結果が返ってくる</text>
-<text class="ts" x="380" y="298" text-anchor="start" dy="0.35em">2000 → 5000 は送らない</text>
+<text class="ts tb teal" x="380" y="271" text-anchor="start" dy="0.35em">④の直後に、②の結果が返る</text>
+<text class="ts" x="380" y="298" text-anchor="start" dy="0.35em">2000 → ⑤ 5000 は送らない</text>
 <text class="t tb" x="360" y="344" text-anchor="middle" dy="0.35em">最後の残高：2000</text></svg>
