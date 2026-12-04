@@ -1125,20 +1125,21 @@ git push -u origin day02
    - 分散性：異なるオブジェクトのハッシュコードはできるだけ均等に分散されるべき
 
 3. **実装例**：
-```java
-@Override
-public boolean equals(Object obj) {
-    if (this == obj) return true;
-    if (obj == null || getClass() != obj.getClass()) return false;
-    Person person = (Person) obj;
-    return age == person.age && Objects.equals(name, person.name);
-}
 
-@Override
-public int hashCode() {
-    return Objects.hash(name, age);
-}
-```
+   ```java
+   @Override
+   public boolean equals(Object obj) {
+       if (this == obj) return true;
+       if (obj == null || getClass() != obj.getClass()) return false;
+       Person person = (Person) obj;
+       return age == person.age && Objects.equals(name, person.name);
+   }
+
+   @Override
+   public int hashCode() {
+       return Objects.hash(name, age);
+   }
+   ```
 
 ## 実務での活用シーン
 

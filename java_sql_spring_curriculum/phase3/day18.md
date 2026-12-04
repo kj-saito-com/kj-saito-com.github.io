@@ -402,40 +402,40 @@ Day17 の「自分のToDoだけを新しい順に取得できる」を消して�
 
 1. 作成フォームと一覧の間に、検索フォームを置きます。
 
-```jsp
-        <%-- 検索フォーム（Day18）。検索条件を URL に残すため GET で送る --%>
-        <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
-            modelAttribute="todoSearchForm" cssClass="search">
-            <form:label path="todoTitle">タイトル</form:label>
-            <form:input path="todoTitle" />
-            <form:label path="finished">状態</form:label>
-            <%-- TODO: finished を選ぶ <form:select>。「すべて」（value=""）・「未完了」（false）・「完了」（true）の3つ --%>
-            <form:button>検索</form:button>
-        </form:form>
-```
+   ```jsp
+           <%-- 検索フォーム（Day18）。検索条件を URL に残すため GET で送る --%>
+           <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
+               modelAttribute="todoSearchForm" cssClass="search">
+               <form:label path="todoTitle">タイトル</form:label>
+               <form:input path="todoTitle" />
+               <form:label path="finished">状態</form:label>
+               <%-- TODO: finished を選ぶ <form:select>。「すべて」（value=""）・「未完了」（false）・「完了」（true）の3つ --%>
+               <form:button>検索</form:button>
+           </form:form>
+   ```
 
 2. 一覧の部分を、`todos` ではなく `page` を使う形に変えます。
 
-```jsp
-            <c:choose>
-                <c:when test="${page.totalElements == 0}">
-                    <p>ToDoはありません。</p>
-                </c:when>
-                <%-- TODO: 最後のページより後ろ（page.numberOfElements が 0）を開いたときは、
-                     「このページにはToDoがありません（全N件）。」と、1ページ目に戻るリンクを表示する。
-                     リンクの URL：${pageContext.request.contextPath}/todo/list?page=0&amp;size=${f:h(page.size)}&amp;${f:query(todoSearchForm)} --%>
-                <c:otherwise>
-                    <%-- TODO: 「N件中 A〜B件」を表示する（A = page.number * page.size + 1、B = page.number * page.size + page.numberOfElements） --%>
-                    <table class="todo-list">
-                        ...（Day17 と同じ。c:forEach の items を ${page.content} にする）...
-                    </table>
+   ```jsp
+               <c:choose>
+                   <c:when test="${page.totalElements == 0}">
+                       <p>ToDoはありません。</p>
+                   </c:when>
+                   <%-- TODO: 最後のページより後ろ（page.numberOfElements が 0）を開いたときは、
+                        「このページにはToDoがありません（全N件）。」と、1ページ目に戻るリンクを表示する。
+                        リンクの URL：${pageContext.request.contextPath}/todo/list?page=0&amp;size=${f:h(page.size)}&amp;${f:query(todoSearchForm)} --%>
+                   <c:otherwise>
+                       <%-- TODO: 「N件中 A〜B件」を表示する（A = page.number * page.size + 1、B = page.number * page.size + page.numberOfElements） --%>
+                       <table class="todo-list">
+                           ...（Day17 と同じ。c:forEach の items を ${page.content} にする）...
+                       </table>
 
-                    <%-- ページ切り替えのリンク（Day18）。criteriaQuery で検索条件もリンクに付ける --%>
-                    <t:pagination page="${page}" outerElementClass="pagination"
-                        criteriaQuery="${f:query(todoSearchForm)}" />
-                </c:otherwise>
-            </c:choose>
-```
+                       <%-- ページ切り替えのリンク（Day18）。criteriaQuery で検索条件もリンクに付ける --%>
+                       <t:pagination page="${page}" outerElementClass="pagination"
+                           criteriaQuery="${f:query(todoSearchForm)}" />
+                   </c:otherwise>
+               </c:choose>
+   ```
 
 3. 完了済みの ToDo には、「Finish」の代わりに「Unfinish」ボタン（`/todo/unfinish` に `todoId` を送るフォーム）を表示します（`<c:choose>` で切り替える）。
 
