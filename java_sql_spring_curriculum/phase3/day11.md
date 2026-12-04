@@ -350,12 +350,12 @@ Caused by: ...NoSuchBeanDefinitionException:
 5. 一覧のいちばん上（ページそのもの）をクリックし、「ヘッダー」（Headers）タブを見ます。
 6. 次の表を埋めてください。
 
-| 確認すること | 結果 |
-|---|---|
-| リクエストのメソッド（Request Method） | |
-| ステータスコード（Status Code） | |
-| レスポンスヘッダの `Content-Type` | |
-| ページのほかに読み込まれたファイルの種類（CSS、画像など） | |
+   | 確認すること | 結果 |
+   |---|---|
+   | リクエストのメソッド（Request Method） | |
+   | ステータスコード（Status Code） | |
+   | レスポンスヘッダの `Content-Type` | |
+   | ページのほかに読み込まれたファイルの種類（CSS、画像など） | |
 
 7. アドレス欄で、URLの最後に `no-such-page` と付けて、存在しないページを開きます。ステータスコードはいくつになりましたか。
 
@@ -366,9 +366,9 @@ Caused by: ...NoSuchBeanDefinitionException:
 1. コマンドプロンプト（Macはターミナル）を開きます。
 2. 次のコマンドを実行します（`-i` は「レスポンスのヘッダも表示する」という指定です）。教材のトップページのURLに置き換えてください。
 
-```
-curl -i https://（教材のトップページのURL）
-```
+   ```
+   curl -i https://（教材のトップページのURL）
+   ```
 
 3. 表示された内容の、どこが「ステータス行」「ヘッダ」「ボディ」か、区切りを確認してください。
 
@@ -392,74 +392,74 @@ curl -i https://（教材のトップページのURL）
 1. 提出用のリポジトリ（Phase0 で clone したフォルダ。`day11` ブランチにしておく）の一番上に、`spring-basics` フォルダを作ります。リポジトリの外に作ると、プッシュしても提出されません。
 2. `spring-basics` フォルダに、次の `pom.xml` を作ります（このファイルは完成版です。そのまま使ってください）。
 
-<div class="paste-code" markdown="1">
-<details markdown="1">
-<summary>貼り付け用：spring-basics フォルダの pom.xml</summary>
+   <div class="paste-code" markdown="1">
+   <details markdown="1">
+   <summary>貼り付け用：spring-basics フォルダの pom.xml</summary>
 
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
-    <modelVersion>4.0.0</modelVersion>
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <project xmlns="http://maven.apache.org/POM/4.0.0"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+       <modelVersion>4.0.0</modelVersion>
 
-    <!-- Day11 の演習：Spring の DI と AOP を、Webアプリにする前の小さなプログラムで試す -->
-    <groupId>com.example</groupId>
-    <artifactId>spring-basics</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+       <!-- Day11 の演習：Spring の DI と AOP を、Webアプリにする前の小さなプログラムで試す -->
+       <groupId>com.example</groupId>
+       <artifactId>spring-basics</artifactId>
+       <version>1.0.0-SNAPSHOT</version>
 
-    <properties>
-        <maven.compiler.release>21</maven.compiler.release>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- TERASOLUNA 5.11.0 と同じバージョンにそろえる -->
-        <spring.version>7.0.3</spring.version>
-        <aspectj.version>1.9.25.1</aspectj.version>
-        <junit.version>6.0.2</junit.version>
-    </properties>
+       <properties>
+           <maven.compiler.release>21</maven.compiler.release>
+           <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+           <!-- TERASOLUNA 5.11.0 と同じバージョンにそろえる -->
+           <spring.version>7.0.3</spring.version>
+           <aspectj.version>1.9.25.1</aspectj.version>
+           <junit.version>6.0.2</junit.version>
+       </properties>
 
-    <dependencies>
-        <!-- DIコンテナ（ApplicationContext）と、@Component などのアノテーション -->
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-context</artifactId>
-            <version>${spring.version}</version>
-        </dependency>
-        <!-- @Aspect などの AOP のアノテーションを使うためのライブラリ -->
-        <dependency>
-            <groupId>org.aspectj</groupId>
-            <artifactId>aspectjweaver</artifactId>
-            <version>${aspectj.version}</version>
-        </dependency>
+       <dependencies>
+           <!-- DIコンテナ（ApplicationContext）と、@Component などのアノテーション -->
+           <dependency>
+               <groupId>org.springframework</groupId>
+               <artifactId>spring-context</artifactId>
+               <version>${spring.version}</version>
+           </dependency>
+           <!-- @Aspect などの AOP のアノテーションを使うためのライブラリ -->
+           <dependency>
+               <groupId>org.aspectj</groupId>
+               <artifactId>aspectjweaver</artifactId>
+               <version>${aspectj.version}</version>
+           </dependency>
 
-        <!-- テスト用 -->
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <version>${junit.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-test</artifactId>
-            <version>${spring.version}</version>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
+           <!-- テスト用 -->
+           <dependency>
+               <groupId>org.junit.jupiter</groupId>
+               <artifactId>junit-jupiter</artifactId>
+               <version>${junit.version}</version>
+               <scope>test</scope>
+           </dependency>
+           <dependency>
+               <groupId>org.springframework</groupId>
+               <artifactId>spring-test</artifactId>
+               <version>${spring.version}</version>
+               <scope>test</scope>
+           </dependency>
+       </dependencies>
 
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.4</version>
-            </plugin>
-        </plugins>
-    </build>
-</project>
-```
+       <build>
+           <plugins>
+               <plugin>
+                   <groupId>org.apache.maven.plugins</groupId>
+                   <artifactId>maven-surefire-plugin</artifactId>
+                   <version>3.5.4</version>
+               </plugin>
+           </plugins>
+       </build>
+   </project>
+   ```
 
-</details>
-</div>
+   </details>
+   </div>
 
 3. コマンドプロンプトで `spring-basics` フォルダに移動し、ソースとテストを置くフォルダを作ります。先に作っておくと、次のインポートで Eclipse がソースのフォルダとして認識します。
 
