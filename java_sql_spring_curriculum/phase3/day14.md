@@ -403,7 +403,7 @@ class TodoServiceImplTest {
 | `@Transactional` がトランザクションを始める | `BEGIN;` |
 | `countByFinished(false)` で、未完了の件数を数える | `SELECT COUNT(*) …` |
 | 5件以上なら業務エラー、4件以下なら先へ進む | 出た件数を見て、自分で判断する |
-| `todoRepository.create(todo)` で登録する | `INSERT INTO todo …` |
+| `todoRepository.create(todo)` で登録する | `INSERT INTO todo_race …` |
 | メソッドが終わり、`@Transactional` が確定する | `COMMIT;` |
 
 **準備**
@@ -414,16 +414,17 @@ class TodoServiceImplTest {
    psql -h localhost -U todo -d todo
    ```
 
-2. A で、未完了の件数を数えます。0 でなければ、残っているのは練習で入れたものなので、`DELETE FROM todo;` で消します。
+2. A で、練習用のテーブル `todo_race` を作ります。`LIKE todo INCLUDING ALL` は、「`todo` と同じ列と制約で作る」という意味です。中身はコピーされないので、空のテーブルになります。`todo` に入っているデータには触りません。
 
    ```sql
-   SELECT COUNT(*) FROM todo WHERE finished = false;
+   DROP TABLE IF EXISTS todo_race;
+   CREATE TABLE todo_race (LIKE todo INCLUDING ALL);
    ```
 
 3. A で、未完了の ToDo を4件入れます。
 
    ```sql
-   INSERT INTO todo (todo_id, todo_title, finished, created_at) VALUES
+   INSERT INTO todo_race (todo_id, todo_title, finished, created_at) VALUES
    ('race-1', 'ToDo1', false, now()),
    ('race-2', 'ToDo2', false, now()),
    ('race-3', 'ToDo3', false, now()),
@@ -445,28 +446,28 @@ class TodoServiceImplTest {
 ```sql
 -- ① A：トランザクションを始めて、未完了を数える
 BEGIN;
-SELECT COUNT(*) FROM todo WHERE finished = false;
+SELECT COUNT(*) FROM todo_race WHERE finished = false;
 
 -- ② B：同じように、トランザクションを始めて、未完了を数える
 BEGIN;
-SELECT COUNT(*) FROM todo WHERE finished = false;
+SELECT COUNT(*) FROM todo_race WHERE finished = false;
 
 -- ③ A：4件以下だったら、登録して、確定する
-INSERT INTO todo (todo_id, todo_title, finished, created_at) VALUES ('race-a', 'ToDo A', false, now());
+INSERT INTO todo_race (todo_id, todo_title, finished, created_at) VALUES ('race-a', 'ToDo A', false, now());
 COMMIT;
 
 -- ④ B：②で数えた件数が4件以下だったら、登録して、確定する
-INSERT INTO todo (todo_id, todo_title, finished, created_at) VALUES ('race-b', 'ToDo B', false, now());
+INSERT INTO todo_race (todo_id, todo_title, finished, created_at) VALUES ('race-b', 'ToDo B', false, now());
 COMMIT;
 
 -- ⑤ A：最後の未完了の件数を数える
-SELECT COUNT(*) FROM todo WHERE finished = false;
+SELECT COUNT(*) FROM todo_race WHERE finished = false;
 ```
 
-表の「実際」を埋めたら、A で練習用のデータを消し、A も B も `\q` で終わります。
+表の「実際」を埋めたら、A で練習用のテーブルを消し、A も B も `\q` で終わります。
 
 ```sql
-DELETE FROM todo WHERE todo_id LIKE 'race-%';
+DROP TABLE todo_race;
 ```
 
 **説明する**

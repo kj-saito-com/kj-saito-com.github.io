@@ -472,7 +472,7 @@ Day17 の「自分のToDoだけを新しい順に取得できる」を消して�
 
 #### 1. Day14 と同じ操作に、ロックを足す
 
-Day14 の演習4の SQL に、`account` の行をロックする1行を足しました。`todo` に持ち主（`username`）が付いたので、`demo` の ToDo だけを数えます。
+Day14 の演習4の SQL に、`account` の行をロックする1行を足しました。今日はアプリでも続けて確かめるので、練習用の `todo_race` ではなく、アプリが使う `todo` で行います。`todo` に持ち主（`username`）が付いたので、`demo` の ToDo だけを数えます。
 
 次の表をメモに写し、動かす前に「予想」を書いてください。
 
@@ -540,10 +540,28 @@ DELETE FROM todo WHERE todo_id = 'race-a';
 1. Day14 では6件になり、今日は5件で止まりました。B が数えた件数が変わったのは、なぜですか。
 2. もし `TodoServiceImpl` の `unfinish` が、行をロックせずに件数を数えていたら、どんな順番で進んだときに6件になりますか。
 
-**時間があれば**：A が `demo` の行をロックしている間に、B で次の2つを試してください。それぞれ、待たされるでしょうか。終わったら、A で `ROLLBACK;` を実行します。
+**時間があれば**：ロックされている間でも、待たされない操作があるかを確かめます。
 
-- `FOR UPDATE` を付けない `SELECT username FROM account WHERE username = 'demo';`
-- 別のユーザー（Day17 で作った `hanako` など）の行を、`FOR UPDATE` でロックする
+1. A で、もう一度 `demo` の行をロックします。3 が終わるまで、A では `COMMIT;` も `ROLLBACK;` も実行しません。
+
+   ```sql
+   BEGIN;
+   SELECT username FROM account WHERE username = 'demo' FOR UPDATE;
+   ```
+
+2. B で、`FOR UPDATE` を付けずに同じ行を読みます。待たされるでしょうか。
+
+   ```sql
+   SELECT username FROM account WHERE username = 'demo';
+   ```
+
+3. B で、別のユーザーの行をロックします（`hanako` は、Day17 で作ったユーザーです）。待たされるでしょうか。
+
+   ```sql
+   SELECT username FROM account WHERE username = 'hanako' FOR UPDATE;
+   ```
+
+4. A で `ROLLBACK;` を実行します。
 
 ---
 
