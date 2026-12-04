@@ -162,6 +162,10 @@ def main():
     builds = read_builds()
     if name is not None:
         names = [source for source, _ in builds if source]
+        # まだ公開していない教材（公開用のワークフローにない）も、名前を指定すれば1つだけ組み立てられる
+        if name not in names and re.fullmatch(r'\w+', name) and (ROOT / name / '_config.yml').is_file():
+            builds.append((name, name))
+            names.append(name)
         if name not in names:
             fail(f'教材のフォルダ名が違います：{name}（指定できるのは {"、".join(names)}）')
         builds = [b for b in builds if b[0] == name]

@@ -1,0 +1,71 @@
+# Day 5 の検証環境：入口 → アプリ A・B → DB
+# 振り分け先（LIST_APP）とセッションの保存先（SESSION_STORE）は、settings フォルダのファイルで決める
+name: bihin-day5
+
+x-app: &app
+  build: ..
+  image: bihin-app
+  depends_on:
+    db:
+      condition: service_healthy
+  healthcheck:
+    # 待ち受けが始まったかを見るだけで、HTTP のリクエストは送らない（アクセスログに混ざらないように）
+    test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2).close()"]
+    interval: 2s
+    timeout: 5s
+    retries: 30
+
+x-app-env: &app-env
+  HOST: 0.0.0.0
+  TZ: Asia/Tokyo
+  DB_HOST: db
+  SESSION_STORE: ${SESSION_STORE:-memory}
+
+services:
+  router:
+    image: nginx:1.30-alpine
+    ports:
+      - "127.0.0.1:8090:80"
+    environment:
+      LIST_APP: ${LIST_APP:-app-b}
+    volumes:
+      - ./router/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    healthcheck:
+      # 待ち受けが始まったかを見るだけで、アプリには何も送らない
+      test: ["CMD", "nc", "-z", "127.0.0.1", "80"]
+      interval: 1s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      app-a:
+        condition: service_healthy
+      app-b:
+        condition: service_healthy
+
+  app-a:
+    <<: *app
+    environment:
+      <<: *app-env
+      INSTANCE: A
+
+  app-b:
+    <<: *app
+    environment:
+      <<: *app-env
+      INSTANCE: B
+
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: bihin
+      POSTGRES_USER: bihin
+      POSTGRES_PASSWORD: bihin
+      TZ: Asia/Tokyo
+    volumes:
+      - ../db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # -h を付けて、初期化が終わってから（外からつなげるようになってから）「使える」とみなす
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "bihin", "-d", "bihin"]
+      interval: 2s
+      timeout: 5s
+      retries: 30

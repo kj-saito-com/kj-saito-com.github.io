@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}申請一覧{% endblock %}
+{% block user %}<span>{{ name }}さん <form method="post" action="/logout"><button>ログアウト</button></form></span>{% endblock %}
+{% block main %}
+<h1>申請一覧</h1>
+<form method="get" action="/requests">
+  <select name="status" aria-label="状態">
+    <option value="">すべての状態</option>
+    {% for s in statuses %}<option{% if s == status %} selected{% endif %}>{{ s }}</option>{% endfor %}
+  </select>
+  <button>絞り込む</button>
+  <strong>{{ rows | length }}件</strong>
+</form>
+<table>
+  <thead><tr><th>申請番号</th><th>品名</th><th>申請者</th><th>状態</th><th>申請日</th></tr></thead>
+  <tbody>
+  {% for row in rows %}<tr><td>{{ row.no }}</td><td>{{ row.item }}</td><td>{{ row.applicant }}</td><td>{{ row.status }}</td><td>{{ row.date }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% endblock %}
