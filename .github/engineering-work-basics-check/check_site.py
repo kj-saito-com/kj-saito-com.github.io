@@ -28,7 +28,7 @@ HIDDEN_FIGURES = {
     'day2.html': {'up-down'},
     'day3.html': {'first-flow', 'fixed-flow'},
     'day4.html': set(),
-    'day5.html': {'two-scopes'},
+    'day5.html': set(),
     'day6.html': {'plan'},
     'day7.html': {'timeline'},
     'day8.html': {'timeline'},
