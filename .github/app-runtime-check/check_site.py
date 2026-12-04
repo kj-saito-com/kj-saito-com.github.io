@@ -22,8 +22,9 @@ BASE = '/app_runtime/'
 # 公開している Day と、そのページで折りたたみの中にだけ置く図（受講者が書く前に見えると、答えになる）
 DAYS = {
     'day1': {'flow'},
+    'day2': {'field', 'argument'},
     'day3': {'timing', 'key'},
-    'day5': {'memory', 'shared'},
+    'day5': {'memory', 'processes', 'shared'},
 }
 PAGES = ['index.html', 'setup.html', 'logs.html'] + [f'{d}.html' for d in DAYS] + [f'answers/{d}.html' for d in DAYS]
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', 'path'}
