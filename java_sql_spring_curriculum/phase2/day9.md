@@ -246,12 +246,19 @@ FROM pg_stat_user_indexes;
 スロークエリログを有効にすると、実行時間が長いクエリを記録できます。
 
 ```sql
--- スロークエリログの設定（管理者ユーザーで実行する）
+-- スロークエリログの設定（管理者ユーザーで、1文ずつ実行する）
 ALTER SYSTEM SET log_min_duration_statement = 1000; -- 1000ミリ秒以上のクエリをログに記録
 SELECT pg_reload_conf();  -- 設定を読み直して反映する
 ```
 
-`ALTER SYSTEM` は設定ファイル（`postgresql.auto.conf`）に書き込むだけなので、`pg_reload_conf()` で読み直すか、PostgreSQLを再起動するまで反映されません。
+`ALTER SYSTEM` は設定ファイル（`postgresql.auto.conf`）に書き込むだけなので、`pg_reload_conf()` で読み直すか、PostgreSQLを再起動するまで反映されません。2つの文をまとめて実行すると、`ALTER SYSTEM cannot run inside a transaction block` というエラーになることがあるので、1文ずつ実行します。
+
+サーバー全体の設定を変えるので、**自分のパソコンに入れた練習用の PostgreSQL だけで試してください**（業務のデータベースでは実行しません）。試したあとは、次の2文も1文ずつ実行して、初期値に戻します。
+
+```sql
+ALTER SYSTEM RESET log_min_duration_statement;
+SELECT pg_reload_conf();
+```
 
 #### クエリのキャンセルと終了
 
@@ -266,6 +273,10 @@ SELECT pg_terminate_backend(12345);
 ```
 
 ## 実践課題（演習）
+
+### 書いたSQLの保存と提出
+
+Day6 と同じように、`day09` ブランチを作り、書いたSQLと記録は、提出用のリポジトリの `day09` フォルダに保存して提出します。
 
 ### 演習の準備：データを大量に増やす
 

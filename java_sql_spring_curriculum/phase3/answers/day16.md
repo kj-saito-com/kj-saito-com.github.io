@@ -812,7 +812,7 @@ class AccountControllerTest extends WebTestSupport {
 | テストで `NoSuchBeanDefinitionException: ... UserDetailsService` | `AccountUserDetailsService` に `@Service` がない、またはパッケージが `com.example.todo.domain` の外にある |
 | ログアウトボタンで 403 | ログアウトのフォームが普通の `<form>` になっていて CSRF トークンがない。`<form:form>` にする |
 
-> **完成版の `ApplicationContextConfig.java` について**：完成版 round1 では、メッセージファイルを UTF-8 で読む設定（`bean.setDefaultEncoding("UTF-8")`）も入れています。メッセージファイルに日本語を書くのは Day19 なので、Day16 の時点では入れなくても動きます。
+> **完成版の `ApplicationContextConfig.java` について**：完成版 round1 では、メッセージファイルを UTF-8 で読む設定（`bean.setDefaultEncoding("UTF-8")`）も入れています。メッセージファイルに日本語を書くのは Day17 なので、Day16 の時点では入れなくても動きます。
 
 ## 演習7: ブラウザで動かす
 

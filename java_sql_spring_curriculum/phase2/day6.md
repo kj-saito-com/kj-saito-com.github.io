@@ -162,6 +162,10 @@ INSERT INTO employees (first_name, last_name, department_id) VALUES ('Jane', 'Do
 
 ## 実践課題（演習）
 
+### 書いたSQLの保存と提出
+
+始める前に、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 1. のとおり、提出用のリポジトリ（`training` フォルダ）に `day06` ブランチを作ります。その一番上に `day06` フォルダを作り（例：`C:\work\training\day06`）、書いたSQL（例：`kadai1.sql`）と、答えや記録のファイル（例：`notes.md`）は、その中に保存します。終わったら、`training` フォルダで `git add day06` を実行してコミットし、`day06` をプッシュして、プルリクエストを作ります。
+
 ### 課題1: 書籍管理データベースの設計と実装
 
 書籍を管理するためのデータベースを設計し、`practice` データベースの中に作ってください。
@@ -204,7 +208,7 @@ INSERT INTO employees (first_name, last_name, department_id) VALUES ('Jane', 'Do
 3. インデックスを適切に作成し、クエリのパフォーマンスを向上させる
 
 **制約条件:**
-- トランザクションを適切に使用すること
+- トランザクションを適切に使用すること（`BEGIN`・`COMMIT`・`ROLLBACK` は、A5M2ではなく `psql` を `practice` につないで実行する。A5M2では、途中でエラーになったあとに取り消せないことがあるため）
 - エラーハンドリングを考慮すること
 
 ## 解説と補足

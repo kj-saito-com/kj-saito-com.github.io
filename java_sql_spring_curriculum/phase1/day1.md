@@ -23,11 +23,15 @@ title: "Day 1: 入出力処理の基本と応用"
 
 ### プロジェクト作成手順
 
+始める前に、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 1. のとおり、提出用のリポジトリ（Phase0 で clone した `training` フォルダ）に、今日の作業用のブランチ（`day01`）を作っておきます。
+
 1. Eclipseを起動します。
 2. メニューの「ファイル」→「新規」→「Java プロジェクト」を選択します。
 3. プロジェクト名を「JavaIO_Day1」と入力します。
-4. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
-5. 「完了」をクリックしてプロジェクトを作成します。
+4. **「デフォルト・ロケーションの使用」のチェックを外し、「ロケーション」に `C:\work\training\JavaIO_Day1` と入力します**（Macは `/Users/（自分のユーザー名）/work/training/JavaIO_Day1`）。チェックを付けたままだと、提出用のリポジトリの外に作られ、提出できません。
+5. 「JRE」の欄で「実行環境 JRE の使用」を選び、「JavaSE-21」を選択します。
+6. `module-info.java` を作るチェックがあれば、外します（この教材では使いません。あると、使えないクラスが出てコンパイルエラーになることがあります）。
+7. 「完了」をクリックしてプロジェクトを作成します。
 
 > 画面はPleiades（日本語化したEclipse）の表記です。英語版のEclipseでは「File」→「New」→「Java Project」、「Finish」のように英語で表示されます。
 
@@ -171,9 +175,10 @@ try (BufferedWriter writer = new BufferedWriter(
 
 1. プロジェクト「JavaIO_Day1」を右クリックします。
 2. 「新規」→「クラス」を選択します。
-3. 「名前」に作成するクラス名（例：`FileIOBasic`）を入力します。
-4. 「public static void main(String[] args)」にチェックを入れます。
-5. 「完了」をクリックしてクラスを作成します。
+3. 「パッケージ」に、雛形コードの1行目の `package` のあとの名前（例：`io.basic`）を入力します。違う名前や空欄のまま作ると、雛形を貼り付けたときに1行目がエラーになります。
+4. 「名前」に作成するクラス名（例：`FileIOBasic`）を入力します。
+5. 「public static void main(String[] args)」にチェックを入れます。
+6. 「完了」をクリックしてクラスを作成します。
 
 ### ファイルの作成と配置
 
@@ -182,8 +187,9 @@ try (BufferedWriter writer = new BufferedWriter(
 3. 「ファイル名」に作成するファイル名（例：`sample.log`）を入力します。
 4. 「完了」をクリックしてファイルを作成します。
 
-> プログラムを Eclipse から実行すると、`"input.txt"` のような相対パスは **プロジェクトのフォルダ** を起点に探されます。読み込むファイルは `src` の中ではなく、プロジェクト直下に置いてください。
 5. エディタでファイルを開き、内容を入力して保存します。
+
+> プログラムを Eclipse から実行すると、`"input.txt"` のような相対パスは **プロジェクトのフォルダ** を起点に探されます。読み込むファイルは `src` の中ではなく、プロジェクト直下に置いてください。
 
 ### プログラムの実行
 
@@ -213,6 +219,7 @@ try (BufferedWriter writer = new BufferedWriter(
 package io.basic;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 基本的なファイル入出力を行うクラス
@@ -275,6 +282,7 @@ public class FileNumbering {
 package io.log;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -361,6 +369,7 @@ CSVファイルを読み込み、特定の条件に合致するレコードを�
 package io.csv;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
@@ -638,6 +647,26 @@ public class ConfigManager {
 4. `setProperty()`メソッドでは、`Properties.setProperty()`メソッドを使用してプロパティ値を設定します。
 5. `save()`メソッドでは、`FileOutputStream`と`Properties.store()`メソッドを使用してプロパティファイルに保存します。
 6. `listProperties()`メソッドでは、`Properties.stringPropertyNames()`メソッドを使用してキーの一覧を取得し、各キーに対応する値を表示します。
+
+## 作業の保存と提出
+
+演習が終わったら、コマンドプロンプトで提出用のリポジトリに移動し（Macは `cd ~/work/training`）、コミットしてプッシュします。
+
+```
+cd /d C:\work\training
+git status
+git add JavaIO_Day1/src
+git commit -m "Day1 入出力処理の演習"
+git push -u origin day01
+```
+
+Day1 では、書いたソース（`src` フォルダ）だけをコミットします。演習で読み書きしたファイルは、教材に載っているサンプルか、自分で用意した画像などなので、提出しません。**自分の写真や書類を間違えて送らないように、`JavaIO_Day1` をまとめて `git add` しないでください。**
+
+`git status` に `JavaIO_Day1/` が表示されないときは、プロジェクトを `training` フォルダの外に作っていないかを確かめてください。プッシュしたら、[Gitによる資産管理](../phase0/git.md)の「毎日の提出の流れ」の 4. のとおり、プルリクエストを作ります。
+
+> `.class` ファイルや Eclipse の設定ファイル、`.log` のファイルは、Phase0 で作った `.gitignore` によって、コミットされません。
+>
+> Day2 からは、日ごとに新しいブランチでプロジェクトを作ります。前の日のプルリクエストがまだマージされていないと、Eclipse で前の日のプロジェクトのファイルが消えたように見えますが、前の日のブランチに残っています。マージして、`main` に取り込んだあとに作ったブランチでは、また表示されます。
 
 ## 解説と補足
 
