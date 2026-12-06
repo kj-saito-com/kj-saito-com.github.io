@@ -66,7 +66,7 @@ python start.py
 
 Mac では、1行目を `export ENV_LABEL=TEST2` にします。
 
-`event=listening` の行が出たら、起動し直せています。`event=listen_failed` と出たときは、ブラウザのタブを閉じ、少し待ってから、もう一度 `python start.py` を実行します（「[演習の準備](setup)」の2節「アプリを起動してみる」の「うまくいかないとき」）。このあとの再起動でも同じです。
+`event=listening` の行が出たら、起動し直せています。`event=listen_failed`（待ち受けを始められなかった）と出たときは、ブラウザのタブを閉じ、少し待ってから、もう一度 `python start.py` を実行します（「[演習の準備](setup)」の2節「アプリを起動してみる」の「うまくいかないとき」）。このあとの再起動でも同じです。
 
 ブラウザで、同じページを `F5`（Mac は `Command + R`）で開き直します。帯は `TEST1` のままでしょうか。題名はどうでしょうか。`notes/day3.md` の表の「起動し直したあと」に書きます。
 
