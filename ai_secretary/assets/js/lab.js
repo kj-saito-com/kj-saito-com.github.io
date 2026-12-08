@@ -293,34 +293,38 @@
 
   /* ---------- 教材用の操作画面（第3回：変更案・確定・保存と操作履歴） ---------- */
   sims.day3 = function (root) {
-    var initial = function () { return { saved: '15:00', proposal: null, ops: [], minute: 15 }; };
-    var st = simState('day3', initial);
-    delete st.unsaved;  /* 前の版で保存した、未保存の印は使わない */
-    var stored = st.saved;  /* このブラウザに実際に保存されている値（ページを開き直すと、この値になる） */
-    var unsaved = false;    /* 画面の値が、保存されている値と違うか。保存する状態には入れない */
+    /* 確定した予定と操作履歴は、同じブラウザのタブの間で共有する（assets/js/day3-shared.js）。変更案は、このタブだけのもの */
+    var D3 = window.AISecretaryDay3;
+    var TAB_KEY = PREFIX + 'sim:day3:tab';
+    var tabState = null;
+    try { tabState = JSON.parse(sessionStorage.getItem(TAB_KEY) || 'null'); } catch (e) { tabState = null; }
+    var shared;
+    try { shared = D3.makeStore(localStorage, PREFIX + 'sim:day3'); } catch (e) {
+      shared = { read: function () { return null; }, write: function () { return false; } };
+    }
+    var sim = D3.createTab(shared, D3.browserLock(navigator), tabState);
+    var busy = false;
     var bind = function (n) { return root.querySelector('[data-bind="' + n + '"]'); };
     var base = bind('ops').innerHTML;  /* ページに書いた、これまでの操作履歴 */
-    var USER = 'あなた（主催者）', MODEL = '秘書（モデル）', APP = '秘書アプリ';
 
-    function persist() { return save('sim:day3', JSON.stringify(st)); }
-    function log(text) { bind('log').textContent = text; }
-    function op(actor, action, result) {
-      st.ops.push({ at: '金曜 22:' + String(st.minute).padStart(2, '0'), actor: actor, action: action, result: result, saved: st.saved });
-      st.minute += 1;
+    function saveTab() {
+      try { sessionStorage.setItem(TAB_KEY, JSON.stringify(sim.tab)); } catch (e) { /* 開き直すと、このタブの変更案は消える */ }
     }
+    function log(text) { bind('log').textContent = text; }
     function cell(t) { var td = document.createElement('td'); td.textContent = t; return td; }
 
-    function render() {
-      bind('saved').textContent = '土曜のボードゲーム会：集合 ' + st.saved +
-        (unsaved ? '（この画面の中だけの値です。保存されている値は ' + stored + ' で、ページを開き直すと ' + stored + ' に戻ります）' : '');
+    function render(v) {
+      v = v || sim.view();
+      var proposal = sim.tab.proposal;
+      bind('saved').textContent = '土曜のボードゲーム会：集合 ' + v.saved;
       var box = bind('proposal');
       box.textContent = '';
-      if (!st.proposal) {
+      if (!proposal) {
         box.innerHTML = '<p class="sim-note">（まだありません）</p>';
       } else {
         var t = document.createElement('table');
         t.className = 'trace-table sim-proposal';
-        [['対象', '土曜のボードゲーム会の集合時刻'], ['変更前', st.proposal.before], ['変更後', st.proposal.after], ['状態', st.proposal.status]].forEach(function (r) {
+        [['対象', '土曜のボードゲーム会の集合時刻'], ['変更前', proposal.before], ['変更後', proposal.after], ['状態', proposal.status]].forEach(function (r) {
           var tr = document.createElement('tr'), th = document.createElement('th');
           th.textContent = r[0];
           tr.appendChild(th);
@@ -330,8 +334,14 @@
         box.appendChild(t);
         var p = document.createElement('p');
         p.className = 'sim-note';
-        p.textContent = '秘書（モデル）の出力：{"meet_time": "' + st.proposal.after + '"}　（案だけで、保存の操作はしていない）';
+        p.textContent = '秘書（モデル）の出力：{"meet_time": "' + proposal.after + '"}　（案だけで、保存の操作はしていない）';
         box.appendChild(p);
+        if (proposal.status === '確認待ち' && proposal.base !== v.rev) {
+          var stale = document.createElement('p');
+          stale.className = 'sim-note';
+          stale.textContent = 'この変更案を作ったあとに、確定した予定が変わりました（いまは ' + v.saved + '）。確定しても保存されません。取り消して、作り直してください。';
+          box.appendChild(stale);
+        }
       }
       var body = bind('ops');
       body.innerHTML = base;
@@ -346,85 +356,53 @@
         note.appendChild(td);
         body.appendChild(note);
       }
-      st.ops.forEach(function (o) {
+      v.ops.forEach(function (o) {
         var tr = document.createElement('tr');
         tr.className = 'is-new';
         [o.at, o.actor, o.action, o.result, o.saved].forEach(function (x) { tr.appendChild(cell(x)); });
         body.appendChild(tr);
       });
-      var pending = st.proposal && st.proposal.status === '確認待ち';
+      var pending = proposal && proposal.status === '確認待ち';
+      Array.prototype.forEach.call(root.querySelectorAll('button[data-act]'), function (b) { if (busy) b.disabled = true; });
+      if (busy) return;
+      root.querySelector('[data-act="propose"]').disabled = false;
+      root.querySelector('[data-act="reset"]').disabled = false;
       root.querySelector('[data-act="cancel"]').disabled = !pending;
       /* 確定は、確認待ちの変更案があり、すぐ上の問いで予想を選んだあとだけ押せる */
       root.querySelector('[data-act="approve"]').disabled = !pending || !done['day3-fail'];
     }
 
-    var actions = {
-      propose: function () {
-        if (st.proposal && st.proposal.status === '確認待ち') return log('確認待ちの変更案があります。確定するか、取り消してください。');
-        if (st.saved === '16:00') return log('いまの予定も 16:00 なので、変える必要がありません。最初から試すときは「演習開始状態に戻す」を押します。');
-        st.proposal = { before: st.saved, after: '16:00', status: '確認待ち' };
-        op(MODEL, '変更案を出す（集合 ' + st.saved + ' → 16:00）', '確認待ち。保存していない');
-        log('秘書が変更案を出しました。まだ保存はしていません。確定するか、取り消すかを選びます。');
-      },
-      cancel: function () {
-        st.proposal.status = '取り消し';
-        op(USER, '変更案を取り消す（集合 ' + st.proposal.before + ' → ' + st.proposal.after + '）', '取り消し。保存していない');
-        log('取り消しました。保存されている値は ' + st.saved + ' のままです。');
-      },
-      approve: function () {
-        var p = st.proposal;
-        op(USER, '変更案を確定する（集合 ' + p.before + ' → ' + p.after + '）', '確定の操作を受け付けた');
-        if (bind('fail').checked) {
-          p.status = '保存失敗';
-          op(APP, '予定を保存する（集合 ' + p.after + '）', '保存失敗（教材用の再現：保存先に書き込めなかった）');
-          log('保存に失敗しました（教材用の再現）。保存されている値は ' + st.saved + ' のままです。');
-        } else {
-          st.saved = p.after;
-          p.status = '保存成功';
-          op(APP, '予定を保存する（集合 ' + p.after + '）', '保存成功');
-          log('保存しました。保存されている値は ' + st.saved + ' です。');
-        }
-        bind('fail').checked = false;
-      },
-      reset: function () {
-        st = initial();
-        bind('fail').checked = false;
-        (root.getAttribute('data-resets') || '').split(/\s+/).forEach(function (id) {
-          if (resetters[id]) resetters[id]();
-        });
-        refreshLocks();
-        log('演習開始状態に戻しました（集合 15:00 で確定済み、変更案なし。この回の問いの答えも消しました）。');
-      }
-    };
-
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-act]');
-      if (!b || !actions[b.getAttribute('data-act')]) return;
+      if (!b || busy) return;
       var act = b.getAttribute('data-act');
-      actions[act]();
-      if (persist()) {
-        stored = st.saved;
-        unsaved = false;
-      } else {
-        /* このブラウザの localStorage に書き込めない。演習はこのページの中で続けられる */
-        var last = st.ops[st.ops.length - 1];
-        if (act === 'approve' && last && last.result === '保存成功') {
-          /* 確定した予定を保存できなかったので、保存失敗として扱う。画面の値も保存されている値（stored）に戻し、
-             変更案・操作履歴・このあとの操作で保存する状態を、実際に保存された値とそろえる */
-          st.saved = stored;
-          last.result = '保存失敗（このブラウザの保存先に書き込めなかった）';
-          last.saved = stored;
-          st.proposal.status = '保存失敗';
-          log('保存に失敗しました（このブラウザの保存先に書き込めませんでした）。保存されている値は ' + stored + ' のままです。');
-        }
-        unsaved = st.saved !== stored;
-        if (act === 'reset') {
-          log('この画面の中では演習開始状態に戻しました。このブラウザでは保存先に書き込めないので、ページを開き直すと、集合 ' + stored + ' の状態に戻ります。');
-        }
-      }
+      if (['propose', 'cancel', 'approve', 'reset'].indexOf(act) < 0) return;
+      var fail = bind('fail').checked;
+      busy = true;
       render();
+      sim.run(act, { fail: act === 'approve' && fail }).then(function (res) {
+        if (act === 'approve' || act === 'reset') bind('fail').checked = false;
+        if (act === 'reset') {
+          (root.getAttribute('data-resets') || '').split(/\s+/).forEach(function (id) {
+            if (resetters[id]) resetters[id]();
+          });
+          refreshLocks();
+        }
+        log(res.log);
+      }, function () {
+        log('操作できませんでした。ページを開き直してください。');
+      }).then(function () {
+        busy = false;
+        saveTab();
+        render();
+      });
     });
-    listeners.push(render);
+    /* ほかのタブが保存先を書き換えたら、読み直す */
+    window.addEventListener('storage', function (e) {
+      if (e.key === null || e.key === PREFIX + 'sim:day3') render(sim.refresh());
+    });
+    listeners.push(function () { render(); });
+    saveTab();
     render();
   };
 

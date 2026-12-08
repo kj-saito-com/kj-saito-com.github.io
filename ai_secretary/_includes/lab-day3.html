@@ -1,7 +1,8 @@
 {%- comment -%}
   第3回の教材用の操作画面。「16時に変えて」と頼むと、秘書（モデル）が変更案を出し、主催者が確定・取り消しを選ぶ。
   保存されている値（確定した予定）と、操作履歴（誰が、何をして、保存はどうなったか）を並べて見せる。
-  操作は assets/js/lab.js の day3 が動かす。状態は、このブラウザの localStorage にだけ置く。
+  操作は assets/js/lab.js の day3 が動かす。確定した予定と操作履歴は、このブラウザの localStorage にだけ置き、
+  同じブラウザのタブの間で共有する（assets/js/day3-shared.js）。変更案は、タブごとに sessionStorage に置く。
   JavaScript が動かないときは、操作の部分を出さず、4つの試し方の結果（sim-stock）を読めるようにする。
 {%- endcomment -%}
 <div class="sim" data-sim="day3" data-resets="day3-fail day3-states">
