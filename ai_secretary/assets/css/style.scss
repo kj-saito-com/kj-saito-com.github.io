@@ -1292,6 +1292,8 @@ html.sidebar-closed .sidebar { display: none; }
 .markdown-body .trace-tag { border: 1px solid var(--accent); color: var(--accent-strong); }
 .markdown-body .is-out { color: var(--text-muted); }
 .markdown-body .is-out .trace-mark { border: 1.5px dashed var(--out); color: var(--out); }
+.markdown-body .trace-body { display: block; margin: 0 0 6px 7.4em; font-size: 13.5px; }
+@media (max-width: 720px) { .markdown-body .trace-body { margin-left: 0; } }
 .markdown-body .trace-table { font-size: 14px; }
 .markdown-body pre.trace-prompt,
 .markdown-body pre.trace-output { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
@@ -1337,6 +1339,17 @@ html.sidebar-closed .sidebar { display: none; }
   line-height: 1.7;
 }
 .markdown-body .memo-note { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
+.markdown-body .memo-actions { margin: 6px 0 0; }
+.markdown-body .memo button {
+  padding: 2px 12px;
+  border: 1px solid var(--important);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
 
 /* 選ぶ・書くまで開けない折りたたみ（JavaScript が動くときだけ） */
 .markdown-body details.is-locked > summary { cursor: not-allowed; color: var(--text-muted); }

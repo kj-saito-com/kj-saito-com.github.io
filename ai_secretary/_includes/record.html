@@ -22,9 +22,9 @@
       <ul class="trace-docs">
       {%- for d in site.data.documents %}
         {%- if r.index contains d.id %}
-        <li class="is-in"><span class="trace-mark">入っている</span>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）</li>
+        <li class="is-in"><span class="trace-mark">入っている</span>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）<span class="trace-body">{{ d.body }}</span></li>
         {%- else %}
-        <li class="is-out"><span class="trace-mark">入っていない</span>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）</li>
+        <li class="is-out"><span class="trace-mark">入っていない</span>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）<span class="trace-body">{{ d.body }}</span></li>
         {%- endif %}
       {%- endfor %}
       </ul>

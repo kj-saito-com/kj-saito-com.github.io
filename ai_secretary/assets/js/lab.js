@@ -26,6 +26,16 @@
     return details.getAttribute('data-after').split(/\s+/).filter(function (id) { return id && !done[id]; });
   }
 
+  /* 鍵になっている問い・欄の呼び名（「問い：…」「説明の欄」） */
+  function nameOf(id) {
+    var form = document.querySelector('form.choice[data-choice="' + id + '"] legend');
+    if (form) {
+      var text = form.textContent.trim();
+      return '問い「' + (text.length > 20 ? text.slice(0, 18) + '…' : text) + '」で選ぶ';
+    }
+    return '説明の欄に書く';
+  }
+
   function refreshLocks() {
     locks.forEach(function (d) {
       var locked = missing(d).length > 0;
@@ -33,7 +43,10 @@
       var summary = d.querySelector('summary');
       if (summary) summary.setAttribute('aria-disabled', locked ? 'true' : 'false');
       var note = d.querySelector('.lock-note');
-      if (note) note.hidden = !locked;
+      if (note) {
+        note.hidden = !locked;
+        if (locked) note.textContent = '（' + missing(d).map(nameOf).join('・') + 'と開けます）';
+      }
       if (locked && d.open) d.open = false;
     });
   }
@@ -43,7 +56,7 @@
     if (!summary) return;
     var note = document.createElement('span');
     note.className = 'lock-note';
-    note.textContent = '（上の問いで選ぶか、欄に書くと開けます）';
+    note.textContent = '';
     summary.appendChild(note);
     summary.addEventListener('click', function (e) {
       if (missing(d).length) {
@@ -76,7 +89,7 @@
       form.classList.add('is-done');
       if (status) {
         status.textContent = announce
-          ? '決めました：「' + labelOf(value) + '」。下の折りたたみを開いて確かめましょう。'
+          ? '決めました：「' + labelOf(value) + '」。この問いのあとで開けるようになった折りたたみを開いて、確かめましょう。'
           : '前に選んだもの：「' + labelOf(value) + '」';
       }
     }
@@ -106,8 +119,16 @@
     if (!area) return;
     var saved = load('memo:' + id);
     if (saved) area.value = saved;
+    var elsewhere = box.querySelector('.memo-elsewhere');
+    if (elsewhere) {
+      elsewhere.addEventListener('click', function () {
+        save('memo-elsewhere:' + id, '1');
+        update();
+        refreshLocks();
+      });
+    }
     function update() {
-      done[id] = area.value.trim().length > 0;
+      done[id] = area.value.trim().length > 0 || load('memo-elsewhere:' + id) === '1';
       box.classList.toggle('is-done', !!done[id]);
     }
     update();

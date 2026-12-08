@@ -6,5 +6,6 @@
 <div class="memo" data-memo="{{ include.id }}">
   <label for="memo-{{ include.id }}">{{ include.label }}</label>
   <textarea id="memo-{{ include.id }}" rows="{{ include.rows | default: 4 }}"></textarea>
-  <p class="memo-note">ここに書いたものは、このブラウザの中にだけ残ります。紙や手元のメモに書いてもかまいません。</p>
+  <p class="memo-note">ここに書いたものは、このブラウザの中にだけ残ります。紙や手元のメモに書いたときは、次のボタンを押すと、答えの折りたたみが開けるようになります。</p>
+  <p class="memo-actions"><button type="button" class="memo-elsewhere">手元のメモに書いた</button></p>
 </div>
