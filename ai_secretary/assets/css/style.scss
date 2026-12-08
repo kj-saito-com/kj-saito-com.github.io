@@ -1268,7 +1268,7 @@ html.sidebar-closed .sidebar { display: none; }
   margin-right: 6px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--surface);  /* ダークモードでは暗い文字にして、明るいティールの上でも読めるようにする */
   font-size: 12px;
   line-height: 1.6em;
   text-align: center;

@@ -9,7 +9,7 @@
 3. 準備中の回（curriculum.yml で ready: false）にリンクしていない
 4. 折りたたみと囲みの中が HTML になっている。折りたたみは閉じておき、中に見出し（h2・h3）と別の折りたたみを置かない
 5. 選ぶ・書くまで開けない折りたたみ（data-after）は、同じページにある問い・欄を指す
-6. 実行記録には「教材用の再現」の印がある。答えになる文は、折りたたみの外に出ていない
+6. 導入と各回の折りたたみには、どれも data-after がある。実行記録には「教材用の再現」の印がある。答えになる文は、折りたたみの外に出ていない
 """
 import os
 import re
@@ -40,6 +40,8 @@ class Article(HTMLParser):
         self.order = []        # ('choice' か 'memo' か 'after', id) を、出てきた順に
         self.outside = []      # 折りたたみの外の文字
         self.records = 0
+        self.details = 0
+        self.unlocked = 0      # 選ぶ・書く前から開ける折りたたみ
         self.badges = 0
 
     def handle_starttag(self, tag, attrs):
@@ -47,6 +49,10 @@ class Article(HTMLParser):
         if not self.stack and attrs.get('id') != 'article':
             return
         inside = 'details' in self.stack
+        if tag == 'details':
+            self.details += 1
+            if 'data-after' not in attrs:
+                self.unlocked += 1
         if tag == 'details' and ('open' in attrs or inside):
             self.errors.append('初めから開いている折りたたみか、折りたたみの中の折りたたみがある')
         if inside and tag in ('h2', 'h3'):
@@ -154,6 +160,9 @@ def main(site):
             for i in ids.split() if kind == 'after' else []:
                 if i not in seen:
                     errors.append(f'{page}: data-after の {i} が、このページの問い・欄にない')
+        # 導入と各回の折りたたみは、答えか記録の中身なので、どれも選ぶ・書くまで開けない
+        if (page == 'intro.html' or re.fullmatch(r'day\d+\.html', page)) and article.unlocked:
+            errors.append(f'{page}: 選ぶ・書く前から開ける折りたたみが {article.unlocked} 個ある（data-after がない）')
         if article.records != article.badges:
             errors.append(f'{page}: 実行記録 {article.records} 個のうち、「教材用の再現」の印があるのは {article.badges} 個')
         outside = ''.join(article.outside)
