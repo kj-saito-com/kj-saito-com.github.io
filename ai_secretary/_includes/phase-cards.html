@@ -1,0 +1,32 @@
+{%- comment -%} トップページの Phase ごとの一覧。_data/curriculum.yml から作る {%- endcomment -%}
+<div class="phase-cards">
+{%- for ph in site.data.curriculum.phases %}
+  <section class="phase-card phase-{{ ph.id }}" id="{{ ph.id }}">
+    <div class="phase-card-head">
+      <h3><span class="phase-badge">{{ ph.name }}</span>{{ ph.title }}</h3>
+      <p>{{ ph.summary }}</p>
+    </div>
+    <ol>
+    {%- for it in ph.items %}
+      {%- if it.ready == false %}
+      <li class="is-draft">
+        <span class="day-link">
+          <span class="day-num">{{ it.label }}</span>
+          <span class="day-title">{{ it.title }}</span>
+        </span>
+        <span class="draft-label">準備中</span>
+      </li>
+      {%- else %}
+      <li>
+        <a class="day-link" href="{{ it.url | relative_url }}">
+          <span class="day-num">{{ it.label }}</span>
+          <span class="day-title">{{ it.title }}</span>
+        </a>
+        {%- if it.answer %}<a class="sidebar-answer" href="{{ it.answer | relative_url }}" title="{{ it.label }}の解答例">解答例</a>{% endif %}
+      </li>
+      {%- endif %}
+    {%- endfor %}
+    </ol>
+  </section>
+{%- endfor %}
+</div>

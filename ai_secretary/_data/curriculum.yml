@@ -1,0 +1,57 @@
+# サイト全体のナビゲーション（サイドバー、パンくず、前へ・次へ、トップページの一覧）の元データ。
+# ページを増やしたり、タイトルを変えたりしたときは、ここも直す。
+# url / answer はサイト内のパス（baseurl を除き、拡張子 .html なし）。
+# label はサイドバーと前へ・次へに出す回の名前。short はサイドバーに出す短い名前。
+# title はトップページの一覧に出す名前（各ページの見出しと合わせる）。
+# ready: false はまだページがない回。一覧には「準備中」として名前だけ出し、リンクしない。
+
+# 回の一覧とは別に、ヘッダーとサイドバーの上に出すページ（short はヘッダー、title はサイドバー）
+pages: []
+
+phases:
+  - id: phase0
+    name: "導入"
+    title: "出典があるのに、時刻が違う"
+    summary: "AI秘書に集合時刻を聞くと、引用元つきで答えが返ってきます。そのまま友人に伝えてよいかを決めます。"
+    items:
+      - label: "導入"
+        url: /intro
+        short: "出典があるのに"
+        title: "出典があるのに、時刻が違う"
+
+  - id: phase1
+    name: "本編"
+    title: "AI秘書の中を調べる（第1〜4回）"
+    summary: "回答・保存した値・操作の履歴を開き、AI秘書の中で何が起きたかを、記録を根拠に説明します。"
+    items:
+      - label: "第1回"
+        url: /day1
+        answer: /answers/day1
+        short: "検索と回答"
+        title: "検索と回答を調べる（RAG、ハルシネーション）"
+      - label: "第2回"
+        url: /day2
+        short: "残ったものと確定したもの"
+        title: "何が残り、何が確定したか（MemoryとState）"
+        ready: false
+      - label: "第3回"
+        url: /day3
+        short: "操作の許可と保存"
+        title: "誰が操作を許可し、何が保存されたか（操作と権限）"
+        ready: false
+      - label: "第4回"
+        url: /day4
+        short: "処理の順番と止まる所"
+        title: "何を先に行い、どこで止まるか（オーケストレーション）"
+        ready: false
+
+  - id: phase2
+    name: "実演"
+    title: "同じ予定を別のAIアプリから読む（MCP）"
+    summary: "秘書アプリが保存した予定を、別のAIアプリが MCP という決まった形で読みます。"
+    items:
+      - label: "MCP"
+        url: /mcp
+        short: "別のアプリから読む"
+        title: "同じ予定を別のAIアプリから読む（MCP）"
+        ready: false

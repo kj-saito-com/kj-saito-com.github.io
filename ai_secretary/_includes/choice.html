@@ -1,0 +1,15 @@
+{%- comment -%}
+  選んで決める問い。問いと選択肢は _data/choices.yml にある。使い方: {% include choice.html id="intro-next" %}
+  選んで「これに決める」を押すと、data-after="この id" の折りたたみが開けるようになる（JavaScript が動くとき）。
+  選んだものは、このブラウザの中にだけ残す（どこにも送らない）。
+{%- endcomment -%}
+{%- assign q = site.data.choices[include.id] -%}
+<form class="choice" data-choice="{{ include.id }}">
+  <fieldset>
+    <legend>{{ q.question }}</legend>
+    {%- for o in q.options %}
+    <label class="choice-option"><input type="radio" name="choice-{{ include.id }}" value="{{ forloop.index }}"> <span>{{ o }}</span></label>
+    {%- endfor %}
+  </fieldset>
+  <p class="choice-actions"><button type="submit">これに決める</button><span class="choice-status" role="status"></span></p>
+</form>

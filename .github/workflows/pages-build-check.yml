@@ -57,6 +57,11 @@ jobs:
         with:
           source: ./app_runtime
           destination: ./_site/app_runtime
+      - name: Build ai_secretary
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./ai_secretary
+          destination: ./_site/ai_secretary
 
       - name: 成果物に reference-app が入っていないことを確認する
         run: |
@@ -383,6 +388,9 @@ jobs:
 
       - name: Webアプリが動くしくみと調べ方：ページと図があり、答えの図が開く前に見えないことを確認する
         run: python3 .github/app-runtime-check/check_site.py _site/app_runtime
+
+      - name: AI秘書を動かして、仕組みを調べる：ページと部品があり、答えが選ぶ前に見えないことを確認する
+        run: python3 .github/ai-secretary-check/check_site.py _site/ai_secretary
 
       # レビュー用に、ビルドしたサイトをダウンロードできるようにする（Actions の実行結果の Artifacts）
       - name: ビルドしたサイトを保存する（プレビュー用）

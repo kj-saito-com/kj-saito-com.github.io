@@ -9,6 +9,7 @@ exclude:
   - object_memory
   - engineering_work_basics
   - app_runtime
+  - ai_secretary
 # 作業の決まりと設計メモ（GitHub で見る）
   - AGENTS.md
   - CLAUDE.md

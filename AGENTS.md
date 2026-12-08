@@ -14,6 +14,7 @@
 | `object_memory/` | オブジェクトとメモリ 8日間 | https://kj-saito-com.github.io/object_memory/ |
 | `engineering_work_basics/` | ITエンジニアの仕事の基礎 全9 Day | https://kj-saito-com.github.io/engineering_work_basics/ |
 | `app_runtime/` | Webアプリが動くしくみと調べ方 5日間 | https://kj-saito-com.github.io/app_runtime/ |
+| `ai_secretary/` | AI秘書を動かして、仕組みを調べる 導入・全4回・MCP | https://kj-saito-com.github.io/ai_secretary/ |
 
 設計メモは `docs/` にあります（サイトには公開しません）。作業の前に、関係するものを読んでください。
 
@@ -23,6 +24,7 @@
 | `docs/algorithms_data_structures-design.md` | アルゴリズムとデータ構造の設計メモ（全体像・★の決まり・書き方の決まり・次にやること） |
 | `docs/object-memory-design.md` | オブジェクトとメモリの設計メモ（構成・各 Day の主演習・作る順番・次にやること） |
 | `docs/app-runtime-design.md` | Webアプリが動くしくみと調べ方の設計書（各 Day の問い・観察・到達条件、サンプルとログの仕様、公開の条件） |
+| `docs/ai-secretary-curriculum-design.md` | AI秘書を動かして、仕組みを調べるの全編実装仕様（題材と資料・各回の問い・評価・技術構成） |
 | `docs/engineering-work-basics-design.md` | ITエンジニアの仕事の基礎の設計メモ（到達目標・題材・各 Day の詳細・評価の決まり・次にやること） |
 | `java_sql_spring_curriculum/spec.md` | Java・SQL・Spring の統一仕様と、教材を書くときの決まり（8節「教材を書くときのルール」） |
 
@@ -142,6 +144,17 @@
 - **再現**：時刻やアクセス順の偶然に頼らない。Day 5 は、同じ入口 URL・同じ振り分けで、保存先だけを変えて比べる
 - **図の色**：灰＝ブラウザ、緑（teal）＝動いているもの、紫＝置いてあるデータ、点線のオレンジ（coral）＝見つからない・届かないところ、琥珀＝強調したい1か所。色だけで区別しない
 - **CI**：アプリと、Day 4・5 の環境は `app-runtime-check.yml`、サイトは `pages-build-check.yml` と `.github/app-runtime-check/check_site.py`。Day を足したら、このスクリプトの `DAYS`（折りたたみの中にだけ置く図も書く）と、`_tools/figures.py` の `DAYS` に足す
+
+## AI秘書を動かして、仕組みを調べる（`ai_secretary/`）
+
+設計は `docs/ai-secretary-curriculum-design.md` に従う（#196 は凍結した旧案なので使わない）。
+
+- **対象**：既存のコードを読める新人・若手。Python や AI 開発の経験は前提にしない。Python の穴埋めや実装課題は置かず、受講者は、条件を選ぶ・結果を予想する・記録を確かめる・根拠を説明する。短いコード・検索ワード・AI への質問例は、各回の「Tips」に置く
+- **題材**：土曜のボードゲーム会。資料（4通の連絡）は `_data/documents.json`、ページに出す実行記録は `_data/records.yml`、モデルへの指示は `_data/prompt.json`。人と時刻は、設計メモの「共通の題材とデータ」と食い違わせない
+- **教材用の再現**：公開版の記録は固定の例で、`_includes/record.html` で出すと「教材用の再現」の印が付く。画面に出たもの（質問・回答・引用元）と、裏で使ったもの（検索対象・検索結果・モデルに渡した資料）を分けて見せる
+- **選んでから開く**：問いは `_includes/choice.html`、説明を書く欄は `_includes/memo.html`。答えは `<details markdown="1" data-after="問いのid">` に置き、選ぶ・書くまで開けない（`assets/js/lab.js`。JavaScript がないときは開ける）。`<summary>` は文字だけにし、答えを書かない。中に見出し（h2・h3）と別の `<details>` を置かない
+- **回の名前**：「導入」「第1回」〜「第4回」「MCP」。`_data/curriculum.yml` の `label` に書く
+- **CI**：`pages-build-check.yml` と `.github/ai-secretary-check/check_site.py`。答えになる文を、折りたたみの外に出していないかは、スクリプトの `SPOILERS` に足して確かめる
 
 ## 手元で確かめるコマンド
 

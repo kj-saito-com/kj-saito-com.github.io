@@ -1,0 +1,10 @@
+{%- comment -%}
+  受講者が説明を書く欄。使い方: {% include memo.html id="day1-why" label="記録A と記録B で、次に調べる所" %}
+  書いたものは、このブラウザの中にだけ残す（どこにも送らない）。
+  何か書くと、data-after="この id" の折りたたみが開けるようになる（JavaScript が動くとき）。
+{%- endcomment -%}
+<div class="memo" data-memo="{{ include.id }}">
+  <label for="memo-{{ include.id }}">{{ include.label }}</label>
+  <textarea id="memo-{{ include.id }}" rows="{{ include.rows | default: 4 }}"></textarea>
+  <p class="memo-note">ここに書いたものは、このブラウザの中にだけ残ります。紙や手元のメモに書いてもかまいません。</p>
+</div>
