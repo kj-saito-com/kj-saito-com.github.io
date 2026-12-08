@@ -631,7 +631,7 @@ class TaskServiceTest {
 3. `NoSuchBeanDefinitionException` というエラーが出たら、「その型のBeanが見つからない」という意味です。アノテーションの付け忘れか、`@ComponentScan` の範囲の外にクラスを置いていないか確認します。
 4. 使い方が分からないメソッドは、次のように調べます。
    - `List.of`：同じ演習の `TaskServiceTest` で使っています。`() -> List.of("A", "B")` を渡したテストは「2 件」、`() -> List.of()` を渡したテストは「0 件」を期待しています。ここから、`( )` の中にカンマで並べた値が入った `List` が返る、と読めます。
-   - `context.getBean`：`Main` で `context.getB` まで打つと、候補の一覧が出ます（出ないときは `Ctrl + Space`。Macも同じ）。候補を上下の矢印キーで選ぶと、横にメソッドの説明が出ます。`getBean(Class<T> requiredType) : T` のように、**クラスを引数に取り、そのクラスの型で返す** ものを選びます。クラスは `TaskService.class` の形で渡します。
+   - `context.getBean`：`Main` で `context.getB` まで打つと、候補の一覧が出ます（出ないときは `Ctrl + Space`。キーが効かないときは、メニューの「編集」→「コンテンツ・アシスト」）。候補を上下の矢印キーで選ぶと、横にメソッドの説明が出ます。`getBean(Class<T> requiredType) : T` のように、**クラスを引数に取り、そのクラスの型で返す** ものを選びます。クラスは `TaskService.class` の形で渡します。
 5. 期待した表示にならないとき（`null` と表示される、何も表示されない、`NullPointerException` が出る）は、`// TODO:` の箇所を上から見直します。仮に書いてあった `return null;` が残っていないか、`summary()` の結果を表示する行や、コンストラクタでフィールドに入れる行を書き忘れていないかを確かめます。
 
 #### 作業の保存
