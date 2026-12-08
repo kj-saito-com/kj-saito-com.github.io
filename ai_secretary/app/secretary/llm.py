@@ -3,6 +3,7 @@
 どちらかがつながらなくても、もう一方へ自動で切り替えない（送り先が知らないうちに変わらないように）。
 API キーは、サーバー（このプログラム）の環境変数から読み、ブラウザには返さない。
 """
+import http.client
 import json
 import os
 import urllib.error
@@ -17,7 +18,15 @@ TIMEOUT = 300  # 秒。CPU だけで動かすと、1回の答えに数十秒か�
 
 
 class ModelError(Exception):
-    """モデルにつながらない・答えが読めないとき。画面には、この文をそのまま出す"""
+    """モデルにつながらない・答えが読めないとき。画面には、この文をそのまま出す。
+
+    reached：送った文章がモデル側に届いたか。False＝届いていない（つながらなかった）、
+    True＝届いたが、答えを受け取れなかった、None＝分からない（時間切れなど）
+    """
+
+    def __init__(self, message, reached=None):
+        super().__init__(message)
+        self.reached = reached
 
 
 @dataclass
@@ -31,14 +40,20 @@ class Settings:
         return {'provider': self.provider, 'model': self.model, 'base_url': self.base_url}
 
 
-def _url(value, what):
-    """接続先の URL を確かめる。Ollama の OLLAMA_HOST のように http:// を省いた形も受け付ける"""
+LOOPBACK = ('localhost', '127.0.0.1', '::1')
+
+
+def _url(value, what, default_scheme='http', secret=False):
+    """接続先の URL を確かめる。Ollama の OLLAMA_HOST のように、スキームを省いた形も受け付ける。
+    secret=True（API キーを送る）ときは、このパソコンの中（ループバック）以外は https だけにする"""
     value = value.strip().rstrip('/')
     if '://' not in value:
-        value = 'http://' + value
+        value = f'{default_scheme}://' + value
     parts = urlsplit(value)
     if parts.scheme not in ('http', 'https') or not parts.netloc:
         raise ValueError(f'{what}の接続先が URL になっていません：{value}')
+    if secret and parts.scheme != 'https' and parts.hostname not in LOOPBACK:
+        raise ValueError(f'{what}には API キーを送るので、接続先は https にしてください：{value}')
     return value
 
 
@@ -58,7 +73,7 @@ def settings_from(provider=None, model=None, base_url=None, env=os.environ):
             raise ValueError('OpenAI API を使うときは、モデル名を --model で指定してください')
         if not env.get('OPENAI_API_KEY'):
             raise ValueError('OpenAI API を使うときは、環境変数 OPENAI_API_KEY に API キーを入れてから起動してください')
-        return Settings('openai', model, _url(base_url or env.get('OPENAI_BASE_URL') or DEFAULT_OPENAI_URL, 'OpenAI API '))
+        return Settings('openai', model, _url(base_url or env.get('OPENAI_BASE_URL') or DEFAULT_OPENAI_URL, 'OpenAI API ', 'https', secret=True))
     raise ValueError(f'接続先は ollama か openai です（指定：{provider}）')
 
 
@@ -72,13 +87,16 @@ def _post(url, body, headers, what, show_body):
     except urllib.error.HTTPError as e:
         if show_body:
             detail = e.read().decode('utf-8', 'replace')[:300]
-            raise ModelError(f'{what} がエラーを返しました（{e.code}）：{detail}') from None
-        raise ModelError(f'{what} がエラーを返しました（{e.code}）。キー・モデル名・料金の設定を確かめてください') from None
-    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-        reason = getattr(e, 'reason', e)
-        raise ModelError(f'{what}（{url}）につながりませんでした：{reason}') from None
-    except json.JSONDecodeError:
-        raise ModelError(f'{what} の応答を読めませんでした') from None
+            raise ModelError(f'{what} がエラーを返しました（{e.code}）：{detail}', reached=True) from None
+        raise ModelError(f'{what} がエラーを返しました（{e.code}）。キー・モデル名・料金の設定を確かめてください', reached=True) from None
+    except urllib.error.URLError as e:
+        reason = e.reason
+        refused = isinstance(reason, (ConnectionRefusedError, OSError)) and not isinstance(reason, TimeoutError)
+        raise ModelError(f'{what}（{url}）につながりませんでした：{reason}', reached=False if refused else None) from None
+    except (http.client.HTTPException, json.JSONDecodeError, UnicodeDecodeError):
+        raise ModelError(f'{what} の応答を、最後まで読めませんでした', reached=True) from None
+    except (TimeoutError, OSError) as e:
+        raise ModelError(f'{what}（{url}）の応答を待つ間に、接続が切れました：{e}', reached=None) from None
 
 
 class OllamaClient:
@@ -99,7 +117,7 @@ class OllamaClient:
         except (KeyError, TypeError):
             content = None
         if not isinstance(content, str):
-            raise ModelError('Ollama の応答に、答えの文がありませんでした')
+            raise ModelError('Ollama の応答に、答えの文がありませんでした', reached=True)
         return content
 
 
@@ -118,7 +136,7 @@ class OpenAIClient:
         except (KeyError, IndexError, TypeError):
             content = None
         if not isinstance(content, str):
-            raise ModelError('OpenAI API の応答に、答えの文がありませんでした（断られたときなど）')
+            raise ModelError('OpenAI API の応答に、答えの文がありませんでした（断られたときなど）', reached=True)
         return content
 
 

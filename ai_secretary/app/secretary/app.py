@@ -52,14 +52,16 @@ def run_ask(client, question, index_id):
         'citations': [],
         'unknown_citations': [],
         'error': None,
+        'reached': None,
     }
     try:
         output = client.complete(prompt)
     except ModelError as e:
         record['error'] = str(e)
+        record['reached'] = e.reached
         return record
     answer, cited, unknown = rag.split_citations(output, sent)
-    record.update(output=output, answer=answer, citations=[doc_view(d) for d in cited], unknown_citations=unknown)
+    record.update(reached=True, output=output, answer=answer, citations=[doc_view(d) for d in cited], unknown_citations=unknown)
     return record
 
 

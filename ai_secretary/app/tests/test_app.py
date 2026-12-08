@@ -1,4 +1,5 @@
 """ローカル版の画面の API を、固定の応答（FixedClient）で確かめる。実際のモデルは使わない"""
+import http.client
 import io
 import json
 import unittest
@@ -89,6 +90,7 @@ class SettingsTest(unittest.TestCase):
             with self.assertRaises(ModelError) as e:
                 client.complete('こんにちは')
         self.assertIn('Ollama', str(e.exception))
+        self.assertIs(e.exception.reached, False)
         self.assertEqual(calls, ['http://localhost:11434/api/chat'])
 
     def test_openai_key_is_not_sent_to_ollama_url(self):
@@ -98,6 +100,31 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(settings_from(env=env).provider, 'ollama')
         s = settings_from('openai', 'some-model', env=env)
         self.assertEqual(s.base_url, 'https://api.openai.com/v1')
+
+    def test_openai_needs_https_except_loopback(self):
+        env = {'OPENAI_API_KEY': 'k'}
+        with self.assertRaises(ValueError):
+            settings_from('openai', 'm', 'http://example.com/v1', env=env)
+        self.assertEqual(settings_from('openai', 'm', 'example.com/v1', env=env).base_url, 'https://example.com/v1')
+        self.assertEqual(settings_from('openai', 'm', 'http://127.0.0.1:9000/v1', env=env).base_url, 'http://127.0.0.1:9000/v1')
+
+    def test_cut_response_is_model_error(self):
+        client = OllamaClient(Settings('ollama', 'm', 'http://localhost:11434'))
+
+        class Cut:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                raise http.client.IncompleteRead(b'{"mess')
+
+        with mock.patch('urllib.request.urlopen', return_value=Cut()):
+            with self.assertRaises(ModelError) as e:
+                client.complete('x')
+        self.assertIs(e.exception.reached, True)
 
     def test_ollama_host_without_scheme(self):
         s = settings_from(env={'OLLAMA_HOST': '127.0.0.1:11434'})
