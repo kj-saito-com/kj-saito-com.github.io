@@ -1,0 +1,27 @@
+body { margin: 0; font-family: -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; line-height: 1.7; background: #f7f8fa; color: #1f2328; }
+header { padding: 12px 20px; background: #16302b; color: #fff; }
+header h1 { margin: 0; font-size: 20px; }
+.model { margin: 2px 0 0; font-size: 14px; color: #cfe; }
+main { max-width: 900px; margin: 0 auto; padding: 16px; }
+.panel { margin: 16px 0; padding: 12px 18px; background: #fff; border: 1px solid #d8dee4; border-radius: 10px; }
+h2 { font-size: 17px; margin: 4px 0 10px; }
+label { font-weight: 700; display: block; }
+input#question { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; }
+fieldset { margin: 10px 0; border: 1px solid #d8dee4; border-radius: 8px; }
+fieldset label { font-weight: 400; display: flex; gap: 6px; }
+button { padding: 4px 16px; font: inherit; font-weight: 700; }
+.note { color: #59636e; font-size: 14px; }
+.record { margin: 14px 0; padding: 10px 14px; border: 1px solid #b6bfc8; border-radius: 10px; }
+.record-head { font-size: 14px; color: #59636e; }
+.msg { margin: 6px 0; padding: 6px 10px; border-radius: 8px; }
+.user { background: #eef1f4; margin-left: 15%; }
+.ai { background: #e3f2ef; margin-right: 15%; }
+.error { background: #fdf0ea; border: 1.5px dashed #c2410c; }
+.who { display: block; font-size: 12px; font-weight: 700; color: #59636e; }
+.chip { display: inline-block; margin: 2px 6px 2px 0; padding: 0 8px; border: 1px solid #0f6b5c; border-radius: 999px; font-size: 13px; }
+details { margin-top: 8px; }
+summary { cursor: pointer; font-weight: 700; }
+pre { white-space: pre-wrap; background: #f6f8fa; padding: 8px; border-radius: 6px; font-size: 13px; }
+.out { color: #59636e; }
+table { border-collapse: collapse; font-size: 14px; }
+td, th { border: 1px solid #d8dee4; padding: 2px 8px; }

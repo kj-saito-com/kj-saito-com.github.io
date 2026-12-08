@@ -94,10 +94,15 @@ class Article(HTMLParser):
 
 
 def read_curriculum():
-    """curriculum.yml を行ごとに読み、(url, ready) と、解答例のページを返す（PyYAML がなくても動くように）"""
-    items, answers, url = {}, [], None
+    """curriculum.yml を行ごとに読み、回の (url, ready) と、ほかに公開するページ（解答例・準備）を返す（PyYAML がなくても動くように）"""
+    items, answers, url, in_phases = {}, [], None, False
     for line in open(os.path.join(COURSE, '_data', 'curriculum.yml'), encoding='utf-8'):
-        m = re.match(r'\s*url: /(\w+)', line)
+        if line.startswith('phases:'):
+            in_phases = True
+        m = re.match(r'\s*(?:- )?url: /(\w+)', line)
+        if m and not in_phases:
+            answers.append(m[1])  # 回の一覧の外のページ（ローカル版の準備など）。いつも公開する
+            continue
         if m:
             url = m[1]
             items[url] = True

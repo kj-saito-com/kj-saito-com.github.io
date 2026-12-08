@@ -154,6 +154,8 @@
 - **教材用の再現**：公開版の記録は固定の例で、`_includes/record.html` で出すと「教材用の再現」の印が付く。画面に出たもの（質問・回答・引用元）と、裏で使ったもの（検索対象・検索結果・モデルに渡した資料）を分けて見せる
 - **選んでから開く**：問いは `_includes/choice.html`、説明を書く欄は `_includes/memo.html`。答えは `<details markdown="1" data-after="問いのid">` に置き、選ぶ・書くまで開けない（`assets/js/lab.js`。JavaScript がないときは開ける）。`<summary>` は文字だけにし、答えを書かない。中に見出し（h2・h3）と別の `<details>` を置かない
 - **回の名前**：「導入」「第1回」〜「第4回」「MCP」。`_data/curriculum.yml` の `label` に書く
+- **ローカル版**：`ai_secretary/app/`（Python・FastAPI。サイトには公開しない）。資料とモデルへの指示は、公開版と同じ `_data` を読む。標準は Ollama（`qwen3.5:4b`）で、OpenAI API は `--provider openai` を明示したときだけ使う。つながらなくても、もう一方へ自動で切り替えない。API キーはサーバーの環境変数だけで扱い、画面・記録・教材に出さない。実行記録には、実際の検索結果・送った文章・モデルの出力をそのまま出す（教材の例に置き換えない）
+- **テスト**：`ai-secretary-check.yml`。モデルの応答は固定（`FixedClient`）。公開版の記録（`_data/records.yml`）とローカル版の検索の結果が同じことと、Tips に載せたコードがアプリのコードと同じことも確かめる。実際のモデルでの確認は手元で行い、PR に版・モデル名・条件を書く
 - **CI**：`pages-build-check.yml` と `.github/ai-secretary-check/check_site.py`。答えになる文を、折りたたみの外に出していないかは、スクリプトの `SPOILERS` に足して確かめる
 
 ## 手元で確かめるコマンド
@@ -220,6 +222,14 @@ python3 app_runtime/exercises/tests/check_day5.py
 
 python3 app_runtime/_tools/figures.py
 python3 app_runtime/_tools/figures.py --check
+```
+
+AI秘書を動かして、仕組みを調べるのローカル版は、次のとおりです。1行目と2行目は、初めてのときだけ実行します。実際のモデルで確かめるときは、Ollama を動かして `qwen3.5:4b` を入れておき、`start.py` で起動します。
+
+```
+python3 -m venv ai_secretary/app/.venv
+ai_secretary/app/.venv/bin/python -m pip install -r ai_secretary/app/requirements.txt   # Windows の Git Bash では .venv/Scripts/python
+(cd ai_secretary/app && .venv/bin/python -m unittest discover tests)
 ```
 
 Jekyll の本番どおりのビルドは GitHub Actions（`pages-build-check.yml`）で確かめます。手元に Ruby がなくてもかまいません。
