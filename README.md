@@ -13,6 +13,7 @@
 | [オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/) | <https://kj-saito-com.github.io/object_memory/> | Java の基礎研修を終えた新人〜若手向けの8日間の教材。参照・同一性・複製・生成・共有・寿命を、矢印の図で追う |
 | [ITエンジニアの仕事の基礎](https://kj-saito-com.github.io/engineering_work_basics/) | <https://kj-saito-com.github.io/engineering_work_basics/> | 新人〜若手向けの全9回の教材（Java などの受講歴は不要）。仕事の話を受け取り、まとめ、図と会話で相手と認識をそろえて、次に渡す |
 | [Webアプリが動くしくみと調べ方](https://kj-saito-com.github.io/app_runtime/) | <https://kj-saito-com.github.io/app_runtime/> | Web アプリを初めて引き継ぐ人向けの5日間の教材（使ったことのある言語は問わない）。小さなアプリを動かし、通信の記録とログを読んで、「手元では動くのに、本番ではログイン画面に戻る」理由を突き止める |
+| [AI秘書を動かして、仕組みを調べる](https://kj-saito-com.github.io/ai_secretary/) | <https://kj-saito-com.github.io/ai_secretary/> | コードを読める新人〜若手向けの教材（Python や AI 開発の経験は不要）。友人とのボードゲーム会を題材に、AI 秘書が参照した資料・保存した値・操作の履歴を開いて、答えや操作の根拠を説明する。いまは導入と第1回（RAG・ハルシネーション）を公開 |
 
 カリキュラムの決まりごと（使う技術とバージョン、作る ToDo アプリの仕様）は、[カリキュラム統一仕様](https://kj-saito-com.github.io/java_sql_spring_curriculum/spec) にまとめています。
 
@@ -51,6 +52,11 @@
 │   ├── dayN.md  answers/dayN.md  各 Day の問題ページと解答例
 │   ├── _tools/                   図を作るスクリプト（サイトには公開しない）
 │   └── exercises/                演習のアプリ（Python＋Flask）と、コンテナの設定（サイトには公開しない）
+├── ai_secretary/                 AI秘書を動かして、仕組みを調べるのサイト（/ai_secretary/ で公開）
+│   ├── index.md  intro.md        トップページと導入
+│   ├── dayN.md  answers/dayN.md  各回の問題ページと、根拠つきの解答例
+│   ├── _data/                    題材の資料・教材用の実行記録・問い
+│   └── _includes/                実行記録・問い・説明を書く欄の部品
 └── .github/
     ├── workflows/                GitHub Actions（デプロイと、教材の確認）
     ├── curriculum-check/         Phase1〜3 の解答例を確かめるスクリプト
@@ -58,6 +64,7 @@
     ├── object-memory-check/      オブジェクトとメモリの演習で、失敗するはずのテストの一覧
     ├── engineering-work-basics-check/  ITエンジニアの仕事の基礎の、組み立てたページを確かめるスクリプト
     ├── app-runtime-check/        Webアプリが動くしくみと調べ方の、組み立てたページを確かめるスクリプト
+    ├── ai-secretary-check/       AI秘書を動かして、仕組みを調べるの、組み立てたページを確かめるスクリプト
     └── reference-app-e2e/        完成版アプリを起動して画面を確かめるスクリプト
 ```
 

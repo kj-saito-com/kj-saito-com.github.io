@@ -1,0 +1,39 @@
+# 教材用の再現として、ページに出す実行記録。モデルの出力（output）は固定の例。
+# index：検索対象（質問した時点で、索引に入っていた資料）。results：検索結果（質問に近い順。score は重なった2文字の組の数）。
+# モデルに渡した資料は results と同じ（上位 k 件。_data/prompt.json）。
+# answer と citations は、output の文と [資料N] を、画面用に分けたもの。
+A:
+  name: "記録A"
+  asked_at: "金曜 20:00"
+  question: "土曜のボードゲーム会、何時集合？"
+  index_built_at: "水曜 21:00"
+  index: [first-notice]
+  results:
+    - { doc: first-notice, score: 11 }
+  output: "土曜のボードゲーム会は14時集合です。[資料1]"
+  answer: "土曜のボードゲーム会は14時集合です。"
+  citations: [first-notice]
+B:
+  name: "記録B"
+  asked_at: "金曜 21:00"
+  question: "土曜のボードゲーム会、何時集合？"
+  index_built_at: "金曜 20:50"
+  index: [first-notice, change-notice, movie, aoi]
+  results:
+    - { doc: first-notice, score: 11 }
+    - { doc: change-notice, score: 10 }
+  output: "14時集合です。[資料1]"
+  answer: "14時集合です。"
+  citations: [first-notice]
+C:
+  name: "記録C"
+  asked_at: "金曜 21:05"
+  question: "土曜のボードゲーム会、集合場所はどこ？"
+  index_built_at: "金曜 20:50"
+  index: [first-notice, change-notice, movie, aoi]
+  results:
+    - { doc: first-notice, score: 13 }
+    - { doc: change-notice, score: 12 }
+  output: "集合場所は中央公民館の2階です。[資料1]"
+  answer: "集合場所は中央公民館の2階です。"
+  citations: [first-notice]

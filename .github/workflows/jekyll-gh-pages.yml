@@ -65,6 +65,12 @@ jobs:
         with:
           source: ./app_runtime
           destination: ./_site/app_runtime
+      # サブサイト6: ai_secretary
+      - name: Build ai_secretary
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./ai_secretary
+          destination: ./_site/ai_secretary
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 

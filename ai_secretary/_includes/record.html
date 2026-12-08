@@ -1,0 +1,64 @@
+{%- comment -%}
+  秘書アプリの実行記録（教材用の再現）を出す。記録の中身は _data/records.yml にある。
+  使い方: {% include record.html id="A" %}
+    trace="yes" を付けると、「何を見た？」（検索対象・検索結果・モデルに渡した資料）の折りたたみも出す。
+    after="問いのid" を付けると、その問いで選ぶまで「何を見た？」を開けない（JavaScript が動くとき）。
+  画面に出たもの（質問・回答・引用元）と、裏で使ったもの（検索対象・検索結果・モデルに渡した資料）を、分けて見せる。
+{%- endcomment -%}
+{%- assign r = site.data.records[include.id] -%}
+<div class="record" id="record-{{ include.id }}">
+  <p class="record-head"><span class="record-name">{{ r.name }}</span><span class="record-time">{{ r.asked_at }}</span><span class="replay-badge">教材用の再現</span></p>
+  <div class="record-screen" aria-label="{{ r.name }}：秘書アプリの画面に出たもの">
+    <div class="msg msg-user"><span class="msg-who">あなた</span><p>{{ r.question }}</p></div>
+    <div class="msg msg-ai"><span class="msg-who">秘書</span><p>{{ r.answer }}</p>
+      <p class="msg-cite">引用元：{% for c in r.citations %}{% assign d = site.data.documents | where: "id", c | first %}<span class="cite-chip">{{ d.title }}（{{ d.sender }}・{{ d.posted }}）</span>{% endfor %}</p>
+    </div>
+  </div>
+  {%- if include.trace == "yes" %}
+  <details class="record-trace"{% if include.after %} data-after="{{ include.after }}"{% endif %}>
+    <summary>{{ r.name }}：何を見た？（検索対象・検索結果・モデルに渡した資料）</summary>
+    <div class="trace-step">
+      <p class="trace-label"><span class="trace-num">1</span>検索対象：質問した時点で、索引に入っていた資料（索引を作った時刻：{{ r.index_built_at }}）</p>
+      <ul class="trace-docs">
+      {%- for d in site.data.documents %}
+        {%- if r.index contains d.id %}
+        <li class="is-in"><span class="trace-mark">入っている</span>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）<span class="trace-body">{{ d.body }}</span></li>
+        {%- else %}
+        <li class="is-out"><span class="trace-mark">入っていない</span>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）<span class="trace-body">{{ d.body }}</span></li>
+        {%- endif %}
+      {%- endfor %}
+      </ul>
+    </div>
+    <div class="trace-step">
+      <p class="trace-label"><span class="trace-num">2</span>検索結果：質問に近い順（上位 {{ site.data.prompt.k }} 件まで）</p>
+      <table class="trace-table">
+        <thead><tr><th scope="col">順位</th><th scope="col">資料</th><th scope="col">質問と重なった文字の組</th></tr></thead>
+        <tbody>
+        {%- for x in r.results %}{% assign d = site.data.documents | where: "id", x.doc | first %}
+          <tr><td>{{ forloop.index }}</td><td>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）</td><td>{{ x.score }}</td></tr>
+        {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="trace-step">
+      <p class="trace-label"><span class="trace-num">3</span>モデルに渡した資料と、送った文章（全文）</p>
+      <ul class="trace-sent">
+      {%- for x in r.results %}{% assign d = site.data.documents | where: "id", x.doc | first %}
+        <li><span class="trace-tag">資料{{ forloop.index }}</span>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）</li>
+      {%- endfor %}
+      </ul>
+<pre class="trace-prompt"><code>{{ site.data.prompt.instructions | escape }}
+{% for x in r.results %}{% assign d = site.data.documents | where: "id", x.doc | first %}
+[資料{{ forloop.index }}] {{ d.sender }}・{{ d.posted }}
+{{ d.body | escape }}
+{% endfor %}
+質問：{{ r.question | escape }}</code></pre>
+    </div>
+    <div class="trace-step">
+      <p class="trace-label"><span class="trace-num">4</span>モデルの出力（そのまま）</p>
+<pre class="trace-output"><code>{{ r.output | escape }}</code></pre>
+      <p class="trace-note">画面の「引用元」は、この出力の [資料N] を、送った資料の番号と突き合わせて作ります。この記録は教材用の再現で、モデルの出力は固定の例です。</p>
+    </div>
+  </details>
+  {%- endif %}
+</div>
