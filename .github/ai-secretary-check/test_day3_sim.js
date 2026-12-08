@@ -126,7 +126,6 @@ test('ブラウザの保存機能が使えないと、保存できないと分�
   for (const storage of [null, blocked]) {
     const tab = open(storage);
     assert.equal(tab.available(), false);
-    assert.equal(tab.storedSaved(), null);
     assert.doesNotMatch(tab.run('propose').log, /最後に保存できた状態/);
     assert.match(tab.run('approve').log, /保存に失敗しました/);
     assert.equal(tab.view().saved, '15:00');
@@ -138,18 +137,35 @@ test('ブラウザの保存機能が使えないと、保存できないと分�
   }
 });
 
-test('リセットを保存できなかったときは、画面の予定と、保存先の予定が違うと分かる', () => {
+test('リセットを保存できなかったときは何も戻さず、そのあとの確定・取り消しも保存先の 16:00 と食い違わない', () => {
   const storage = fakeStorage();
   const tab = open(storage);
   tab.run('propose');
   tab.run('approve');
+  const before = tab.view();
   storage.broken = true;
   const res = tab.run('reset');
   assert.equal(res.written, false);
-  assert.equal(tab.view().saved, '15:00');
-  assert.equal(tab.storedSaved(), '16:00');
+  assert.equal(res.kept, true);
+  assert.match(res.log, /演習開始状態に戻しませんでした/);
+  assert.deepEqual(tab.view(), before);  // 画面・変更案・操作履歴は 16:00 の確定のまま
+  // 書けないまま、もう一度頼む：16:00 なので変更案は出ない（15:00 だと伝えない）
+  assert.match(tab.run('propose').log, /変える必要がありません/);
   storage.broken = false;
-  assert.equal(open(storage).view().saved, '16:00');
+  assert.equal(tab.run('cancel').written, null);
+  const v = open(storage).view();
+  assert.equal(v.saved, '16:00');
+  assert.deepEqual(v, tab.view());
+  assert.ok(v.ops.every((o) => o.saved === '15:00' || o.result === '保存成功'));
+});
+
+test('保存機能が使えないブラウザでは、リセットはこの画面の中で戻す', () => {
+  const tab = open(null);
+  tab.run('propose');
+  tab.run('approve', { fail: true });
+  const res = tab.run('reset');
+  assert.equal(res.kept, undefined);
+  assert.deepEqual(tab.view(), D3.initial());
 });
 
 test('壊れた保存内容は、演習開始状態として読む', () => {

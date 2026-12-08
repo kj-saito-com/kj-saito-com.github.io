@@ -3,6 +3,7 @@
      同じタブで再読み込みすると戻り、ほかのタブの操作やリセットとは混ざらない
    - 確定したときに保存先へ書き込めなければ、保存失敗として扱う（予定は前の値のまま。変更案と操作履歴にも失敗を出す）。
      あとで書き込めるようになったら、その失敗も含めた状態を保存するので、16:00 があとから保存されることはない
+   - 演習開始状態に戻すときに書き込めなければ、何も戻さない（画面だけ 15:00 に戻すと、保存先の値と食い違うため）
    この部分は、.github/ai-secretary-check/test_day3_sim.js で確かめる。 */
 (function (root, factory) {
   var api = factory();
@@ -95,7 +96,6 @@
       } catch (e) { available = false; }
     }
     var state = parse(raw);
-    var stored = available ? state.saved : null;  /* 保存先にある、確定した予定（保存できないときは null） */
 
     function write(s) {
       if (!storage) return false;
@@ -109,8 +109,11 @@
       if (!res.changed) return { log: res.log, written: null };
       if (write(s)) {
         state = s;
-        stored = s.saved;
         return { log: res.log, written: true };
+      }
+      if (act === 'reset' && available) {
+        /* 戻したことを保存できなかったので、画面・操作履歴・問いの答えも戻さない */
+        return { log: 'このブラウザの保存先に書き込めなかったので、演習開始状態に戻しませんでした。いまの状態（集合 ' + state.saved + '）のままです。', written: false, kept: true };
       }
       if (res.confirmed) {
         /* 確定した予定を保存できなかったので、保存失敗として扱う（予定は前の値のまま） */
@@ -130,9 +133,7 @@
     return {
       run: run,
       view: function () { return clone(state); },
-      available: function () { return available; },
-      /* 保存先にある、確定した予定。画面の予定と違うのは、リセットを保存できなかったときだけ */
-      storedSaved: function () { return stored; }
+      available: function () { return available; }
     };
   }
 
