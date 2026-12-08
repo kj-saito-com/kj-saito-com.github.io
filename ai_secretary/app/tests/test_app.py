@@ -4,6 +4,7 @@ import io
 import json
 import unittest
 import urllib.error
+import urllib.request
 from unittest import mock
 
 from fastapi.testclient import TestClient
@@ -12,10 +13,13 @@ from secretary.app import create_app
 from secretary.llm import FixedClient, ModelError, OllamaClient, OpenAIClient, Settings, settings_from
 
 
+LOCAL = 'http://127.0.0.1'
+
+
 class AskTest(unittest.TestCase):
     def test_record_shows_what_was_searched_and_sent(self):
         model = FixedClient('15時集合です。[資料2]')
-        api = TestClient(create_app(model))
+        api = TestClient(create_app(model), base_url=LOCAL)
         res = api.post('/api/ask', json={'question': '土曜のボードゲーム会、何時集合？', 'index': 'latest'})
         self.assertEqual(res.status_code, 200)
         r = res.json()
@@ -32,13 +36,13 @@ class AskTest(unittest.TestCase):
         self.assertEqual(api.get('/api/records').json()[0]['id'], r['id'])
 
     def test_wednesday_index_leaves_out_change_notice(self):
-        api = TestClient(create_app(FixedClient('14時です。[資料1]')))
+        api = TestClient(create_app(FixedClient('14時です。[資料1]')), base_url=LOCAL)
         r = api.post('/api/ask', json={'question': '土曜のボードゲーム会、何時集合？', 'index': 'wednesday'}).json()
         self.assertEqual([d['id'] for d in r['results']], ['first-notice'])
         self.assertNotIn('15時に変更', r['prompt'])
 
     def test_model_error_is_recorded_without_answer(self):
-        api = TestClient(create_app(FixedClient(ModelError('Ollama につながりませんでした'))))
+        api = TestClient(create_app(FixedClient(ModelError('Ollama につながりませんでした'))), base_url=LOCAL)
         res = api.post('/api/ask', json={'question': '何時集合？'})
         self.assertEqual(res.status_code, 502)
         r = res.json()
@@ -46,8 +50,14 @@ class AskTest(unittest.TestCase):
         self.assertIsNone(r['output'])
         self.assertIsNone(r['answer'])
 
+    def test_other_host_names_are_rejected(self):
+        """このパソコンの中の名前（127.0.0.1・localhost）以外で呼ばれたら答えない"""
+        app = create_app(FixedClient('x'))
+        self.assertEqual(TestClient(app, base_url='http://localhost:8000').get('/api/records').status_code, 200)
+        self.assertEqual(TestClient(app, base_url='http://evil.example').get('/api/records').status_code, 400)
+
     def test_bad_input(self):
-        api = TestClient(create_app(FixedClient('x')))
+        api = TestClient(create_app(FixedClient('x')), base_url=LOCAL)
         self.assertEqual(api.post('/api/ask', json={'question': '  '}).status_code, 400)
         self.assertEqual(api.post('/api/ask', json={'question': 'a', 'index': 'x'}).status_code, 400)
 
@@ -74,7 +84,7 @@ class SettingsTest(unittest.TestCase):
 
     def test_config_does_not_return_key(self):
         settings = settings_from('openai', 'some-model', env={'OPENAI_API_KEY': 'sk-test-secret'})
-        api = TestClient(create_app(FixedClient('x', settings)))
+        api = TestClient(create_app(FixedClient('x', settings)), base_url=LOCAL)
         self.assertNotIn('sk-test-secret', api.get('/api/config').text)
 
     def test_unreachable_ollama_raises_and_does_not_switch(self):
@@ -86,7 +96,7 @@ class SettingsTest(unittest.TestCase):
             raise urllib.error.URLError(ConnectionRefusedError(61, 'Connection refused'))
 
         client = OllamaClient(Settings('ollama', 'qwen3.5:4b', 'http://localhost:11434'))
-        with mock.patch('urllib.request.urlopen', refuse):
+        with mock.patch('secretary.llm._open', refuse):
             with self.assertRaises(ModelError) as e:
                 client.complete('こんにちは')
         self.assertIn('Ollama', str(e.exception))
@@ -121,10 +131,26 @@ class SettingsTest(unittest.TestCase):
             def read(self):
                 raise http.client.IncompleteRead(b'{"mess')
 
-        with mock.patch('urllib.request.urlopen', return_value=Cut()):
+        with mock.patch('secretary.llm._open', return_value=Cut()):
             with self.assertRaises(ModelError) as e:
                 client.complete('x')
-        self.assertIs(e.exception.reached, True)
+        self.assertIsNone(e.exception.reached)
+
+    def test_redirect_is_not_followed(self):
+        """転送（リダイレクト）には従わない。キーを付けたまま、別の場所に送らない"""
+        from secretary.llm import _NoRedirect
+        req = urllib.request.Request('https://api.openai.com/v1/chat/completions', headers={'Authorization': 'Bearer k'})
+        with self.assertRaises(urllib.error.HTTPError):
+            _NoRedirect().redirect_request(req, None, 302, 'Found', {}, 'http://evil.example/')
+        client = OpenAIClient(settings_from('openai', 'm', env={'OPENAI_API_KEY': 'k'}), env={'OPENAI_API_KEY': 'k'})
+
+        def moved(request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 302, 'x', {}, None)
+
+        with mock.patch('secretary.llm._open', moved):
+            with self.assertRaises(ModelError) as e:
+                client.complete('x')
+        self.assertIn('転送', str(e.exception))
 
     def test_ollama_host_without_scheme(self):
         s = settings_from(env={'OLLAMA_HOST': '127.0.0.1:11434'})
@@ -139,7 +165,7 @@ class SettingsTest(unittest.TestCase):
         def reject(request, timeout):
             raise urllib.error.HTTPError(request.full_url, 401, 'x', {}, io.BytesIO(b'{"error":"bad key sk-test-secret"}'))
 
-        with mock.patch('urllib.request.urlopen', reject):
+        with mock.patch('secretary.llm._open', reject):
             with self.assertRaises(ModelError) as e:
                 client.complete('x')
         self.assertIn('401', str(e.exception))
@@ -148,7 +174,7 @@ class SettingsTest(unittest.TestCase):
     def test_empty_content_is_model_error(self):
         client = OpenAIClient(settings_from('openai', 'm', env={'OPENAI_API_KEY': 'k'}), env={'OPENAI_API_KEY': 'k'})
         body = io.BytesIO(json.dumps({'choices': [{'message': {'content': None}}]}).encode())
-        with mock.patch('urllib.request.urlopen', return_value=mock.MagicMock(__enter__=lambda s: body, __exit__=lambda *a: None)):
+        with mock.patch('secretary.llm._open', return_value=mock.MagicMock(__enter__=lambda s: body, __exit__=lambda *a: None)):
             with self.assertRaises(ModelError):
                 client.complete('x')
 

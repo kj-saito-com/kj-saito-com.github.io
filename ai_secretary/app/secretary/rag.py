@@ -2,7 +2,8 @@
 import re
 
 STRIP = re.compile(r'[\s、。，．？！?!「」（）()]')
-CITATION = re.compile(r'\[資料(\d+)\]')
+# モデルは [資料 2] や［資料２］のように、空白や全角を混ぜて書くことがある
+CITATION = re.compile(r'[\[［]\s*資料\s*([0-9０-９]+)\s*[\]］]')
 
 
 def bigrams(text):
@@ -34,7 +35,7 @@ def split_citations(output, documents):
     送っていない番号（[資料9] など）は、引用元にせず、unknown に入れて返す。"""
     cited, unknown = [], []
     for n in CITATION.findall(output):
-        i = int(n)
+        i = int(n)  # int は全角の数字も読める
         if 1 <= i <= len(documents):
             if documents[i - 1] not in cited:
                 cited.append(documents[i - 1])

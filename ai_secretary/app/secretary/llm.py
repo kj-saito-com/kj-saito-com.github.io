@@ -77,24 +77,45 @@ def settings_from(provider=None, model=None, base_url=None, env=os.environ):
     raise ValueError(f'接続先は ollama か openai です（指定：{provider}）')
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """転送（リダイレクト）に従わない。API キーを、設定した接続先以外に送らないため"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f'転送には従いません（転送先：{newurl}）', headers, fp)
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def _open(request, timeout):
+    return _OPENER.open(request, timeout=timeout)
+
+
 def _post(url, body, headers, what, show_body):
     """show_body=False のときは、エラーの本文を画面に出さない（キーなどが含まれることがあるため）"""
     request = urllib.request.Request(url, data=json.dumps(body).encode('utf-8'), method='POST',
                                      headers={'Content-Type': 'application/json', **headers})
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        with _open(request, TIMEOUT) as response:
             return json.loads(response.read().decode('utf-8'))
     except urllib.error.HTTPError as e:
+        # 接続先が断った。モデルが文章を読んだかどうかは、ここからは分からない（reached=None）
+        if 300 <= e.code < 400:
+            raise ModelError(f'{what} が別の場所へ転送しようとしたので、送るのをやめました（{e.code}）', reached=None) from None
+        detail = ''
         if show_body:
-            detail = e.read().decode('utf-8', 'replace')[:300]
-            raise ModelError(f'{what} がエラーを返しました（{e.code}）：{detail}', reached=True) from None
-        raise ModelError(f'{what} がエラーを返しました（{e.code}）。キー・モデル名・料金の設定を確かめてください', reached=True) from None
+            try:
+                detail = '：' + e.read().decode('utf-8', 'replace')[:300]
+            except (OSError, http.client.HTTPException):
+                detail = ''
+            raise ModelError(f'{what} がエラーを返しました（{e.code}）{detail}', reached=None) from None
+        raise ModelError(f'{what} がエラーを返しました（{e.code}）。キー・モデル名・料金の設定を確かめてください', reached=None) from None
     except urllib.error.URLError as e:
         reason = e.reason
         refused = isinstance(reason, (ConnectionRefusedError, OSError)) and not isinstance(reason, TimeoutError)
         raise ModelError(f'{what}（{url}）につながりませんでした：{reason}', reached=False if refused else None) from None
     except (http.client.HTTPException, json.JSONDecodeError, UnicodeDecodeError):
-        raise ModelError(f'{what} の応答を、最後まで読めませんでした', reached=True) from None
+        raise ModelError(f'{what} の応答を、最後まで読めませんでした', reached=None) from None
     except (TimeoutError, OSError) as e:
         raise ModelError(f'{what}（{url}）の応答を待つ間に、接続が切れました：{e}', reached=None) from None
 

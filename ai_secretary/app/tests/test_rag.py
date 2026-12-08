@@ -53,6 +53,12 @@ class PromptTest(unittest.TestCase):
         self.assertEqual([d['id'] for d in cited], ['change-notice'])
         self.assertEqual(unknown, ['5'])
 
+    def test_citation_with_spaces_or_fullwidth(self):
+        docs = data.load_documents()[:2]
+        answer, cited, unknown = rag.split_citations('集合は 15 時です [資料 2]［資料１］', docs)
+        self.assertEqual(answer, '集合は 15 時です')
+        self.assertEqual([d['id'] for d in cited], ['change-notice', 'first-notice'])
+
     def test_no_match_returns_empty(self):
         self.assertEqual(rag.search('xyz', data.load_documents()), [])
 

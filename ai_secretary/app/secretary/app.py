@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -65,8 +66,13 @@ def run_ask(client, question, index_id):
     return record
 
 
-def create_app(client):
+LOCAL_HOSTS = ['127.0.0.1', 'localhost']
+
+
+def create_app(client, allowed_hosts=LOCAL_HOSTS):
     app = FastAPI(title='秘書アプリ（ローカル版）')
+    # このパソコンの中の名前で開いたときだけ答える（ほかのサイトから、名前を付け替えて呼ばれないように）
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
     app.state.client = client
     app.state.records = []
 
