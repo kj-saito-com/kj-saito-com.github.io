@@ -20,7 +20,7 @@
       ai = el('div', { class: 'msg error' }, [el('span', { class: 'who' }, [head]), el('p', {}, [r.error])]);
     } else {
       var cite = r.citations.length ? r.citations.map(function (d) { return el('span', { class: 'chip' }, [docLabel(d)]); }) : ['なし'];
-      var extra = r.unknown_citations.length ? [' 送っていない番号：' + r.unknown_citations.map(function (n) { return '[資料' + n + ']'; }).join(' ')] : [];
+      var extra = r.unknown_citations.length ? [' 送っていない番号：' + r.unknown_citations.map(function (n) { return /^\d+$/.test(n) ? '[資料' + n + ']' : '[' + n + ']（未登録なのに挙げた）'; }).join(' ')] : [];
       cite = r.citations.length ? r.citations.map(function (d) { return el('span', { class: 'chip' }, [d.id === 'state' ? '確定した予定（SQLite）' : docLabel(d)]); }) : ['なし'];
       ai = el('div', { class: 'msg ai' }, [el('span', { class: 'who' }, ['秘書']), el('p', {}, [r.answer]),
         el('p', {}, ['引用元：'].concat(cite, extra))]);
@@ -59,6 +59,7 @@
         box.className = 'schedule none';
         box.textContent = '土曜のボードゲーム会：未登録';
       }
+      renderOperations(s.operations || []);
       document.getElementById('conv').textContent = '（いまの会話：会話 ' + s.conversation_id + '）';
       var list = document.getElementById('conversations');
       list.textContent = '';
@@ -68,6 +69,60 @@
       });
     });
   }
+
+  function renderOperations(ops) {
+    var body = document.getElementById('operations');
+    body.textContent = '';
+    if (!ops.length) body.appendChild(el('tr', {}, [el('td', { colspan: '5', class: 'note' }, ['（まだありません）'])]));
+    ops.forEach(function (o) {
+      body.appendChild(el('tr', {}, [o.at, o.actor, o.action, o.result, o.saved_time || '未登録'].map(function (t) { return el('td', {}, [t]); })));
+    });
+  }
+
+  /* 変更案：対象・変更前・変更後を出し、確定・取り消しはこの画面のボタンからだけ送る（合言葉 token はモデルに渡らない） */
+  var proposalBox = document.getElementById('proposal');
+  function showProposal(p, record, message) {
+    proposalBox.textContent = '';
+    if (p) {
+      var rows = [['対象', p.event], ['変更前', p.before_time], ['変更後', p.after_time], ['状態', p.status]];
+      proposalBox.appendChild(el('table', { class: 'proposal' }, rows.map(function (r) { return el('tr', {}, [el('th', {}, [r[0]]), el('td', {}, [r[1]])]); })));
+      if (p.status === '確認待ち' && p.token) {
+        var fail = el('input', { type: 'checkbox', id: 'simulate-failure' });
+        var ok = el('button', { type: 'button' }, ['確定する']);
+        var no = el('button', { type: 'button' }, ['取り消す']);
+        ok.addEventListener('click', function () { act(p, 'approve', { token: p.token, simulate_failure: fail.checked }); });
+        no.addEventListener('click', function () { act(p, 'cancel', { token: p.token }); });
+        proposalBox.appendChild(el('p', {}, [ok, ' ', no, ' ', el('label', {}, [fail, '教材用：保存失敗を再現する（再現用）'])]));
+      }
+    }
+    if (message) proposalBox.appendChild(el('p', { class: 'note' }, [message]));
+    if (record) {
+      proposalBox.appendChild(el('details', {}, [el('summary', {}, ['何を見た？（変更案を頼んだ文章と、モデルの出力）']),
+        el('p', { class: 'label' }, ['モデルに送った文章（全文）']), el('pre', {}, [record.prompt]),
+        el('p', { class: 'label' }, ['モデルの出力（そのまま）']), el('pre', {}, [record.output === null ? '（なし）' : record.output])]));
+    }
+  }
+  function act(p, what, body) {
+    fetch('/api/proposals/' + p.id + '/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (res) { return res.json().then(function (r) { return { code: res.status, r: r }; }); })
+      .then(function (x) {
+        var msg = x.r.error && !x.r.proposal ? x.r.error
+          : x.r.proposal.error ? '保存に失敗しました：' + x.r.proposal.error + '　保存されている値は ' + (x.r.schedule ? x.r.schedule.meet_time : '未登録') + ' のままです。'
+          : what === 'approve' ? '保存しました。保存されている値：' + x.r.schedule.meet_time
+          : '取り消しました。保存されている値：' + (x.r.schedule ? x.r.schedule.meet_time : '未登録');
+        showProposal(x.r.proposal || null, null, msg);
+        refreshState();
+      }, function () { showProposal(null, null, 'サーバーにつながりませんでした。'); });
+  }
+  document.getElementById('propose').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var status = document.getElementById('propose-status');
+    status.textContent = 'モデルの変更案を待っています…';
+    fetch('/api/proposals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request: e.target.request.value }) })
+      .then(function (res) { return res.json(); })
+      .then(function (r) { status.textContent = ''; showProposal(r.proposal || null, r.record || null, r.error || ''); refreshState(); },
+            function () { status.textContent = 'サーバーにつながりませんでした。'; });
+  });
 
   function refresh() {
     refreshState();
@@ -132,7 +187,7 @@
     post('/api/conversations/new', {}, '新しい会話').then(refreshState, function () {});
   });
   document.getElementById('reset').addEventListener('click', function () {
-    post('/api/reset', {}, '演習開始状態に戻す').then(refresh, function () {});
+    post('/api/reset', { start: document.getElementById('start').value }, '演習開始状態に戻す').then(function () { showProposal(null); return refresh(); }, function () {});
   });
   refresh();
 })();

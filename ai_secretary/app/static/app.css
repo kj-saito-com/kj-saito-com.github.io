@@ -35,3 +35,6 @@ td, th { border: 1px solid #d8dee4; padding: 2px 8px; }
 .reset { font-size: 13px; color: #59636e; }
 #new-conv { margin-left: 8px; }
 .body { font-size: 13px; color: #59636e; }
+table.ops, table.proposal { border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+table.ops th, table.ops td, table.proposal th, table.proposal td { border: 1px solid #d0d7de; padding: 4px 8px; text-align: left; }
+#request { width: 16em; }

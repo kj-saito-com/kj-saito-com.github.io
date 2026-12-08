@@ -1419,3 +1419,9 @@ html.sidebar-closed .sidebar { display: none; }
 @media print {
   .markdown-body .sim-actions { display: none; }
 }
+/* 第3回：変更案と操作履歴 */
+.markdown-body .sim-ops { margin-top: 12px; }
+.markdown-body .sim-fail { font-size: 14px; margin-left: 8px; }
+.markdown-body .sim-proposal th { white-space: nowrap; }
+.markdown-body .sim-ops tr.is-new td { background: var(--hl, rgba(255, 196, 0, .15)); }
+.markdown-body .trace-annot { display: block; margin-top: 4px; padding: 4px 8px; border-left: 3px dashed var(--important); font-size: 13px; }

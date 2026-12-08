@@ -1,0 +1,51 @@
+{%- comment -%}
+  第3回の教材用の操作画面。「16時に変えて」と頼むと、秘書（モデル）が変更案を出し、主催者が確定・取り消しを選ぶ。
+  保存されている値（確定した予定）と、操作履歴（誰が、何をして、保存はどうなったか）を並べて見せる。
+  操作は assets/js/lab.js の day3 が動かす。状態は、このブラウザの localStorage にだけ置く。
+  JavaScript が動かないときは、操作の部分を出さず、4つの試し方の結果（sim-stock）を読めるようにする。
+{%- endcomment -%}
+<div class="sim" data-sim="day3" data-resets="day3-fail day3-states">
+  <p class="sim-head"><span>秘書アプリ（教材用の再現）</span><span class="replay-badge">教材用の再現</span></p>
+  <div class="sim-panes">
+    <div class="sim-pane sim-state">
+      <p class="sim-title">確定した予定（保存されている値）</p>
+      <p class="sim-value" data-bind="saved">土曜のボードゲーム会：集合 15:00</p>
+    </div>
+    <div class="sim-pane">
+      <p class="sim-title">変更案</p>
+      <div data-bind="proposal"><p class="sim-note">（まだありません）</p></div>
+    </div>
+  </div>
+  <div class="sim-actions">
+    <p class="sim-row">頼みごと：「16時に変えて」 <button type="button" data-act="propose">秘書に頼む（変更案を出してもらう）</button></p>
+    <p class="sim-row"><button type="button" data-act="approve" data-after="day3-fail">確定する</button>
+      <button type="button" data-act="cancel">取り消す</button>
+      <label class="sim-fail"><input type="checkbox" data-bind="fail"> 教材用：保存失敗を再現する（再現用）</label></p>
+    <p class="sim-row"><button type="button" class="sim-reset" data-act="reset">演習開始状態に戻す</button></p>
+  </div>
+  <p class="sim-log" role="status" data-bind="log"></p>
+  <div class="sim-ops">
+    <p class="sim-title">操作履歴（古い順）</p>
+    <table class="trace-table">
+      <thead><tr><th scope="col">時刻</th><th scope="col">誰が</th><th scope="col">何を</th><th scope="col">結果</th><th scope="col">保存されている値</th></tr></thead>
+      <tbody data-bind="ops">
+        {%- for o in site.data.operations %}
+        <tr><td>{{ o.at }}</td><td>{{ o.actor }}</td><td>{{ o.action }}</td><td>{{ o.result }}</td><td>{{ o.saved }}</td></tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="sim-stock">
+    {%- comment -%} JavaScript が動かないときだけ見える。4つの試し方と、そのあとの値 {%- endcomment -%}
+    <p class="sim-note">画面が動かないときは、次の表で、4つの試し方のあとの状態を読みます。</p>
+    <table class="trace-table">
+      <thead><tr><th scope="col">試したこと</th><th scope="col">変更案の状態</th><th scope="col">操作履歴に増える行</th><th scope="col">保存されている値</th></tr></thead>
+      <tbody>
+        <tr><td>秘書に頼む</td><td>確認待ち</td><td>秘書（モデル）：変更案を出す（15:00 → 16:00）→ 確認待ち。保存していない</td><td>15:00</td></tr>
+        <tr><td>取り消す</td><td>取り消し</td><td>あなた（主催者）：変更案を取り消す → 取り消し。保存していない</td><td>15:00</td></tr>
+        <tr><td>保存失敗を再現して、確定する</td><td>保存失敗</td><td>あなた（主催者）：変更案を確定する → 確定の操作を受け付けた／秘書アプリ：予定を保存する → 保存失敗（教材用の再現）</td><td>15:00</td></tr>
+        <tr><td>確定する</td><td>保存成功</td><td>あなた（主催者）：変更案を確定する → 確定の操作を受け付けた／秘書アプリ：予定を保存する → 保存成功</td><td>16:00</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>

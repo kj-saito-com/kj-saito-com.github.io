@@ -27,7 +27,16 @@ def time_key(label):
 INDEXES = {
     'wednesday': {'label': '水曜 21:00 の索引（木曜の取り込みが反映されていない）', 'built_at': '水曜 21:00'},
     'latest': {'label': '金曜 20:50 の索引（取り込み直したあと）', 'built_at': '金曜 20:50'},
+    'friday-late': {'label': '金曜 22:00 の索引（会場のお知らせを取り込んだあと。第3回）', 'built_at': '金曜 22:00'},
 }
+
+
+def listed_documents(index_id, documents=None):
+    """記録の「検索対象」に並べる資料。あとから届く資料（arrives_late）は、その索引に入っているときだけ並べる
+    （まだ届いていない資料を「入っていない」と見せないため）"""
+    documents = load_documents() if documents is None else documents
+    inside = index_documents(index_id, documents)
+    return [d for d in documents if d in inside or not d.get('arrives_late')]
 
 
 def index_documents(index_id, documents=None):

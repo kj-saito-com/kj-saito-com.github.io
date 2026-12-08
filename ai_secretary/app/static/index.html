@@ -41,7 +41,23 @@
         <span id="status" role="status"></span>
       </form>
       <p class="op-status" id="op-status" role="status"></p>
-      <p class="reset"><button type="button" id="reset">演習開始状態に戻す</button>（確定した予定・会話・実行記録を、すべて消します）</p>
+      <p class="reset"><button type="button" id="reset">演習開始状態に戻す</button>
+        <select id="start"><option value="day2">第2回の始まり（予定は未登録）</option><option value="day3">第3回の始まり（15:00 で確定済み）</option></select>
+        （確定した予定・会話・実行記録・変更案・操作履歴を消して、選んだ回の始まりにします）</p>
+    </section>
+    <section class="panel">
+      <h2>予定を変える（第3回）</h2>
+      <p class="note">秘書（モデル）は変更案を出すだけです。保存するのは秘書アプリで、あなたが「確定する」を押したときだけです。</p>
+      <form id="propose">
+        <label for="request">頼みごと</label>
+        <input id="request" name="request" value="16時に変えて" autocomplete="off">
+        <button type="submit">変更案を出してもらう</button>
+        <span id="propose-status" role="status"></span>
+      </form>
+      <div id="proposal"></div>
+      <h3>操作履歴</h3>
+      <p class="note">誰が、何をして、そのあと保存されていた値はどうだったか（古い順）。</p>
+      <table class="ops"><thead><tr><th>時刻</th><th>誰が</th><th>何を</th><th>結果</th><th>保存されている値</th></tr></thead><tbody id="operations"></tbody></table>
     </section>
     <section class="panel">
       <h2>実行記録（新しい順）</h2>
