@@ -117,3 +117,29 @@ class McpReviewTest(AppCase):
             r = api.post('/api/requests', json={'request': '土曜の集合が15時で確定しているなら、16時に変えて'})
         self.assertEqual(r.status_code, 409)
         self.assertEqual(store.records(), [])
+
+
+class McpReview2Test(AppCase):
+    def test_initialize_with_wrong_params_is_error(self):
+        for params in ([1], 'x', 3):
+            r = mcp_server.handle({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': params}, 'x')
+            self.assertEqual(r['error']['code'], -32602, params)
+
+    def test_reset_right_after_entry_keeps_nothing(self):
+        from unittest import mock
+        from secretary.llm import FixedClient
+        from secretary import orchestrate
+        store = self.make_store()
+        store.reset('day4-15')
+        api = self.make_api(FixedClient('{"condition_time": "15:00", "new_time": "16:00"}'), store)
+        real = orchestrate.run_request
+
+        def reset_first(*a, **k):
+            store.reset('day4-15')  # 入口で世代を取ったあと、処理が世代を見る前に戻す
+            return real(*a, **k)
+
+        with mock.patch.object(orchestrate, 'run_request', reset_first):
+            r = api.post('/api/requests', json={'request': '土曜の集合が15時で確定しているなら、16時に変えて'})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(store.records(), [])
+        self.assertEqual(store.proposals(), [])

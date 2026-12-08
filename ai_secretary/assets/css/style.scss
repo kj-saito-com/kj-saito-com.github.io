@@ -1436,4 +1436,10 @@ html.sidebar-closed .sidebar { display: none; }
 .markdown-body .paths-box.is-reader { border-radius: 14px; }
 .markdown-body .paths-box.is-store { border: 3px solid var(--accent); font-weight: 700; text-align: center; }
 .markdown-body .paths-arrow { color: var(--text-muted); white-space: nowrap; }
-@media (max-width: 720px) { .markdown-body .paths { grid-template-columns: 1fr; } .markdown-body .paths-store { grid-column: 1; grid-row: auto; } }
+.markdown-body .paths-arrow.to-store::after { content: "→"; }
+@media (max-width: 720px) {
+  /* 一列にするときは、経路 A・経路 B を上に並べ、保存先を一番下に置いて、下向きの矢印でつなぐ */
+  .markdown-body .paths { display: flex; flex-direction: column; align-items: stretch; }
+  .markdown-body .paths-store { order: 3; text-align: center; }
+  .markdown-body .paths-arrow.to-store::after { content: "↓ 保存先へ"; }
+}

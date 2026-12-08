@@ -54,9 +54,10 @@ def step(actor, what, value, decision=''):
     return {'actor': actor, 'what': what, 'value': value, 'decision': decision}
 
 
-def run_request(client, store, request, index_id='latest'):
+def run_request(client, store, request, index_id='latest', generation=None):
     """頼みごとを処理し、実行記録を返す。止まった理由は stop_reason、変更案（確認待ち）は proposal に入れる"""
-    generation = store.generation()
+    if generation is None:
+        generation = store.generation()
     prompt_conf = data.load_prompt()
     prompt = build_request_prompt(prompt_conf['request_instructions'], request)
     run = {'request': request, 'prompt': prompt, 'output': None, 'model': client.settings.public(),

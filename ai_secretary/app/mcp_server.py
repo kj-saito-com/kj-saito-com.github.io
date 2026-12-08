@@ -86,7 +86,12 @@ def handle(message, db_path):
         return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': code, 'message': text}}
 
     if method == 'initialize':
-        asked = (message.get('params') or {}).get('protocolVersion')
+        params = message.get('params', {})
+        if params is None:
+            params = {}
+        if not isinstance(params, dict):
+            return error(-32602, 'params の形が違います（オブジェクトにします）')
+        asked = params.get('protocolVersion')
         return ok({'protocolVersion': asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
                    'capabilities': {'tools': {'listChanged': False}},
                    'serverInfo': SERVER,

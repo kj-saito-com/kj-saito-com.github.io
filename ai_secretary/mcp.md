@@ -16,20 +16,14 @@ title: "MCP: 同じ予定を別のAIアプリから読む（MCP）"
 
 ## 1. 2つの経路
 
-同じ確定した予定を、2つの経路で読みます。
+秘書アプリの確定した予定を、これまでとは別の経路で読みます。
 
-<div class="paths" role="img" aria-label="経路 A：秘書アプリの画面と秘書が、秘書アプリを通って、保存先の確定した予定を読む。経路 B：別の AI アプリが、MCP サーバーを通って、同じ保存先の同じ確定した予定を読む。">
-  <div class="paths-row"><span class="paths-box is-reader">秘書アプリの画面・秘書（モデル）</span><span class="paths-arrow">→ 経路 A →</span><span class="paths-box">秘書アプリ</span><span class="paths-arrow">→</span></div>
-  <div class="paths-store"><span class="paths-box is-store">保存先（SQLite）<br>確定した予定</span></div>
-  <div class="paths-row"><span class="paths-box is-reader">別の AI アプリ（MCP クライアント）</span><span class="paths-arrow">→ 経路 B →</span><span class="paths-box">MCP サーバー</span><span class="paths-arrow">→</span></div>
-</div>
+| 経路 | 誰が読むか | 何を通るか |
+|---|---|---|
+| A（これまで） | 秘書アプリの画面と、秘書（モデル） | 秘書アプリ |
+| B（この回） | 別の AI アプリ | 秘書アプリの **MCP サーバー** |
 
-図と同じことを、表でも書きます。
-
-| 経路 | 誰が読むか | 何を通るか | 読む場所 |
-|---|---|---|---|
-| A（これまで） | 秘書アプリの画面と、秘書（モデル） | 秘書アプリ | 保存先（ローカル版では SQLite のファイル）の、確定した予定 |
-| B（この回） | 別の AI アプリ | 秘書アプリの **MCP サーバー** | 同じ保存先の、同じ確定した予定 |
+経路 B で何が読めるかは、3節で確かめます。
 
 **MCP**（Model Context Protocol）は、AI アプリが、外にあるツールやデータを使うための、決まった形のやりとりです。やりとりの形が決まっているので、つなぎ方（このパソコンの中でサーバーを起動して、標準入出力でやりとりする、など）が合う AI アプリなら、同じ手順でつなげます。
 
@@ -66,6 +60,19 @@ title: "MCP: 同じ予定を別のAIアプリから読む（MCP）"
 <details markdown="1" data-after="mcp-tools mcp-same mcp-why">
 <summary>選んで書いたら開く：2つの経路で、同じ予定が読めた理由</summary>
 
+<div class="paths" role="img" aria-label="経路 A：秘書アプリの画面と秘書が、秘書アプリを通って、保存先の確定した予定を読む。経路 B：別の AI アプリが、MCP サーバーを通って、同じ保存先の同じ確定した予定を読む。">
+  <div class="paths-row"><span class="paths-box is-reader">秘書アプリの画面・秘書（モデル）</span><span class="paths-arrow">→ 経路 A →</span><span class="paths-box">秘書アプリ</span><span class="paths-arrow to-store" aria-hidden="true"></span></div>
+  <div class="paths-store"><span class="paths-box is-store">保存先（SQLite）<br>確定した予定</span></div>
+  <div class="paths-row"><span class="paths-box is-reader">別の AI アプリ（MCP クライアント）</span><span class="paths-arrow">→ 経路 B →</span><span class="paths-box">MCP サーバー</span><span class="paths-arrow to-store" aria-hidden="true"></span></div>
+</div>
+
+図と同じことを、表でも書きます。
+
+| 経路 | 何を通るか | 読む場所 |
+|---|---|---|
+| A | 秘書アプリ | 保存先（ローカル版では SQLite のファイル）の、確定した予定 |
+| B | 秘書アプリの MCP サーバー | 同じ保存先の、同じ確定した予定 |
+
 **ツールは1つだけで、読むだけです。** `tools/list` の返り値の `tools` には、`get_schedule`（確定した予定を読む）しかありません。`annotations` の `readOnlyHint` は `true` で、サーバーは「読むだけ」と伝えています。ただし、この印は手がかりで、印そのものが書き込みを防ぐわけではありません。予定を変えるツールは、一覧にありません。別の AI アプリは、一覧にない操作を使えないので、MCP を通して予定を変えることはできません。実際に書き込めないことは、ツールの作り（予定を読む処理しかない）と、ローカル版のサーバーが保存先のファイルを **読み取り専用** で開いていることで守っています。
 
 **返り値は、秘書アプリの確定した予定と同じです。** `tools/call` の返り値の `structuredContent` は、`"status": "確定済み"`、`"meet_time": "15:00"`、`"confirmed_by": "あなた（主催者）"` でした。経路 A と経路 B は、通り道は違いますが、同じ保存先の同じ確定した予定（第2回の State）を読んでいます。だから、同じ値になります。
@@ -91,8 +98,10 @@ title: "MCP: 同じ予定を別のAIアプリから読む（MCP）"
    python mcp_check.py
    ```
 
+   秘書アプリを `--db` で標準とは別のファイルを使って起動したときは、`python mcp_check.py --db （同じファイルのフルパス）` のように、同じファイルを渡します。渡さないと、標準の保存先（`app\data\secretary.db`）を読むので、画面と違う予定が返ることがあります。
+
    `>>> 送った：` のあとがクライアントが送ったもの、`<<< 返ってきた：` のあとがサーバーが返したものです。この回の記録と比べます（`confirmed_at` は、確定した日時なので違います）。
-3. 秘書アプリの画面で予定を変えてから（第3回の変更案を確定するなど）、もう一度 `python mcp_check.py` を実行し、返り値の `meet_time` が変わることを確かめます。
+3. 秘書アプリの画面で予定を変えてから（第3回の変更案を確定するなど）、手順2と同じコマンド（`--db` を付けたなら、同じ `--db` も付けて）で、もう一度 `mcp_check.py` を実行し、返り値の `meet_time` が変わることを確かめます。
 
 MCP に対応したほかの AI アプリ（MCP クライアント）のうち、**このパソコンの中でサーバーのコマンドを起動して、標準入出力（stdio）でつなぐ方式** に対応したものを持っている人は、そのアプリの設定で、MCP サーバーの起動コマンドとして、次のように登録すると、そのアプリから `get_schedule` を使えます（書き方は、アプリの説明を見てください）。
 
@@ -106,6 +115,8 @@ MCP に対応したほかの AI アプリ（MCP クライアント）のうち�
   }
 }
 ```
+
+秘書アプリを `--db` で別のファイルを使って起動したときは、`args` にも `"--db", "（同じファイルのフルパス）"` を足します。
 
 研修で使うのは、教材の架空のデータだけにしてください。
 
@@ -144,7 +155,7 @@ MCP に対応したほかの AI アプリ（MCP クライアント）のうち�
 
 <div class="done-check" markdown="1">
 <span class="box-title">完了チェック</span>
-- 経路 A と経路 B が、同じ保存先の、同じ確定した予定を読んでいることを説明できる
+- 経路 A と経路 B が、どこにある何を読んでいるかを、記録を指して説明できる
 - ツールの一覧から、別の AI アプリにできる操作を、記録のどこを見て決めたかと一緒に言える
 - `tools/call` の引数（`arguments`）と返り値（`result`）を、記録の中で指せる
 </div>
