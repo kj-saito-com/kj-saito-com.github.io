@@ -1,0 +1,49 @@
+{%- comment -%}
+  第2回の教材用の操作画面。秘書アプリの「確定した予定（State）」「履歴（Memory）」「いまの会話」を、分けて見せる。
+  操作（予定を確定する・新しい会話・再起動・聞く・演習開始状態に戻す）は assets/js/lab.js の day2 が動かす。
+  確定した予定は、このブラウザの localStorage に保存する（ローカル版の SQLite の代わり）。
+  JavaScript が動かないときは、操作のボタンを出さず、記録D・E を順に読めるようにする。
+{%- endcomment -%}
+<div class="sim" data-sim="day2" data-resets="day2-before day2-after day2-why">
+  <p class="sim-head"><span>秘書アプリ（教材用の再現）</span><span class="replay-badge">教材用の再現</span></p>
+  <div class="sim-panes">
+    <div class="sim-pane sim-state">
+      <p class="sim-title">確定した予定（State）</p>
+      <p class="sim-note">主催者が確定した、いまの予定の値。保存先（ローカル版では SQLite のファイル）に残る。</p>
+      <p class="sim-value" data-bind="schedule">土曜のボードゲーム会：未登録</p>
+      <p class="sim-note sim-hidden-note" data-bind="schedule-hidden" hidden>（すぐ上の問いで予想を選ぶと、表示します）</p>
+    </div>
+    <div class="sim-pane sim-memory">
+      <p class="sim-title">履歴（Memory）</p>
+      <p class="sim-note">あとから読み返せる、資料と会話。予定の値ではない。</p>
+      <ul class="sim-list">
+        {%- for d in site.data.documents %}
+        <li>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）：{{ d.body }}</li>
+        {%- endfor %}
+        <li>会話1（金曜 20:00〜21:05）：第1回の、集合時刻と集合場所の質問</li>
+      </ul>
+      <ul class="sim-list" data-bind="conversations"></ul>
+    </div>
+  </div>
+  <div class="sim-convo">
+    <p class="sim-title">いまの会話：<span data-bind="conversation">会話2</span></p>
+    <div class="sim-messages" data-bind="messages"><p class="sim-note">（まだ何も聞いていません）</p></div>
+  </div>
+  <div class="sim-actions">
+    <p class="sim-row"><button type="button" data-act="ask" data-after="day2-before">「集合は何時？」と聞く</button>
+      <button type="button" data-act="new">新しい会話を始める</button>
+      <button type="button" data-act="restart">秘書アプリを再起動する</button></p>
+    <form class="sim-row sim-confirm" data-act="confirm">
+      <label>集合時刻 <select name="time"><option value="">選ぶ</option><option>14:00</option><option>15:00</option><option>16:00</option></select></label>
+      <label>根拠にする連絡 <select name="evidence"><option value="">選ぶ</option>{% for d in site.data.documents %}<option value="{{ d.id }}">{{ d.title }}（{{ d.sender }}）</option>{% endfor %}</select></label>
+      <button type="submit">この予定で確定する</button>
+    </form>
+    <p class="sim-row"><button type="button" class="sim-reset" data-act="reset">演習開始状態に戻す</button></p>
+  </div>
+  <p class="sim-log" role="status" data-bind="log"></p>
+  <div class="sim-stock">
+    {%- comment -%} 聞いたときに出す記録。JavaScript が動くときは隠しておき、状態に合うものを「いまの会話」に移す {%- endcomment -%}
+    <div data-record="D">{% include record.html id="D" trace="yes" after="day2-before" %}</div>
+    <div data-record="E">{% include record.html id="E" trace="yes" after="day2-after" %}</div>
+  </div>
+</div>

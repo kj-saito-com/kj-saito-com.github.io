@@ -13,6 +13,7 @@ import uvicorn
 
 from secretary.app import create_app
 from secretary.llm import client_for, settings_from
+from secretary.store import DEFAULT_DB, Store
 
 
 def main(argv=None):
@@ -21,15 +22,22 @@ def main(argv=None):
     parser.add_argument('--model', help='モデル名（Ollama では省くと qwen3.5:4b。OpenAI API では必ず指定）')
     parser.add_argument('--base-url', help='接続先の URL（Ollama では省くと OLLAMA_HOST か http://localhost:11434。OpenAI API では省くと OPENAI_BASE_URL か https://api.openai.com/v1）')
     parser.add_argument('--port', type=int, default=8000, help='待ち受けるポート（省くと 8000）')
+    parser.add_argument('--db', default=str(DEFAULT_DB), help='確定した予定・会話・実行記録を保存する SQLite のファイル（省くと data/secretary.db）')
+    parser.add_argument('--reset', action='store_true', help='起動する前に、保存したものをすべて消す（演習開始状態に戻す）')
     args = parser.parse_args(argv)
     try:
         settings = settings_from(args.provider, args.model, args.base_url)
     except ValueError as e:
         sys.exit(f'NG: {e}')
+    store = Store(args.db)
+    if args.reset:
+        store.reset()
+    schedule = store.schedule()
+    print(f'[start] db={store.path} schedule={schedule["meet_time"] if schedule else "未登録"}', flush=True)
     print(f'[start] provider={settings.provider} model={settings.model} base_url={settings.base_url}', flush=True)
     print(f'[start] ブラウザで http://127.0.0.1:{args.port}/ を開きます（止めるときは Ctrl+C）', flush=True)
     # このパソコンからだけ開けるようにする
-    uvicorn.run(create_app(client_for(settings)), host='127.0.0.1', port=args.port, log_level='warning')
+    uvicorn.run(create_app(client_for(settings), store), host='127.0.0.1', port=args.port, log_level='warning')
 
 
 if __name__ == '__main__':

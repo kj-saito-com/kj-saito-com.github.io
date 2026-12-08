@@ -12,15 +12,36 @@
     <p id="model" class="model">接続先を読み込み中…</p>
   </header>
   <main>
+    <div class="two">
+      <section class="panel">
+        <h2>確定した予定（State）</h2>
+        <p class="note">主催者が確定した、いまの予定。SQLite のファイルに保存し、起動し直しても残ります。</p>
+        <p id="schedule" class="schedule">読み込み中…</p>
+        <form id="confirm">
+          <label>集合時刻 <select name="meet_time" id="meet_time"></select></label>
+          <label>根拠にする連絡 <select name="evidence" id="evidence"></select></label>
+          <button type="submit">この予定で確定する</button>
+        </form>
+      </section>
+      <section class="panel">
+        <h2>履歴（Memory）</h2>
+        <p class="note">あとから読み返せる、会話と資料。予定の値ではありません。</p>
+        <details><summary>資料（グループのチャットの連絡）</summary><ul id="documents"></ul></details>
+        <div id="conversations"></div>
+      </section>
+    </div>
     <section class="panel">
-      <h2>質問する</h2>
+      <h2>質問する <span id="conv" class="note"></span></h2>
       <form id="ask">
         <label for="question">質問</label>
         <input id="question" name="question" value="土曜のボードゲーム会、何時集合？" autocomplete="off">
         <fieldset id="indexes"><legend>資料の取り込み（検索する索引）</legend></fieldset>
         <button type="submit">送る</button>
+        <button type="button" id="new-conv">新しい会話を始める</button>
         <span id="status" role="status"></span>
       </form>
+      <p class="op-status" id="op-status" role="status"></p>
+      <p class="reset"><button type="button" id="reset">演習開始状態に戻す</button>（確定した予定・会話・実行記録を、すべて消します）</p>
     </section>
     <section class="panel">
       <h2>実行記録（新しい順）</h2>
