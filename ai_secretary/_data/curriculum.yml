@@ -39,9 +39,9 @@ phases:
         title: "何が残り、何が確定したか（MemoryとState）"
       - label: "第3回"
         url: /day3
+        answer: /answers/day3
         short: "操作の許可と保存"
         title: "誰が操作を許可し、何が保存されたか（操作と権限）"
-        ready: false
       - label: "第4回"
         url: /day4
         short: "処理の順番と止まる所"

@@ -17,7 +17,7 @@
       <p class="sim-title">履歴（Memory）</p>
       <p class="sim-note">あとから読み返せる、資料と会話。予定の値ではない。</p>
       <ul class="sim-list">
-        {%- for d in site.data.documents %}
+        {%- for d in site.data.documents %}{% if d.arrives_late %}{% continue %}{% endif %}
         <li>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）：{{ d.body }}</li>
         {%- endfor %}
         <li>会話1（金曜 20:00〜21:05）：第1回の、集合時刻と集合場所の質問</li>
@@ -35,7 +35,7 @@
       <button type="button" data-act="restart">秘書アプリを再起動する</button></p>
     <form class="sim-row sim-confirm" data-act="confirm">
       <label>集合時刻 <select name="time"><option value="">選ぶ</option><option>14:00</option><option>15:00</option><option>16:00</option></select></label>
-      <label>根拠にする連絡 <select name="evidence"><option value="">選ぶ</option>{% for d in site.data.documents %}<option value="{{ d.id }}">{{ d.title }}（{{ d.sender }}）</option>{% endfor %}</select></label>
+      <label>根拠にする連絡 <select name="evidence"><option value="">選ぶ</option>{% for d in site.data.documents %}{% if d.arrives_late %}{% continue %}{% endif %}<option value="{{ d.id }}">{{ d.title }}（{{ d.sender }}）</option>{% endfor %}</select></label>
       <button type="submit">この予定で確定する</button>
     </form>
     <p class="sim-row"><button type="button" class="sim-reset" data-act="reset">演習開始状態に戻す</button></p>

@@ -32,8 +32,9 @@
       <p class="trace-label"><span class="trace-num">1</span>検索対象：質問した時点で、索引に入っていた資料（索引を作った時刻：{{ r.index_built_at }}）</p>
       <ul class="trace-docs">
       {%- for d in site.data.documents %}
+        {%- if d.arrives_late %}{% unless r.index contains d.id %}{% continue %}{% endunless %}{% endif %}
         {%- if r.index contains d.id %}
-        <li class="is-in"><span class="trace-mark">入っている</span>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）<span class="trace-body">{{ d.body }}</span></li>
+        <li class="is-in"><span class="trace-mark">入っている</span>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）<span class="trace-body">{{ d.body }}</span>{% if d.note %}<span class="trace-annot">{{ d.note }}</span>{% endif %}</li>
         {%- else %}
         <li class="is-out"><span class="trace-mark">入っていない</span>{{ d.title }}（{{ d.sender }}・{{ d.posted }}）<span class="trace-body">{{ d.body }}</span></li>
         {%- endif %}

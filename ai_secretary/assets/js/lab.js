@@ -187,7 +187,7 @@
       if (o.value) titles[o.value] = o.textContent.replace(/（.*$/, '');
     });
 
-    function persist() { save('sim:day2', JSON.stringify(st)); }
+    function persist() { return save('sim:day2', JSON.stringify(st)); }
     function log(text) { bind('log').textContent = text; }
     function recordNode(id) { return root.querySelector('[data-record="' + id + '"]'); }
     function answerOf(id) {
@@ -211,7 +211,12 @@
       box.textContent = '';
       var here = st.history.filter(function (h) { return h.conv === st.conv; });
       if (!here.length) box.innerHTML = '<p class="sim-note">（まだ何も聞いていません）</p>';
-      here.forEach(function (h) { box.appendChild(recordNode(h.rec)); });
+      here.forEach(function (h) {
+        /* 記録の見出しの会話番号を、この画面で実際に聞いた会話に合わせる */
+        var node = recordNode(h.rec), time = node.querySelector('.record-time');
+        if (time) time.textContent = time.textContent.replace(/会話\d+/, '会話' + h.conv);
+        box.appendChild(node);
+      });
       /* 履歴：前の会話を、読み返せる形で出す */
       var list = bind('conversations');
       list.textContent = '';
@@ -249,6 +254,7 @@
       },
       reset: function () {
         st = initial();
+        root.querySelector('form[data-act="confirm"]').reset();
         /* この回の問い・説明の欄・答えの折りたたみも、最初の状態に戻す */
         (root.getAttribute('data-resets') || '').split(/\s+/).forEach(function (id) {
           if (resetters[id]) resetters[id]();
@@ -277,10 +283,115 @@
       if (evidence === 'first-notice') return log('最初の案内の14時は、木曜の変更連絡で変わっています。いちばん新しい、共同幹事の連絡を根拠にします。');
       if (time !== '15:00') return log('変更連絡に書いてある時刻と、選んだ時刻が違います。');
       st.schedule = { time: time, evidence: evidence };
-      persist();
+      var ok = persist();
       render();
-      log('集合 15:00 を、確定した予定として保存しました。');
+      log(ok ? '集合 15:00 を、確定した予定として保存しました。'
+        : '集合 15:00 を画面には出しましたが、このブラウザでは保存先に書き込めませんでした。再起動すると消えます。');
     });
+    render();
+  };
+
+  /* ---------- 教材用の操作画面（第3回：変更案・確定・保存と操作履歴） ---------- */
+  sims.day3 = function (root) {
+    var initial = function () { return { saved: '15:00', proposal: null, ops: [], minute: 15 }; };
+    var st = simState('day3', initial);
+    var bind = function (n) { return root.querySelector('[data-bind="' + n + '"]'); };
+    var base = bind('ops').innerHTML;  /* ページに書いた、これまでの操作履歴 */
+    var USER = 'あなた（主催者）', MODEL = '秘書（モデル）', APP = '秘書アプリ';
+
+    function persist() { return save('sim:day3', JSON.stringify(st)); }
+    function log(text) { bind('log').textContent = text; }
+    function op(actor, action, result) {
+      st.ops.push({ at: '金曜 22:' + String(st.minute).padStart(2, '0'), actor: actor, action: action, result: result, saved: st.saved });
+      st.minute += 1;
+    }
+    function cell(t) { var td = document.createElement('td'); td.textContent = t; return td; }
+
+    function render() {
+      bind('saved').textContent = '土曜のボードゲーム会：集合 ' + st.saved;
+      var box = bind('proposal');
+      box.textContent = '';
+      if (!st.proposal) {
+        box.innerHTML = '<p class="sim-note">（まだありません）</p>';
+      } else {
+        var t = document.createElement('table');
+        t.className = 'trace-table sim-proposal';
+        [['対象', '土曜のボードゲーム会の集合時刻'], ['変更前', st.proposal.before], ['変更後', st.proposal.after], ['状態', st.proposal.status]].forEach(function (r) {
+          var tr = document.createElement('tr'), th = document.createElement('th');
+          th.textContent = r[0];
+          tr.appendChild(th);
+          tr.appendChild(cell(r[1]));
+          t.appendChild(tr);
+        });
+        box.appendChild(t);
+        var p = document.createElement('p');
+        p.className = 'sim-note';
+        p.textContent = '秘書（モデル）の出力：{"meet_time": "' + st.proposal.after + '"}　（案だけで、保存の操作はしていない）';
+        box.appendChild(p);
+      }
+      var body = bind('ops');
+      body.innerHTML = base;
+      st.ops.forEach(function (o) {
+        var tr = document.createElement('tr');
+        tr.className = 'is-new';
+        [o.at, o.actor, o.action, o.result, o.saved].forEach(function (x) { tr.appendChild(cell(x)); });
+        body.appendChild(tr);
+      });
+      var pending = st.proposal && st.proposal.status === '確認待ち';
+      root.querySelector('[data-act="cancel"]').disabled = !pending;
+      /* 確定は、確認待ちの変更案があり、すぐ上の問いで予想を選んだあとだけ押せる */
+      root.querySelector('[data-act="approve"]').disabled = !pending || !done['day3-fail'];
+    }
+
+    var actions = {
+      propose: function () {
+        if (st.proposal && st.proposal.status === '確認待ち') return log('確認待ちの変更案があります。確定するか、取り消してください。');
+        if (st.saved === '16:00') return log('いまの予定も 16:00 なので、変える必要がありません。最初から試すときは「演習開始状態に戻す」を押します。');
+        st.proposal = { before: st.saved, after: '16:00', status: '確認待ち' };
+        op(MODEL, '変更案を出す（集合 ' + st.saved + ' → 16:00）', '確認待ち。保存していない');
+        log('秘書が変更案を出しました。まだ保存はしていません。確定するか、取り消すかを選びます。');
+      },
+      cancel: function () {
+        st.proposal.status = '取り消し';
+        op(USER, '変更案を取り消す（集合 ' + st.proposal.before + ' → ' + st.proposal.after + '）', '取り消し。保存していない');
+        log('取り消しました。保存されている値は ' + st.saved + ' のままです。');
+      },
+      approve: function () {
+        var p = st.proposal;
+        op(USER, '変更案を確定する（集合 ' + p.before + ' → ' + p.after + '）', '確定の操作を受け付けた');
+        if (bind('fail').checked) {
+          p.status = '保存失敗';
+          op(APP, '予定を保存する（集合 ' + p.after + '）', '保存失敗（教材用の再現：保存先に書き込めなかった）');
+          log('保存に失敗しました（教材用の再現）。保存されている値は ' + st.saved + ' のままです。');
+        } else {
+          st.saved = p.after;
+          p.status = '保存成功';
+          op(APP, '予定を保存する（集合 ' + p.after + '）', '保存成功');
+          log('保存しました。保存されている値は ' + st.saved + ' です。');
+        }
+        bind('fail').checked = false;
+      },
+      reset: function () {
+        st = initial();
+        bind('fail').checked = false;
+        (root.getAttribute('data-resets') || '').split(/\s+/).forEach(function (id) {
+          if (resetters[id]) resetters[id]();
+        });
+        refreshLocks();
+        log('演習開始状態に戻しました（集合 15:00 で確定済み、変更案なし。この回の問いの答えも消しました）。');
+      }
+    };
+
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-act]');
+      if (!b || !actions[b.getAttribute('data-act')]) return;
+      actions[b.getAttribute('data-act')]();
+      if (!persist() && b.getAttribute('data-act') !== 'reset') {
+        log(bind('log').textContent + '（このブラウザでは保存先に書き込めないので、ページを開き直すと消えます）');
+      }
+      render();
+    });
+    listeners.push(render);
     render();
   };
 

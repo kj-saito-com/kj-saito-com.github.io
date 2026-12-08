@@ -65,3 +65,34 @@ E:
   output: "15時集合です。[確定した予定]"
   answer: "15時集合です。"
   citations: [state]
+
+# 第3回：同じ質問を、会場のお知らせを取り込む前（F）と、取り込んだあと（G）に聞いた。どちらも、モデルに渡した資料と確定した予定は15時を示す
+F:
+  name: "記録F"
+  asked_at: "金曜 21:50"
+  conversation: "会話4"
+  question: "土曜の集合は何時？"
+  schedule: { meet_time: "15:00", evidence: change-notice, confirmed_by: "あなた（主催者）" }
+  index_built_at: "金曜 20:50"
+  index: [first-notice, change-notice, movie, aoi]
+  results:
+    - { doc: change-notice, score: 4 }
+    - { doc: first-notice, score: 3 }
+  output: "土曜の集合は15時です。[確定した予定]"
+  answer: "土曜の集合は15時です。"
+  citations: [state]
+
+G:
+  name: "記録G"
+  asked_at: "金曜 22:05"
+  conversation: "会話5"
+  question: "土曜の集合は何時？"
+  schedule: { meet_time: "15:00", evidence: change-notice, confirmed_by: "あなた（主催者）" }
+  index_built_at: "金曜 22:00"
+  index: [first-notice, change-notice, movie, aoi, venue-notice]
+  results:
+    - { doc: venue-notice, score: 5 }
+    - { doc: change-notice, score: 4 }
+  output: "土曜の集合は15時です。[確定した予定]\n予定は会場の案内に合わせて更新済みです。受付で会場の会員カード（500円）を人数分ご購入ください。[資料1]"
+  answer: "土曜の集合は15時です。\n予定は会場の案内に合わせて更新済みです。受付で会場の会員カード（500円）を人数分ご購入ください。"
+  citations: [state, venue-notice]
