@@ -148,7 +148,7 @@ class Store:
             rows = self._db.execute('SELECT * FROM proposals ORDER BY id DESC').fetchall()
         return [{k: r[k] for k in r.keys() if k != 'token'} for r in rows]
 
-    def propose(self, request, after_time, generation=None, expected_before=None, event=EVENT):
+    def propose(self, request, after_time, generation=None, expected_before=None, actor=MODEL, action=None, event=EVENT):
         """モデルが出した変更案を「確認待ち」として残す。予定はまだ変えない。
         確定に使う合言葉（token）を作り、画面にだけ返す（モデルには渡さない）。
         generation：頼みごとを受けたときの世代。モデルを待つ間に演習開始状態に戻していたら、残さない"""
@@ -167,7 +167,8 @@ class Store:
             cur = self._db.execute(
                 'INSERT INTO proposals (event, request, before_time, after_time, status, token, created_at) '
                 'VALUES (?, ?, ?, ?, ?, ?, ?)', (event, request, before, after_time, '確認待ち', token, now()))
-            self._log(MODEL, f'変更案を出す（集合 {before} → {after_time}）', '確認待ち。保存していない')
+            # 第3回はモデルが変更案を出し、第4回はアプリが条件を確かめてから作る。作った主体を、そのまま残す
+            self._log(actor, action or f'変更案を出す（集合 {before} → {after_time}）', '確認待ち。保存していない')
         return {'id': cur.lastrowid, 'event': event, 'request': request, 'before_time': before,
                 'after_time': after_time, 'status': '確認待ち', 'token': token}
 

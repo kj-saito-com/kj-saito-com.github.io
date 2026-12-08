@@ -40,8 +40,8 @@ def parse_request(output):
         value = json.loads(match.group(0))
     except json.JSONDecodeError:
         return None
-    if not isinstance(value, dict):
-        return None
+    if not isinstance(value, dict) or 'condition_time' not in value:
+        return None  # 条件の欄がないときは、「条件なし」とみなさずに、読めなかったことにする
     new = _time(value.get('new_time'))
     cond = value.get('condition_time')
     cond_time = _time(cond) if cond is not None else None
@@ -68,8 +68,10 @@ def run_request(client, store, request, index_id='latest'):
         run['output'] = client.complete(prompt)
     except ModelError as e:
         run['error'] = str(e)
-        steps.append(step(MODEL_ACTOR, '頼みごとを読む', '（答えを受け取れなかった）', '止まる：モデルにつながらない'))
-        run['stop_reason'] = f'モデルにつながらないので、頼みごとを読めませんでした：{e}'
+        why = 'モデルにつながらない' if e.reached is False else 'モデルの答えを受け取れなかった'
+        steps.append(step(MODEL_ACTOR, '頼みごとを読む', '（答えを受け取れなかった）', f'止まる：{why}'))
+        run['stop_reason'] = f'{why}ので、頼みごとを読めませんでした：{e}'
+        store.log(APP, f'頼みごとを処理する（{request}）', f'止まった：{why}。保存していない', generation)
         return run
     parsed = parse_request(run['output'])
     if parsed is None:
@@ -80,7 +82,11 @@ def run_request(client, store, request, index_id='latest'):
     cond, new = parsed
     steps.append(step(MODEL_ACTOR, '頼みごとを読む', f'条件：{cond or "なし"} で確定している／変更後：{new}', '次へ'))
 
-    # 2. アプリ：確定した予定を読む
+    # 2. アプリ：確定した予定を読む（モデルを待つ間に演習開始状態に戻していたら、ここで止める）
+    if store.generation() != generation:
+        run['reset'] = True
+        run['stop_reason'] = 'モデルの答えを待つ間に、演習開始状態に戻したので、この頼みごとは進めませんでした'
+        return run
     schedule = store.schedule()
     saved = schedule['meet_time'] if schedule else None
     steps.append(step(APP_ACTOR, '確定した予定を読む', f'集合 {saved}' if saved else '未登録',
@@ -95,8 +101,12 @@ def run_request(client, store, request, index_id='latest'):
                           ' ／ '.join(f"{d['title']}（{d['sender']}）「{d['body']}」" for d in found) or '見つからない',
                           '止まる：未登録'))
         run['found'] = [{k: d[k] for k in ('id', 'title', 'sender', 'posted', 'body')} for d in found]
-        run['stop_reason'] = ('連絡には時刻が書いてありますが、秘書アプリの予定は未登録です。確定した予定がないので、'
-                              '条件（' + (cond or '') + ' で確定している）に当たらず、変更は進めません')
+        tail = f'条件（{cond} で確定している）に当たらず、変更は進めません' if cond else '変えるもとの予定がなく、変更は進めません'
+        if found:
+            run['stop_reason'] = f'連絡には時刻が書いてありますが、秘書アプリの予定は未登録です。確定した予定がないので、{tail}'
+        else:
+            run['stop_reason'] = f'関連する連絡も見つかりませんでした。秘書アプリの予定は未登録で、確定した予定がないので、{tail}'
+
         result = '止まった：予定が未登録。保存していない'
     elif cond is not None and saved != cond:
         run['stop_reason'] = f'確定している時刻は {saved} です。条件（{cond} で確定している）に合わないので、変更は進めません'
@@ -104,7 +114,8 @@ def run_request(client, store, request, index_id='latest'):
         result = f'止まった：条件（{cond}）と違う。保存していない'
     else:
         try:
-            proposal = store.propose(request, new, generation, expected_before=saved)
+            proposal = store.propose(request, new, generation, expected_before=saved,
+                                     actor=APP, action=f'変更案を作る（集合 {saved} → {new}。頼みごとの条件に合った）')
         except ProposalError as e:
             steps.append(step(APP_ACTOR, '変更案を作る', str(e), '止まる'))
             run['stop_reason'] = str(e)

@@ -77,3 +77,47 @@ class Day4TipsTest(AppCase):
             found = source.find(line + '\n', pos)
             self.assertNotEqual(found, -1, line)
             pos = found + len(line)
+
+
+class OrchestrateReviewTest(AppCase):
+    def test_missing_condition_field_is_unreadable(self):
+        self.assertIsNone(orchestrate.parse_request('{"new_time": "16:00"}'))
+
+    def test_reset_while_waiting_stops(self):
+        store = self.make_store()
+        store.reset('day4-15')
+
+        class ResetInTheMiddle(FixedClient):
+            def complete(self, prompt):
+                store.reset('day4-none')
+                return super().complete(prompt)
+
+        api = self.make_api(ResetInTheMiddle(READ), store)
+        r = api.post('/api/requests', json={'request': REQUEST})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(len(store.operations()), 0)
+
+    def test_proposal_in_day4_is_made_by_the_app(self):
+        store = self.make_store()
+        store.reset('day4-15')
+        self.make_api(FixedClient(READ), store).post('/api/requests', json={'request': REQUEST})
+        actors = [o['actor'] for o in store.operations()]
+        self.assertNotIn('秘書（モデル）', actors)
+        self.assertIn('変更案を作る', store.operations()[-2]['action'])
+
+    def test_model_error_is_logged_with_the_right_reason(self):
+        from secretary.llm import ModelError
+        store = self.make_store()
+        store.reset('day4-15')
+        r = self.make_api(FixedClient(ModelError('x', reached=None)), store).post('/api/requests', json={'request': REQUEST}).json()
+        self.assertIn('答えを受け取れなかった', r['run']['stop_reason'])
+        self.assertIn('止まった', store.operations()[-1]['result'])
+        r = self.make_api(FixedClient(ModelError('x', reached=False)), store).post('/api/requests', json={'request': REQUEST}).json()
+        self.assertIn('つながらない', r['run']['stop_reason'])
+
+    def test_unregistered_reason_without_condition_or_documents(self):
+        store = self.make_store()
+        run = self.make_api(FixedClient('{"condition_time": null, "new_time": "16:00"}'), store).post(
+            '/api/requests', json={'request': 'xyz'}).json()['run']
+        self.assertNotIn('条件（', run['stop_reason'])
+        self.assertIn('見つかりませんでした', run['stop_reason'])

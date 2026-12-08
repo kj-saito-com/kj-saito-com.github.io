@@ -220,6 +220,8 @@ def create_app(client, store=None, allowed_hosts=LOCAL_HOSTS):
         if not request:
             return JSONResponse({'error': '頼みごとを入れてください'}, status_code=400)
         run = orchestrate.run_request(client, store, request)
+        if run.get('reset'):
+            return JSONResponse({'error': run['stop_reason']}, status_code=409)
         return JSONResponse({'run': run, 'schedule': store.schedule()}, status_code=502 if run['error'] else 200)
 
     @app.post('/api/proposals/{proposal_id}/cancel')

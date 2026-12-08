@@ -125,14 +125,17 @@
   });
 
   /* 第4回：条件の付いた頼みごと。処理した順に、誰が・何を・使った値・次にどうしたかを出す */
+  var resets = 0;  /* 演習開始状態に戻した回数。戻す前に送った頼みごとの答えは、画面に出さない */
   document.getElementById('run-request').addEventListener('submit', function (e) {
     e.preventDefault();
+    var sentAt = resets;
     var status = document.getElementById('run-status'), box = document.getElementById('run');
     status.textContent = 'モデルの答えを待っています…';
     fetch('/api/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request: e.target.request.value }) })
       .then(function (res) { return res.json(); })
       .then(function (r) {
         status.textContent = '';
+        if (sentAt !== resets) return;
         box.textContent = '';
         if (!r.run) { box.appendChild(el('p', { class: 'note' }, [r.error || 'うまく処理できませんでした。'])); return; }
         var rows = r.run.steps.map(function (s, i) { return el('tr', {}, [String(i + 1), s.actor, s.what, s.value, s.decision].map(function (t) { return el('td', {}, [t]); })); });
@@ -208,7 +211,7 @@
     post('/api/conversations/new', {}, '新しい会話').then(refreshState, function () {});
   });
   document.getElementById('reset').addEventListener('click', function () {
-    post('/api/reset', { start: document.getElementById('start').value }, '演習開始状態に戻す').then(function () { showProposal(null); document.getElementById('run').textContent = ''; return refresh(); }, function () {});
+    post('/api/reset', { start: document.getElementById('start').value }, '演習開始状態に戻す').then(function () { resets += 1; showProposal(null); document.getElementById('run').textContent = ''; return refresh(); }, function () {});
   });
   refresh();
 })();
