@@ -79,7 +79,8 @@ class Article(HTMLParser):
     def handle_data(self, data):
         if not self.stack:
             return
-        if 'details' not in self.stack:
+        # 閉じた折りたたみでも、summary の文字は見える
+        if 'details' not in self.stack or 'summary' in self.stack:
             self.outside.append(data)
         # HTML にならなかった Markdown が、文字のまま残っていないか
         if not {'pre', 'code', 'textarea'} & set(self.stack) and re.search(r'\*\*|```|\]\(|^\s*\|.*\|', data):

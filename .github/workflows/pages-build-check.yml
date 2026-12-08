@@ -110,6 +110,7 @@ jobs:
           grep -q 'href="https://kj-saito-com.github.io/algorithms_data_structures/"' _site/index.html
           grep -q 'href="https://kj-saito-com.github.io/object_memory/"' _site/index.html
           grep -q 'href="https://kj-saito-com.github.io/app_runtime/"' _site/index.html
+          grep -q 'href="https://kj-saito-com.github.io/ai_secretary/"' _site/index.html
           echo "OK  トップページに教材へのリンクがある"
 
       - name: 作業の決まり・設計メモ・手元用のスクリプト（AGENTS.md・CLAUDE.md・docs・script）を公開していないことを確認する

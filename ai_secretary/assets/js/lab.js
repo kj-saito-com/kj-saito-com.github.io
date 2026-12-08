@@ -94,6 +94,8 @@
       }
     }
 
+    var button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = false;
     var saved = load('choice:' + id);
     if (saved) {
       for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === saved;
@@ -120,15 +122,17 @@
     var saved = load('memo:' + id);
     if (saved) area.value = saved;
     var elsewhere = box.querySelector('.memo-elsewhere');
+    var wroteElsewhere = load('memo-elsewhere:' + id) === '1';
     if (elsewhere) {
       elsewhere.addEventListener('click', function () {
+        wroteElsewhere = true;  /* 保存できない環境でも、このページの中では開けるように */
         save('memo-elsewhere:' + id, '1');
         update();
         refreshLocks();
       });
     }
     function update() {
-      done[id] = area.value.trim().length > 0 || load('memo-elsewhere:' + id) === '1';
+      done[id] = area.value.trim().length > 0 || wroteElsewhere;
       box.classList.toggle('is-done', !!done[id]);
     }
     update();
