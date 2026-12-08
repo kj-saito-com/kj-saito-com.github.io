@@ -84,7 +84,7 @@
   }
 
   /* 1つのタブの演習。storage は sessionStorage（使えなければ null）、key は保存する名前。
-     available は、このタブで演習の状態を保存できるか（開いたときに試し書きする） */
+     available は、このタブで演習の状態を保存できるか（開いたときに試し書きし、そのあと一度でも書けたら true にする） */
   function createSim(storage, key) {
     var available = false, raw = null;
     if (storage) {
@@ -109,6 +109,7 @@
       if (!res.changed) return { log: res.log, written: null };
       if (write(s)) {
         state = s;
+        available = true;  /* 開いたときに書けなくても、書けるようになったら、保存済みの演習があるものとして扱う */
         return { log: res.log, written: true };
       }
       if (act === 'reset' && available) {

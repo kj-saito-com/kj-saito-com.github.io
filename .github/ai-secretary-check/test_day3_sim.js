@@ -159,6 +159,26 @@ test('リセットを保存できなかったときは何も戻さず、その�
   assert.ok(v.ops.every((o) => o.saved === '15:00' || o.result === '保存成功'));
 });
 
+test('開いたときだけ書けず、そのあと書けるようになったら、保存できるものとして扱い、リセットの失敗で 15:00 を保存しない', () => {
+  const storage = fakeStorage();
+  storage.broken = true;  // 開いたときの試し書きだけ失敗する
+  const tab = open(storage);
+  assert.equal(tab.available(), false);
+  storage.broken = false;
+  tab.run('propose');
+  assert.equal(tab.run('approve').written, true);
+  assert.equal(tab.available(), true);
+  storage.broken = true;
+  const res = tab.run('reset');
+  assert.equal(res.kept, true);
+  assert.equal(tab.view().saved, '16:00');
+  storage.broken = false;
+  tab.run('propose');  // 次の書き込み（16:00 なので変更案は出ず、書かない）
+  tab.run('cancel');
+  assert.equal(open(storage).view().saved, '16:00');
+  assert.deepEqual(open(storage).view(), tab.view());
+});
+
 test('保存機能が使えないブラウザでは、リセットはこの画面の中で戻す', () => {
   const tab = open(null);
   tab.run('propose');

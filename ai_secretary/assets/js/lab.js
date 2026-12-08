@@ -317,9 +317,8 @@
       warn.hidden = !text;
       warn.textContent = text || '';
     }
-    if (!sim.available()) {
-      storageWarning('このブラウザでは、演習の状態を保存できません（ブラウザの保存機能が使えません）。操作はこの画面の中だけで、確定すると保存失敗になり、再読み込みすると最初に戻ります。下の表で、4つの試し方のあとの状態を読めます。');
-    }
+    var NO_STORAGE = 'このブラウザでは、演習の状態を保存できません（ブラウザの保存機能が使えません）。操作はこの画面の中だけで、確定すると保存失敗になり、再読み込みすると最初に戻ります。下の表で、4つの試し方のあとの状態を読めます。';
+    if (!sim.available()) storageWarning(NO_STORAGE);
 
     function render() {
       var v = sim.view();
@@ -376,10 +375,13 @@
       if (['propose', 'cancel', 'approve', 'reset'].indexOf(act) < 0) return;
       var res = sim.run(act, { fail: act === 'approve' && bind('fail').checked });
       if (act === 'approve' || act === 'reset') bind('fail').checked = false;
-      if (sim.available() && res.written === false) {
-        storageWarning('このブラウザの保存先に書き込めませんでした。書き込めるようになるまで、確定は保存失敗になり、再読み込みすると最後に保存できた状態に戻ります。下の表で、4つの試し方のあとの状態を読めます。');
-      } else if (sim.available() && res.written === true) {
+      /* 書けたら注意書きを消す（開いたときに書けなくても、あとで書けるようになったとき）。書けなければ出す */
+      if (res.written === true) {
         storageWarning(null);
+      } else if (res.written === false) {
+        storageWarning(sim.available()
+          ? 'このブラウザの保存先に書き込めませんでした。書き込めるようになるまで、確定は保存失敗になり、再読み込みすると最後に保存できた状態に戻ります。下の表で、4つの試し方のあとの状態を読めます。'
+          : NO_STORAGE);
       }
       if (act === 'reset' && !res.kept) {
         /* この回の問い・説明の欄も、このタブの中で最初に戻す */
