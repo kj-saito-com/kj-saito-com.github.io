@@ -45,7 +45,7 @@
 </svg>
 </div>
 <ol class="trace-steps">
-<li data-show="" data-hl="">実行前です。左（狭い画面では上）が呼び出し元、その下がクラスのソースです。図には、まだ何もありません。「次へ」で、呼び出し元を上から実行します。</li>
+<li data-show="" data-hl="">実行前です。左（狭い画面では上）が呼び出し元、その下がクラスのソースです。図には、まだ何もありません。ここから、呼び出し元を上から1行ずつ実行します。</li>
 <li data-show="inst" data-values="count=0" data-hl="c-new k-field" data-fig="inst"><code>new StampCard()</code> で、StampCard の<strong>実体</strong>が1つ作られます。実体はフィールド <code>count</code> を持ち、初期値は <code>0</code> です。この時点では、まだどの変数にも入っていません。</li>
 <li data-show="inst card arrow" data-values="count=0" data-hl="c-decl c-assign" data-fig="card arrow"><code>new</code> が返した<strong>参照</strong>（実体へのたどり方）が、変数 <code>card</code> に入ります。<code>card</code> に入っているのは実体そのものではなく、実体を指す矢印です。</li>
 <li data-show="inst card arrow amount" data-values="count=0 amount=2" data-hl="c-add c-arg k-add" data-fig="amount" data-move="arg>amount" data-pre-show="inst card arrow amount arg" data-pre-values="count=0 arg=2" data-pre-hl="c-add c-arg k-add"><code>card.add(2)</code> で、<code>card</code> が指す実体の <code>add</code> を呼びます。呼び出し元の <code>2</code> が、引数 <code>amount</code> に渡ります。<code>count</code> は、まだ <code>0</code> のままです。</li>

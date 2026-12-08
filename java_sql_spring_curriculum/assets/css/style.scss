@@ -1171,6 +1171,11 @@ html.sidebar-closed .sidebar { display: none; }
   .trace { padding: 12px; }
   .trace-controls { position: sticky; bottom: 0; z-index: 5; margin: 0 -12px -12px; padding: 10px 64px 10px 12px; border-top: 1px solid var(--border); border-radius: 0 0 12px 12px; background: var(--surface); }
 }
+/* 印刷・PDF では、操作できないので、ボタンと今の図を隠し、全ステップの説明を番号付きで出す */
+@media print {
+  .trace-controls, .trace-now, .trace-current, .trace-fig-scroll { display: none !important; }
+  .trace.is-ready .trace-steps { display: block; }
+}
 /* 動きを減らす設定のときは、矢印や箱をすぐに切り替える（値の移動は site.js で省く） */
 @media (prefers-reduced-motion: reduce) {
   .trace-el, .trace-el.is-shown, .trace-arrow line, .trace-arrow path, .trace-arrow.is-shown path, .trace-src [data-hl] { transition: none; }
