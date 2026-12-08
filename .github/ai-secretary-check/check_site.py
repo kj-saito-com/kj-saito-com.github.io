@@ -23,11 +23,11 @@ BASE = '/ai_secretary/'
 # 折りたたみの外（開く前に見えるところ）に出してはいけない文。ページごとに、答えになる文を書く
 SPOILERS = {
     'index.html': ['15時'],
-    'intro.html': ['15時'],
+    'intro.html': ['15時', '変更連絡を見なかった'],
     'day2.html': ['連絡の上の根拠', 'Memory（記憶）', '出力の引用元も [確定した予定] です'],
     'day3.html': ['予定を変える操作は、誰もしていない', 'AI に向けた指示のような文', '保存されている値は 15:00 のまま',
                   '確定の操作を受け付けた」と「保存失敗」の2行', 'プロンプトインジェクション** は'],
-    'mcp.html': ['ツールは1つだけで、読むだけです', '返り値は、秘書アプリの確定した予定と同じです', 'mode=ro'],
+    'mcp.html': ['ツールは1つだけで、読むだけです', '返り値は、秘書アプリの確定した予定と同じです', 'mode=ro', '同じ保存先の'],
     'day4.html': ['最初に読むのは、確定した予定です', '始まりの状態（確定した予定）が違ったから', 'それでも、変更案は出しません'],
     'day1.html': ['入っていない（索引は水曜 21:00 のまま）', 'どの資料にも、「中央公民館の2階」とは書いてありません',
                   '次に調べるのは、資料の取り込み', '次に調べるのは、モデルへの指示', '集合場所は確かめられない', 'ハルシネーション（幻覚）'],
@@ -71,6 +71,8 @@ class Article(HTMLParser):
         if 'data-memo' in attrs:
             self.order.append(('memo', attrs['data-memo']))
         if 'data-after' in attrs:
+            if not (attrs['data-after'] or '').split():
+                self.errors.append(f'<{tag}> の data-after が空（どの問い・欄のあとに開くかを書く）')
             if tag not in ('details', 'button'):
                 self.errors.append(f'data-after が折りたたみ・ボタン以外（<{tag}>）に付いている')
             self.order.append(('after', attrs['data-after']))

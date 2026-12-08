@@ -220,7 +220,7 @@ def create_app(client, store=None, allowed_hosts=LOCAL_HOSTS):
         if not request:
             return JSONResponse({'error': '頼みごとを入れてください'}, status_code=400)
         generation = store.generation()
-        run = orchestrate.run_request(client, store, request)
+        run = orchestrate.run_request(client, store, request, generation=generation)
         if run.get('reset'):
             return JSONResponse({'error': run['stop_reason']}, status_code=409)
         # あとから見返せるように、実行記録として残す（確定に使う合言葉は残さない）

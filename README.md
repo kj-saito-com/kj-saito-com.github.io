@@ -13,7 +13,7 @@
 | [オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/) | <https://kj-saito-com.github.io/object_memory/> | Java の基礎研修を終えた新人〜若手向けの8日間の教材。参照・同一性・複製・生成・共有・寿命を、矢印の図で追う |
 | [ITエンジニアの仕事の基礎](https://kj-saito-com.github.io/engineering_work_basics/) | <https://kj-saito-com.github.io/engineering_work_basics/> | 新人〜若手向けの全9回の教材（Java などの受講歴は不要）。仕事の話を受け取り、まとめ、図と会話で相手と認識をそろえて、次に渡す |
 | [Webアプリが動くしくみと調べ方](https://kj-saito-com.github.io/app_runtime/) | <https://kj-saito-com.github.io/app_runtime/> | Web アプリを初めて引き継ぐ人向けの5日間の教材（使ったことのある言語は問わない）。小さなアプリを動かし、通信の記録とログを読んで、「手元では動くのに、本番ではログイン画面に戻る」理由を突き止める |
-| [AI秘書を動かして、仕組みを調べる](https://kj-saito-com.github.io/ai_secretary/) | <https://kj-saito-com.github.io/ai_secretary/> | コードを読める新人〜若手向けの教材（Python や AI 開発の経験は不要）。友人とのボードゲーム会を題材に、AI 秘書が参照した資料・保存した値・操作の履歴を開いて、答えや操作の根拠を説明する。いまは導入と第1回（RAG・ハルシネーション）を公開 |
+| [AI秘書を動かして、仕組みを調べる](https://kj-saito-com.github.io/ai_secretary/) | <https://kj-saito-com.github.io/ai_secretary/> | コードを読める新人〜若手向けの教材（Python や AI 開発の経験は不要）。友人とのボードゲーム会を題材に、AI 秘書が参照した資料・保存した値・操作の履歴を開いて、答えや操作の根拠を説明する。導入・第1回（RAG・ハルシネーション）・第2回（Memory と State）・第3回（操作と権限・間接プロンプトインジェクション）・第4回（オーケストレーション）・MCP の実演。希望者は、手元で Ollama を使うローカル版も動かせる |
 
 カリキュラムの決まりごと（使う技術とバージョン、作る ToDo アプリの仕様）は、[カリキュラム統一仕様](https://kj-saito-com.github.io/java_sql_spring_curriculum/spec) にまとめています。
 
