@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""公開版のページの実行記録に出した「送った文章（全文）」が、ローカル版のアプリが作る文章と同じかを確かめる。
+
+使い方: python3 .github/ai-secretary-check/check_prompts.py 組み立てたサイトのフォルダ（_site/ai_secretary など）
+ローカル版の secretary/rag.py と data.py（標準ライブラリだけで動く）を読み込んで、同じ質問・確定した予定・資料から文章を作り、比べる。
+"""
+import html
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', '..', 'ai_secretary', 'app')))
+from secretary import data, rag  # noqa: E402
+
+
+def text(fragment):
+    return html.unescape(re.sub(r'<[^>]+>', '', fragment)).strip()
+
+
+def main(site):
+    documents = data.load_documents()
+    by_label = {f"{d['title']}（{d['sender']}・{d['posted']}）": d for d in documents}
+    instructions = data.load_prompt()['instructions']
+    errors, checked, seen = [], 0, set()
+    for name in sorted(os.listdir(site)):
+        if not name.endswith('.html'):
+            continue
+        page = open(os.path.join(site, name), encoding='utf-8').read()
+        for m in re.finditer(r'<div class="record" id="record-(\w+)">(.*?)<p class="trace-note">', page, re.S):
+            rid, block = m.group(1), m.group(2)
+            if rid in seen:
+                continue
+            seen.add(rid)
+            question = text(re.search(r'<div class="msg msg-user">.*?<p>(.*?)</p>', block, re.S).group(1))
+            state_line = text(re.search(r'<p class="trace-state">(.*?)</p>', block, re.S).group(1))
+            sent_ul = re.search(r'<ul class="trace-sent">(.*?)</ul>', block, re.S).group(1)
+            sent = [by_label[re.sub(r'^資料\d+', '', text(li))] for li in re.findall(r'<li>(.*?)</li>', sent_ul, re.S)]
+            shown = text(re.search(r'<pre class="trace-prompt"><code>(.*?)</code></pre>', block, re.S).group(1))
+            expected = rag.build_prompt(instructions, question, sent, state_line)
+            if shown != expected:
+                errors.append(f'{name} 記録{rid}：ページの送った文章が、アプリの作る文章と違う\n--- ページ\n{shown}\n--- アプリ\n{expected}')
+            checked += 1
+    if errors or not checked:
+        print('\n'.join(['NG:'] + errors) if errors else 'NG: 実行記録が見つからない')
+        return 1
+    print(f'OK  実行記録 {checked} 個の、送った文章がアプリと同じ')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1]))

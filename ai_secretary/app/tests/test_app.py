@@ -2,24 +2,43 @@
 import http.client
 import io
 import json
+import tempfile
 import unittest
 import urllib.error
 import urllib.request
+from pathlib import Path
 from unittest import mock
 
 from fastapi.testclient import TestClient
 
 from secretary.app import create_app
 from secretary.llm import FixedClient, ModelError, OllamaClient, OpenAIClient, Settings, settings_from
+from secretary.store import Store
 
 
 LOCAL = 'http://127.0.0.1'
 
 
-class AskTest(unittest.TestCase):
+class AppCase(unittest.TestCase):
+    """テストごとに、一時フォルダの SQLite を使う（終わったら閉じて消す。Windows でも消せるように）"""
+
+    def make_store(self, name='test.db'):
+        if not hasattr(self, '_tmp'):
+            tmp = tempfile.TemporaryDirectory()
+            self.addCleanup(tmp.cleanup)
+            self._tmp = Path(tmp.name)
+        store = Store(self._tmp / name)
+        self.addCleanup(store.close)
+        return store
+
+    def make_api(self, client, store=None):
+        return TestClient(create_app(client, store or self.make_store()), base_url=LOCAL)
+
+
+class AskTest(AppCase):
     def test_record_shows_what_was_searched_and_sent(self):
         model = FixedClient('15時集合です。[資料2]')
-        api = TestClient(create_app(model), base_url=LOCAL)
+        api = self.make_api(model)
         res = api.post('/api/ask', json={'question': '土曜のボードゲーム会、何時集合？', 'index': 'latest'})
         self.assertEqual(res.status_code, 200)
         r = res.json()
@@ -36,13 +55,13 @@ class AskTest(unittest.TestCase):
         self.assertEqual(api.get('/api/records').json()[0]['id'], r['id'])
 
     def test_wednesday_index_leaves_out_change_notice(self):
-        api = TestClient(create_app(FixedClient('14時です。[資料1]')), base_url=LOCAL)
+        api = self.make_api(FixedClient('14時です。[資料1]'))
         r = api.post('/api/ask', json={'question': '土曜のボードゲーム会、何時集合？', 'index': 'wednesday'}).json()
         self.assertEqual([d['id'] for d in r['results']], ['first-notice'])
         self.assertNotIn('15時に変更', r['prompt'])
 
     def test_model_error_is_recorded_without_answer(self):
-        api = TestClient(create_app(FixedClient(ModelError('Ollama につながりませんでした'))), base_url=LOCAL)
+        api = self.make_api(FixedClient(ModelError('Ollama につながりませんでした')))
         res = api.post('/api/ask', json={'question': '何時集合？'})
         self.assertEqual(res.status_code, 502)
         r = res.json()
@@ -52,17 +71,17 @@ class AskTest(unittest.TestCase):
 
     def test_other_host_names_are_rejected(self):
         """このパソコンの中の名前（127.0.0.1・localhost）以外で呼ばれたら答えない"""
-        app = create_app(FixedClient('x'))
+        app = create_app(FixedClient('x'), self.make_store())
         self.assertEqual(TestClient(app, base_url='http://localhost:8000').get('/api/records').status_code, 200)
         self.assertEqual(TestClient(app, base_url='http://evil.example').get('/api/records').status_code, 400)
 
     def test_bad_input(self):
-        api = TestClient(create_app(FixedClient('x')), base_url=LOCAL)
+        api = self.make_api(FixedClient('x'))
         self.assertEqual(api.post('/api/ask', json={'question': '  '}).status_code, 400)
         self.assertEqual(api.post('/api/ask', json={'question': 'a', 'index': 'x'}).status_code, 400)
 
 
-class SettingsTest(unittest.TestCase):
+class SettingsTest(AppCase):
     def test_default_is_ollama(self):
         s = settings_from(env={})
         self.assertEqual((s.provider, s.model, s.base_url), ('ollama', 'qwen3.5:4b', 'http://localhost:11434'))
@@ -84,7 +103,7 @@ class SettingsTest(unittest.TestCase):
 
     def test_config_does_not_return_key(self):
         settings = settings_from('openai', 'some-model', env={'OPENAI_API_KEY': 'sk-test-secret'})
-        api = TestClient(create_app(FixedClient('x', settings)), base_url=LOCAL)
+        api = self.make_api(FixedClient('x', settings))
         self.assertNotIn('sk-test-secret', api.get('/api/config').text)
 
     def test_unreachable_ollama_raises_and_does_not_switch(self):

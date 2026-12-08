@@ -22,7 +22,7 @@ class PageRecordsTest(unittest.TestCase):
                 sent = [d for _, d in results]
                 answer, cited, unknown = rag.split_citations(r['output'], sent)
                 self.assertEqual(answer, r['answer'])
-                self.assertEqual([d['id'] for d in cited], r['citations'])
+                self.assertEqual([c if c == 'state' else c['id'] for c in cited], r['citations'])
                 self.assertEqual(unknown, [])
 
     def test_record_a_does_not_contain_change_notice(self):
@@ -36,21 +36,27 @@ class PageRecordsTest(unittest.TestCase):
 class PromptTest(unittest.TestCase):
     def test_prompt_has_numbered_documents_and_question(self):
         docs = data.load_documents()[:2]
-        text = rag.build_prompt('指示', '質問です', docs)
-        self.assertEqual(text, '指示\n\n[資料1] 真帆（共同幹事）・水曜 18:00\n' + docs[0]['body']
+        text = rag.build_prompt('指示', '質問です', docs, '【確定した予定】未登録')
+        self.assertEqual(text, '指示\n\n【確定した予定】未登録\n\n[資料1] 真帆（共同幹事）・水曜 18:00\n' + docs[0]['body']
                          + '\n\n[資料2] 真帆（共同幹事）・木曜 19:10\n' + docs[1]['body'] + '\n\n質問：質問です')
 
     def test_page_template_matches(self):
         """公開版のページ（_includes/record.html）も、同じ並びで送った文章を出している"""
         include = (data.DATA.parent / '_includes' / 'record.html').read_text(encoding='utf-8')
+        docs = data.load_documents()
+        self.assertIn(rag.schedule_line(None, docs), include)
+        confirmed = rag.schedule_line({'meet_time': 'M', 'confirmed_by': 'B', 'evidence': 'change-notice'}, docs)
+        self.assertEqual(confirmed, '【確定した予定】土曜のボードゲーム会：集合 M（Bが確定。根拠：変更連絡）')
+        self.assertIn('【確定した予定】土曜のボードゲーム会：集合 {{ r.schedule.meet_time }}（{{ r.schedule.confirmed_by }}が確定。根拠：{{ ev.title }}）', include)
+        self.assertIn('{{ site.data.prompt.instructions | escape }}\n\n{{ state_line }}', include)
         self.assertIn('[資料{{ forloop.index }}] {{ d.sender }}・{{ d.posted }}', include)
         self.assertIn('質問：{{ r.question | escape }}', include)
 
     def test_split_citations(self):
         docs = data.load_documents()[:2]
-        answer, cited, unknown = rag.split_citations('15時です。[資料2][資料2][資料5]', docs)
+        answer, cited, unknown = rag.split_citations('15時です。[確定した予定][資料2][資料2][資料5]', docs)
         self.assertEqual(answer, '15時です。')
-        self.assertEqual([d['id'] for d in cited], ['change-notice'])
+        self.assertEqual(cited, ['state', docs[1]])
         self.assertEqual(unknown, ['5'])
 
     def test_citation_with_spaces_or_fullwidth(self):

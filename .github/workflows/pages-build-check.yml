@@ -393,6 +393,9 @@ jobs:
       - name: AI秘書を動かして、仕組みを調べる：ページと部品があり、答えが選ぶ前に見えないことを確認する
         run: python3 .github/ai-secretary-check/check_site.py _site/ai_secretary
 
+      - name: AI秘書を動かして、仕組みを調べる：ページの実行記録の「送った文章」が、ローカル版のアプリの作る文章と同じことを確認する
+        run: python3 .github/ai-secretary-check/check_prompts.py _site/ai_secretary
+
       # レビュー用に、ビルドしたサイトをダウンロードできるようにする（Actions の実行結果の Artifacts）
       - name: ビルドしたサイトを保存する（プレビュー用）
         uses: actions/upload-artifact@v4

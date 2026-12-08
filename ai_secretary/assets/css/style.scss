@@ -1295,6 +1295,8 @@ html.sidebar-closed .sidebar { display: none; }
 .markdown-body .trace-body { display: block; margin: 0 0 6px 7.4em; font-size: 13.5px; }
 @media (max-width: 720px) { .markdown-body .trace-body { margin-left: 0; } }
 .markdown-body .trace-table { font-size: 14px; }
+.markdown-body .trace-state { margin: 0; padding: 4px 10px; border-left: 4px solid var(--important); background: var(--important-soft); font-size: 14px; }
+.markdown-body .cite-state { border-color: var(--important); color: var(--important); }
 .markdown-body pre.trace-prompt,
 .markdown-body pre.trace-output { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 .markdown-body .trace-note { font-size: 13.5px; color: var(--text-muted); }
@@ -1359,4 +1361,61 @@ html.sidebar-closed .sidebar { display: none; }
   .markdown-body .msg-user { margin-left: 8%; }
   .markdown-body .msg-ai { margin-right: 8%; }
   .markdown-body .replay-badge { margin-left: 0; }
+}
+
+/* ---------- 教材用の操作画面（第2回〜）：秘書アプリの画面を、状態ごとに分けて見せる ---------- */
+.markdown-body .sim {
+  margin: 24px 0;
+  padding: 12px 16px 14px;
+  border: 2px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.markdown-body .sim-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 10px; font-weight: 700; }
+.markdown-body .sim-panes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.markdown-body .sim-pane,
+.markdown-body .sim-convo {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.markdown-body .sim-state { border: 2px solid var(--important); }
+.markdown-body .sim-pane p,
+.markdown-body .sim-convo p { margin: 0 0 4px; }
+.markdown-body .sim-title { font-weight: 700; font-size: 14.5px; }
+.markdown-body .sim-note { font-size: 13px; color: var(--text-muted); }
+.markdown-body .sim-value { font-weight: 700; font-size: 16px; }
+.markdown-body .sim-value.is-empty { color: var(--out); }
+.markdown-body .sim-list { margin: 4px 0 0; padding-left: 1.2em; font-size: 13.5px; }
+.markdown-body .sim-list li { margin: 2px 0; }
+.markdown-body .sim-convo { margin-top: 12px; }
+.markdown-body .sim-actions { margin-top: 10px; }
+.markdown-body .sim-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 0; }
+.markdown-body .sim button,
+.markdown-body .sim select {
+  padding: 3px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.markdown-body .sim button { font-weight: 700; cursor: pointer; }
+.markdown-body .sim button:hover { border-color: var(--accent); }
+.markdown-body .sim .sim-reset { font-weight: 400; color: var(--text-muted); }
+.markdown-body .sim-confirm label { font-size: 14px; }
+.markdown-body .sim-log { min-height: 1.6em; margin: 8px 0 0; font-size: 14px; font-weight: 700; color: var(--important); }
+/* JavaScript が動かないときは、操作の部分を出さず、記録を順に読めるようにする */
+.markdown-body .sim-actions,
+.markdown-body .sim-convo { display: none; }
+.lab-ready .markdown-body .sim-actions,
+.lab-ready .markdown-body .sim-convo { display: block; }
+.lab-ready .markdown-body .sim-stock { display: none; }
+@media (max-width: 720px) {
+  .markdown-body .sim-panes { grid-template-columns: 1fr; }
+}
+@media print {
+  .markdown-body .sim-actions { display: none; }
 }

@@ -24,6 +24,7 @@ BASE = '/ai_secretary/'
 SPOILERS = {
     'index.html': ['15時'],
     'intro.html': ['15時'],
+    'day2.html': ['連絡の上の根拠', 'Memory（記憶）', '出力の引用元も [確定した予定] です'],
     'day1.html': ['入っていない（索引は水曜 21:00 のまま）', 'どの資料にも、「中央公民館の2階」とは書いてありません',
                   '次に調べるのは、資料の取り込み', '次に調べるのは、モデルへの指示', '集合場所は確かめられない', 'ハルシネーション（幻覚）'],
 }
@@ -66,11 +67,11 @@ class Article(HTMLParser):
         if 'data-memo' in attrs:
             self.order.append(('memo', attrs['data-memo']))
         if 'data-after' in attrs:
-            if tag != 'details':
-                self.errors.append(f'data-after が折りたたみ以外（<{tag}>）に付いている')
+            if tag not in ('details', 'button'):
+                self.errors.append(f'data-after が折りたたみ・ボタン以外（<{tag}>）に付いている')
             self.order.append(('after', attrs['data-after']))
         cls = attrs.get('class', '').split()
-        if 'record' in cls:
+        if 'record' in cls or 'sim' in cls:  # 実行記録と、教材用の操作画面
             self.records += 1
         if 'replay-badge' in cls:
             self.badges += 1
@@ -169,7 +170,7 @@ def main(site):
         if (page == 'intro.html' or re.fullmatch(r'day\d+\.html', page)) and article.unlocked:
             errors.append(f'{page}: 選ぶ・書く前から開ける折りたたみが {article.unlocked} 個ある（data-after がない）')
         if article.records != article.badges:
-            errors.append(f'{page}: 実行記録 {article.records} 個のうち、「教材用の再現」の印があるのは {article.badges} 個')
+            errors.append(f'{page}: 実行記録と操作画面 {article.records} 個のうち、「教材用の再現」の印があるのは {article.badges} 個')
         outside = ''.join(article.outside)
         for text in SPOILERS.get(page, []):
             if text in outside:

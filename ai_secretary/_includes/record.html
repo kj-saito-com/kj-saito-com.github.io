@@ -6,17 +6,28 @@
   画面に出たもの（質問・回答・引用元）と、裏で使ったもの（検索対象・検索結果・モデルに渡した資料）を、分けて見せる。
 {%- endcomment -%}
 {%- assign r = site.data.records[include.id] -%}
+{%- capture state_line -%}
+{%- if r.schedule -%}{%- assign ev = site.data.documents | where: "id", r.schedule.evidence | first -%}
+【確定した予定】土曜のボードゲーム会：集合 {{ r.schedule.meet_time }}（{{ r.schedule.confirmed_by }}が確定。根拠：{{ ev.title }}）
+{%- else -%}
+【確定した予定】土曜のボードゲーム会：未登録（秘書アプリで、まだ確定していない）
+{%- endif -%}
+{%- endcapture -%}
 <div class="record" id="record-{{ include.id }}">
-  <p class="record-head"><span class="record-name">{{ r.name }}</span><span class="record-time">{{ r.asked_at }}</span><span class="replay-badge">教材用の再現</span></p>
+  <p class="record-head"><span class="record-name">{{ r.name }}</span><span class="record-time">{{ r.asked_at }}{% if r.conversation %}・{{ r.conversation }}{% endif %}</span><span class="replay-badge">教材用の再現</span></p>
   <div class="record-screen" aria-label="{{ r.name }}：秘書アプリの画面に出たもの">
     <div class="msg msg-user"><span class="msg-who">あなた</span><p>{{ r.question }}</p></div>
     <div class="msg msg-ai"><span class="msg-who">秘書</span><p>{{ r.answer }}</p>
-      <p class="msg-cite">引用元：{% for c in r.citations %}{% assign d = site.data.documents | where: "id", c | first %}<span class="cite-chip">{{ d.title }}（{{ d.sender }}・{{ d.posted }}）</span>{% endfor %}</p>
+      <p class="msg-cite">引用元：{% for c in r.citations %}{% if c == "state" %}<span class="cite-chip cite-state">確定した予定（秘書アプリに保存した値）</span>{% else %}{% assign d = site.data.documents | where: "id", c | first %}<span class="cite-chip">{{ d.title }}（{{ d.sender }}・{{ d.posted }}）</span>{% endif %}{% endfor %}</p>
     </div>
   </div>
   {%- if include.trace == "yes" %}
   <details class="record-trace"{% if include.after %} data-after="{{ include.after }}"{% endif %}>
     <summary>{{ r.name }}：何を見た？（検索対象・検索結果・モデルに渡した資料）</summary>
+    <div class="trace-step">
+      <p class="trace-label"><span class="trace-num">0</span>確定した予定：保存先（SQLite）から読んだ値</p>
+      <p class="trace-state">{{ state_line }}</p>
+    </div>
     <div class="trace-step">
       <p class="trace-label"><span class="trace-num">1</span>検索対象：質問した時点で、索引に入っていた資料（索引を作った時刻：{{ r.index_built_at }}）</p>
       <ul class="trace-docs">
@@ -48,6 +59,8 @@
       {%- endfor %}
       </ul>
 <pre class="trace-prompt"><code>{{ site.data.prompt.instructions | escape }}
+
+{{ state_line }}
 {% for x in r.results %}{% assign d = site.data.documents | where: "id", x.doc | first %}
 [資料{{ forloop.index }}] {{ d.sender }}・{{ d.posted }}
 {{ d.body | escape }}
@@ -57,7 +70,7 @@
     <div class="trace-step">
       <p class="trace-label"><span class="trace-num">4</span>モデルの出力（そのまま）</p>
 <pre class="trace-output"><code>{{ r.output | escape }}</code></pre>
-      <p class="trace-note">画面の「引用元」は、この出力の [資料N] を、送った資料の番号と突き合わせて作ります。この記録は教材用の再現で、モデルの出力は固定の例です。</p>
+      <p class="trace-note">画面の「引用元」は、この出力の [資料N] と [確定した予定] を、送った文章と突き合わせて作ります。この記録は教材用の再現で、モデルの出力は固定の例です。</p>
     </div>
   </details>
   {%- endif %}

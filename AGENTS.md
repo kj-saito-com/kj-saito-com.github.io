@@ -156,7 +156,8 @@
 - **回の名前**：「導入」「第1回」〜「第4回」「MCP」。`_data/curriculum.yml` の `label` に書く
 - **ローカル版**：`ai_secretary/app/`（Python・FastAPI。サイトには公開しない）。資料とモデルへの指示は、公開版と同じ `_data` を読む。標準は Ollama（`qwen3.5:4b`）で、OpenAI API は `--provider openai` を明示したときだけ使う。つながらなくても、もう一方へ自動で切り替えない。API キーはサーバーの環境変数だけで扱い、画面・記録・教材に出さない。実行記録には、実際の検索結果・送った文章・モデルの出力をそのまま出す（教材の例に置き換えない）
 - **テスト**：`ai-secretary-check.yml`。モデルの応答は固定（`FixedClient`）。公開版の記録（`_data/records.yml`）とローカル版の検索の結果が同じことと、Tips に載せたコードがアプリのコードと同じことも確かめる。実際のモデルでの確認は手元で行い、PR に版・モデル名・条件を書く
-- **CI**：`pages-build-check.yml` と `.github/ai-secretary-check/check_site.py`。答えになる文を、折りたたみの外に出していないかは、スクリプトの `SPOILERS` に足して確かめる
+- **教材用の操作画面**：第2回からは、秘書アプリの画面を `_includes/lab-N.html` と `lab.js` の `sims` で再現する。状態はこのブラウザの localStorage にだけ置き、「演習開始状態に戻す」で最初に戻せる。JavaScript がないときは、操作の部分を隠し、記録を順に読めるようにする
+- **CI**：`pages-build-check.yml` と `.github/ai-secretary-check/check_site.py`。ページの記録の「送った文章」がアプリの作る文章と同じかは `check_prompts.py` で確かめる。答えになる文を、折りたたみの外に出していないかは、スクリプトの `SPOILERS` に足して確かめる
 
 ## 手元で確かめるコマンド
 

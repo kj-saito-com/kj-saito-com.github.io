@@ -34,9 +34,9 @@ phases:
         title: "検索と回答を調べる（RAG、ハルシネーション）"
       - label: "第2回"
         url: /day2
+        answer: /answers/day2
         short: "残ったものと確定したもの"
         title: "何が残り、何が確定したか（MemoryとState）"
-        ready: false
       - label: "第3回"
         url: /day3
         short: "操作の許可と保存"
