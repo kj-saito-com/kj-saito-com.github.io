@@ -2,21 +2,27 @@
    - 選んで決める問い（form.choice）と、説明を書く欄（div.memo）
    - 問いで選ぶ・欄に書くまで、答えの折りたたみ（details[data-after]）を開けないようにする
    選んだもの・書いたものは、このブラウザの localStorage にだけ残す（どこにも送らない）。
+   ただし、タブごとの操作画面（data-scope="tab"）が「演習開始状態に戻す」で消す問い・欄は、そのタブの sessionStorage に残す。
    JavaScript が動かないときは、折りたたみはいつでも開ける。 */
 (function () {
   'use strict';
 
   var PREFIX = 'ai_secretary:';
   var done = {};
+  var tabIds = {};  /* タブごとに残す問い・欄の id */
 
+  function area(key) {
+    var id = key.slice(key.indexOf(':') + 1);
+    return tabIds[id] ? window.sessionStorage : window.localStorage;
+  }
   function load(key) {
-    try { return localStorage.getItem(PREFIX + key); } catch (e) { return null; }
+    try { return area(key).getItem(PREFIX + key); } catch (e) { return null; }
   }
   /* 保存できたら true。保存できなくても、このページの中では動く */
   function save(key, value) {
     try {
-      if (value === null) localStorage.removeItem(PREFIX + key);
-      else localStorage.setItem(PREFIX + key, value);
+      if (value === null) area(key).removeItem(PREFIX + key);
+      else area(key).setItem(PREFIX + key, value);
       return true;
     } catch (e) { return false; }
   }
@@ -293,38 +299,36 @@
 
   /* ---------- 教材用の操作画面（第3回：変更案・確定・保存と操作履歴） ---------- */
   sims.day3 = function (root) {
-    /* 確定した予定と操作履歴は、同じブラウザのタブの間で共有する（assets/js/day3-shared.js）。変更案は、このタブだけのもの */
-    var D3 = window.AISecretaryDay3;
-    var TAB_KEY = PREFIX + 'sim:day3:tab';
-    var tabState = null;
-    try { tabState = JSON.parse(sessionStorage.getItem(TAB_KEY) || 'null'); } catch (e) { tabState = null; }
-    var shared;
-    try { shared = D3.makeStore(localStorage, PREFIX + 'sim:day3'); } catch (e) {
-      shared = { read: function () { return null; }, write: function () { return false; } };
-    }
-    var sim = D3.createTab(shared, D3.browserLock(navigator), tabState);
-    var busy = false;
+    /* 演習の状態は、タブごとに sessionStorage に置く（assets/js/day3-sim.js）。ほかのタブとは混ざらない */
+    var storage = null;
+    try { storage = window.sessionStorage; } catch (e) { storage = null; }
+    var sim = window.AISecretaryDay3.createSim(storage, PREFIX + 'sim:day3');
     var bind = function (n) { return root.querySelector('[data-bind="' + n + '"]'); };
     var base = bind('ops').innerHTML;  /* ページに書いた、これまでの操作履歴 */
 
-    function saveTab() {
-      try { sessionStorage.setItem(TAB_KEY, JSON.stringify(sim.tab)); } catch (e) { /* 開き直すと、このタブの変更案は消える */ }
-    }
     function log(text) { bind('log').textContent = text; }
     function cell(t) { var td = document.createElement('td'); td.textContent = t; return td; }
 
-    function render(v) {
-      v = v || sim.view();
-      var proposal = sim.tab.proposal;
-      bind('saved').textContent = '土曜のボードゲーム会：集合 ' + v.saved;
+    /* 保存できないブラウザでは、そのことを伝え、4つの試し方の結果（sim-stock）も見せる */
+    if (!sim.available()) {
+      root.classList.add('is-no-storage');
+      var warn = bind('storage');
+      warn.hidden = false;
+      warn.textContent = 'このブラウザでは、演習の状態を保存できません（ブラウザの保存機能が使えません）。操作はこの画面の中だけで、確定すると保存失敗になり、再読み込みすると最初に戻ります。下の表で、4つの試し方のあとの状態を読めます。';
+    }
+
+    function render() {
+      var v = sim.view(), stored = sim.storedSaved();
+      bind('saved').textContent = '土曜のボードゲーム会：集合 ' + v.saved +
+        (stored !== null && stored !== v.saved ? '（この画面の中だけの値です。保存されている値は ' + stored + ' で、再読み込みすると ' + stored + ' に戻ります）' : '');
       var box = bind('proposal');
       box.textContent = '';
-      if (!proposal) {
+      if (!v.proposal) {
         box.innerHTML = '<p class="sim-note">（まだありません）</p>';
       } else {
         var t = document.createElement('table');
         t.className = 'trace-table sim-proposal';
-        [['対象', '土曜のボードゲーム会の集合時刻'], ['変更前', proposal.before], ['変更後', proposal.after], ['状態', proposal.status]].forEach(function (r) {
+        [['対象', '土曜のボードゲーム会の集合時刻'], ['変更前', v.proposal.before], ['変更後', v.proposal.after], ['状態', v.proposal.status]].forEach(function (r) {
           var tr = document.createElement('tr'), th = document.createElement('th');
           th.textContent = r[0];
           tr.appendChild(th);
@@ -334,14 +338,8 @@
         box.appendChild(t);
         var p = document.createElement('p');
         p.className = 'sim-note';
-        p.textContent = '秘書（モデル）の出力：{"meet_time": "' + proposal.after + '"}　（案だけで、保存の操作はしていない）';
+        p.textContent = '秘書（モデル）の出力：{"meet_time": "' + v.proposal.after + '"}　（案だけで、保存の操作はしていない）';
         box.appendChild(p);
-        if (proposal.status === '確認待ち' && proposal.base !== v.rev) {
-          var stale = document.createElement('p');
-          stale.className = 'sim-note';
-          stale.textContent = 'この変更案を作ったあとに、確定した予定が変わりました（いまは ' + v.saved + '）。確定しても保存されません。取り消して、作り直してください。';
-          box.appendChild(stale);
-        }
       }
       var body = bind('ops');
       body.innerHTML = base;
@@ -362,11 +360,7 @@
         [o.at, o.actor, o.action, o.result, o.saved].forEach(function (x) { tr.appendChild(cell(x)); });
         body.appendChild(tr);
       });
-      var pending = proposal && proposal.status === '確認待ち';
-      Array.prototype.forEach.call(root.querySelectorAll('button[data-act]'), function (b) { if (busy) b.disabled = true; });
-      if (busy) return;
-      root.querySelector('[data-act="propose"]').disabled = false;
-      root.querySelector('[data-act="reset"]').disabled = false;
+      var pending = v.proposal && v.proposal.status === '確認待ち';
       root.querySelector('[data-act="cancel"]').disabled = !pending;
       /* 確定は、確認待ちの変更案があり、すぐ上の問いで予想を選んだあとだけ押せる */
       root.querySelector('[data-act="approve"]').disabled = !pending || !done['day3-fail'];
@@ -374,35 +368,22 @@
 
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-act]');
-      if (!b || busy) return;
+      if (!b) return;
       var act = b.getAttribute('data-act');
       if (['propose', 'cancel', 'approve', 'reset'].indexOf(act) < 0) return;
-      var fail = bind('fail').checked;
-      busy = true;
+      var res = sim.run(act, { fail: act === 'approve' && bind('fail').checked });
+      if (act === 'approve' || act === 'reset') bind('fail').checked = false;
+      if (act === 'reset') {
+        /* この回の問い・説明の欄も、このタブの中で最初に戻す */
+        (root.getAttribute('data-resets') || '').split(/\s+/).forEach(function (id) {
+          if (resetters[id]) resetters[id]();
+        });
+        refreshLocks();
+      }
+      log(res.log);
       render();
-      sim.run(act, { fail: act === 'approve' && fail }).then(function (res) {
-        if (act === 'approve' || act === 'reset') bind('fail').checked = false;
-        if (act === 'reset') {
-          (root.getAttribute('data-resets') || '').split(/\s+/).forEach(function (id) {
-            if (resetters[id]) resetters[id]();
-          });
-          refreshLocks();
-        }
-        log(res.log);
-      }, function () {
-        log('操作できませんでした。ページを開き直してください。');
-      }).then(function () {
-        busy = false;
-        saveTab();
-        render();
-      });
     });
-    /* ほかのタブが保存先を書き換えたら、読み直す */
-    window.addEventListener('storage', function (e) {
-      if (e.key === null || e.key === PREFIX + 'sim:day3') render(sim.refresh());
-    });
-    listeners.push(function () { render(); });
-    saveTab();
+    listeners.push(render);
     render();
   };
 
@@ -451,6 +432,10 @@
   };
 
   function init() {
+    /* タブごとの操作画面が消す問い・欄は、そのタブの中だけに残す */
+    Array.prototype.forEach.call(document.querySelectorAll('[data-sim][data-scope="tab"]'), function (root) {
+      (root.getAttribute('data-resets') || '').split(/\s+/).forEach(function (id) { if (id) tabIds[id] = true; });
+    });
     Array.prototype.forEach.call(document.querySelectorAll('form.choice[data-choice]'), setupChoice);
     Array.prototype.forEach.call(document.querySelectorAll('div.memo[data-memo]'), setupMemo);
     Array.prototype.forEach.call(document.querySelectorAll('details[data-after]'), setupLock);

@@ -1413,6 +1413,9 @@ html.sidebar-closed .sidebar { display: none; }
 .lab-ready .markdown-body .sim-actions,
 .lab-ready .markdown-body .sim-convo { display: block; }
 .lab-ready .markdown-body .sim-stock { display: none; }
+/* 第3回：ブラウザの保存機能が使えないときは、操作画面と一緒に、4つの試し方の結果も見せる */
+.lab-ready .markdown-body .sim.is-no-storage .sim-stock { display: block; }
+.markdown-body .sim-warn { color: var(--important); font-weight: 700; }
 @media (max-width: 720px) {
   .markdown-body .sim-panes { grid-template-columns: 1fr; }
 }
