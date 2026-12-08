@@ -85,10 +85,13 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _OPENER = urllib.request.build_opener(_NoRedirect)
+# このパソコンの中（ループバック）宛ては、プロキシの設定があっても、直接つなぐ（質問と資料を端末の外に出さない）
+_DIRECT = urllib.request.build_opener(_NoRedirect, urllib.request.ProxyHandler({}))
 
 
 def _open(request, timeout):
-    return _OPENER.open(request, timeout=timeout)
+    direct = urlsplit(request.full_url).hostname in LOOPBACK
+    return (_DIRECT if direct else _OPENER).open(request, timeout=timeout)
 
 
 def _post(url, body, headers, what, show_body):
@@ -137,8 +140,8 @@ class OllamaClient:
             content = data['message']['content']
         except (KeyError, TypeError):
             content = None
-        if not isinstance(content, str):
-            raise ModelError('Ollama の応答に、答えの文がありませんでした', reached=True)
+        if not isinstance(content, str) or not content.strip():
+            raise ModelError('Ollama の応答に、答えの文がありませんでした（空の応答）', reached=True)
         return content
 
 
@@ -156,8 +159,8 @@ class OpenAIClient:
             content = data['choices'][0]['message']['content']
         except (KeyError, IndexError, TypeError):
             content = None
-        if not isinstance(content, str):
-            raise ModelError('OpenAI API の応答に、答えの文がありませんでした（断られたときなど）', reached=True)
+        if not isinstance(content, str) or not content.strip():
+            raise ModelError('OpenAI API の応答に、答えの文がありませんでした（断られたとき・空の応答など）', reached=True)
         return content
 
 

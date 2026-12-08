@@ -16,7 +16,8 @@
   function renderRecord(r) {
     var ai;
     if (r.error) {
-      ai = el('div', { class: 'msg error' }, [el('span', { class: 'who' }, ['秘書（モデルにつながりませんでした）']), el('p', {}, [r.error])]);
+      var head = r.reached === false ? '秘書（モデルにつながりませんでした）' : '秘書（答えを受け取れませんでした）';
+      ai = el('div', { class: 'msg error' }, [el('span', { class: 'who' }, [head]), el('p', {}, [r.error])]);
     } else {
       var cite = r.citations.length ? r.citations.map(function (d) { return el('span', { class: 'chip' }, [docLabel(d)]); }) : ['なし'];
       var extra = r.unknown_citations.length ? [' 送っていない番号：' + r.unknown_citations.map(function (n) { return '[資料' + n + ']'; }).join(' ')] : [];
@@ -25,7 +26,7 @@
         el('p', {}, ['引用元：'].concat(cite, extra))]);
     }
     var docs = el('ul', {}, r.index.documents.map(function (d) {
-      return el('li', { class: d.included ? '' : 'out' }, [(d.included ? '入っている　' : '入っていない　') + docLabel(d)]);
+      return el('li', { class: d.included ? '' : 'out' }, [(d.included ? '入っている　' : '入っていない　') + docLabel(d), el('br'), el('span', { class: 'body' }, [d.body])]);
     }));
     var rows = r.results.map(function (d, i) { return el('tr', {}, [el('td', {}, [String(i + 1)]), el('td', {}, [docLabel(d)]), el('td', {}, [String(d.score)])]); });
     var table = el('table', {}, [el('tr', {}, [el('th', {}, ['順位']), el('th', {}, ['資料']), el('th', {}, ['重なった文字の組'])])].concat(rows));

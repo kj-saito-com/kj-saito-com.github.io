@@ -171,6 +171,24 @@ class SettingsTest(AppCase):
                 client.complete('x')
         self.assertIn('転送', str(e.exception))
 
+    def test_loopback_does_not_use_proxy(self):
+        import secretary.llm as llm
+        used = []
+        with mock.patch.object(llm._DIRECT, 'open', lambda r, timeout: used.append('direct')), \
+                mock.patch.object(llm._OPENER, 'open', lambda r, timeout: used.append('proxy')):
+            llm._open(urllib.request.Request('http://localhost:11434/api/chat'), 1)
+            llm._open(urllib.request.Request('http://127.0.0.1:11434/api/chat'), 1)
+            llm._open(urllib.request.Request('https://api.openai.com/v1/chat/completions'), 1)
+        self.assertEqual(used, ['direct', 'direct', 'proxy'])
+
+    def test_blank_content_is_model_error(self):
+        client = OllamaClient(Settings('ollama', 'm', 'http://localhost:11434'))
+        body = io.BytesIO(json.dumps({'message': {'content': '  \n'}}).encode())
+        with mock.patch('secretary.llm._open', return_value=mock.MagicMock(__enter__=lambda s: body, __exit__=lambda *a: None)):
+            with self.assertRaises(ModelError) as e:
+                client.complete('x')
+        self.assertIs(e.exception.reached, True)
+
     def test_ollama_host_without_scheme(self):
         s = settings_from(env={'OLLAMA_HOST': '127.0.0.1:11434'})
         self.assertEqual(s.base_url, 'http://127.0.0.1:11434')
