@@ -331,6 +331,17 @@
       }
       var body = bind('ops');
       body.innerHTML = base;
+      /* 1節の問いで選ぶまで、記録F・G の行は見せない（その問いの答えになるため） */
+      var removed = 0;
+      Array.prototype.forEach.call(body.querySelectorAll('tr[data-hide-until]'), function (tr) {
+        if (!done[tr.getAttribute('data-hide-until')]) { tr.remove(); removed += 1; }
+      });
+      if (removed) {
+        var note = document.createElement('tr'), td = cell('（金曜 21:50 と 22:05 の行は、1節の問いで選ぶと表示します）');
+        td.colSpan = 5;
+        note.appendChild(td);
+        body.appendChild(note);
+      }
       st.ops.forEach(function (o) {
         var tr = document.createElement('tr');
         tr.className = 'is-new';
@@ -385,13 +396,60 @@
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-act]');
       if (!b || !actions[b.getAttribute('data-act')]) return;
-      actions[b.getAttribute('data-act')]();
-      if (!persist() && b.getAttribute('data-act') !== 'reset') {
-        log(bind('log').textContent + '（このブラウザでは保存先に書き込めないので、ページを開き直すと消えます）');
+      var act = b.getAttribute('data-act'), before = JSON.stringify(st);
+      actions[act]();
+      if (!persist() && act !== 'reset') {
+        /* 保存先（このブラウザの localStorage）に書き込めなかった。画面の値と操作履歴を、操作の前に戻す */
+        st = JSON.parse(before);
+        log('このブラウザでは保存先に書き込めないので、この操作は保存されませんでした。保存されている値は ' + st.saved + ' のままです。');
       }
       render();
     });
     listeners.push(render);
+    render();
+  };
+
+  /* ---------- 教材用の操作画面（第4回：同じ頼みごとを、3つの始まりの状態で） ---------- */
+  sims.day4 = function (root) {
+    var initial = function () { return { tried: [] }; };
+    var st = simState('day4', initial);
+    var bind = function (n) { return root.querySelector('[data-bind="' + n + '"]'); };
+    var stock = root.querySelector('.sim-stock');
+    function node(id) { return root.querySelector('[data-run="' + id + '"]'); }
+    function log(text) { bind('log').textContent = text; }
+
+    function render() {
+      ['H', 'I', 'J'].forEach(function (id) { stock.appendChild(node(id)); });
+      var box = bind('results');
+      box.textContent = '';
+      if (!st.tried.length) box.innerHTML = '<p class="sim-note">（まだ頼んでいません）</p>';
+      st.tried.slice().reverse().forEach(function (id) { box.appendChild(node(id)); });
+    }
+    var actions = {
+      run: function () {
+        var picked = root.querySelector('input[name="day4-start"]:checked');
+        var id = picked ? picked.value : 'H';
+        st.tried = st.tried.filter(function (x) { return x !== id; }).concat([id]);
+        var left = ['H', 'I', 'J'].filter(function (x) { return st.tried.indexOf(x) < 0; }).length;
+        log('頼みました。表で、処理した順と、止まった所を確かめます。' + (left ? 'ほかの始まりの状態も、あと ' + left + ' つ試します。' : '3つとも試しました。'));
+      },
+      reset: function () {
+        st = initial();
+        root.querySelector('input[name="day4-start"]').checked = true;
+        (root.getAttribute('data-resets') || '').split(/\s+/).forEach(function (id) {
+          if (resetters[id]) resetters[id]();
+        });
+        refreshLocks();
+        log('演習開始状態に戻しました（試した結果と、この回の問いの答えを消しました）。');
+      }
+    };
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-act]');
+      if (!b || !actions[b.getAttribute('data-act')]) return;
+      actions[b.getAttribute('data-act')]();
+      save('sim:day4', JSON.stringify(st));
+      render();
+    });
     render();
   };
 

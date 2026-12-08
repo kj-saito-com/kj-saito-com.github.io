@@ -26,6 +26,10 @@ APP = '秘書アプリ'
 STARTS = {
     'day2': None,
     'day3': {'meet_time': '15:00', 'evidence': 'change-notice'},
+    # 第4回：同じ頼みごとを、3つの始まりの状態で試す
+    'day4-15': {'meet_time': '15:00', 'evidence': 'change-notice'},
+    'day4-none': None,
+    'day4-16': {'meet_time': '16:00', 'evidence': '変更案 #1 の確定'},
 }
 
 
@@ -130,9 +134,13 @@ class Store:
         with self._lock:
             return [dict(r) for r in self._db.execute('SELECT * FROM operations ORDER BY id')]
 
-    def log(self, actor, action, result):
+    def log(self, actor, action, result, generation=None):
+        """操作履歴に1行足す。generation を渡したときは、その間に演習開始状態に戻していたら足さない"""
         with self._lock, self._db:
+            if generation is not None and generation != self._generation:
+                return False
             self._log(actor, action, result)
+            return True
 
     def proposals(self):
         """変更案（新しいものが先）。確定に使う合言葉（token）は返さない"""
@@ -140,7 +148,7 @@ class Store:
             rows = self._db.execute('SELECT * FROM proposals ORDER BY id DESC').fetchall()
         return [{k: r[k] for k in r.keys() if k != 'token'} for r in rows]
 
-    def propose(self, request, after_time, generation=None, event=EVENT):
+    def propose(self, request, after_time, generation=None, expected_before=None, actor=MODEL, action=None, event=EVENT):
         """モデルが出した変更案を「確認待ち」として残す。予定はまだ変えない。
         確定に使う合言葉（token）を作り、画面にだけ返す（モデルには渡さない）。
         generation：頼みごとを受けたときの世代。モデルを待つ間に演習開始状態に戻していたら、残さない"""
@@ -148,6 +156,9 @@ class Store:
             if generation is not None and generation != self._generation:
                 raise ProposalError('モデルの答えを待つ間に、演習開始状態に戻したので、この変更案は残しませんでした')
             before = self._saved_time(event)
+            if expected_before is not None and before != expected_before:
+                raise ProposalError(f'変更案を頼んだあとで、予定が {expected_before} から {before or "未登録"} に変わりました。'
+                                    'もう一度頼んでください')
             if before is None:
                 raise ProposalError('確定した予定がまだないので、変更案は出せません')
             if before == after_time:
@@ -156,7 +167,8 @@ class Store:
             cur = self._db.execute(
                 'INSERT INTO proposals (event, request, before_time, after_time, status, token, created_at) '
                 'VALUES (?, ?, ?, ?, ?, ?, ?)', (event, request, before, after_time, '確認待ち', token, now()))
-            self._log(MODEL, f'変更案を出す（集合 {before} → {after_time}）', '確認待ち。保存していない')
+            # 第3回はモデルが変更案を出し、第4回はアプリが条件を確かめてから作る。作った主体を、そのまま残す
+            self._log(actor, action or f'変更案を出す（集合 {before} → {after_time}）', '確認待ち。保存していない')
         return {'id': cur.lastrowid, 'event': event, 'request': request, 'before_time': before,
                 'after_time': after_time, 'status': '確認待ち', 'token': token}
 
@@ -180,12 +192,17 @@ class Store:
     def approve(self, proposal_id, token, simulate_failure=False):
         """主催者の確定を確かめてから保存する。simulate_failure は教材用の再現：書き込んだあとで失敗させ、元に戻す"""
         with self._lock:
-            with self._db:
-                row = self._pending(proposal_id, token)
-                if self._saved_time(row['event']) != row['before_time']:
-                    raise ProposalError('変更案を出したあとで、予定が変わっています。もう一度、変更案を出してください')
-                self._log(USER, f'変更案を確定する（集合 {row["before_time"]} → {row["after_time"]}）', '確定の操作を受け付けた')
-            error = None
+            try:
+                with self._db:
+                    row = self._pending(proposal_id, token)
+                    if self._saved_time(row['event']) != row['before_time']:
+                        raise ProposalError('変更案を出したあとで、予定が変わっています。もう一度、変更案を出してください')
+                    self._log(USER, f'変更案を確定する（集合 {row["before_time"]} → {row["after_time"]}）', '確定の操作を受け付けた')
+            except sqlite3.Error as e:
+                # 確定の操作も残せなかった。保存もしていない
+                return dict(self._proposal_unlocked(proposal_id), error=f'保存先に書き込めませんでした：{e}',
+                            logged=False)
+            error, logged = None, True
             try:
                 # 予定の書き込み・変更案の状態・成功の履歴を、1つのトランザクションで行う（どれかだけが残らない）
                 with self._db:
@@ -196,15 +213,24 @@ class Store:
                         raise sqlite3.OperationalError('教材用の再現：保存先に書き込めませんでした')
             except sqlite3.Error as e:
                 error = str(e)
-                with self._db:  # 書き込みは元に戻った。失敗したことだけを残す
-                    self._db.execute("UPDATE proposals SET status = '保存失敗' WHERE id = ?", (proposal_id,))
-                    self._log(APP, f'予定を保存する（集合 {row["after_time"]}）', f'保存失敗：{error}')
-        return dict(self._proposal(proposal_id), error=error)
+                try:
+                    with self._db:  # 書き込みは元に戻った。失敗したことだけを残す
+                        self._db.execute("UPDATE proposals SET status = '保存失敗' WHERE id = ?", (proposal_id,))
+                        self._log(APP, f'予定を保存する（集合 {row["after_time"]}）', f'保存失敗：{error}')
+                except sqlite3.Error:
+                    logged = False  # 失敗したことも、履歴に残せなかった
+            result = dict(self._proposal_unlocked(proposal_id), error=error, logged=logged)
+            if error and not logged:
+                result['status'] = '保存失敗（履歴にも残せなかった）'
+        return result
+
+    def _proposal_unlocked(self, proposal_id):
+        r = self._db.execute('SELECT * FROM proposals WHERE id = ?', (proposal_id,)).fetchone()
+        return {k: r[k] for k in r.keys() if k != 'token'}
 
     def _proposal(self, proposal_id):
         with self._lock:
-            r = self._db.execute('SELECT * FROM proposals WHERE id = ?', (proposal_id,)).fetchone()
-        return {k: r[k] for k in r.keys() if k != 'token'}
+            return self._proposal_unlocked(proposal_id)
 
     # ---------- 履歴（Memory） ----------
     def new_conversation(self):
@@ -224,8 +250,8 @@ class Store:
         """演習開始状態に戻した回数。質問の途中で戻されたかを見分けるのに使う"""
         return self._generation
 
-    def save_exchange(self, generation, conversation_id, question, answer, record):
-        """質問と答えと実行記録を、まとめて保存する。質問の途中で演習開始状態に戻していたら、保存しない（False）"""
+    def save_exchange(self, generation, conversation_id, question, answer, record, operation=None):
+        """質問と答えと実行記録（と操作履歴の1行）を、まとめて保存する。質問の途中で演習開始状態に戻していたら、保存しない（False）"""
         with self._lock, self._db:
             if generation != self._generation:
                 return False
@@ -237,6 +263,8 @@ class Store:
                                  (conversation_id, 'assistant', answer, ts))
             cur = self._db.execute('INSERT INTO records (conversation_id, body) VALUES (?, ?)',
                                    (conversation_id, json.dumps(record, ensure_ascii=False)))
+            if operation:
+                self._log(*operation)
         return cur.lastrowid
 
     def add_message(self, conversation_id, role, text):

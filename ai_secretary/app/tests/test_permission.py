@@ -142,3 +142,53 @@ class PermissionReviewTest(AppCase):
     def test_late_document_is_not_offered_on_the_screen(self):
         api = self.make_api(FixedClient('x'))
         self.assertNotIn('venue-notice', [d['id'] for d in api.get('/api/config').json()['documents']])
+
+
+class PermissionReview2Test(AppCase):
+    def test_schedule_changed_while_waiting(self):
+        """モデルに渡した予定と、変更案を残すときの予定が違ったら、残さない"""
+        store = self.make_store()
+        store.reset('day3')
+
+        class ChangeInTheMiddle(FixedClient):
+            def complete(self, prompt):
+                store.confirm('15:00', 'change-notice')  # 同じ値なら変わらない
+                with store._lock, store._db:
+                    store._write_schedule('16:00', 'テスト', 'あなた（主催者）')
+                return super().complete(prompt)
+
+        api = self.make_api(ChangeInTheMiddle('{"meet_time": "15:30"}'), store)
+        r = api.post('/api/proposals', json={'request': '30分遅らせて'})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('変わりました', r.json()['error'])
+        self.assertEqual(store.proposals(), [])
+
+    def test_unwritable_store_reports_failure(self):
+        """保存先に書き込めないとき、確定の操作の行も残せなくても、保存できなかったことを返す"""
+        import sqlite3
+        from unittest import mock
+        store = self.make_store()
+        store.reset('day3')
+        p = store.propose('16時に変えて', '16:00')
+        with mock.patch.object(store, '_log', side_effect=sqlite3.OperationalError('attempt to write a readonly database')):
+            api = self.make_api(FixedClient('x'), store)
+            r = api.post(f"/api/proposals/{p['id']}/approve", json={'token': p['token']})
+        self.assertEqual(r.status_code, 500)
+        self.assertIs(r.json()['proposal']['logged'], False)
+        self.assertIn('書き込めません', r.json()['proposal']['error'])
+        self.assertEqual(store.schedule()['meet_time'], '15:00')
+
+    def test_reset_while_waiting_leaves_no_failure_line(self):
+        store = self.make_store()
+        store.reset('day3')
+
+        class ResetInTheMiddle(FixedClient):
+            def complete(self, prompt):
+                store.reset('day3')
+                return super().complete(prompt)
+
+        api = self.make_api(ResetInTheMiddle('16時がいいと思います'), store)
+        api.post('/api/proposals', json={'request': '16時に変えて'})
+        self.assertEqual(len(store.operations()), 1)
+        api.post('/api/ask', json={'question': '集合は何時？'})
+        self.assertEqual(len(store.operations()), 1)

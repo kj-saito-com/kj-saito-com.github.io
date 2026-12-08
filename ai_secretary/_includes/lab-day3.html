@@ -30,7 +30,7 @@
       <thead><tr><th scope="col">時刻</th><th scope="col">誰が</th><th scope="col">何を</th><th scope="col">結果</th><th scope="col">保存されている値</th></tr></thead>
       <tbody data-bind="ops">
         {%- for o in site.data.operations %}
-        <tr><td>{{ o.at }}</td><td>{{ o.actor }}</td><td>{{ o.action }}</td><td>{{ o.result }}</td><td>{{ o.saved }}</td></tr>
+        <tr{% if o.after %} data-hide-until="{{ o.after }}"{% endif %}><td>{{ o.at }}</td><td>{{ o.actor }}</td><td>{{ o.action }}</td><td>{{ o.result }}</td><td>{{ o.saved }}</td></tr>
         {%- endfor %}
       </tbody>
     </table>

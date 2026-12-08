@@ -11,7 +11,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', '..', 'ai_secretary', 'app')))
-from secretary import data, rag  # noqa: E402
+from secretary import data, orchestrate, rag  # noqa: E402
 
 
 def text(fragment):
@@ -48,6 +48,20 @@ def main(site):
             if shown != expected:
                 errors.append(f'{name} 記録{rid}：ページの送った文章が、アプリの作る文章と違う\n--- ページ\n{shown}\n--- アプリ\n{expected}')
             checked += 1
+        # 第4回の実行記録：頼みごとを読ませた文章も、アプリの作る文章と同じか
+        for m in re.finditer(r'<div class="record run" id="run-(\w+)">(.*?)</details>', page, re.S):
+            rid, block = m.group(1), m.group(2)
+            if 'run-' + rid in seen:
+                continue
+            seen.add('run-' + rid)
+            request = text(re.search(r'<div class="msg msg-user">.*?<p>(.*?)</p>', block, re.S).group(1))
+            shown = text(re.search(r'<pre class="trace-prompt"><code>(.*?)</code></pre>', block, re.S).group(1))
+            expected = orchestrate.build_request_prompt(data.load_prompt()['request_instructions'], request)
+            if shown != expected:
+                errors.append(f'{name} 記録{rid}：頼みごとを読ませた文章が、アプリの作る文章と違う\n--- ページ\n{shown}\n--- アプリ\n{expected}')
+            checked += 1
+    if os.path.exists(os.path.join(site, 'day4.html')) and not any(k.startswith('run-') for k in seen):
+        errors.append('day4.html：第4回の実行記録（run-…）が見つからない')
     if errors or not checked:
         print('\n'.join(['NG:'] + errors) if errors else 'NG: 実行記録が見つからない')
         return 1

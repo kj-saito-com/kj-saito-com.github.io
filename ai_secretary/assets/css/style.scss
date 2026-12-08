@@ -1425,3 +1425,6 @@ html.sidebar-closed .sidebar { display: none; }
 .markdown-body .sim-proposal th { white-space: nowrap; }
 .markdown-body .sim-ops tr.is-new td { background: var(--hl, rgba(255, 196, 0, .15)); }
 .markdown-body .trace-annot { display: block; margin-top: 4px; padding: 4px 8px; border-left: 3px dashed var(--important); font-size: 13px; }
+/* 第4回：処理した順の表 */
+.markdown-body .run-steps td:nth-child(4) { font-size: 13px; }
+.markdown-body .run-stop { margin: 8px 0; }

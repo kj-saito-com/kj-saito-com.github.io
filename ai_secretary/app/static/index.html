@@ -42,7 +42,7 @@
       </form>
       <p class="op-status" id="op-status" role="status"></p>
       <p class="reset"><button type="button" id="reset">演習開始状態に戻す</button>
-        <select id="start"><option value="day2">第2回の始まり（予定は未登録）</option><option value="day3">第3回の始まり（15:00 で確定済み）</option></select>
+        <select id="start"><option value="day2">第2回の始まり（予定は未登録）</option><option value="day3">第3回の始まり（15:00 で確定済み）</option><option value="day4-15">第4回：15:00 で確定済み</option><option value="day4-none">第4回：未登録</option><option value="day4-16">第4回：16:00 で確定済み</option></select>
         （確定した予定・会話・実行記録・変更案・操作履歴を消して、選んだ回の始まりにします）</p>
     </section>
     <section class="panel">
@@ -54,6 +54,13 @@
         <button type="submit">変更案を出してもらう</button>
         <span id="propose-status" role="status"></span>
       </form>
+      <form id="run-request">
+        <label for="cond-request">条件の付いた頼みごと（第4回）</label>
+        <input id="cond-request" name="request" value="土曜の集合が15時で確定しているなら、16時に変えて" autocomplete="off">
+        <button type="submit">頼む（順番に処理する）</button>
+        <span id="run-status" role="status"></span>
+      </form>
+      <div id="run"></div>
       <div id="proposal"></div>
       <h3>操作履歴</h3>
       <p class="note">誰が、何をして、そのあと保存されていた値はどうだったか（古い順）。</p>
