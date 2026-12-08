@@ -1,11 +1,14 @@
 """ローカル版の画面の API を、固定の応答（FixedClient）で確かめる。実際のモデルは使わない"""
-import socket
+import io
+import json
 import unittest
+import urllib.error
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
 from secretary.app import create_app
-from secretary.llm import FixedClient, ModelError, OllamaClient, Settings, settings_from
+from secretary.llm import FixedClient, ModelError, OllamaClient, OpenAIClient, Settings, settings_from
 
 
 class AskTest(unittest.TestCase):
@@ -74,14 +77,53 @@ class SettingsTest(unittest.TestCase):
         self.assertNotIn('sk-test-secret', api.get('/api/config').text)
 
     def test_unreachable_ollama_raises_and_does_not_switch(self):
-        """Ollama につながらないときは ModelError になる（OpenAI へは切り替えない）"""
-        with socket.socket() as s:
-            s.bind(('127.0.0.1', 0))
-            port = s.getsockname()[1]
-        client = OllamaClient(Settings('ollama', 'qwen3.5:4b', f'http://127.0.0.1:{port}'))
-        with self.assertRaises(ModelError) as e:
-            client.complete('こんにちは')
+        """Ollama につながらないときは ModelError になり、ほかの接続先には送らない"""
+        calls = []
+
+        def refuse(request, timeout):
+            calls.append(request.full_url)
+            raise urllib.error.URLError(ConnectionRefusedError(61, 'Connection refused'))
+
+        client = OllamaClient(Settings('ollama', 'qwen3.5:4b', 'http://localhost:11434'))
+        with mock.patch('urllib.request.urlopen', refuse):
+            with self.assertRaises(ModelError) as e:
+                client.complete('こんにちは')
         self.assertIn('Ollama', str(e.exception))
+        self.assertEqual(calls, ['http://localhost:11434/api/chat'])
+
+    def test_openai_key_is_not_sent_to_ollama_url(self):
+        """Ollama 用の環境変数は、OpenAI API の送り先にならない。OpenAI は引数で選んだときだけ"""
+        env = {'OLLAMA_HOST': 'http://shared-ollama:11434', 'SECRETARY_BASE_URL': 'http://shared-ollama:11434',
+               'SECRETARY_PROVIDER': 'openai', 'OPENAI_API_KEY': 'sk-test-secret', 'SECRETARY_MODEL': 'm'}
+        self.assertEqual(settings_from(env=env).provider, 'ollama')
+        s = settings_from('openai', 'some-model', env=env)
+        self.assertEqual(s.base_url, 'https://api.openai.com/v1')
+
+    def test_ollama_host_without_scheme(self):
+        s = settings_from(env={'OLLAMA_HOST': '127.0.0.1:11434'})
+        self.assertEqual(s.base_url, 'http://127.0.0.1:11434')
+        with self.assertRaises(ValueError):
+            settings_from(base_url='ftp://x', env={})
+
+    def test_openai_error_body_is_not_shown(self):
+        settings = settings_from('openai', 'm', env={'OPENAI_API_KEY': 'sk-test-secret'})
+        client = OpenAIClient(settings, env={'OPENAI_API_KEY': 'sk-test-secret'})
+
+        def reject(request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 401, 'x', {}, io.BytesIO(b'{"error":"bad key sk-test-secret"}'))
+
+        with mock.patch('urllib.request.urlopen', reject):
+            with self.assertRaises(ModelError) as e:
+                client.complete('x')
+        self.assertIn('401', str(e.exception))
+        self.assertNotIn('sk-test', str(e.exception))
+
+    def test_empty_content_is_model_error(self):
+        client = OpenAIClient(settings_from('openai', 'm', env={'OPENAI_API_KEY': 'k'}), env={'OPENAI_API_KEY': 'k'})
+        body = io.BytesIO(json.dumps({'choices': [{'message': {'content': None}}]}).encode())
+        with mock.patch('urllib.request.urlopen', return_value=mock.MagicMock(__enter__=lambda s: body, __exit__=lambda *a: None)):
+            with self.assertRaises(ModelError):
+                client.complete('x')
 
 
 if __name__ == '__main__':

@@ -41,19 +41,21 @@ title: ローカル版の準備
 
 ## 4. 秘書アプリを入れて、起動する
 
-1. このリポジトリを手元に置きます。Git を使う人は `git clone https://github.com/kj-saito-com/kj-saito-com.github.io.git`、使わない人は [GitHub のページ]({{ site.repository_url }}) の「Code」→「Download ZIP」で取ってきて、展開します。
-2. コマンドプロンプトで、秘書アプリのフォルダに移り、部品を入れます（最初の1回だけ）。
+1. このリポジトリを手元に置きます。
+   - Git を使う人：`git clone https://github.com/kj-saito-com/kj-saito-com.github.io.git` を実行すると、`kj-saito-com.github.io` というフォルダができます。
+   - Git を使わない人：[GitHub のページ]({{ site.repository_url }}) の「Code」→「Download ZIP」で取ってきて、展開します。展開すると、`kj-saito-com.github.io-main` というフォルダができます。
+2. エクスプローラーで、できたフォルダの中の `ai_secretary\app` を開きます。アドレスバーに `cmd` と入力して Enter を押すと、そのフォルダでコマンドプロンプトが開きます（Mac は、ターミナルで `cd ` と打ったあと、Finder から `app` のフォルダをターミナルにドラッグして Enter）。
+3. 部品を入れます（最初の1回だけ）。
 
    ```
-   cd kj-saito-com.github.io\ai_secretary\app
    python -m venv .venv
    .venv\Scripts\activate
    pip install -r requirements.txt
    ```
 
-   Mac では、1行目の `\` を `/` に、3行目を `source .venv/bin/activate` にし、`python` を `python3` にします。
+   Mac では、2行目を `source .venv/bin/activate` にし、`python` を `python3` にします。
 
-3. 起動します。2回目からは、`.venv\Scripts\activate` と、この1行だけです。
+4. 起動します。2回目からは、`.venv\Scripts\activate` と、この1行だけです。
 
    ```
    python start.py
@@ -66,7 +68,7 @@ title: ローカル版の準備
    [start] ブラウザで http://127.0.0.1:8000/ を開きます（止めるときは Ctrl+C）
    ```
 
-4. ブラウザで <http://127.0.0.1:8000/> を開きます。上に「接続先：ollama」と、モデルの名前が出ます。
+5. ブラウザで <http://127.0.0.1:8000/> を開きます。上に「接続先：ollama」と、モデルの名前が出ます。
 
 ## 5. 第1回の記録を、実際のモデルで作る
 
@@ -85,11 +87,11 @@ title: ローカル版の準備
 | 別のパソコンの Ollama につなぐ | `python start.py --base-url http://接続先:11434` |
 | 待ち受けるポートを変える | `python start.py --port 8001` |
 
-同じことは、環境変数 `SECRETARY_MODEL`・`SECRETARY_BASE_URL` でも指定できます。
+Ollama のモデル名は環境変数 `SECRETARY_MODEL` で、接続先は `OLLAMA_HOST`（Ollama と同じ名前）でも指定できます。
 
 ### OpenAI API を使う（希望する人だけ）
 
-Ollama の代わりに、OpenAI の API（クラウドのモデル）を使うこともできます。**自分で選んだときだけ** 使います。Ollama につながらなくても、勝手に OpenAI に切り替わることはありません。
+Ollama の代わりに、OpenAI の API（クラウドのモデル）を使うこともできます。起動するときに `--provider openai` を書いたときだけ使います（環境変数だけでは切り替わりません）。Ollama につながらなくても、勝手に OpenAI に切り替わることはありません。
 
 - 使うと、質問と資料（架空の連絡）が OpenAI に送られ、使った分の料金がかかります。
 - API キーは、秘書アプリを起動するコマンドプロンプトの環境変数に入れます。キーはサーバー（`start.py` で起動したプログラム）だけが使い、ブラウザの画面には出しません。キーを、教材のメモやチャットに貼らないでください。
@@ -108,6 +110,6 @@ Mac では、1行目を `export OPENAI_API_KEY=ここに自分のキー` にし�
 | 「Ollama（http://localhost:11434/api/chat）につながりませんでした」 | Ollama が動いているか（タスクバーや、`ollama list` が答えるか） |
 | 「Ollama がエラーを返しました（404）：… not found」 | モデルを取ってきたか（`ollama list` に、指定したモデルの名前があるか） |
 | 答えが出るまで1分以上かかる | 軽いモデル（`qwen3.5:2b`）に替える |
-| 「OpenAI API がエラーを返しました（401）」 | API キーが正しく環境変数に入っているか |
+| 「OpenAI API がエラーを返しました（401）」 | API キーが正しく環境変数に入っているか（キーが漏れないように、エラーの本文は画面に出しません） |
 
 モデルにつながらなかったときも、実行記録は残ります。検索結果とモデルに送ろうとした文章は、記録の「何を見た？」で読めます。

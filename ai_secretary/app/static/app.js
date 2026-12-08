@@ -32,7 +32,7 @@
       el('summary', {}, ['何を見た？（検索対象・検索結果・モデルに渡した資料）']),
       el('p', {}, [el('strong', {}, ['1 検索対象：']), r.index.label]), docs,
       el('p', {}, [el('strong', {}, ['2 検索結果：']), '質問に近い順']), r.results.length ? table : el('p', {}, ['（重なる資料なし）']),
-      el('p', {}, [el('strong', {}, ['3 モデルに送った文章（全文）'])]), el('pre', {}, [r.prompt]),
+      el('p', {}, [el('strong', {}, [r.error ? '3 モデルに送ろうとした文章（全文。モデルには届いていない）' : '3 モデルに送った文章（全文）'])]), el('pre', {}, [r.prompt]),
       el('p', {}, [el('strong', {}, ['4 モデルの出力（そのまま）'])]), el('pre', {}, [r.output === null ? '（出力なし）' : r.output])
     ]);
     return el('div', { class: 'record' }, [
@@ -67,8 +67,9 @@
     fetch('/api/ask', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question: form.question.value, index: picked ? picked.value : 'latest' })
-    }).then(function (res) { return res.json(); }).then(function (r) {
-      status.textContent = r.error ? 'モデルにつながりませんでした。記録を見てください。' : '';
+    }).then(function (res) { return res.json().then(function (r) { return { code: res.status, r: r }; }); }).then(function (x) {
+      if (x.code === 400) { status.textContent = x.r.error; return; }
+      status.textContent = x.r.error ? 'モデルの答えを受け取れませんでした。記録を見てください。' : '';
       return refresh();
     }).catch(function () { status.textContent = 'サーバーにつながりませんでした。'; })
       .then(function () { form.querySelector('button').disabled = false; });

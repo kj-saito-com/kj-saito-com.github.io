@@ -13,7 +13,7 @@ python start.py                   # http://127.0.0.1:8000/
 
 | ファイル | 中身 |
 |---|---|
-| `start.py` | 起動。`--provider`（ollama / openai）、`--model`、`--base-url`、`--port` |
+| `start.py` | 起動。`--provider`（ollama / openai。OpenAI API はこの引数で選んだときだけ）、`--model`、`--base-url`、`--port` |
 | `secretary/rag.py` | 検索（2文字の並びの重なり）、モデルに送る文章、引用元の取り出し |
 | `secretary/llm.py` | Ollama と OpenAI API への接続。つながらなくても、もう一方へ切り替えない。API キーは環境変数 `OPENAI_API_KEY` から読み、画面に返さない |
 | `secretary/data.py` | 資料と、索引の時点（水曜 21:00・金曜 20:50） |

@@ -8,6 +8,7 @@ import os
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 DEFAULT_OLLAMA_URL = 'http://localhost:11434'
 DEFAULT_OLLAMA_MODEL = 'qwen3.5:4b'
@@ -30,31 +31,49 @@ class Settings:
         return {'provider': self.provider, 'model': self.model, 'base_url': self.base_url}
 
 
+def _url(value, what):
+    """接続先の URL を確かめる。Ollama の OLLAMA_HOST のように http:// を省いた形も受け付ける"""
+    value = value.strip().rstrip('/')
+    if '://' not in value:
+        value = 'http://' + value
+    parts = urlsplit(value)
+    if parts.scheme not in ('http', 'https') or not parts.netloc:
+        raise ValueError(f'{what}の接続先が URL になっていません：{value}')
+    return value
+
+
 def settings_from(provider=None, model=None, base_url=None, env=os.environ):
-    """起動時の引数と環境変数から、接続先を決める。引数が優先。"""
-    provider = (provider or env.get('SECRETARY_PROVIDER') or 'ollama').lower()
-    model = model or env.get('SECRETARY_MODEL')
-    base_url = base_url or env.get('SECRETARY_BASE_URL')
+    """起動時の引数と環境変数から、接続先を決める。
+
+    - OpenAI API は、引数で provider='openai' を指定したときだけ使う（環境変数だけでは切り替えない）
+    - 接続先の環境変数は、接続先ごとに分ける（Ollama は OLLAMA_HOST、OpenAI API は OPENAI_BASE_URL）。
+      Ollama 用の設定が、OpenAI API のキーの送り先にならないように
+    """
+    provider = (provider or 'ollama').lower()
     if provider == 'ollama':
-        return Settings('ollama', model or DEFAULT_OLLAMA_MODEL, (base_url or env.get('OLLAMA_HOST') or DEFAULT_OLLAMA_URL).rstrip('/'))
+        return Settings('ollama', model or env.get('SECRETARY_MODEL') or DEFAULT_OLLAMA_MODEL,
+                        _url(base_url or env.get('OLLAMA_HOST') or DEFAULT_OLLAMA_URL, 'Ollama '))
     if provider == 'openai':
         if not model:
-            raise ValueError('OpenAI API を使うときは、モデル名を --model か SECRETARY_MODEL で指定してください')
+            raise ValueError('OpenAI API を使うときは、モデル名を --model で指定してください')
         if not env.get('OPENAI_API_KEY'):
             raise ValueError('OpenAI API を使うときは、環境変数 OPENAI_API_KEY に API キーを入れてから起動してください')
-        return Settings('openai', model, (base_url or DEFAULT_OPENAI_URL).rstrip('/'))
+        return Settings('openai', model, _url(base_url or env.get('OPENAI_BASE_URL') or DEFAULT_OPENAI_URL, 'OpenAI API '))
     raise ValueError(f'接続先は ollama か openai です（指定：{provider}）')
 
 
-def _post(url, body, headers, what):
+def _post(url, body, headers, what, show_body):
+    """show_body=False のときは、エラーの本文を画面に出さない（キーなどが含まれることがあるため）"""
     request = urllib.request.Request(url, data=json.dumps(body).encode('utf-8'), method='POST',
                                      headers={'Content-Type': 'application/json', **headers})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             return json.loads(response.read().decode('utf-8'))
     except urllib.error.HTTPError as e:
-        detail = e.read().decode('utf-8', 'replace')[:300]
-        raise ModelError(f'{what} がエラーを返しました（{e.code}）：{detail}') from None
+        if show_body:
+            detail = e.read().decode('utf-8', 'replace')[:300]
+            raise ModelError(f'{what} がエラーを返しました（{e.code}）：{detail}') from None
+        raise ModelError(f'{what} がエラーを返しました（{e.code}）。キー・モデル名・料金の設定を確かめてください') from None
     except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
         reason = getattr(e, 'reason', e)
         raise ModelError(f'{what}（{url}）につながりませんでした：{reason}') from None
@@ -74,11 +93,14 @@ class OllamaClient:
             # 考える過程を出すモデル（Qwen3.5 など）でも、答えだけを返してもらう
             'think': False,
             'options': {'temperature': 0},
-        }, {}, 'Ollama')
+        }, {}, 'Ollama', show_body=True)
         try:
-            return data['message']['content'].strip()
+            content = data['message']['content']
         except (KeyError, TypeError):
-            raise ModelError(f'Ollama の応答に答えがありませんでした：{str(data)[:200]}') from None
+            content = None
+        if not isinstance(content, str):
+            raise ModelError('Ollama の応答に、答えの文がありませんでした')
+        return content
 
 
 class OpenAIClient:
@@ -90,11 +112,14 @@ class OpenAIClient:
         data = _post(f'{self.settings.base_url}/chat/completions', {
             'model': self.settings.model,
             'messages': [{'role': 'user', 'content': prompt}],
-        }, {'Authorization': f'Bearer {self._key}'}, 'OpenAI API')
+        }, {'Authorization': f'Bearer {self._key}'}, 'OpenAI API', show_body=False)
         try:
-            return data['choices'][0]['message']['content'].strip()
+            content = data['choices'][0]['message']['content']
         except (KeyError, IndexError, TypeError):
-            raise ModelError(f'OpenAI API の応答に答えがありませんでした：{str(data)[:200]}') from None
+            content = None
+        if not isinstance(content, str):
+            raise ModelError('OpenAI API の応答に、答えの文がありませんでした（断られたときなど）')
+        return content
 
 
 def client_for(settings):
