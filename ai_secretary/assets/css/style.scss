@@ -1438,9 +1438,9 @@ html.sidebar-closed .sidebar { display: none; }
 .markdown-body .paths-arrow { color: var(--text-muted); white-space: nowrap; }
 .markdown-body .paths-arrow.to-store::after { content: "→"; }
 @media (max-width: 720px) {
-  /* 一列にするときは、行ごとに行き先（保存先）を書く。経路 A の矢印の先に経路 B が来て、一本の経路に見えないようにする */
+  /* 一列にするときは、行ごとに行き先（2つの経路に共通の保存先）を書く。経路 A の矢印の先に経路 B が来て、一本の経路に見えないようにする */
   .markdown-body .paths { display: flex; flex-direction: column; align-items: stretch; }
   .markdown-body .paths-row { padding: 8px; border-left: 3px solid var(--border, #d0d7de); }
   .markdown-body .paths-store { display: none; }
-  .markdown-body .paths-arrow.to-store::after { content: "→ 保存先（SQLite）：確定した予定"; display: inline-block; padding: 6px 10px; border: 3px solid var(--accent); border-radius: 6px; font-weight: 700; color: var(--text, inherit); white-space: normal; }
+  .markdown-body .paths-arrow.to-store::after { content: "→ 共通の保存先（SQLite）：確定した予定"; display: inline-block; padding: 6px 10px; border: 3px solid var(--accent); border-radius: 6px; font-weight: 700; color: var(--text, inherit); white-space: normal; }
 }
