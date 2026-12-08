@@ -93,3 +93,27 @@ class McpTipsTest(AppCase):
         line = "    db = sqlite3.connect(f'{path.as_uri()}?mode=ro', uri=True)\n"
         self.assertIn(line, page)
         self.assertIn(line, inspect.getsource(mcp_server.read_schedule))
+
+
+class McpReviewTest(AppCase):
+    def test_wrong_argument_types_are_errors(self):
+        for params in ([], {'name': 'get_schedule', 'arguments': []}, {'name': 'get_schedule', 'arguments': 'x'}):
+            r = mcp_server.handle({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': params}, 'x')
+            self.assertEqual(r['error']['code'], -32602, params)
+
+    def test_run_record_is_not_saved_after_reset(self):
+        from unittest import mock
+        from secretary.llm import FixedClient
+        store = self.make_store()
+        store.reset('day4-15')
+        api = self.make_api(FixedClient('{"condition_time": "15:00", "new_time": "16:00"}'), store)
+        real = store.add_record_if
+
+        def reset_then_add(generation, record, conversation_id=None):
+            store.reset('day4-15')
+            return real(generation, record, conversation_id)
+
+        with mock.patch.object(store, 'add_record_if', reset_then_add):
+            r = api.post('/api/requests', json={'request': '土曜の集合が15時で確定しているなら、16時に変えて'})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(store.records(), [])

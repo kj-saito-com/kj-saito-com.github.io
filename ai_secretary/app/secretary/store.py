@@ -288,6 +288,15 @@ class Store:
                                    (conversation_id, json.dumps(record, ensure_ascii=False)))
         return cur.lastrowid
 
+    def add_record_if(self, generation, record, conversation_id=None):
+        """世代が変わっていなければ（演習開始状態に戻していなければ）、実行記録を足す。戻していたら False"""
+        with self._lock, self._db:
+            if generation != self._generation:
+                return False
+            cur = self._db.execute('INSERT INTO records (conversation_id, body) VALUES (?, ?)',
+                                   (conversation_id, json.dumps(record, ensure_ascii=False)))
+        return cur.lastrowid
+
     def records(self):
         with self._lock:
             rows = self._db.execute('SELECT id, conversation_id, body FROM records ORDER BY id DESC').fetchall()

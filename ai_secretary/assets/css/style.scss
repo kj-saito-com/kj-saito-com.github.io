@@ -1428,3 +1428,12 @@ html.sidebar-closed .sidebar { display: none; }
 /* 第4回：処理した順の表 */
 .markdown-body .run-steps td:nth-child(4) { font-size: 13px; }
 .markdown-body .run-stop { margin: 8px 0; }
+/* MCP の回：2つの経路の図（同じ内容を、すぐ下の表でも書く） */
+.markdown-body .paths { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 8px 12px; align-items: center; margin: 12px 0; font-size: 14px; }
+.markdown-body .paths-row { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.markdown-body .paths-store { grid-column: 2; grid-row: 1 / span 2; }
+.markdown-body .paths-box { display: inline-block; padding: 6px 10px; border: 1px solid var(--border, #d0d7de); border-radius: 6px; }
+.markdown-body .paths-box.is-reader { border-radius: 14px; }
+.markdown-body .paths-box.is-store { border: 3px solid var(--accent); font-weight: 700; text-align: center; }
+.markdown-body .paths-arrow { color: var(--text-muted); white-space: nowrap; }
+@media (max-width: 720px) { .markdown-body .paths { grid-template-columns: 1fr; } .markdown-body .paths-store { grid-column: 1; grid-row: auto; } }

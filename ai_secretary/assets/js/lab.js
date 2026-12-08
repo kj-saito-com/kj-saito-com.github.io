@@ -404,7 +404,12 @@
            「保存成功」は画面の中だけのことだと、値と操作履歴の両方に書いておく */
         st.unsaved = true;
         var last = st.ops[st.ops.length - 1];
-        if (act === 'approve' && last && last.result === '保存成功') last.result = '保存成功（この画面の中だけ。ブラウザには保存できていない）';
+        if (act === 'approve' && last && last.result === '保存成功') {
+          var onlyHere = '（この画面の中だけ。ブラウザには保存できていない）';
+          last.result = '保存成功' + onlyHere;
+          st.proposal.status = '保存成功' + onlyHere;
+          log('この画面の中では ' + st.saved + ' にしました。このブラウザでは保存先に書き込めないので、ページを開き直すと 15:00 に戻ります。');
+        }
       }
       render();
     });

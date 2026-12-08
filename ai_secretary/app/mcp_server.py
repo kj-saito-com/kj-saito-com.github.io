@@ -96,10 +96,16 @@ def handle(message, db_path):
     if method == 'tools/list':
         return ok({'tools': [TOOL]})
     if method == 'tools/call':
-        params = message.get('params') or {}
+        params = message.get('params')
+        if not isinstance(params, dict):
+            return error(-32602, 'params の形が違います（オブジェクトにします）')
         if params.get('name') != TOOL['name']:
             return error(-32602, f"そのツールはありません：{params.get('name')}（このサーバーのツールは get_schedule だけです）")
-        args = params.get('arguments') or {}
+        args = params.get('arguments', {})
+        if args is None:
+            args = {}
+        if not isinstance(args, dict):
+            return error(-32602, 'arguments の形が違います（オブジェクトにします）')
         event = args.get('event', EVENT)
         if set(args) - {'event'} or event != EVENT:
             return error(-32602, f'引数が違います：{json.dumps(args, ensure_ascii=False)}')
