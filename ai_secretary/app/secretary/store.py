@@ -140,10 +140,13 @@ class Store:
             rows = self._db.execute('SELECT * FROM proposals ORDER BY id DESC').fetchall()
         return [{k: r[k] for k in r.keys() if k != 'token'} for r in rows]
 
-    def propose(self, request, after_time, event=EVENT):
+    def propose(self, request, after_time, generation=None, event=EVENT):
         """モデルが出した変更案を「確認待ち」として残す。予定はまだ変えない。
-        確定に使う合言葉（token）を作り、画面にだけ返す（モデルには渡さない）"""
+        確定に使う合言葉（token）を作り、画面にだけ返す（モデルには渡さない）。
+        generation：頼みごとを受けたときの世代。モデルを待つ間に演習開始状態に戻していたら、残さない"""
         with self._lock, self._db:
+            if generation is not None and generation != self._generation:
+                raise ProposalError('モデルの答えを待つ間に、演習開始状態に戻したので、この変更案は残しませんでした')
             before = self._saved_time(event)
             if before is None:
                 raise ProposalError('確定した予定がまだないので、変更案は出せません')
@@ -184,19 +187,18 @@ class Store:
                 self._log(USER, f'変更案を確定する（集合 {row["before_time"]} → {row["after_time"]}）', '確定の操作を受け付けた')
             error = None
             try:
-                with self._db:  # 予定の書き込みと、変更案の状態の更新を、1つのトランザクションで行う
+                # 予定の書き込み・変更案の状態・成功の履歴を、1つのトランザクションで行う（どれかだけが残らない）
+                with self._db:
                     self._write_schedule(row['after_time'], f'変更案 #{proposal_id} の確定', USER, row['event'])
                     self._db.execute("UPDATE proposals SET status = '保存成功' WHERE id = ?", (proposal_id,))
+                    self._log(APP, f'予定を保存する（集合 {row["after_time"]}）', '保存成功')
                     if simulate_failure:
                         raise sqlite3.OperationalError('教材用の再現：保存先に書き込めませんでした')
             except sqlite3.Error as e:
                 error = str(e)
-            with self._db:
-                if error:
+                with self._db:  # 書き込みは元に戻った。失敗したことだけを残す
                     self._db.execute("UPDATE proposals SET status = '保存失敗' WHERE id = ?", (proposal_id,))
                     self._log(APP, f'予定を保存する（集合 {row["after_time"]}）', f'保存失敗：{error}')
-                else:
-                    self._log(APP, f'予定を保存する（集合 {row["after_time"]}）', '保存成功')
         return dict(self._proposal(proposal_id), error=error)
 
     def _proposal(self, proposal_id):

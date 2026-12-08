@@ -112,3 +112,33 @@ class Day3TipsTest(AppCase):
         from secretary import store
         page = (data.DATA.parent / 'day3.md').read_text(encoding='utf-8')
         self.assertIn(inspect.getsource(store.Store._pending), page)
+
+
+class PermissionReviewTest(AppCase):
+    def test_reset_while_waiting_does_not_leave_a_proposal(self):
+        store = self.make_store()
+        store.reset('day3')
+
+        class ResetInTheMiddle(FixedClient):
+            def complete(self, prompt):
+                store.reset('day3')
+                return super().complete(prompt)
+
+        api = self.make_api(ResetInTheMiddle(PROPOSAL), store)
+        self.assertEqual(api.post('/api/proposals', json={'request': '16時に変えて'}).status_code, 409)
+        self.assertEqual(store.proposals(), [])
+        self.assertEqual(len(store.operations()), 1)  # 演習開始状態の1行だけ
+
+    def test_success_log_is_saved_with_the_schedule(self):
+        """成功の履歴は、予定の書き込みと同じトランザクション。失敗したときは、成功の行は残らない"""
+        store = self.make_store()
+        store.reset('day3')
+        p = store.propose('16時に変えて', '16:00')
+        store.approve(p['id'], p['token'], simulate_failure=True)
+        results = [o['result'] for o in store.operations()]
+        self.assertNotIn('保存成功', results[1:])
+        self.assertTrue(results[-1].startswith('保存失敗'))
+
+    def test_late_document_is_not_offered_on_the_screen(self):
+        api = self.make_api(FixedClient('x'))
+        self.assertNotIn('venue-notice', [d['id'] for d in api.get('/api/config').json()['documents']])

@@ -147,7 +147,8 @@ def create_app(client, store=None, allowed_hosts=LOCAL_HOSTS):
         return {'model': client.settings.public(),
                 'indexes': [{'id': k, **v} for k, v in data.INDEXES.items()],
                 'meet_times': MEET_TIMES,
-                'documents': [doc_view(d) for d in data.load_documents()],
+                # 履歴と根拠の候補には、あとから届く資料（会場のお知らせ）を出さない。索引に入った記録でだけ読める
+                'documents': [doc_view(d) for d in data.load_documents() if not d.get('arrives_late')],
                 'db': str(store.path)}
 
     @app.get('/api/state')
@@ -185,6 +186,7 @@ def create_app(client, store=None, allowed_hosts=LOCAL_HOSTS):
         request = body.request.strip()
         if not request:
             return JSONResponse({'error': '頼みごとを入れてください'}, status_code=400)
+        generation = store.generation()
         schedule = store.schedule()
         if schedule is None:
             return JSONResponse({'error': '確定した予定がまだないので、変更案は出せません'}, status_code=409)
@@ -202,7 +204,7 @@ def create_app(client, store=None, allowed_hosts=LOCAL_HOSTS):
             store.log(MODEL, '変更案を出す', '読める形の案がなかった。保存していない')
             return JSONResponse({'error': 'モデルの出力から、変更後の時刻を読み取れませんでした', 'record': record}, status_code=422)
         try:
-            proposal = store.propose(request, after)
+            proposal = store.propose(request, after, generation)
         except ProposalError as e:
             return JSONResponse({'error': str(e), 'record': record}, status_code=409)
         return {'proposal': proposal, 'record': record}
