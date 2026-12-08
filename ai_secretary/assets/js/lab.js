@@ -295,7 +295,9 @@
   sims.day3 = function (root) {
     var initial = function () { return { saved: '15:00', proposal: null, ops: [], minute: 15 }; };
     var st = simState('day3', initial);
+    delete st.unsaved;  /* 前の版で保存した、未保存の印は使わない */
     var stored = st.saved;  /* このブラウザに実際に保存されている値（ページを開き直すと、この値になる） */
+    var unsaved = false;    /* 画面の値が、保存されている値と違うか。保存する状態には入れない */
     var bind = function (n) { return root.querySelector('[data-bind="' + n + '"]'); };
     var base = bind('ops').innerHTML;  /* ページに書いた、これまでの操作履歴 */
     var USER = 'あなた（主催者）', MODEL = '秘書（モデル）', APP = '秘書アプリ';
@@ -310,7 +312,7 @@
 
     function render() {
       bind('saved').textContent = '土曜のボードゲーム会：集合 ' + st.saved +
-        (st.unsaved ? '（この画面の中だけの値です。保存されている値は ' + stored + ' で、ページを開き直すと ' + stored + ' に戻ります）' : '');
+        (unsaved ? '（この画面の中だけの値です。保存されている値は ' + stored + ' で、ページを開き直すと ' + stored + ' に戻ります）' : '');
       var box = bind('proposal');
       box.textContent = '';
       if (!st.proposal) {
@@ -402,11 +404,11 @@
       actions[act]();
       if (persist()) {
         stored = st.saved;
-        st.unsaved = false;
+        unsaved = false;
       } else {
         /* このブラウザの localStorage に書き込めない。演習はこのページの中で続けられるが、
            画面の中の値と、実際に保存されている値（stored）を分けて、通知・変更案・操作履歴に同じ結果を出す */
-        st.unsaved = st.saved !== stored;
+        unsaved = st.saved !== stored;
         var last = st.ops[st.ops.length - 1];
         if (act === 'approve' && last && last.result === '保存成功') {
           var onlyHere = '（この画面の中だけ。ブラウザには保存できていない）';
