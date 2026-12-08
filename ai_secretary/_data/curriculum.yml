@@ -55,6 +55,6 @@ phases:
     items:
       - label: "MCP"
         url: /mcp
+        answer: /answers/mcp
         short: "別のアプリから読む"
         title: "同じ予定を別のAIアプリから読む（MCP）"
-        ready: false

@@ -13,7 +13,19 @@
   }
   function docLabel(d) { return d.title + '（' + d.sender + '・' + d.posted + '）'; }
 
+  function renderRun(r) {
+    var rows = r.steps.map(function (s, i) { return el('tr', {}, [String(i + 1), s.actor, s.what, s.value, s.decision].map(function (t) { return el('td', {}, [t]); })); });
+    return el('div', { class: 'record' }, [
+      el('p', { class: 'label' }, ['条件の付いた頼みごと（第4回）・' + r.asked_at]),
+      el('p', {}, ['あなた：' + r.request]),
+      el('table', { class: 'ops' }, [el('thead', {}, [el('tr', {}, ['順', '誰が', '何を', '使った値', '次にどうしたか'].map(function (t) { return el('th', {}, [t]); }))]), el('tbody', {}, rows)]),
+      el('p', {}, ['止まった理由：' + r.stop_reason]),
+      el('details', {}, [el('summary', {}, ['何を見た？（頼みごとを読ませた文章と、モデルの出力）']), el('pre', {}, [r.prompt]), el('pre', {}, [r.output === null ? '（なし）' : r.output])])
+    ]);
+  }
+
   function renderRecord(r) {
+    if (r.kind === 'request') return renderRun(r);
     var ai;
     if (r.error) {
       var head = r.reached === false ? '秘書（モデルにつながりませんでした）' : '秘書（答えを受け取れませんでした）';
@@ -143,8 +155,8 @@
         box.appendChild(el('p', {}, ['止まった理由：' + r.run.stop_reason]));
         box.appendChild(el('details', {}, [el('summary', {}, ['何を見た？（頼みごとを読ませた文章と、モデルの出力）']),
           el('pre', {}, [r.run.prompt]), el('pre', {}, [r.run.output === null ? '（なし）' : r.run.output])]));
-        showProposal(r.run.proposal, null, '');
-        refreshState();
+        if (r.run.proposal) showProposal(r.run.proposal, null, '');  /* 新しい案がないときは、確認待ちの案をそのまま残す */
+        refresh();
       }, function () { status.textContent = 'サーバーにつながりませんでした。'; });
   });
 

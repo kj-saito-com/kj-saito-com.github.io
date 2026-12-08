@@ -64,9 +64,18 @@ def run_request(client, store, request, index_id='latest'):
     steps = run['steps']
 
     # 1. モデル：頼みごとを読む
+    failure = None
     try:
         run['output'] = client.complete(prompt)
     except ModelError as e:
+        failure = e
+    # モデルを待つ間に演習開始状態に戻していたら、答えが読めても読めなくても、ここで止める
+    if store.generation() != generation:
+        run['reset'] = True
+        run['stop_reason'] = 'モデルの答えを待つ間に、演習開始状態に戻したので、この頼みごとは進めませんでした'
+        return run
+    if failure is not None:
+        e = failure
         run['error'] = str(e)
         why = 'モデルにつながらない' if e.reached is False else 'モデルの答えを受け取れなかった'
         steps.append(step(MODEL_ACTOR, '頼みごとを読む', '（答えを受け取れなかった）', f'止まる：{why}'))
@@ -80,17 +89,14 @@ def run_request(client, store, request, index_id='latest'):
         store.log(APP, f'頼みごとを処理する（{request}）', '止まった：頼みごとを読めなかった。保存していない', generation)
         return run
     cond, new = parsed
-    steps.append(step(MODEL_ACTOR, '頼みごとを読む', f'条件：{cond or "なし"} で確定している／変更後：{new}', '次へ'))
+    steps.append(step(MODEL_ACTOR, '頼みごとを読む',
+                      f'条件：{cond} で確定している／変更後：{new}' if cond else f'条件：なし／変更後：{new}', '次へ'))
 
-    # 2. アプリ：確定した予定を読む（モデルを待つ間に演習開始状態に戻していたら、ここで止める）
-    if store.generation() != generation:
-        run['reset'] = True
-        run['stop_reason'] = 'モデルの答えを待つ間に、演習開始状態に戻したので、この頼みごとは進めませんでした'
-        return run
+    # 2. アプリ：確定した予定を読む
     schedule = store.schedule()
     saved = schedule['meet_time'] if schedule else None
-    steps.append(step(APP_ACTOR, '確定した予定を読む', f'集合 {saved}' if saved else '未登録',
-                      '分かれる：' + ('未登録' if saved is None else ('条件と同じ' if cond in (None, saved) else '条件と違う'))))
+    branch = '未登録' if saved is None else ('条件なし' if cond is None else ('条件と同じ' if cond == saved else '条件と違う'))
+    steps.append(step(APP_ACTOR, '確定した予定を読む', f'集合 {saved}' if saved else '未登録', f'分かれる：{branch}'))
 
     # 3. 確定した予定によって分かれる
     if saved is None:

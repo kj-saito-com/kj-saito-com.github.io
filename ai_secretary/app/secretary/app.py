@@ -222,6 +222,11 @@ def create_app(client, store=None, allowed_hosts=LOCAL_HOSTS):
         run = orchestrate.run_request(client, store, request)
         if run.get('reset'):
             return JSONResponse({'error': run['stop_reason']}, status_code=409)
+        # あとから見返せるように、実行記録として残す（確定に使う合言葉は残さない）
+        saved = dict(run, kind='request', asked_at=datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+        if run['proposal']:
+            saved['proposal'] = {k: v for k, v in run['proposal'].items() if k != 'token'}
+        run['id'] = store.add_record(None, saved)
         return JSONResponse({'run': run, 'schedule': store.schedule()}, status_code=502 if run['error'] else 200)
 
     @app.post('/api/proposals/{proposal_id}/cancel')

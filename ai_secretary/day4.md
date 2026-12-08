@@ -95,8 +95,7 @@ title: "第4回: 何を先に行い、どこで止まるか（オーケストレ
 `...` のところは省いています。読めなくても、演習は進められます。
 
 ```python
-    # 2. アプリ：確定した予定を読む（モデルを待つ間に演習開始状態に戻していたら、ここで止める）
-    ...
+    # 2. アプリ：確定した予定を読む
     schedule = store.schedule()
     saved = schedule['meet_time'] if schedule else None
     ...

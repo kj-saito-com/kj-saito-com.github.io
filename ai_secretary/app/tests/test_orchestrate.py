@@ -121,3 +121,38 @@ class OrchestrateReviewTest(AppCase):
             '/api/requests', json={'request': 'xyz'}).json()['run']
         self.assertNotIn('条件（', run['stop_reason'])
         self.assertIn('見つかりませんでした', run['stop_reason'])
+
+
+class OrchestrateReview2Test(AppCase):
+    def test_reset_while_waiting_stops_even_if_unreadable(self):
+        from secretary.llm import ModelError
+        for output in ('読めない答え', ModelError('x')):
+            store = self.make_store(f'r{id(output)}.db')
+            store.reset('day4-15')
+
+            class ResetInTheMiddle(FixedClient):
+                def complete(self, prompt):
+                    store.reset('day4-none')
+                    return super().complete(prompt)
+
+            r = self.make_api(ResetInTheMiddle(output), store).post('/api/requests', json={'request': REQUEST})
+            self.assertEqual(r.status_code, 409)
+            self.assertEqual(store.records(), [])
+
+    def test_no_condition_is_not_same_condition(self):
+        store = self.make_store()
+        store.reset('day4-15')
+        run = self.make_api(FixedClient('{"condition_time": null, "new_time": "16:00"}'), store).post(
+            '/api/requests', json={'request': '16時に変えて'}).json()['run']
+        self.assertEqual(run['steps'][0]['value'], '条件：なし／変更後：16:00')
+        self.assertEqual(run['steps'][1]['decision'], '分かれる：条件なし')
+
+    def test_runs_are_kept_as_records_without_token(self):
+        store = self.make_store()
+        store.reset('day4-15')
+        api = self.make_api(FixedClient(READ), store)
+        api.post('/api/requests', json={'request': REQUEST})
+        records = api.get('/api/records').json()
+        self.assertEqual(records[0]['kind'], 'request')
+        self.assertEqual(records[0]['steps'][1]['value'], '集合 15:00')
+        self.assertNotIn('token', records[0]['proposal'])
