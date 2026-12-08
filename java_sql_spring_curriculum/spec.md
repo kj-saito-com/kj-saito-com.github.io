@@ -546,7 +546,7 @@ Day17（2周目の最初）で、次のコードを使って `src/main/resources
 3. **解答ページのコードは完成版アプリ（`reference-app/round1` または `final`）から取る。** 手で書き直さない。
 4. **前の日に作っていないものを使わない。** 使う場合は「Day○で作ったクラスを使います」と明記する。
 5. **バージョンを書くときは、このページの「2. 使う技術とバージョン」に合わせる。**
-6. **図は SVG で作る。** 罫線や矢印の文字で描くと、フォントによって枠や矢印がずれる。`_tools/phaseN.py` に図を書き、`python3 java_sql_spring_curriculum/_tools/figures.py` で作って、本文には `{% raw %}{% include figure.html src="…" alt="…" caption="…" %}{% endraw %}` で入れる。`assets/figures/` の SVG は手で書き換えない。フォルダの一覧（`├──`）や実行結果は、文字のままでよい。Eclipse などの画面は、必要なところだけを切り抜いた PNG（2倍の解像度）を `assets/screenshots/` に置き、{% raw %}`{% include screenshot.html src="…" width="…" alt="…" caption="…" %}`{% endraw %} で入れる。
+6. **図は SVG で作る。** 罫線や矢印の文字で描くと、フォントによって枠や矢印がずれる。`_tools/phaseN.py` に図を書き、`python3 java_sql_spring_curriculum/_tools/figures.py` で作って、本文には `{% raw %}{% include figure.html src="…" alt="…" caption="…" %}{% endraw %}` で入れる。`assets/figures/` の SVG は手で書き換えない。フォルダの一覧（`├──`）や実行結果は、文字のままでよい。Eclipse などの画面は、必要なところだけを切り抜いた PNG（2倍の解像度）を `assets/screenshots/` に置き、{% raw %}`{% include screenshot.html src="…" width="…" alt="…" caption="…" %}`{% endraw %} で入れる。例外として、ボタンで1ステップずつ進む図（Phase1 Day1 の `_includes/stamp-card-trace.html`）は、操作に使う `data-*` を持つので、SVG を include に直接書く。動きは `assets/js/site.js` の「実行を追う図」、見た目は `assets/css/style.scss` にある。図とステップが Day1 に入っていることは、`pages-build-check.yml` の「Java Phase 1 Day 1：実行を追う図」で確かめる。
 7. **新人が手を止めない書き方にする。** 「何をするか」だけでなく「どこに・どのファイルを・どう作るか」まで書く。初めて出てくる用語には一言説明を付ける。
 8. **そのまま貼り付けるだけの長いコードは、折りたたむ。** 完成版の設定ファイルや部品など、読まなくても先に進めるものが対象。`// TODO:` があるコードや、本文の説明や問いのために中身を読んでもらうコードは、折りたたまない。次の形で書くと、見出しの横にコピーボタンが付き、閉じたままコピーできる。1つの `paste-code` に入れるコードは1つにし、`<summary>` には「貼り付け用：」に続けて、貼り付け先のファイル名を書く。`<div>` と `<details>` の両方に `markdown="1"` を付ける。
 

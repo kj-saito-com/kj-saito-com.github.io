@@ -238,4 +238,123 @@
       history.replaceState(null, '', location.pathname + location.search);
     });
   }
+
+  /* ---------- 実行を追う図（_includes/stamp-card-trace.html） ----------
+     各ステップの状態は <li> の data-* に書いてある。表示はいつも「そのステップの状態」から作り直すので、
+     前へ・最初に戻るで戻って、もう一度進んでも、同じ箱・矢印・数値・強調になる。
+     値が動くのは、1つ前のステップから「次へ」で進んだときだけ。動きを減らす設定のときは動かさない */
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-trace]'), function (box) {
+    var items = Array.prototype.slice.call(box.querySelectorAll('.trace-steps > li'));
+    var svg = box.querySelector('.trace-fig');
+    var token = box.querySelector('.trace-token');
+    var now = box.querySelector('.trace-now');
+    var currentLines = box.querySelector('.trace-current');
+    var count = box.querySelector('.trace-count');
+    var controls = box.querySelector('.trace-controls');
+    var buttons = {};
+    Array.prototype.forEach.call(controls.querySelectorAll('[data-act]'), function (b) { buttons[b.getAttribute('data-act')] = b; });
+    if (!items.length || !svg || !token) return;
+
+    function words(s) { return (s || '').split(/\s+/).filter(Boolean); }
+    function pairs(s) {
+      var o = {};
+      words(s).forEach(function (p) { var i = p.indexOf('='); o[p.slice(0, i)] = p.slice(i + 1); });
+      return o;
+    }
+    function state(li, pre) {
+      var g = function (k) { return li.getAttribute('data-' + (pre ? 'pre-' : '') + k); };
+      return { show: words(g('show')), values: pairs(g('values')), hl: words(g('hl')), fig: words(g('fig')) };
+    }
+    function render(st) {
+      Array.prototype.forEach.call(svg.querySelectorAll('.trace-el'), function (el) {
+        el.classList.toggle('is-shown', st.show.indexOf(el.getAttribute('data-el')) >= 0);
+      });
+      Array.prototype.forEach.call(svg.querySelectorAll('[data-el]'), function (el) {
+        el.classList.toggle('is-focus', st.fig.indexOf(el.getAttribute('data-el')) >= 0);
+      });
+      Array.prototype.forEach.call(svg.querySelectorAll('[data-val]'), function (el) {
+        var v = st.values[el.getAttribute('data-val')];
+        el.textContent = v === undefined ? '' : v.replace(/\+/g, ' + ');
+      });
+      Array.prototype.forEach.call(box.querySelectorAll('.trace-code [data-hl]'), function (el) {
+        el.classList.toggle('is-hl', st.hl.indexOf(el.getAttribute('data-hl')) >= 0);
+      });
+      /* 狭い画面では、ソースが図の上に押し出されるので、光っている行だけを図のすぐ上に写す */
+      if (currentLines) {
+        var html = '';
+        Array.prototype.forEach.call(box.querySelectorAll('.trace-code code'), function (code) {
+          code.innerHTML.split('\n').forEach(function (line) {
+            if (line.indexOf('is-hl') >= 0) html += line.replace(/^\s+/, '') + '\n';
+          });
+        });
+        currentLines.innerHTML = html ? '<pre class="trace-src"><code>' + html.replace(/\n$/, '') + '</code></pre>' : '';
+      }
+    }
+
+    var current = 0;
+    var anim = null;
+    var pause = null;
+    function stopAnim() {
+      if (anim) { anim.onfinish = null; anim.cancel(); anim = null; }
+      if (pause) { clearTimeout(pause); pause = null; }
+      token.classList.remove('is-moving');
+    }
+    function valuePos(name) {
+      var el = svg.querySelector('[data-val="' + name + '"]');
+      return { x: parseFloat(el.getAttribute('x')), y: parseFloat(el.getAttribute('y')) };
+    }
+    function show(i, fromPrev) {
+      stopAnim();
+      var li = items[i];
+      var move = li.getAttribute('data-move');
+      var finalState = state(li, false);
+      current = i;
+      if (move && fromPrev && !reduceMotion.matches && token.animate) {
+        var ends = move.split('>');
+        var from = valuePos(ends[0]);
+        var to = valuePos(ends[1]);
+        render(state(li, true));
+        token.textContent = finalState.values[ends[1]];
+        token.setAttribute('x', from.x);
+        token.setAttribute('y', from.y);
+        token.classList.add('is-moving');
+        anim = token.animate([
+          { transform: 'translate(0px, 0px)' },
+          { transform: 'translate(' + (to.x - from.x) + 'px, ' + (to.y - from.y) + 'px)' }
+        ], { duration: 900, easing: 'ease-in-out', fill: 'forwards' });
+        anim.onfinish = function () { stopAnim(); render(finalState); };
+      } else if (li.hasAttribute('data-pre-show') && fromPrev && !reduceMotion.matches) {
+        /* 値は動かさず、途中の状態（例：0 + 2）を少し見せてから、結果にする */
+        render(state(li, true));
+        pause = setTimeout(function () { pause = null; render(finalState); }, 900);
+      } else {
+        render(finalState);
+      }
+      now.innerHTML = li.innerHTML;
+      count.textContent = i === 0 ? '実行前' : i + ' / ' + (items.length - 1);
+      var focused = document.activeElement;
+      buttons.first.disabled = i === 0;
+      buttons.prev.disabled = i === 0;
+      buttons.next.disabled = i === items.length - 1;
+      /* 押したボタンが使えなくなったら、隣のボタンにフォーカスを移す（キーボードで続けて操作できるように） */
+      if (focused && focused.disabled) (i === 0 ? buttons.next : buttons.first).focus();
+    }
+
+    buttons.first.addEventListener('click', function () { show(0, false); });
+    buttons.prev.addEventListener('click', function () { if (current > 0) show(current - 1, false); });
+    buttons.next.addEventListener('click', function () { if (current < items.length - 1) show(current + 1, true); });
+    /* 矢印キーは、ボタンにフォーカスがあるときだけ使う（コード欄の横スクロールなどを邪魔しない） */
+    controls.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || !e.target.closest('.trace-btn')) return;
+      if (e.key === 'ArrowRight') buttons.next.click();
+      else if (e.key === 'ArrowLeft') buttons.prev.click();
+      else if (e.key === 'Home') buttons.first.click();
+      else return;
+      e.preventDefault();
+    });
+    controls.hidden = false;
+    box.classList.add('is-ready');
+    show(0, false);
+  });
 })();

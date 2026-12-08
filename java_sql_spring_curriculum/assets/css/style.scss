@@ -1072,3 +1072,111 @@ html.sidebar-closed .sidebar { display: none; }
   .markdown-body .paste-code pre,
   .markdown-body .paste-code pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+
+/* ---------- 実行を追う図（_includes/stamp-card-trace.html） ----------
+   色の意味は、図（_tools/svgkit.py）と同じ：紫＝変数（入れ物）、緑（teal）＝実体、琥珀＝今見ている所。
+   参照だけを矢印で表し、int の値は箱に直接書く */
+.trace {
+  --tr-var-fill: #EEEDFE; --tr-var-line: #534AB7; --tr-var-text: #3C3489;
+  --tr-inst-fill: #E1F5EE; --tr-inst-line: #0F6E56; --tr-inst-text: #085041;
+  --tr-hl-fill: #FAEEDA; --tr-hl-line: #BA7517; --tr-hl-text: #633806;
+  margin: 1.5em 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  .trace {
+    --tr-var-fill: #2e2870; --tr-var-line: #AFA9EC; --tr-var-text: #EEEDFE;
+    --tr-inst-fill: #08463a; --tr-inst-line: #5DCAA5; --tr-inst-text: #E1F5EE;
+    --tr-hl-fill: #553005; --tr-hl-line: #EF9F27; --tr-hl-text: #FAEEDA;
+  }
+}
+.trace-code { flex: 1 1 260px; min-width: 0; }
+.trace-stage { flex: 1.3 1 320px; min-width: 0; }
+.markdown-body .trace-label { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.markdown-body .trace-label + .trace-src { margin-bottom: 12px; }
+.markdown-body pre.trace-src { padding: 10px 12px; font-size: 13px; line-height: 1.55; }
+.trace-src [data-hl] { border-radius: 3px; transition: background-color 0.25s, box-shadow 0.25s; }
+.trace-src [data-hl].is-hl {
+  background: var(--tr-hl-fill);
+  color: var(--tr-hl-text);
+  box-shadow: 0 0 0 2px var(--tr-hl-line);
+  font-weight: 700;
+}
+.trace-fig-scroll { overflow-x: auto; }
+.trace-current { display: none; }
+.trace-fig { display: block; width: 100%; min-width: 280px; max-width: 460px; height: auto; margin: 0 auto; font-family: var(--font-sans); }
+.trace-fig text { fill: var(--text); font-size: 13px; }
+.trace-fig .trace-head, .trace-fig .trace-sub { fill: var(--text-muted); font-size: 12px; }
+.trace-fig .trace-title { font-weight: 700; fill: var(--tr-inst-text); }
+.trace-fig .trace-name { font-family: var(--font-mono); font-size: 12px; }
+.trace-fig .trace-val, .trace-fig .trace-token { font-family: var(--font-mono); font-size: 20px; font-weight: 700; }
+.trace-el { opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
+.trace-el.is-shown { opacity: 1; visibility: visible; transition: opacity 0.35s; }
+.trace-var > rect { fill: var(--tr-var-fill); stroke: var(--tr-var-line); stroke-width: 1.4; }
+.trace-var .trace-name { fill: var(--tr-var-text); }
+.trace-dot { fill: var(--tr-var-line); }
+.trace-inst > rect { fill: var(--tr-inst-fill); stroke: var(--tr-inst-line); stroke-width: 1.6; }
+.trace-field > rect { fill: var(--surface); stroke: var(--tr-inst-line); stroke-width: 1.2; }
+.trace-pill > rect { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.trace-arrow line, .trace-arrow path { fill: none; stroke: var(--tr-var-line); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* 参照の矢印は、card から実体へ伸びる */
+.trace-arrow line { stroke-dasharray: 120; stroke-dashoffset: 120; transition: stroke-dashoffset 0.5s ease-out; }
+.trace-arrow.is-shown line { stroke-dashoffset: 0; }
+.trace-arrow path { opacity: 0; transition: opacity 0.15s; }
+.trace-arrow.is-shown path { opacity: 1; transition: opacity 0.15s 0.45s; }
+/* 今見ている所（琥珀の太い枠） */
+[data-el].is-focus > rect { stroke: var(--tr-hl-line); stroke-width: 3; }
+.trace-arrow.is-focus line, .trace-arrow.is-focus path { stroke: var(--tr-hl-line); stroke-width: 3; }
+.trace-fig .trace-token { fill: var(--tr-hl-line); visibility: hidden; }
+.trace-fig .trace-token.is-moving { visibility: visible; }
+.trace-steps { margin: 12px 0 0; }
+.trace.is-ready .trace-steps { display: none; }
+/* JavaScript が動かないときは、空の図を出さず、番号付きの説明だけを読めるようにする */
+.trace:not(.is-ready) .trace-fig-scroll { display: none; }
+.markdown-body .trace-now { min-height: 4.8em; margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 14.5px; }
+.trace:not(.is-ready) .trace-now { display: none; }
+.trace-controls { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.trace-controls[hidden] { display: none; }
+.trace-btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.trace-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.trace-btn:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.trace-btn:disabled { opacity: 0.45; cursor: default; }
+.trace-btn-next { border-color: var(--accent); background: var(--accent); color: #fff; }
+.trace-btn-next:hover:not(:disabled) { background: var(--accent-strong); color: #fff; }
+@media (prefers-color-scheme: dark) { .trace-btn-next, .trace-btn-next:hover:not(:disabled) { color: #0b1110; } }
+.trace-count { margin-inline-start: auto; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* 狭い画面：ボタンを画面の下に付いてくるようにし、ソースと図を見ながら押せるようにする */
+@media (max-width: 700px) {
+  .trace-current:not(:empty) { display: block; }
+  .markdown-body .trace-current pre.trace-src { margin: 0 0 8px; padding: 6px 10px; font-size: 12.5px; }
+}
+@media (max-width: 640px) {
+  .trace { padding: 12px; }
+  .trace-controls { position: sticky; bottom: 0; z-index: 5; margin: 0 -12px -12px; padding: 10px 64px 10px 12px; border-top: 1px solid var(--border); border-radius: 0 0 12px 12px; background: var(--surface); }
+}
+/* 印刷・PDF では、操作できないので、ボタンと今の図を隠し、全ステップの説明を番号付きで出す */
+@media print {
+  .trace-controls, .trace-now, .trace-current, .trace-fig-scroll { display: none !important; }
+  .trace.is-ready .trace-steps { display: block; }
+}
+/* 動きを減らす設定のときは、矢印や箱をすぐに切り替える（値の移動は site.js で省く） */
+@media (prefers-reduced-motion: reduce) {
+  .trace-el, .trace-el.is-shown, .trace-arrow line, .trace-arrow path, .trace-arrow.is-shown path, .trace-src [data-hl] { transition: none; }
+}
