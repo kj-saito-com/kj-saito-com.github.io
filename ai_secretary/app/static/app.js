@@ -103,26 +103,36 @@
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question: form.question.value, index: picked ? picked.value : 'latest' })
     }).then(function (res) { return res.json().then(function (r) { return { code: res.status, r: r }; }); }).then(function (x) {
-      if (x.code === 400) { status.textContent = x.r.error; return; }
+      if (x.code === 400 || x.code === 403 || x.code === 409) { status.textContent = x.r.error; return refresh(); }
       status.textContent = x.r.error ? 'モデルの答えを受け取れませんでした。記録を見てください。' : '';
       return refresh();
     }).catch(function () { status.textContent = 'サーバーにつながりませんでした。'; })
       .then(function () { form.querySelector('button').disabled = false; });
   });
-  function post(url, body) {
+  /* 状態を変える操作。成功したときだけ画面を描き直し、失敗したら理由を出す */
+  var opStatus = document.getElementById('op-status');
+  function post(url, body, what) {
+    opStatus.textContent = '';
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
-      .then(function (res) { return res.json(); });
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (r) {
+          if (!res.ok) throw new Error(r.error || ('サーバーがエラーを返しました（' + res.status + '）'));
+          return r;
+        });
+      })
+      .then(function (r) { opStatus.textContent = what + '：できました。'; return r; },
+            function (e) { opStatus.textContent = what + '：できませんでした。' + (e.message || 'サーバーにつながりませんでした。'); throw e; });
   }
   document.getElementById('confirm').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.target;
-    post('/api/schedule/confirm', { meet_time: f.meet_time.value, evidence: f.evidence.value }).then(refreshState);
+    post('/api/schedule/confirm', { meet_time: f.meet_time.value, evidence: f.evidence.value }, '予定の確定').then(refreshState, function () {});
   });
   document.getElementById('new-conv').addEventListener('click', function () {
-    post('/api/conversations/new').then(refreshState);
+    post('/api/conversations/new', {}, '新しい会話').then(refreshState, function () {});
   });
   document.getElementById('reset').addEventListener('click', function () {
-    post('/api/reset').then(refresh);
+    post('/api/reset', {}, '演習開始状態に戻す').then(refresh, function () {});
   });
   refresh();
 })();

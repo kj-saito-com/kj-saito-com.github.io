@@ -33,7 +33,14 @@ def main(site):
                 continue
             seen.add(rid)
             question = text(re.search(r'<div class="msg msg-user">.*?<p>(.*?)</p>', block, re.S).group(1))
-            state_line = text(re.search(r'<p class="trace-state">(.*?)</p>', block, re.S).group(1))
+            # 確定した予定の行は、ページの文ではなく、記録の値（属性）からアプリの関数で作る
+            attrs = dict(re.findall(r'data-([a-z-]+)="([^"]*)"', re.search(r'<p class="trace-state"([^>]*)>', block).group(1)))
+            schedule = ({'meet_time': html.unescape(attrs['meet-time']), 'evidence': html.unescape(attrs['evidence']),
+                         'confirmed_by': html.unescape(attrs['confirmed-by'])} if 'meet-time' in attrs else None)
+            state_line = rag.schedule_line(schedule, documents)
+            shown_state = text(re.search(r'<p class="trace-state"[^>]*>(.*?)</p>', block, re.S).group(1))
+            if shown_state != state_line:
+                errors.append(f'{name} 記録{rid}：確定した予定の行が違う\n--- ページ\n{shown_state}\n--- アプリ\n{state_line}')
             sent_ul = re.search(r'<ul class="trace-sent">(.*?)</ul>', block, re.S).group(1)
             sent = [by_label[re.sub(r'^資料\d+', '', text(li))] for li in re.findall(r'<li>(.*?)</li>', sent_ul, re.S)]
             shown = text(re.search(r'<pre class="trace-prompt"><code>(.*?)</code></pre>', block, re.S).group(1))

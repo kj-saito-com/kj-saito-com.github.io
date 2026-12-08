@@ -12,12 +12,17 @@
   function load(key) {
     try { return localStorage.getItem(PREFIX + key); } catch (e) { return null; }
   }
+  /* 保存できたら true。保存できなくても、このページの中では動く */
   function save(key, value) {
     try {
       if (value === null) localStorage.removeItem(PREFIX + key);
       else localStorage.setItem(PREFIX + key, value);
-    } catch (e) { /* 保存できなくても、このページの中では動く */ }
+      return true;
+    } catch (e) { return false; }
   }
+
+  var resetters = {};   /* 問い・欄を、まだ選んでいない・書いていない状態に戻す */
+  var listeners = [];   /* 問いで選んだ・欄に書いたときに、操作画面を描き直す */
 
   /* ---------- 答えの折りたたみの鍵 ---------- */
   var locks = [];
@@ -55,6 +60,7 @@
       }
       if (locked && d.open) d.open = false;
     });
+    listeners.forEach(function (f) { f(); });
   }
 
   function setupLock(d) {
@@ -100,6 +106,13 @@
       }
     }
 
+    resetters[id] = function () {
+      save('choice:' + id, null);
+      for (var i = 0; i < radios.length; i++) radios[i].checked = false;
+      done[id] = false;
+      form.classList.remove('is-done');
+      if (status) status.textContent = '';
+    };
     var button = form.querySelector('button[type="submit"]');
     if (button) button.disabled = false;
     var saved = load('choice:' + id);
@@ -141,6 +154,13 @@
       done[id] = area.value.trim().length > 0 || wroteElsewhere;
       box.classList.toggle('is-done', !!done[id]);
     }
+    resetters[id] = function () {
+      area.value = '';
+      wroteElsewhere = false;
+      save('memo:' + id, null);
+      save('memo-elsewhere:' + id, null);
+      update();
+    };
     update();
     area.addEventListener('input', function () {
       save('memo:' + id, area.value || null);
@@ -176,6 +196,10 @@
     }
 
     function render() {
+      /* 確定した予定の値は、最初の問いで予想を選ぶまで見せない */
+      var hide = !done['day2-before'];
+      bind('schedule').hidden = hide;
+      bind('schedule-hidden').hidden = !hide;
       bind('schedule').textContent = st.schedule
         ? '土曜のボードゲーム会：集合 ' + st.schedule.time + '（あなた（主催者）が確定。根拠：' + titles[st.schedule.evidence] + '）'
         : '土曜のボードゲーム会：未登録';
@@ -202,7 +226,8 @@
       ask: function () {
         var rec = st.schedule ? 'E' : 'D';
         if (rec === 'E' && !done['day2-after']) return log('先に、この画面のすぐ下の問いで、答えを予想して選んでください。');
-        if (rec === 'E' && st.conv < 3) return log('「新しい会話を始める」を押してから聞きます。前の会話を覚えているから答えられた、と区別できるようにするためです。');
+        /* 記録E は、まだ何も聞いていない新しい会話でだけ出す（前のやりとりがない会話でも答えられるか、を確かめるため） */
+        if (rec === 'E' && st.history.some(function (h) { return h.conv === st.conv; })) return log('「新しい会話を始める」を押してから聞きます。前の会話を覚えているから答えられた、と区別できるようにするためです。');
         if (st.history.some(function (h) { return h.conv === st.conv && h.rec === rec; })) return log('この会話では、もう聞きました。答えは上のとおりです。');
         st.history.push({ conv: st.conv, rec: rec });
         st.asked[rec] = true;
@@ -213,22 +238,35 @@
         log('新しい会話（会話' + st.conv + '）を始めました。前の会話は、履歴に残っています。');
       },
       restart: function () {
-        /* 画面を作り直す（render は、保存した st だけから画面を作る） */
+        /* メモリの上の st を捨てて、保存先（このブラウザの localStorage）から読み直す */
+        var raw = load('sim:day2');
+        if (!raw) {
+          st = initial();
+          return log('秘書アプリを再起動しました。このブラウザでは保存先に書き込めなかったので、確定した予定と会話は、最初の状態に戻りました。');
+        }
+        st = simState('day2', initial);
         log('秘書アプリを再起動しました。確定した予定・履歴・いまの会話を、保存先から読み直しました。');
       },
       reset: function () {
         st = initial();
-        log('演習開始状態に戻しました（確定した予定は未登録、会話は会話2から）。');
+        /* この回の問い・説明の欄・答えの折りたたみも、最初の状態に戻す */
+        (root.getAttribute('data-resets') || '').split(/\s+/).forEach(function (id) {
+          if (resetters[id]) resetters[id]();
+        });
+        refreshLocks();
+        log('演習開始状態に戻しました（確定した予定・会話・この回の問いの答え）。');
       }
     };
 
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-act]');
       if (!b || !actions[b.getAttribute('data-act')]) return;
-      actions[b.getAttribute('data-act')]();
-      persist();
+      var act = b.getAttribute('data-act');
+      actions[act]();
+      if (act !== 'restart' || load('sim:day2')) persist();
       render();
     });
+    listeners.push(render);
     root.querySelector('form[data-act="confirm"]').addEventListener('submit', function (e) {
       e.preventDefault();
       var time = this.time.value, evidence = this.evidence.value;

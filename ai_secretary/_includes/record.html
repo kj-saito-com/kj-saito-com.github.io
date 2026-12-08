@@ -26,7 +26,7 @@
     <summary>{{ r.name }}：何を見た？（検索対象・検索結果・モデルに渡した資料）</summary>
     <div class="trace-step">
       <p class="trace-label"><span class="trace-num">0</span>確定した予定：保存先（SQLite）から読んだ値</p>
-      <p class="trace-state">{{ state_line }}</p>
+      <p class="trace-state"{% if r.schedule %} data-meet-time="{{ r.schedule.meet_time }}" data-evidence="{{ r.schedule.evidence }}" data-confirmed-by="{{ r.schedule.confirmed_by }}"{% endif %}>{{ state_line }}</p>
     </div>
     <div class="trace-step">
       <p class="trace-label"><span class="trace-num">1</span>検索対象：質問した時点で、索引に入っていた資料（索引を作った時刻：{{ r.index_built_at }}）</p>

@@ -61,6 +61,48 @@ class StateTest(AppCase):
         self.assertEqual(api.post('/api/schedule/confirm', json={'meet_time': '25:00', 'evidence': 'change-notice'}).status_code, 400)
         self.assertEqual(api.post('/api/schedule/confirm', json={'meet_time': '15:00', 'evidence': 'nothing'}).status_code, 400)
 
+    def test_confirm_checks_time_and_evidence_together(self):
+        """時刻と根拠の組み合わせを確かめる。日曜の映画会の連絡や、葵の相談では確定しない"""
+        store = self.make_store()
+        api = self.make_api(FixedClient('x'), store)
+        for t, ev in [('16:00', 'movie'), ('16:00', 'aoi'), ('14:00', 'first-notice'), ('16:00', 'change-notice')]:
+            r = api.post('/api/schedule/confirm', json={'meet_time': t, 'evidence': ev})
+            self.assertEqual(r.status_code, 400, (t, ev))
+            self.assertTrue(r.json()['error'])
+        self.assertIsNone(store.schedule())
+        self.assertEqual(api.post('/api/schedule/confirm', json={'meet_time': '15:00', 'evidence': 'change-notice'}).status_code, 200)
+
+    def test_post_from_other_sites_is_refused(self):
+        """ほかのサイトのページから送られた操作（POST）は断る。この画面からの操作は受け付ける"""
+        store = self.make_store()
+        api = self.make_api(FixedClient('x'), store)
+        store.confirm('15:00', 'change-notice')
+        self.assertEqual(api.post('/api/reset', headers={'Origin': 'http://evil.example'}).status_code, 403)
+        self.assertEqual(api.post('/api/reset', headers={'Sec-Fetch-Site': 'cross-site'}).status_code, 403)
+        self.assertIsNotNone(store.schedule())
+        self.assertEqual(api.post('/api/reset', headers={'Origin': 'http://127.0.0.1', 'Sec-Fetch-Site': 'same-origin'}).status_code, 200)
+        self.assertIsNone(store.schedule())
+
+    def test_reset_while_waiting_does_not_bring_back_records(self):
+        """モデルの答えを待つ間に演習開始状態に戻したら、その質問の結果は保存しない"""
+        store = self.make_store()
+
+        class ResetInTheMiddle(FixedClient):
+            def complete(self, prompt):
+                store.reset()
+                return super().complete(prompt)
+
+        api = self.make_api(ResetInTheMiddle('15時です。'), store)
+        r = api.post('/api/ask', json={'question': QUESTION})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(store.records(), [])
+        self.assertEqual([c['messages'] for c in store.conversations()], [])
+
+    def test_first_conversation_is_made_once(self):
+        store = self.make_store()
+        self.assertEqual(store.current_conversation(), store.current_conversation())
+        self.assertEqual(len(store.conversations()), 1)
+
 
 class TipsTest(AppCase):
     def test_day2_tips_shows_the_same_table(self):

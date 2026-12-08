@@ -4,13 +4,14 @@
   確定した予定は、このブラウザの localStorage に保存する（ローカル版の SQLite の代わり）。
   JavaScript が動かないときは、操作のボタンを出さず、記録D・E を順に読めるようにする。
 {%- endcomment -%}
-<div class="sim" data-sim="day2">
+<div class="sim" data-sim="day2" data-resets="day2-before day2-after day2-why">
   <p class="sim-head"><span>秘書アプリ（教材用の再現）</span><span class="replay-badge">教材用の再現</span></p>
   <div class="sim-panes">
     <div class="sim-pane sim-state">
       <p class="sim-title">確定した予定（State）</p>
       <p class="sim-note">主催者が確定した、いまの予定の値。保存先（ローカル版では SQLite のファイル）に残る。</p>
       <p class="sim-value" data-bind="schedule">土曜のボードゲーム会：未登録</p>
+      <p class="sim-note sim-hidden-note" data-bind="schedule-hidden" hidden>（すぐ上の問いで予想を選ぶと、表示します）</p>
     </div>
     <div class="sim-pane sim-memory">
       <p class="sim-title">履歴（Memory）</p>

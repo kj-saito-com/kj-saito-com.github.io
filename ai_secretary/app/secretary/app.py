@@ -21,6 +21,38 @@ STATIC = Path(__file__).resolve().parent.parent / 'static'
 MEET_TIMES = ['14:00', '15:00', '16:00']
 
 
+def check_confirm(meet_time, evidence):
+    """予定を確定してよい組み合わせか。だめなら理由を返す（公開版の操作画面と同じ理由）"""
+    if meet_time not in MEET_TIMES:
+        return '集合時刻の指定が違います'
+    reasons = {
+        'aoi': '葵の連絡は「16時なら合流できる」という相談です。共同幹事と決めた時刻ではないので、確定しません。',
+        'movie': '直樹の連絡は、日曜の映画会の話です。ボードゲーム会の根拠にはなりません。',
+        'first-notice': '最初の案内の14時は、木曜の変更連絡で変わっています。いちばん新しい、共同幹事の連絡を根拠にします。',
+    }
+    if evidence in reasons:
+        return reasons[evidence]
+    if evidence != 'change-notice':
+        return '根拠にする連絡の指定が違います'
+    if meet_time != '15:00':
+        return '変更連絡に書いてある時刻と、選んだ時刻が違います。'
+    return None
+
+
+def same_origin_only(app_):
+    """状態を変える操作（POST）は、この画面から送られたものだけ受け付ける。
+    ほかのサイトのページから送られた POST は、ブラウザが付ける Origin・Sec-Fetch-Site で見分けて断る"""
+    @app_.middleware('http')
+    async def check(request, call_next):
+        if request.method not in ('GET', 'HEAD', 'OPTIONS'):
+            origin = request.headers.get('origin')
+            site = request.headers.get('sec-fetch-site')
+            host = request.headers.get('host', '')
+            if site not in (None, 'same-origin', 'none') or (origin and origin.split('://', 1)[-1] != host):
+                return JSONResponse({'error': 'この画面以外から送られた操作は受け付けません'}, status_code=403)
+        return await call_next(request)
+
+
 class Ask(BaseModel):
     question: str
     index: str = 'latest'
@@ -84,6 +116,7 @@ def create_app(client, store=None, allowed_hosts=LOCAL_HOSTS):
     store = store or Store()
     app = FastAPI(title='秘書アプリ（ローカル版）')
     # このパソコンの中の名前で開いたときだけ答える（ほかのサイトから、名前を付け替えて呼ばれないように）
+    same_origin_only(app)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
     app.state.client = client
     app.state.store = store
@@ -110,9 +143,9 @@ def create_app(client, store=None, allowed_hosts=LOCAL_HOSTS):
     @app.post('/api/schedule/confirm')
     def confirm(body: Confirm):
         """主催者が、画面のボタンで予定を確定する"""
-        ids = [d['id'] for d in data.load_documents()]
-        if body.meet_time not in MEET_TIMES or body.evidence not in ids:
-            return JSONResponse({'error': '時刻か根拠の資料の指定が違います'}, status_code=400)
+        reason = check_confirm(body.meet_time, body.evidence)
+        if reason:
+            return JSONResponse({'error': reason}, status_code=400)
         return {'schedule': store.confirm(body.meet_time, body.evidence)}
 
     @app.post('/api/conversations/new')
@@ -132,12 +165,14 @@ def create_app(client, store=None, allowed_hosts=LOCAL_HOSTS):
             return JSONResponse({'error': '質問を入れてください'}, status_code=400)
         if body.index not in data.INDEXES:
             return JSONResponse({'error': f'索引の指定が違います：{body.index}'}, status_code=400)
+        generation = store.generation()
         conversation_id = store.current_conversation()
         record = run_ask(client, question, body.index, store.schedule())
-        store.add_message(conversation_id, 'user', question)
-        if record['answer'] is not None:
-            store.add_message(conversation_id, 'assistant', record['answer'])
-        record['id'] = store.add_record(conversation_id, record)
+        saved = store.save_exchange(generation, conversation_id, question, record['answer'], record)
+        if saved is False:
+            return JSONResponse({'error': 'モデルの答えを待つ間に、演習開始状態に戻したので、この質問の結果は保存しませんでした'},
+                                status_code=409)
+        record['id'] = saved
         record['conversation_id'] = conversation_id
         return JSONResponse(record, status_code=502 if record['error'] else 200)
 

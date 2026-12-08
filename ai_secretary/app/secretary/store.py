@@ -55,6 +55,7 @@ class Store:
         self._db = sqlite3.connect(self.path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._lock = threading.Lock()
+        self._generation = 0
         with self._lock, self._db:
             self._db.executescript(SCHEMA)
 
@@ -85,10 +86,31 @@ class Store:
         return cur.lastrowid
 
     def current_conversation(self):
-        """いちばん新しい会話。まだなければ作る"""
-        with self._lock:
+        """いちばん新しい会話。まだなければ作る（探すのと作るのを、1つの鍵の中で行う）"""
+        with self._lock, self._db:
             row = self._db.execute('SELECT id FROM conversations ORDER BY id DESC LIMIT 1').fetchone()
-        return row['id'] if row else self.new_conversation()
+            if row:
+                return row['id']
+            return self._db.execute('INSERT INTO conversations (started_at) VALUES (?)', (now(),)).lastrowid
+
+    def generation(self):
+        """演習開始状態に戻した回数。質問の途中で戻されたかを見分けるのに使う"""
+        return self._generation
+
+    def save_exchange(self, generation, conversation_id, question, answer, record):
+        """質問と答えと実行記録を、まとめて保存する。質問の途中で演習開始状態に戻していたら、保存しない（False）"""
+        with self._lock, self._db:
+            if generation != self._generation:
+                return False
+            ts = now()
+            self._db.execute('INSERT INTO messages (conversation_id, role, text, created_at) VALUES (?, ?, ?, ?)',
+                             (conversation_id, 'user', question, ts))
+            if answer is not None:
+                self._db.execute('INSERT INTO messages (conversation_id, role, text, created_at) VALUES (?, ?, ?, ?)',
+                                 (conversation_id, 'assistant', answer, ts))
+            cur = self._db.execute('INSERT INTO records (conversation_id, body) VALUES (?, ?)',
+                                   (conversation_id, json.dumps(record, ensure_ascii=False)))
+        return cur.lastrowid
 
     def add_message(self, conversation_id, role, text):
         with self._lock, self._db:
@@ -122,3 +144,4 @@ class Store:
             for table in ('records', 'messages', 'conversations', 'schedule'):
                 self._db.execute(f'DELETE FROM {table}')
             self._db.execute("DELETE FROM sqlite_sequence")
+            self._generation += 1
