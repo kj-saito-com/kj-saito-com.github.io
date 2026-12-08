@@ -18,6 +18,7 @@ python start.py                   # http://127.0.0.1:8000/
 | `secretary/llm.py` | Ollama と OpenAI API への接続。つながらなくても、もう一方へ切り替えない。API キーは環境変数 `OPENAI_API_KEY` から読み、画面に返さない |
 | `secretary/data.py` | 資料と、索引の時点（水曜 21:00・金曜 20:50） |
 | `secretary/store.py` | 保存先（SQLite。標準は `data/secretary.db`）。確定した予定（State）、会話（Memory）、実行記録、変更案、操作履歴。`start.py --reset`（第3回は `--reset day3`）か画面のボタンで、演習開始状態に戻す |
+| `secretary/orchestrate.py` | 第4回の条件の付いた頼みごと。モデルが条件と変更後の時刻を読み、アプリが確定した予定で分かれ、どこで止まったかを実行記録に残す |
 | `secretary/operate.py` | 第3回の変更案。モデルに頼む文章を作り、出力から変更後の時刻を読む。保存は、主催者が確定したときだけ `store.py` の `approve` が行う |
 | `secretary/app.py` | 画面と API（`/api/ask`・`/api/records`・`/api/config`・`/api/state`・`/api/schedule/confirm`・`/api/conversations/new`・`/api/reset`）。`127.0.0.1`・`localhost` 以外の Host は断る |
 | `static/` | 画面（HTML・CSS・JavaScript） |

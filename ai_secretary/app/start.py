@@ -23,8 +23,8 @@ def main(argv=None):
     parser.add_argument('--base-url', help='接続先の URL（Ollama では省くと OLLAMA_HOST か http://localhost:11434。OpenAI API では省くと OPENAI_BASE_URL か https://api.openai.com/v1）')
     parser.add_argument('--port', type=int, default=8000, help='待ち受けるポート（省くと 8000）')
     parser.add_argument('--db', default=str(DEFAULT_DB), help='確定した予定・会話・実行記録を保存する SQLite のファイル（省くと data/secretary.db）')
-    parser.add_argument('--reset', nargs='?', const='day2', choices=['day2', 'day3'],
-                        help='起動する前に、演習開始状態に戻す（day2：予定は未登録。day3：15:00 で確定済み。省略すると day2）')
+    parser.add_argument('--reset', nargs='?', const='day2', choices=['day2', 'day3', 'day4-15', 'day4-none', 'day4-16'],
+                        help='起動する前に、演習開始状態に戻す（day2：予定は未登録。day3・day4-15：15:00 で確定済み。day4-none：未登録。day4-16：16:00 で確定済み。省略すると day2）')
     args = parser.parse_args(argv)
     try:
         settings = settings_from(args.provider, args.model, args.base_url)

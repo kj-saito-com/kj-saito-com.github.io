@@ -1,0 +1,27 @@
+{%- comment -%}
+  第4回の教材用の操作画面。同じ頼みごとを、3つの始まりの状態（15:00 で確定済み・未登録・16:00 で確定済み）で試し、
+  処理した順と止まった所を、実行記録（_data/runs.yml）で見せる。操作は assets/js/lab.js の day4 が動かす。
+  JavaScript が動かないときは、操作の部分を出さず、記録H・I・J を順に読めるようにする。
+{%- endcomment -%}
+{%- assign run_ids = "H,I,J" | split: "," -%}
+<div class="sim" data-sim="day4" data-resets="day4-first day4-none day4-who">
+  <p class="sim-head"><span>秘書アプリ（教材用の再現）</span><span class="replay-badge">教材用の再現</span></p>
+  <div class="sim-actions">
+    <p class="sim-row">始まりの状態（確定した予定）：
+      {%- for id in run_ids %}{% assign r = site.data.runs[id] %}
+      <label><input type="radio" name="day4-start" value="{{ id }}"{% if forloop.first %} checked{% endif %}> {{ r.start_label }}</label>
+      {%- endfor %}</p>
+    <p class="sim-row">頼みごと：「{{ site.data.runs.H.request }}」 <button type="button" data-act="run" data-after="day4-first day4-none">頼む（順番に処理する）</button></p>
+    <p class="sim-row"><button type="button" class="sim-reset" data-act="reset">演習開始状態に戻す</button></p>
+  </div>
+  <p class="sim-log" role="status" data-bind="log"></p>
+  <div class="sim-convo">
+    <p class="sim-title">試した結果（新しい順）</p>
+    <div data-bind="results"><p class="sim-note">（まだ頼んでいません）</p></div>
+  </div>
+  <div class="sim-stock">
+    {%- for id in run_ids %}
+    <div data-run="{{ id }}">{% include run.html id=id after="day4-first day4-none" %}</div>
+    {%- endfor %}
+  </div>
+</div>

@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import data, operate, rag
+from . import data, operate, orchestrate, rag
 from .llm import ModelError
 from .store import MODEL, STARTS, ProposalError, Store
 
@@ -68,6 +68,10 @@ class Reset(BaseModel):
 
 
 class ProposalRequest(BaseModel):
+    request: str
+
+
+class RequestBody(BaseModel):
     request: str
 
 
@@ -201,13 +205,22 @@ def create_app(client, store=None, allowed_hosts=LOCAL_HOSTS):
             return JSONResponse({'error': str(e), 'record': record}, status_code=502)
         after = operate.parse_proposal(record['output'])
         if after is None:
-            store.log(MODEL, '変更案を出す', '読める形の案がなかった。保存していない')
+            store.log(MODEL, '変更案を出す', '読める形の案がなかった。保存していない', generation)
             return JSONResponse({'error': 'モデルの出力から、変更後の時刻を読み取れませんでした', 'record': record}, status_code=422)
         try:
-            proposal = store.propose(request, after, generation)
+            proposal = store.propose(request, after, generation, expected_before=schedule['meet_time'])
         except ProposalError as e:
             return JSONResponse({'error': str(e), 'record': record}, status_code=409)
         return {'proposal': proposal, 'record': record}
+
+    @app.post('/api/requests')
+    def run_request(body: RequestBody):
+        """第4回：条件の付いた頼みごとを、順番に処理する。どこで止まったかと、その理由を返す"""
+        request = body.request.strip()
+        if not request:
+            return JSONResponse({'error': '頼みごとを入れてください'}, status_code=400)
+        run = orchestrate.run_request(client, store, request)
+        return JSONResponse({'run': run, 'schedule': store.schedule()}, status_code=502 if run['error'] else 200)
 
     @app.post('/api/proposals/{proposal_id}/cancel')
     def cancel(proposal_id: int, body: ProposalAction):
@@ -235,13 +248,13 @@ def create_app(client, store=None, allowed_hosts=LOCAL_HOSTS):
         generation = store.generation()
         conversation_id = store.current_conversation()
         record = run_ask(client, question, body.index, store.schedule())
-        saved = store.save_exchange(generation, conversation_id, question, record['answer'], record)
+        saved = store.save_exchange(generation, conversation_id, question, record['answer'], record,
+                                    operation=(MODEL, f'質問に答える（{question}）', '予定の操作なし'))
         if saved is False:
             return JSONResponse({'error': 'モデルの答えを待つ間に、演習開始状態に戻したので、この質問の結果は保存しませんでした'},
                                 status_code=409)
         record['id'] = saved
         record['conversation_id'] = conversation_id
-        store.log(MODEL, f'質問に答える（{question}）', '予定の操作なし')
         return JSONResponse(record, status_code=502 if record['error'] else 200)
 
     @app.get('/api/records')

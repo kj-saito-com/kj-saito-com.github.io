@@ -44,9 +44,9 @@ phases:
         title: "誰が操作を許可し、何が保存されたか（操作と権限）"
       - label: "第4回"
         url: /day4
+        answer: /answers/day4
         short: "処理の順番と止まる所"
         title: "何を先に行い、どこで止まるか（オーケストレーション）"
-        ready: false
 
   - id: phase2
     name: "実演"
