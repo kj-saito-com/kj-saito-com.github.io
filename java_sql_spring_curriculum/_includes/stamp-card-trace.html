@@ -5,9 +5,10 @@
   - data-values : 箱に書く値（名前=値）
   - data-hl     : 光らせるソースの部分（data-hl の名前）
   - data-fig    : 図で光らせるもの
-  - data-move   : 「元>先」。前のステップから進んだときに、元の値のコピーが先へ動く。動いている間は data-pre-* の状態を見せ、着いたら本来の状態にする
+  - data-move   : 「元>先」。前のステップから進んだときに、元の値のコピーが先へ動く
+  - data-pre-*  : 前のステップから進んだときに、先に見せる途中の状態。値が動く間（data-move がないときは少しの間）見せてから、本来の状態にする
   JavaScript が動かないときは、<ol> がそのまま番号付きの説明として表示される。
-  参照だけを矢印で表し、int の値は箱に直接書く。メモリ番地は書かない。
+  参照だけを矢印で表し、int の値は箱に直接書く。値の「=」の右に空白は書けないので、「0+2」は「0 + 2」と表示する。メモリ番地は書かない。
 {%- endcomment -%}
 <div class="trace" data-trace markdown="0">
 <div class="trace-code">
@@ -48,7 +49,7 @@
 <li data-show="inst" data-values="count=0" data-hl="c-new k-field" data-fig="inst"><code>new StampCard()</code> で、StampCard の<strong>実体</strong>が1つ作られます。実体はフィールド <code>count</code> を持ち、初期値は <code>0</code> です。この時点では、まだどの変数にも入っていません。</li>
 <li data-show="inst card arrow" data-values="count=0" data-hl="c-decl c-assign" data-fig="card arrow"><code>new</code> が返した<strong>参照</strong>（実体へのたどり方）が、変数 <code>card</code> に入ります。<code>card</code> に入っているのは実体そのものではなく、実体を指す矢印です。</li>
 <li data-show="inst card arrow amount" data-values="count=0 amount=2" data-hl="c-add c-arg k-add" data-fig="amount" data-move="arg>amount" data-pre-show="inst card arrow amount arg" data-pre-values="count=0 arg=2" data-pre-hl="c-add c-arg k-add"><code>card.add(2)</code> で、<code>card</code> が指す実体の <code>add</code> を呼びます。呼び出し元の <code>2</code> が、引数 <code>amount</code> に渡ります。<code>count</code> は、まだ <code>0</code> のままです。</li>
-<li data-show="inst card arrow amount" data-values="count=2 amount=2" data-hl="k-plus" data-fig="count" data-move="amount>count" data-pre-show="inst card arrow amount" data-pre-values="count=0 amount=2" data-pre-hl="k-plus"><code>count += amount;</code> で、<code>amount</code> の <code>2</code> が足され、同じ実体の <code>count</code> が <code>0</code> から <code>2</code> になります。<code>amount</code> の <code>2</code> は、読んでも消えません。</li>
+<li data-show="inst card arrow amount" data-values="count=2 amount=2" data-hl="k-plus" data-fig="count" data-pre-show="inst card arrow amount" data-pre-values="count=0+2 amount=2" data-pre-hl="k-plus" data-pre-fig="count amount"><code>count += amount;</code> で、今の <code>count</code> の <code>0</code> に <code>amount</code> の <code>2</code> を足した結果（<code>0 + 2</code>）が、同じ実体の <code>count</code> に入り、<code>2</code> になります。<code>amount</code> の <code>2</code> は、読んでも消えません。</li>
 <li data-show="inst card arrow" data-values="count=2" data-hl="k-void"><code>add</code> が終わり、引数 <code>amount</code> はなくなります。<code>add</code> は <code>void</code> なので、呼び出し元に値を返しません。<code>count</code> の <code>2</code> は、実体に残っています。</li>
 <li data-show="inst card arrow" data-values="count=2" data-hl="c-get k-get" data-fig="inst">次の行の右辺 <code>card.getCount()</code> で、<code>card</code> が指す実体の <code>getCount</code> を呼びます。引数はありません。</li>
 <li data-show="inst card arrow ret" data-values="count=2 ret=2" data-hl="k-return" data-fig="ret" data-move="count>ret" data-pre-show="inst card arrow ret" data-pre-values="count=2" data-pre-hl="k-return"><code>return count;</code> で、実体の <code>count</code> から読んだ <code>2</code> が、戻り値として呼び出し元へ返ります。<code>count</code> は <code>2</code> のままです。</li>

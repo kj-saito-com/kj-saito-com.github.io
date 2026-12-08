@@ -143,6 +143,17 @@ jobs:
           grep -q 'pager-dir">← 問題に戻る' $d/phase3/answers/day20.html
           echo "OK  ヘッダーのTOPリンク、問題⇔解答の切り替え、前後リンクがある"
 
+      - name: Java Phase 1 Day 1：実行を追う図（ステップで進む図）があることを確認する
+        run: |
+          f=_site/java_sql_spring_curriculum/phase1/day1.html
+          # 図は _includes/stamp-card-trace.html に直接書いてあり、assets/figures の確認の対象外なので、ここで確かめる
+          for s in 'data-trace' 'class="trace-fig"' 'data-el="inst"' 'data-el="card"' 'data-el="arrow"' 'data-el="amount"' 'data-el="total"' 'data-act="next"' 'data-act="prev"' 'data-act="first"'; do
+            grep -qF "$s" "$f" || { echo "NG: $f に $s がない"; exit 1; }
+          done
+          n=$(grep -o '<li data-show=' "$f" | wc -l)
+          [ "$n" -eq 9 ] || { echo "NG: $f のステップが9つではない（$n）"; exit 1; }
+          echo "OK  Day 1 に、実行を追う図と9つのステップがある"
+
       - name: アルゴリズムとデータ構造：演習のソースが入っておらず、ページと図があることを確認する
         run: |
           d=_site/algorithms_data_structures

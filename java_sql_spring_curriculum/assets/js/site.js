@@ -264,7 +264,7 @@
     }
     function state(li, pre) {
       var g = function (k) { return li.getAttribute('data-' + (pre ? 'pre-' : '') + k); };
-      return { show: words(g('show')), values: pairs(g('values')), hl: words(g('hl')), fig: pre ? [] : words(li.getAttribute('data-fig')) };
+      return { show: words(g('show')), values: pairs(g('values')), hl: words(g('hl')), fig: words(g('fig')) };
     }
     function render(st) {
       Array.prototype.forEach.call(svg.querySelectorAll('.trace-el'), function (el) {
@@ -275,7 +275,7 @@
       });
       Array.prototype.forEach.call(svg.querySelectorAll('[data-val]'), function (el) {
         var v = st.values[el.getAttribute('data-val')];
-        el.textContent = v === undefined ? '' : v;
+        el.textContent = v === undefined ? '' : v.replace(/\+/g, ' + ');
       });
       Array.prototype.forEach.call(box.querySelectorAll('.trace-code [data-hl]'), function (el) {
         el.classList.toggle('is-hl', st.hl.indexOf(el.getAttribute('data-hl')) >= 0);
@@ -294,8 +294,10 @@
 
     var current = 0;
     var anim = null;
+    var pause = null;
     function stopAnim() {
       if (anim) { anim.onfinish = null; anim.cancel(); anim = null; }
+      if (pause) { clearTimeout(pause); pause = null; }
       token.classList.remove('is-moving');
     }
     function valuePos(name) {
@@ -322,6 +324,10 @@
           { transform: 'translate(' + (to.x - from.x) + 'px, ' + (to.y - from.y) + 'px)' }
         ], { duration: 900, easing: 'ease-in-out', fill: 'forwards' });
         anim.onfinish = function () { stopAnim(); render(finalState); };
+      } else if (li.hasAttribute('data-pre-show') && fromPrev && !reduceMotion.matches) {
+        /* 値は動かさず、途中の状態（例：0 + 2）を少し見せてから、結果にする */
+        render(state(li, true));
+        pause = setTimeout(function () { pause = null; render(finalState); }, 900);
       } else {
         render(finalState);
       }
@@ -338,8 +344,9 @@
     buttons.first.addEventListener('click', function () { show(0, false); });
     buttons.prev.addEventListener('click', function () { if (current > 0) show(current - 1, false); });
     buttons.next.addEventListener('click', function () { if (current < items.length - 1) show(current + 1, true); });
-    box.addEventListener('keydown', function (e) {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+    /* 矢印キーは、ボタンにフォーカスがあるときだけ使う（コード欄の横スクロールなどを邪魔しない） */
+    controls.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || !e.target.closest('.trace-btn')) return;
       if (e.key === 'ArrowRight') buttons.next.click();
       else if (e.key === 'ArrowLeft') buttons.prev.click();
       else if (e.key === 'Home') buttons.first.click();
