@@ -1413,6 +1413,9 @@ html.sidebar-closed .sidebar { display: none; }
 .lab-ready .markdown-body .sim-actions,
 .lab-ready .markdown-body .sim-convo { display: block; }
 .lab-ready .markdown-body .sim-stock { display: none; }
+/* 第3回：ブラウザの保存機能が使えないときは、操作画面と一緒に、4つの試し方の結果も見せる */
+.lab-ready .markdown-body .sim.is-no-storage .sim-stock { display: block; }
+.markdown-body .sim-warn { color: var(--important); font-weight: 700; }
 @media (max-width: 720px) {
   .markdown-body .sim-panes { grid-template-columns: 1fr; }
 }
@@ -1438,8 +1441,9 @@ html.sidebar-closed .sidebar { display: none; }
 .markdown-body .paths-arrow { color: var(--text-muted); white-space: nowrap; }
 .markdown-body .paths-arrow.to-store::after { content: "→"; }
 @media (max-width: 720px) {
-  /* 一列にするときは、経路 A・経路 B を上に並べ、保存先を一番下に置いて、下向きの矢印でつなぐ */
+  /* 一列にするときは、行ごとに行き先（2つの経路に共通の保存先）を書く。経路 A の矢印の先に経路 B が来て、一本の経路に見えないようにする */
   .markdown-body .paths { display: flex; flex-direction: column; align-items: stretch; }
-  .markdown-body .paths-store { order: 3; text-align: center; }
-  .markdown-body .paths-arrow.to-store::after { content: "↓ 保存先へ"; }
+  .markdown-body .paths-row { padding: 8px; border-left: 3px solid var(--border, #d0d7de); }
+  .markdown-body .paths-store { display: none; }
+  .markdown-body .paths-arrow.to-store::after { content: "→ 共通の保存先（SQLite）：確定した予定"; display: inline-block; padding: 6px 10px; border: 3px solid var(--accent); border-radius: 6px; font-weight: 700; color: var(--text, inherit); white-space: normal; }
 }

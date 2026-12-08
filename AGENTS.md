@@ -160,6 +160,7 @@
 - **操作と権限（第3回〜）**：モデルは変更案を返すだけで、保存しない。保存は、画面にだけ渡した合言葉で主催者の確定を確かめてから、アプリが行う。操作のたびに、操作履歴（`operations` 表。公開版は `_data/operations.yml`）に、誰が・何を・結果・保存されている値を残す。あとから届く資料は `arrives_late: true` にし、索引に入っている記録でだけ並べる
 - **オーケストレーション（第4回）**：分かれ道と止まる所はアプリ（`orchestrate.py`）が決め、モデルは頼みごとから条件と変更後の時刻を取り出すだけ。公開版の記録（`_data/runs.yml`）は、ローカル版の処理と同じ段階になることをテストで確かめる
 - **MCP**：ローカル版の `mcp_server.py` は、ツールを読むもの（`get_schedule`）だけ出し、保存先を読み取り専用（`mode=ro`）で開く。公開版のやりとり（`_data/mcp.yml`）は、`mcp_check.py` で取った実際のやりとりで、ローカル版のサーバーと同じ中身になることをテストで確かめる
+- **第3回の操作画面はタブごと**：確定した予定・変更案・操作履歴を1つにまとめて、タブの sessionStorage に置く（`assets/js/day3-sim.js`）。同じタブで再読み込みすると戻り、ほかのタブの操作やリセットとは混ざらない。「演習開始状態に戻す」で消す問い・欄（`data-resets`）も、`data-scope="tab"` でそのタブに置く。確定のときに書き込めなければ保存失敗として扱う。テストは `.github/ai-secretary-check/test_day3_sim.js`（`node --test`。`ai-secretary-check.yml` で動かす）
 - **CI**：`pages-build-check.yml` と `.github/ai-secretary-check/check_site.py`。ページの記録の「送った文章」がアプリの作る文章と同じかは `check_prompts.py` で確かめる。答えになる文を、折りたたみの外に出していないかは、スクリプトの `SPOILERS` に足して確かめる
 
 ## 手元で確かめるコマンド
