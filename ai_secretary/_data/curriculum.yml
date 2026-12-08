@@ -6,7 +6,10 @@
 # ready: false はまだページがない回。一覧には「準備中」として名前だけ出し、リンクしない。
 
 # 回の一覧とは別に、ヘッダーとサイドバーの上に出すページ（short はヘッダー、title はサイドバー）
-pages: []
+pages:
+  - url: /setup
+    short: "ローカル版"
+    title: "ローカル版の準備"
 
 phases:
   - id: phase0

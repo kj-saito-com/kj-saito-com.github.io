@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>秘書アプリ（ローカル版）</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header>
+    <h1>秘書アプリ（ローカル版）</h1>
+    <p id="model" class="model">接続先を読み込み中…</p>
+  </header>
+  <main>
+    <section class="panel">
+      <h2>質問する</h2>
+      <form id="ask">
+        <label for="question">質問</label>
+        <input id="question" name="question" value="土曜のボードゲーム会、何時集合？" autocomplete="off">
+        <fieldset id="indexes"><legend>資料の取り込み（検索する索引）</legend></fieldset>
+        <button type="submit">送る</button>
+        <span id="status" role="status"></span>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>実行記録（新しい順）</h2>
+      <p class="note">このアプリが実際に検索した資料、モデルに送った文章、モデルの出力を、そのまま出します。</p>
+      <div id="records"></div>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
