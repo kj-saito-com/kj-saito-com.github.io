@@ -308,7 +308,8 @@
     function cell(t) { var td = document.createElement('td'); td.textContent = t; return td; }
 
     function render() {
-      bind('saved').textContent = '土曜のボードゲーム会：集合 ' + st.saved;
+      bind('saved').textContent = '土曜のボードゲーム会：集合 ' + st.saved +
+        (st.unsaved ? '（このブラウザでは保存先に書き込めないので、ページを開き直すと、最初の状態に戻ります）' : '');
       var box = bind('proposal');
       box.textContent = '';
       if (!st.proposal) {
@@ -396,12 +397,19 @@
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-act]');
       if (!b || !actions[b.getAttribute('data-act')]) return;
-      var act = b.getAttribute('data-act'), before = JSON.stringify(st);
+      var act = b.getAttribute('data-act');
       actions[act]();
-      if (!persist() && act !== 'reset') {
-        /* 保存先（このブラウザの localStorage）に書き込めなかった。画面の値と操作履歴を、操作の前に戻す */
-        st = JSON.parse(before);
-        log('このブラウザでは保存先に書き込めないので、この操作は保存されませんでした。保存されている値は ' + st.saved + ' のままです。');
+      if (!persist()) {
+        /* このブラウザの localStorage に書き込めない。演習はこのページの中で続けられるが、
+           「保存成功」は画面の中だけのことだと、値と操作履歴の両方に書いておく */
+        st.unsaved = true;
+        var last = st.ops[st.ops.length - 1];
+        if (act === 'approve' && last && last.result === '保存成功') {
+          var onlyHere = '（この画面の中だけ。ブラウザには保存できていない）';
+          last.result = '保存成功' + onlyHere;
+          st.proposal.status = '保存成功' + onlyHere;
+          log('この画面の中では ' + st.saved + ' にしました。このブラウザでは保存先に書き込めないので、ページを開き直すと 15:00 に戻ります。');
+        }
       }
       render();
     });
