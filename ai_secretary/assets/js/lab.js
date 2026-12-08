@@ -406,17 +406,19 @@
         stored = st.saved;
         unsaved = false;
       } else {
-        /* このブラウザの localStorage に書き込めない。演習はこのページの中で続けられるが、
-           画面の中の値と、実際に保存されている値（stored）を分けて、通知・変更案・操作履歴に同じ結果を出す */
-        unsaved = st.saved !== stored;
+        /* このブラウザの localStorage に書き込めない。演習はこのページの中で続けられる */
         var last = st.ops[st.ops.length - 1];
         if (act === 'approve' && last && last.result === '保存成功') {
-          var onlyHere = '（この画面の中だけ。ブラウザには保存できていない）';
-          last.result = '保存成功' + onlyHere;
+          /* 確定した予定を保存できなかったので、保存失敗として扱う。画面の値も保存されている値（stored）に戻し、
+             変更案・操作履歴・このあとの操作で保存する状態を、実際に保存された値とそろえる */
+          st.saved = stored;
+          last.result = '保存失敗（このブラウザの保存先に書き込めなかった）';
           last.saved = stored;
-          st.proposal.status = '保存成功' + onlyHere;
-          log('この画面の中では ' + st.saved + ' にしました。このブラウザでは保存先に書き込めないので、保存されている値は ' + stored + ' のままで、ページを開き直すと ' + stored + ' に戻ります。');
-        } else if (act === 'reset') {
+          st.proposal.status = '保存失敗';
+          log('保存に失敗しました（このブラウザの保存先に書き込めませんでした）。保存されている値は ' + stored + ' のままです。');
+        }
+        unsaved = st.saved !== stored;
+        if (act === 'reset') {
           log('この画面の中では演習開始状態に戻しました。このブラウザでは保存先に書き込めないので、ページを開き直すと、集合 ' + stored + ' の状態に戻ります。');
         }
       }
