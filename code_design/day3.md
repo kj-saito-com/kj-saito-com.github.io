@@ -10,7 +10,7 @@ permalink: /day3.html
 
 同じ申請受付を研究部門でも使い始めました。部門ごとの承認ルールは用意できています。ところが研究部門から送った3万円の椅子の申請が、管理部門と同じく課長に回りました。
 
-[演習の準備]({{ '/day1.html#setup' | relative_url }})と同じ JDK 21 と作業フォルダを使います。リポジトリを取得した場合、この回の配布ファイルは `code_design/exercises` にあります。ファイルを個別に保存する場合は、[WiringApproval.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/WiringApproval.java)を作業フォルダに保存します（リンク先の「Download raw file」）。
+[演習の準備]({{ '/setup' | relative_url }})と同じ JDK 21 と作業フォルダを使います。リポジトリを取得した場合、この回の配布ファイルは `code_design/exercises` にあります。ファイルを個別に保存する場合は、[WiringApproval.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/WiringApproval.java)を作業フォルダに保存します（リンク先の「Download raw file」）。
 
 ## 1. 「誰が選んだか」を追う（8分）
 

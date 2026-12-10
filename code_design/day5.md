@@ -10,7 +10,7 @@ permalink: /day5.html
 
 差し戻された備品申請を直し、もう一度送れるようにします。申請者から「承認される前と後で、同じ操作ができますか」と聞かれました。
 
-[演習の準備]({{ '/day1.html#setup' | relative_url }})と同じ JDK 21 と作業フォルダを使います。リポジトリを取得した場合、この回の配布ファイルは `code_design/exercises` にあります。ファイルを個別に保存する場合は、[RequestStates.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/RequestStates.java)を作業フォルダに保存します（リンク先の「Download raw file」）。
+[演習の準備]({{ '/setup' | relative_url }})と同じ JDK 21 と作業フォルダを使います。リポジトリを取得した場合、この回の配布ファイルは `code_design/exercises` にあります。ファイルを個別に保存する場合は、[RequestStates.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/RequestStates.java)を作業フォルダに保存します（リンク先の「Download raw file」）。
 
 ## 1. いまの状態でできる操作を読む（8分）
 

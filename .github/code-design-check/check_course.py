@@ -22,34 +22,48 @@ class Page(HTMLParser):
             self.ids.add(attributes["id"])
         if tag == "a" and "href" in attributes:
             self.links.add(attributes["href"])
-        if tag == "details":
+        # サイドバーとページの目次の折りたたみは、レイアウトの部品なので数えない（本文の折りたたみだけを見る）
+        if tag == "details" and not {"sidebar-phase", "page-toc"} & set((attributes.get("class") or "").split()):
             self.details.append(attributes)
 
 
+def page_path(path):
+    """サイト内のリンクを、ページのファイル名にそろえる（/code_design/day1 と /code_design/day1.html は同じページ）。"""
+    target = path.removeprefix("/code_design/") or "index.html"
+    if "." not in target.rsplit("/", 1)[-1]:
+        target += ".html"
+    return target
+
+
 def check_pages(site, course):
-    names = ["index.html", *(f"day{day}.html" for day in range(1, 7)), "final.html"]
+    lessons = [*(f"day{day}.html" for day in range(1, 7)), "final.html"]
+    names = ["index.html", *lessons, "setup.html"]
     pages = {name: Page(site / name) for name in names}
     assert not any(site.rglob("*.java")), "配布用のJavaが公開サイトに含まれる"
+    links = {name: {page_path(urlsplit(link).path) for link in page.links
+                    if urlsplit(link).path.startswith("/code_design/")}
+             for name, page in pages.items()}
 
     for name, page in pages.items():
         if name != "index.html":
-            assert f"/code_design/{name}" in pages["index.html"].links, name
+            assert name in links["index.html"], name
             assert "/code_design/" in page.links, name
+        if name in lessons:
             assert page.details and all("open" not in tag for tag in page.details), name
         for link in page.links:
             url = urlsplit(link)
-            if url.path.startswith("/code_design/"):
-                target = url.path.removeprefix("/code_design/") or "index.html"
+            if url.path.startswith("/code_design/") and not url.path.startswith("/code_design/assets/"):
+                target = page_path(url.path)
                 assert target in pages, (name, link)
                 if url.fragment:
                     assert unquote(url.fragment) in pages[target].ids, (name, link)
             if url.netloc == "github.com" and "/blob/main/code_design/" in url.path:
                 target = url.path.split("/blob/main/code_design/", 1)[1]
                 assert (course / target).is_file(), (name, link)
-    for previous, following in zip(names[1:], names[2:]):
-        assert f"/code_design/{following}" in pages[previous].links, previous
-        assert f"/code_design/{previous}" in pages[following].links, following
-    print("OK: 教材一覧、Day 1〜6、最終課題、配布リンク、折りたたみ")
+    for previous, following in zip(lessons, lessons[1:]):
+        assert following in links[previous], previous
+        assert previous in links[following], following
+    print("OK: 教材一覧、Day 1〜6、最終課題、演習の準備、配布リンク、折りたたみ")
 
 
 EXERCISES = {

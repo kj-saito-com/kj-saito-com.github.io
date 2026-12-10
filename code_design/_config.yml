@@ -1,5 +1,7 @@
 title: コードの設計とデザインパターン
-description: 備品申請アプリの変更から、判断を任せる場所とコードの分け方を考える教材
+description: 同じ仕様を二つの形で書いたコードを読み比べ、変わる計算をどこに置くかを決める教材
+# ヘッダーとフッターの「GitHub」リンク先
+repository_url: "https://github.com/kj-saito-com/kj-saito-com.github.io"
 baseurl: "/code_design"
 exclude:
   - exercises
