@@ -1,0 +1,116 @@
+# 「コードの設計とデザインパターン」の受講手順を、Linux・Windows・Mac の JDK 21 で確かめる
+#   - ページ（day1.md〜day6.md・final.md）に書いた javac と java のコマンドを、そのまま順に実行する
+#   - 取得の方法は、ページのリンク先を個別に保存した場合と、リポジトリの code_design/exercises で続けて実行した場合の二つ
+#   - 雛形は意図した確認だけが NG、完成版は全部 OK。既定の文字コードが MS932 でも、日本語が書いたとおりに出る
+#   - Windows では、Windows PowerShell からも同じコマンドを打つ
+# ページの組み立てと、配布ファイルが公開サイトに入らないことは pages-build-check.yml で確かめる。
+# PR のときに加えて、毎月1回も動かす（Actions のランナーや JDK が変わって動かなくなったことに気づくため）
+name: コードの設計とデザインパターンの確認
+
+on:
+  pull_request:
+    # draft の間はジョブを動かさない（ジョブの if）。「Ready for review」にしたとき（ready_for_review）と、そのあとの push で動かす
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'code_design/**'
+      - '.github/code-design-check/**'
+      - '.github/workflows/code-design-check.yml'
+  schedule:
+    # 毎月1日 9:43（日本時間）
+    - cron: '43 0 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同じ PR に続けて push したら、古い実行を止めて最後の1回だけにする（定期実行・手動実行は止めない）
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  steps:
+    if: ${{ !github.event.pull_request.draft }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Java 21 を準備する
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Python を準備する
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: JDK のバージョンと既定の文字コードを表示する
+        run: |
+          java -version
+          javac -version
+          java -XshowSettings:properties -version 2>&1 | grep -E 'encoding|os.name|user.language' || true
+        shell: bash
+
+      - name: ページの手順で、雛形と完成版を実行する
+        run: python .github/code-design-check/check_steps.py
+
+      # Windows PowerShell（5.1）から、ページと同じコマンドを打つ。
+      # このスクリプトは文字コードの扱いが環境で変わるので ASCII だけで書き、日本語の出力は上の確認に任せる
+      - name: Windows PowerShell でページのコマンドを打つ
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $PSVersionTable.PSVersion.ToString()
+          $dir = Join-Path $env:RUNNER_TEMP 'code-design-powershell'
+          Copy-Item -Recurse code_design/exercises $dir
+          Set-Location $dir
+
+          javac -encoding UTF-8 ShareApprovalRule.java
+          if ($LASTEXITCODE -ne 0) { throw 'Day 1: javac failed' }
+          $out = (java ShareApprovalRule 2>&1 | ForEach-Object { "$_" })
+          $out
+          if ($LASTEXITCODE -ne 1) { throw 'Day 1: the starter should fail' }
+          if (-not ($out -match '^NG PC 30000')) { throw 'Day 1: NG line not found' }
+
+          javac -encoding UTF-8 PurchasePorts.java PurchasingConnection.java
+          if ($LASTEXITCODE -ne 0) { throw 'Day 4: javac failed' }
+          $out = (java PurchasingConnection 2>&1 | ForEach-Object { "$_" })
+          $out
+          if ($LASTEXITCODE -ne 1) { throw 'Day 4: the starter should fail' }
+          if (-not ($out -match '^OK ') -or -not ($out -match '^NG ')) { throw 'Day 4: OK/NG lines not found' }
+
+          javac -encoding UTF-8 PurchasePorts.java ApprovalNotifications.java
+          if ($LASTEXITCODE -ne 0) { throw 'Day 6: javac failed' }
+          java ApprovalNotifications
+          if ($LASTEXITCODE -ne 1) { throw 'Day 6: the starter should fail' }
+
+          # Day 1「準備」の、日本語が ? になるときの手順（check_steps.py で、ページと同じ2行かを確かめる）。
+          # このランナーは英語版で、そのままでは日本語が ? になる。手順のあとに、PublishedVersion の2行が読めることを確かめる。
+          # 期待する行は、このスクリプトを ASCII だけにするため、UTF-8 を Base64 にして書く
+          javac -encoding UTF-8 PublishedVersion.java
+          if ($LASTEXITCODE -ne 0) { throw 'Day 1: javac failed' }
+          $before = @(java PublishedVersion)
+          $before
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          $after = @(java "-Dstdout.encoding=UTF-8" PublishedVersion)
+          if ($LASTEXITCODE -ne 0) { throw 'Day 1: PublishedVersion failed' }
+          $expected = @(
+            '44OX44Os44OT44Ol44O8OiDoqrLplbc=',
+            '5L+d5a2Y44GV44KM44Gf55Sz6KuLOiDmg4XloLHjgrfjgrnjg4bjg6Dpg6jploA='
+          ) | ForEach-Object { [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($_)) }
+          if ($after.Count -ne 2 -or $after[0] -cne $expected[0] -or $after[1] -cne $expected[1]) {
+            $after | ForEach-Object { [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($_)) }
+            throw 'Day 1: Japanese lines are not readable after the fallback'
+          }
+          'OK: the two Japanese lines of PublishedVersion match after the fallback'
+
+          # 雛形が失敗した終了コードのままだと、このステップが失敗になるので戻す
+          $global:LASTEXITCODE = 0
+          'OK: Windows PowerShell'

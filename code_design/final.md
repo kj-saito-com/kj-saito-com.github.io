@@ -12,7 +12,14 @@ permalink: /final.html
 
 > 承認済みでも、購買がまだ発注していなければ、申請を取り消せるようにしてください。申請詳細画面に取消ボタンを出し、実際に取り消す処理にも同じルールを適用してください。
 
-[CancellationCase.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/examples/CancellationCase.java) に現在の処理があります。承認の状態は `status`、発注されたかどうかは別の項目 `ordered` です。購買が発注しても状態は「承認済み」のままです。現在、承認待ちは取り消せます。この条件も引き継ぎます。
+[CancellationCase.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/CancellationCase.java) に現在の処理があります。リポジトリを取得した場合は `code_design/exercises` にあります。ファイルを個別に保存する場合は、リンク先の「Download raw file」で作業フォルダに保存します。承認の状態は `status`、発注されたかどうかは別の項目 `ordered` です。購買が発注しても状態は「承認済み」のままです。現在、承認待ちは取り消せます。この条件も引き継ぎます。
+
+動かすと、画面を開いたときの申請と、購買が発注したあとの申請を表示します。[演習の準備]({{ '/day1.html#setup' | relative_url }})と同じく、コンパイルしてから実行します。
+
+```console
+javac -encoding UTF-8 CancellationCase.java
+java CancellationCase
+```
 
 ## 1. 確認例を先に書く
 

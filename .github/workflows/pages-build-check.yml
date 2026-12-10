@@ -415,11 +415,11 @@ jobs:
           grep -Fq '<summary>予想して実行したあとに開く（結果と理由）</summary>' "$d/day1.html"
           grep -Fq 'href="https://kj-saito-com.github.io/code_design/"' _site/index.html
 
-      - name: Java 17 を準備する
+      - name: Java 21 を準備する
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: コードの設計とデザインパターンのJava演習を確認する
         working-directory: code_design

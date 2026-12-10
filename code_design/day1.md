@@ -13,15 +13,35 @@ permalink: /day1.html
 
 ## 準備 {#setup}
 
-JDK 17以上を使います。ターミナルで `java -version` を実行し、バージョンを確認してください。実行にはJava以外のツールを使いません。すでにリポジトリを取得している場合は `code_design/exercises` へ移動してください。
+JDK 21を使います。ターミナル（WindowsはPowerShell）で `java -version` と `javac -version` を実行し、どちらも `21` を含むバージョンが表示されることを確認してください。実行にはJava以外のツールを使いません。
 
-GitHubから取得する場合は、次の3ファイルを同じフォルダに保存し、ターミナルでそのフォルダを開きます。ファイルのページの「Download raw file」から保存できます。
+Java・SQL・Spring、アルゴリズムとデータ構造、オブジェクトとメモリの研修で入れた Pleiades の JDK 21 を、そのまま使えます。コマンドが見つからない、または21以外のバージョンが表示される場合は、[Java・SQL・Springの「開発環境の準備」](https://kj-saito-com.github.io/java_sql_spring_curriculum/phase0/setup.html)の2節「コマンドでJavaを使えるようにする」の手順で、JDK 21を使えるようにします。設定したあとは、ターミナルを開き直してから確認します。
 
-- [BeforeExtraction.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/BeforeExtraction.java)
-- [PublishedVersion.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/PublishedVersion.java)
-- [ShareApprovalRule.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/ShareApprovalRule.java)
+配布ファイルは、次のどちらかの方法で用意します。どちらの方法でも、全回の配布ファイルを一つのフォルダに置き、ターミナルでそのフォルダを開いてからコマンドを実行します。
+
+- **リポジトリを取得した場合**：ターミナルで、取得したリポジトリの中の `code_design/exercises` フォルダへ移動します。Day 1〜6と最終課題の配布ファイルは、すべてこのフォルダにあります。
+- **ファイルを個別に保存する場合**：作業用のフォルダを一つ作り、各回で案内するファイルをそこに保存します。ファイルのページの「Download raw file」から保存できます。Day 1では、次の3ファイルを保存します。
+  - [BeforeExtraction.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/BeforeExtraction.java)
+  - [PublishedVersion.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/PublishedVersion.java)
+  - [ShareApprovalRule.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/ShareApprovalRule.java)
+
+### コンパイルしてから実行する
+
+どの回も、`javac` でコンパイルしてから、`java` でクラスを実行します。たとえばDay 1の最初のファイルは次の2行です。
+
+```console
+javac -encoding UTF-8 BeforeExtraction.java
+java BeforeExtraction
+```
+
+- 1行目は、ファイルをUTF-8の文字として読み、同じフォルダに `.class` ファイルを作ります。配布ファイルはUTF-8で書かれています。`-encoding UTF-8` を付けると、パソコンの設定によらず、日本語の文字列を書いたとおりに読みます。
+- 2行目は、コンパイルしたクラスを実行します。ファイル名の `.java` は付けません。
+- `javac` がエラーを表示したら、`java` は実行しないでください。前にコンパイルしたクラスが残っていると、直す前のコードが動いてしまいます。エラーを直してから、1行目からやり直します。
+- ファイルを書き換えたら、毎回1行目からやり直します。
 
 各コマンドはWindowsのPowerShellとMacのターミナルで同じです。
+
+Windowsで出力の日本語が `?` になる場合の直し方は、3節「今月の改定で何が起きたか」の実行手順のすぐあとにあります。
 
 ## 1. 紙の申請で考える（5分）
 
@@ -38,7 +58,8 @@ GitHubから取得する場合は、次の3ファイルを同じフォルダに�
 プレビューができる前のコードです。レビューで「承認先の判定はどこですか？」と聞かれました。`submit` を開いて、金額の確認、承認先の判定、保存を見つけてください。
 
 ```console
-java BeforeExtraction.java
+javac -encoding UTF-8 BeforeExtraction.java
+java BeforeExtraction
 ```
 
 承認先を決める式を、同じクラスの `private` メソッドに移します。先に呼び出し側で名前を決め、必要な引数と戻り値を考えてください。変更は次の範囲です。
@@ -47,7 +68,7 @@ java BeforeExtraction.java
 - そのメソッドに判定式を移す
 - 金額の確認と保存は引き続き `submit` で行う
 
-動かすコマンドは同じです。3万円は課長、10万円は部長になり、申請が2件保存されることを確かめます。今回のように受付の中の順序を読みやすくしたい場合は、`private` メソッドまでで変更を終えられます。
+直したら、同じ2行でコンパイルしてから実行します。3万円は課長、10万円は部長になり、申請が2件保存されることを確かめます。今回のように受付の中の順序を読みやすくしたい場合は、`private` メソッドまでで変更を終えられます。
 
 <details markdown="1">
 <summary>切り出したあとに開く（変更箇所の例）</summary>
@@ -71,8 +92,18 @@ private String determineApprover(int amount) {
 > `Preview.approverFor` と `RequestIntake.determineApprover` を読み、3万円のPCの承認先を、画面に表示する場合と送信して保存する場合でそれぞれ予想してください。そう考えた行も控えます。
 
 ```console
-java PublishedVersion.java
+javac -encoding UTF-8 PublishedVersion.java
+java PublishedVersion
 ```
+
+**Windowsで日本語が `?` になる場合**：パソコンの言語の設定によっては、出力の日本語が `?` になります。コンパイルはやり直さずに、PowerShellで次の2行を実行してください。1行目で PowerShell が日本語を受け取れるようにし、2行目で `java` に `"-Dstdout.encoding=UTF-8"` を付けて実行します。PowerShellでは、ダブルクォート（`"`）で囲まないと正しく渡りません。
+
+```powershell
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+java "-Dstdout.encoding=UTF-8" PublishedVersion
+```
+
+日本語の2行が読めれば進めます。1行目の設定は、PowerShellを閉じると元に戻ります。開き直したときは1行目からやり直し、このあとの `java` の行にも `"-Dstdout.encoding=UTF-8"` を付けます。`javac` の行は変えません。
 
 <details markdown="1">
 <summary>予想して実行したあとに開く（結果と理由）</summary>
@@ -101,12 +132,13 @@ java PublishedVersion.java
 `ShareApprovalRule.java` を一度動かし、どの確認に `NG` が出るかを見ます。起動時に同じ `ApprovalRule` をプレビューと申請受付に渡す部分は用意してあります。
 
 ```console
-java ShareApprovalRule.java
+javac -encoding UTF-8 ShareApprovalRule.java
+java ShareApprovalRule
 ```
 
 1. `RequestIntake.determineApprover` の判定を、`ApprovalRule.approverFor` の `TODO` と直後の `throw` を置き換える。PCの条件を判定する順番も移します。
 2. `Preview.approverFor` と `RequestIntake.submit` の承認先を得る箇所から、`rule.approverFor(input)` を呼ぶ。
-3. 使わなくなった `RequestIntake.determineApprover` を消す。もう一度実行し、3万円のPCと、PC以外の49,999円・50,000円がすべて `OK` になることを確かめる。
+3. 使わなくなった `RequestIntake.determineApprover` を消す。もう一度コンパイルしてから実行し、3万円のPCと、PC以外の49,999円・50,000円がすべて `OK` になることを確かめる。
 
 <figure>
   <img src="{{ '/assets/approval-routing.svg' | relative_url }}" width="540" height="370" alt="修正前はプレビューと申請受付が別々に判定する。案Bでは両方が承認ルールの判定を使う。">
