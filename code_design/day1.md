@@ -41,14 +41,7 @@ java BeforeExtraction
 
 各コマンドはWindowsのPowerShellとMacのターミナルで同じです。
 
-**Windowsで日本語が `?` になる場合**：パソコンの言語の設定によっては、出力の日本語が `?` になります。PowerShellで次の1行目を実行してから、`java` に `"-Dstdout.encoding=UTF-8"` を付けて実行してください。PowerShellでは、ダブルクォート（`"`）で囲まないと正しく渡りません。2行目は、Day 1の3節で動かす `PublishedVersion` の例です。
-
-```powershell
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-java "-Dstdout.encoding=UTF-8" PublishedVersion
-```
-
-`プレビュー: 課長` のように日本語が読めれば、そのまま進めます。1行目の設定は、PowerShellを閉じると元に戻ります。開き直したときは1行目からやり直し、ほかの回でも `java` の行に `"-Dstdout.encoding=UTF-8"` を付けます。`javac` の行は変えません。
+Windowsで出力の日本語が `?` になる場合の直し方は、3節「今月の改定で何が起きたか」の実行手順のすぐあとにあります。
 
 ## 1. 紙の申請で考える（5分）
 
@@ -102,6 +95,15 @@ private String determineApprover(int amount) {
 javac -encoding UTF-8 PublishedVersion.java
 java PublishedVersion
 ```
+
+**Windowsで日本語が `?` になる場合**：パソコンの言語の設定によっては、出力の日本語が `?` になります。コンパイルはやり直さずに、PowerShellで次の2行を実行してください。1行目で PowerShell が日本語を受け取れるようにし、2行目で `java` に `"-Dstdout.encoding=UTF-8"` を付けて実行します。PowerShellでは、ダブルクォート（`"`）で囲まないと正しく渡りません。
+
+```powershell
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+java "-Dstdout.encoding=UTF-8" PublishedVersion
+```
+
+日本語の2行が読めれば進めます。1行目の設定は、PowerShellを閉じると元に戻ります。開き直したときは1行目からやり直し、このあとの `java` の行にも `"-Dstdout.encoding=UTF-8"` を付けます。`javac` の行は変えません。
 
 <details markdown="1">
 <summary>予想して実行したあとに開く（結果と理由）</summary>
