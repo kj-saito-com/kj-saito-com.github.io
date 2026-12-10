@@ -197,46 +197,7 @@ class Checkout {
 
 2節の形では、`switch` の1か所が「どの配送方法か」と「いくらか」の両方を決めていました。この形では、`ShippingFeeCalculators.forMethod` が「どの部品を使うか」だけを決め、金額は部品の `feeFor` が決めます。
 
-### 選ぶ処理を enum に持たせる書き方
-
-`forMethod` の `switch` は、配送方法の enum に部品を持たせると、なくすこともできます。
-
-<!-- code-check: EnumVersion.java -->
-```java
-enum ShippingMethod {
-    STANDARD(new StandardShipping()),
-    EXPRESS(new ExpressShipping()),
-    STORE_PICKUP(new StorePickup());
-
-    private final ShippingFeeCalculator calculator;
-
-    ShippingMethod(ShippingFeeCalculator calculator) {
-        this.calculator = calculator;
-    }
-
-    ShippingFeeCalculator calculator() {
-        return calculator;
-    }
-}
-```
-
-`STANDARD(new StandardShipping())` は、定数 `STANDARD` を作るときに、コンストラクタへ `StandardShipping` の部品を渡す書き方です。`Checkout` は、注文の配送方法から部品を受け取るだけになります。
-
-<!-- code-check: EnumVersion.java -->
-```java
-ShippingFeeCalculator calculator = order.shippingMethod().calculator();
-```
-
-配送方法と部品の対応を書くのは、`forMethod` でも enum でも1か所です。配送方法を足すときに対応を書き忘れるとコンパイルエラーになるのも、同じです（`forMethod` の `switch` は、`default` がないので、すべての配送方法を書かないとコンパイルできません）。違うのは次の2点です。
-
-- **対応の置き場所**：配送方法の定義そのものに置くか、選ぶ専用のクラスに置くか。
-- **`ShippingMethod` がつながる先**：enum に持たせると、`ShippingMethod` が送料の計算クラスに依存します。`Order` や画面の選択肢のように、送料と関係なく配送方法を使うところも、計算クラスとつながります。`forMethod` に分けておけば、`ShippingMethod` はただの一覧のままです。
-
-もう一つ、enum の定数は、そのクラスが最初に使われたときに一度だけ作られ、コンストラクタに渡した部品はアプリが終わるまで変わりません。今回の計算は状態を持たないので、困ることはありません。日付などの条件で部品を切り替えたくなったときにどうなるかは、ページの最後の「発展：期間限定の送料無料を足すなら」で比べます。
-
-この先は、`forMethod` で選ぶ形で進めます。どちらの書き方でも、`OrderService` が知っている範囲は同じです。
-
-次の注文の例では、2節の形でも、この節の二つの書き方でも、送料と合計は同じになります（この教材のコードで確かめています）。
+次の注文の例では、2節の形でも、この節の形でも、送料と合計は同じになります（節の最後の補足で見る、enum に部品を持たせる書き方でも同じです。どれもこの教材のコードで確かめています）。
 
 | 配送方法 | 商品の合計 | 重さ | 送料 | 合計 |
 | --- | --- | --- | --- | --- |
@@ -278,11 +239,50 @@ class OrderService {
 
 ### クラスを増やすと、読むときに何が変わるか
 
-この形では、2節の `switch` の形になかったものが増えています。インターフェース `ShippingFeeCalculator` が1つ、配送方法ごとのクラスが3つ、部品を選ぶ `ShippingFeeCalculators` が1つです（enum に持たせる書き方なら、`ShippingFeeCalculators` の代わりに、`ShippingMethod` が部品を持ちます）。`Checkout` も、部品を選んで渡す処理に変わりました。
+この形では、2節の `switch` の形になかったものが増えています。インターフェース `ShippingFeeCalculator` が1つ、配送方法ごとのクラスが3つ、部品を選ぶ `ShippingFeeCalculators` が1つです。`Checkout` も、部品を選んで渡す処理に変わりました。
 
 読むときにたどる先も変わります。2節の形では、お急ぎ便の送料は `OrderService.totalPrice` を開けば見えました。この形では、`Checkout.confirm` → `ShippingFeeCalculators.forMethod` → `ExpressShipping.feeFor` とたどって、やっと 1,000円が出てきます。その代わり、お急ぎ便の計算は `ExpressShipping` の中だけに書かれ、ほかの配送方法の計算と同じメソッドに並ぶことはありません。
 
 このように、計算のしかたを部品（オブジェクト）にして、使う側に渡し、差し替えられるようにする形を **Strategy**（ストラテジー）パターンと呼びます。この例では、`ShippingFeeCalculator` とそれを実装した各クラスが Strategy、それを使う `OrderService` が「使う側」です。
+
+### 補足：選ぶ処理を enum に持たせる書き方
+
+ここまでの形では、`forMethod` の `switch` で部品を選びました。この `switch` は、配送方法の enum に部品を持たせると、なくすこともできます。
+
+<!-- code-check: EnumVersion.java -->
+```java
+enum ShippingMethod {
+    STANDARD(new StandardShipping()),
+    EXPRESS(new ExpressShipping()),
+    STORE_PICKUP(new StorePickup());
+
+    private final ShippingFeeCalculator calculator;
+
+    ShippingMethod(ShippingFeeCalculator calculator) {
+        this.calculator = calculator;
+    }
+
+    ShippingFeeCalculator calculator() {
+        return calculator;
+    }
+}
+```
+
+`STANDARD(new StandardShipping())` は、定数 `STANDARD` を作るときに、コンストラクタへ `StandardShipping` の部品を渡す書き方です。`Checkout` は、注文の配送方法から部品を受け取るだけになります。
+
+<!-- code-check: EnumVersion.java -->
+```java
+ShippingFeeCalculator calculator = order.shippingMethod().calculator();
+```
+
+配送方法と部品の対応を書くのは、`forMethod` でも enum でも1か所です。配送方法を足すときに対応を書き忘れるとコンパイルエラーになるのも、同じです（`forMethod` の `switch` は、`default` がないので、すべての配送方法を書かないとコンパイルできません）。違うのは次の2点です。
+
+- **対応の置き場所**：配送方法の定義そのものに置くか、選ぶ専用のクラスに置くか。
+- **`ShippingMethod` がつながる先**：enum に持たせると、`ShippingMethod` が送料の計算クラスに依存します。`Order` や画面の選択肢のように、送料と関係なく配送方法を使うところも、計算クラスとつながります。`forMethod` に分けておけば、`ShippingMethod` はただの一覧のままです。
+
+もう一つ、enum の定数は、そのクラスが最初に使われたときに一度だけ作られ、コンストラクタに渡した部品はアプリが終わるまで変わりません。今回の計算は状態を持たないので、困ることはありません。日付などの条件で部品を切り替えたくなったときにどうなるかは、ページの最後の「発展：期間限定の送料無料を足すなら」で比べます。
+
+この書き方でも、`OrderService` が知っているのは `ShippingFeeCalculator` の `feeFor` だけで、計算を配送方法ごとのクラスに任せるところは変わりません。変わったのは部品を選ぶ場所だけなので、これも Strategy パターンです。Strategy パターンが決めているのは、計算を部品にして使う側に渡すところまでで、部品をどこで選ぶかは決めていません。
 
 ## 4. 今回はどちらを選ぶか（5分）
 
@@ -432,7 +432,7 @@ int confirm(Order order) {
 
 ### enum に部品を持たせる形に足す
 
-3節「計算を任せると何が変わるか」の「選ぶ処理を enum に持たせる書き方」では、各定数の部品は、定数を作るときに一度だけ決まります。日付で切り替える場所が enum の中にないので、条件は `Checkout` に書くことになります。
+3節「計算を任せると何が変わるか」の「補足：選ぶ処理を enum に持たせる書き方」では、各定数の部品は、定数を作るときに一度だけ決まります。日付で切り替える場所が enum の中にないので、条件は `Checkout` に書くことになります。
 
 <!-- code-check: CampaignEnumField.java -->
 ```java
