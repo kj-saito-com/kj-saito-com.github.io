@@ -62,10 +62,15 @@ MODES = {
 }
 
 
+def read_page(page):
+    # Windows で取得すると、改行が CRLF になることがある
+    return (COURSE / page).read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
 def read_steps(page):
     """ページのコマンドを、(javac の引数, 実行するクラス) の組で返す。"""
     steps = []
-    for block in CONSOLE.findall((COURSE / page).read_text(encoding="utf-8")):
+    for block in CONSOLE.findall(read_page(page)):
         lines = [line.strip() for line in block.splitlines() if line.strip()]
         assert len(lines) % 2 == 0, (page, "javac と java の2行ずつにする", lines)
         for compile_line, run_line in zip(lines[::2], lines[1::2]):
@@ -82,7 +87,7 @@ def read_steps(page):
 
 
 def downloads(page):
-    files = set(LINK.findall((COURSE / page).read_text(encoding="utf-8")))
+    files = set(LINK.findall(read_page(page)))
     for name in files:
         assert (COURSE / "exercises" / name).is_file(), (page, name)
     return files
@@ -142,6 +147,8 @@ def check(root, options):
 
 
 def main():
+    # Windows のランナーでは、このスクリプトの表示も既定では日本語を書けない文字コードになる
+    sys.stdout.reconfigure(encoding="utf-8")
     for label, options in MODES.items():
         print(f"{label}：")
         with tempfile.TemporaryDirectory(prefix="code-design-steps-") as temp:
