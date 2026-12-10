@@ -10,7 +10,7 @@ permalink: /day2.html
 
 総務から「研究部門では、3万円以上の備品に研究責任者の承認が要ります」と連絡が来ました。管理部門は今までどおり5万円が境目です。PCは部門にかかわらず情報システム部門に回します。
 
-[演習の準備]({{ '/day1.html#setup' | relative_url }})と同じ JDK 21 と作業フォルダを使います。リポジトリを取得した場合、この回の配布ファイルは `code_design/exercises` にあります。ファイルを個別に保存する場合は、[DepartmentRules.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/DepartmentRules.java)を作業フォルダに保存します（リンク先の「Download raw file」）。
+[演習の準備]({{ '/setup' | relative_url }})と同じ JDK 21 と作業フォルダを使います。リポジトリを取得した場合、この回の配布ファイルは `code_design/exercises` にあります。ファイルを個別に保存する場合は、[DepartmentRules.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/DepartmentRules.java)を作業フォルダに保存します（リンク先の「Download raw file」）。
 
 ## 1. 同じ金額で答えが変わる場面を読む（8分）
 

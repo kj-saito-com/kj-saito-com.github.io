@@ -1,5 +1,6 @@
 # 「コードの設計とデザインパターン」の受講手順を、Linux・Windows・Mac の JDK 21 で確かめる
-#   - ページ（day1.md〜day6.md・final.md）に書いた javac と java のコマンドを、そのまま順に実行する
+#   - ページ（setup.md・day2.md〜day6.md・final.md）に書いた javac と java のコマンドを、そのまま順に実行する
+#   - Day 1 は読むだけの回なので、本文のコードが examples/day1 と同じで、二つの形が同じ送料になることを確かめる（check_day1.py）
 #   - 取得の方法は、ページのリンク先を個別に保存した場合と、リポジトリの code_design/exercises で続けて実行した場合の二つ
 #   - 雛形は意図した確認だけが NG、完成版は全部 OK。既定の文字コードが MS932 でも、日本語が書いたとおりに出る
 #   - Windows では、Windows PowerShell からも同じコマンドを打つ
@@ -60,6 +61,9 @@ jobs:
       - name: ページの手順で、雛形と完成版を実行する
         run: python .github/code-design-check/check_steps.py
 
+      - name: Day 1 の二つのコードが同じ送料になることを確かめる
+        run: python .github/code-design-check/check_day1.py
+
       # Windows PowerShell（5.1）から、ページと同じコマンドを打つ。
       # このスクリプトは文字コードの扱いが環境で変わるので ASCII だけで書き、日本語の出力は上の確認に任せる
       - name: Windows PowerShell でページのコマンドを打つ
@@ -72,12 +76,12 @@ jobs:
           Copy-Item -Recurse code_design/exercises $dir
           Set-Location $dir
 
-          javac -encoding UTF-8 ShareApprovalRule.java
-          if ($LASTEXITCODE -ne 0) { throw 'Day 1: javac failed' }
-          $out = (java ShareApprovalRule 2>&1 | ForEach-Object { "$_" })
+          javac -encoding UTF-8 DepartmentRules.java
+          if ($LASTEXITCODE -ne 0) { throw 'Day 2: javac failed' }
+          $out = (java DepartmentRules 2>&1 | ForEach-Object { "$_" })
           $out
-          if ($LASTEXITCODE -ne 1) { throw 'Day 1: the starter should fail' }
-          if (-not ($out -match '^NG PC 30000')) { throw 'Day 1: NG line not found' }
+          if ($LASTEXITCODE -ne 1) { throw 'Day 2: the starter should fail' }
+          if (-not ($out -match '^NG LAB OTHER 30000')) { throw 'Day 2: NG line not found' }
 
           javac -encoding UTF-8 PurchasePorts.java PurchasingConnection.java
           if ($LASTEXITCODE -ne 0) { throw 'Day 4: javac failed' }
@@ -91,25 +95,25 @@ jobs:
           java ApprovalNotifications
           if ($LASTEXITCODE -ne 1) { throw 'Day 6: the starter should fail' }
 
-          # Day 1「準備」の、日本語が ? になるときの手順（check_steps.py で、ページと同じ2行かを確かめる）。
-          # このランナーは英語版で、そのままでは日本語が ? になる。手順のあとに、PublishedVersion の2行が読めることを確かめる。
+          # 演習の準備（setup.md）の、日本語が ? になるときの手順（check_steps.py で、ページと同じ2行かを確かめる）。
+          # このランナーは英語版で、そのままでは日本語が ? になる。手順のあとに、SetupCheck の2行が読めることを確かめる。
           # 期待する行は、このスクリプトを ASCII だけにするため、UTF-8 を Base64 にして書く
-          javac -encoding UTF-8 PublishedVersion.java
-          if ($LASTEXITCODE -ne 0) { throw 'Day 1: javac failed' }
-          $before = @(java PublishedVersion)
+          javac -encoding UTF-8 SetupCheck.java
+          if ($LASTEXITCODE -ne 0) { throw 'Setup: javac failed' }
+          $before = @(java SetupCheck)
           $before
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-          $after = @(java "-Dstdout.encoding=UTF-8" PublishedVersion)
-          if ($LASTEXITCODE -ne 0) { throw 'Day 1: PublishedVersion failed' }
+          $after = @(java "-Dstdout.encoding=UTF-8" SetupCheck)
+          if ($LASTEXITCODE -ne 0) { throw 'Setup: SetupCheck failed' }
           $expected = @(
-            '44OX44Os44OT44Ol44O8OiDoqrLplbc=',
-            '5L+d5a2Y44GV44KM44Gf55Sz6KuLOiDmg4XloLHjgrfjgrnjg4bjg6Dpg6jploA='
+            '5rqW5YKZT0s6IEphdmEgMjEg44Gn5YuV44GE44Gm44GE44G+44GZ',
+            '5pel5pys6Kqe44Gu6KGo56S6OiDpgIHmlpnjg7vlkIjoqIg='
           ) | ForEach-Object { [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($_)) }
           if ($after.Count -ne 2 -or $after[0] -cne $expected[0] -or $after[1] -cne $expected[1]) {
             $after | ForEach-Object { [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($_)) }
-            throw 'Day 1: Japanese lines are not readable after the fallback'
+            throw 'Setup: Japanese lines are not readable after the fallback'
           }
-          'OK: the two Japanese lines of PublishedVersion match after the fallback'
+          'OK: the two Japanese lines of SetupCheck match after the fallback'
 
           # 雛形が失敗した終了コードのままだと、このステップが失敗になるので戻す
           $global:LASTEXITCODE = 0

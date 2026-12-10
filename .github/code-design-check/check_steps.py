@@ -1,6 +1,7 @@
 """教材のページに書いた手順のとおりに、配布ファイルをコンパイルして実行できることを確かめる。
 
-ページ（day1.md〜day6.md・final.md）の ```console のコマンドを、そのまま順に実行する。
+ページ（setup.md・day2.md〜day6.md・final.md）の ```console のコマンドを、そのまま順に実行する。
+Day 1 は、ページのコードを読むだけの回なので、ここでは扱わない（check_day1.py で確かめる）。
 取得の方法は二つ確かめる。
 
 - 個別に保存：その回のページがリンクする `code_design/exercises/` のファイルだけを、空のフォルダに置く
@@ -25,33 +26,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_course import EXERCISES  # noqa: E402
 
 COURSE = Path("code_design")
-PAGES = [*(f"day{day}.md" for day in range(1, 7)), "final.md"]
+PAGES = ["setup.md", *(f"day{day}.md" for day in range(2, 7)), "final.md"]
 LINK = re.compile(
     r"https://github\.com/kj-saito-com/kj-saito-com\.github\.io/blob/main/code_design/exercises/(\w+\.java)"
 )
 CONSOLE = re.compile(r"```console\n(.*?)```", re.S)
 POWERSHELL = re.compile(r"```powershell\n(.*?)```", re.S)
 
-# Day 1「準備」の、日本語が ? になるときの手順。code-design-check.yml の Windows PowerShell の確認で、同じ2行を打つ
+# 演習の準備（setup.md）の、日本語が ? になるときの手順。code-design-check.yml の Windows PowerShell の確認で、同じ2行を打つ
 FALLBACK = [
     "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
-    'java "-Dstdout.encoding=UTF-8" PublishedVersion',
+    'java "-Dstdout.encoding=UTF-8" SetupCheck',
 ]
 
 # 実行するクラスごとの (雛形の終了コード, 雛形の出力, 完成版の出力)。
-# 完成版のファイルがないもの（Day 1 の前半と最終課題）は、雛形と同じ結果になる
+# 完成版のファイルがないもの（準備の確認と最終課題）は、雛形と同じ結果になる
 EXPECTED = {
-    "BeforeExtraction": (0, ("確認OK: 3万円は課長、10万円は部長。申請を2件保存",), None),
-    "PublishedVersion": (0, ("プレビュー: 課長", "保存された申請: 情報システム部門"), None),
-    "ShareApprovalRule": (1, (
-        "NG PC 30000円: 表示=課長 / 保存=情報システム部門",
-        "OK OTHER 49999円: 表示=課長 / 保存=課長",
-        "OK OTHER 50000円: 表示=部長 / 保存=部長",
-    ), (
-        "OK PC 30000円: 表示=情報システム部門 / 保存=情報システム部門",
-        "OK OTHER 49999円: 表示=課長 / 保存=課長",
-        "OK OTHER 50000円: 表示=部長 / 保存=部長",
-    )),
+    "SetupCheck": (0, ("準備OK: Java 21 で動いています", "日本語の表示: 送料・合計"), None),
     "CancellationCase": (0, (
         "表示時: Request[id=42, status=APPROVED, ordered=false]",
         "発注後: Request[id=42, status=APPROVED, ordered=true]",
@@ -131,7 +122,7 @@ def check_fallback():
         for page in PAGES for block in POWERSHELL.findall(read_page(page))
     ]
     assert blocks == [FALLBACK], ("日本語が ? になるときの手順が、ワークフローで打つものと違う", blocks)
-    print("OK: 日本語が ? になるときの手順（Day 1）が、Windows PowerShell で確かめるものと同じ")
+    print("OK: 日本語が ? になるときの手順（演習の準備）が、Windows PowerShell で確かめるものと同じ")
 
 
 def check(root, options):

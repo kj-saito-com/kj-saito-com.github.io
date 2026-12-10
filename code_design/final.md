@@ -14,7 +14,7 @@ permalink: /final.html
 
 [CancellationCase.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/CancellationCase.java) に現在の処理があります。リポジトリを取得した場合は `code_design/exercises` にあります。ファイルを個別に保存する場合は、リンク先の「Download raw file」で作業フォルダに保存します。承認の状態は `status`、発注されたかどうかは別の項目 `ordered` です。購買が発注しても状態は「承認済み」のままです。現在、承認待ちは取り消せます。この条件も引き継ぎます。
 
-動かすと、画面を開いたときの申請と、購買が発注したあとの申請を表示します。[演習の準備]({{ '/day1.html#setup' | relative_url }})と同じく、コンパイルしてから実行します。
+動かすと、画面を開いたときの申請と、購買が発注したあとの申請を表示します。[演習の準備]({{ '/setup' | relative_url }})と同じく、コンパイルしてから実行します。
 
 ```console
 javac -encoding UTF-8 CancellationCase.java
