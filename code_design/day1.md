@@ -11,7 +11,7 @@ permalink: /day1.html
 
 あなたは備品申請アプリの保守担当です。画面に出す承認先と、申請を保存するときに決める承認先を、コードで追います。
 
-## 準備
+## 準備 {#setup}
 
 JDK 17以上を使います。ターミナルで `java -version` を実行し、バージョンを確認してください。実行にはJava以外のツールを使いません。すでにリポジトリを取得している場合は `code_design/exercises` へ移動してください。
 
@@ -134,3 +134,5 @@ java ShareApprovalRule.java
 </details>
 
 参考：[いいコードを書きたければ Tell, Don't Ask](https://qiita.com/kazunoriboy/items/37ca501c93927199e1fd)
+
+{% include course-nav.html next="/day2.html" next_label="Day 2" %}

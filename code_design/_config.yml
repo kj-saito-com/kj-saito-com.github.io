@@ -4,3 +4,4 @@ baseurl: "/code_design"
 exclude:
   - exercises
   - solutions
+  - examples
