@@ -32,7 +32,7 @@ LINK = re.compile(
 CONSOLE = re.compile(r"```console\n(.*?)```", re.S)
 POWERSHELL = re.compile(r"```powershell\n(.*?)```", re.S)
 
-# Day 1「準備」の、日本語が ? になるときの手順。code-design-check.yml の Windows PowerShell の確認で、同じ2行を打つ
+# Day 1 の補足の、日本語が ? になるときの手順。code-design-check.yml の Windows PowerShell の確認で、同じ2行を打つ
 FALLBACK = [
     "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
     'java "-Dstdout.encoding=UTF-8" PublishedVersion',
