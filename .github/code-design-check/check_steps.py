@@ -30,6 +30,13 @@ LINK = re.compile(
     r"https://github\.com/kj-saito-com/kj-saito-com\.github\.io/blob/main/code_design/exercises/(\w+\.java)"
 )
 CONSOLE = re.compile(r"```console\n(.*?)```", re.S)
+POWERSHELL = re.compile(r"```powershell\n(.*?)```", re.S)
+
+# Day 1「準備」の、日本語が ? になるときの手順。code-design-check.yml の Windows PowerShell の確認で、同じ2行を打つ
+FALLBACK = [
+    "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
+    "java -Dstdout.encoding=UTF-8 PublishedVersion",
+]
 
 # 実行するクラスごとの (雛形の終了コード, 雛形の出力, 完成版の出力)。
 # 完成版のファイルがないもの（Day 1 の前半と最終課題）は、雛形と同じ結果になる
@@ -118,6 +125,15 @@ def use_solutions(folder):
         shutil.copy(source, folder / source.name)
 
 
+def check_fallback():
+    blocks = [
+        [line.strip() for line in block.splitlines() if line.strip()]
+        for page in PAGES for block in POWERSHELL.findall(read_page(page))
+    ]
+    assert blocks == [FALLBACK], ("日本語が ? になるときの手順が、ワークフローで打つものと違う", blocks)
+    print("OK: 日本語が ? になるときの手順（Day 1）が、Windows PowerShell で確かめるものと同じ")
+
+
 def check(root, options):
     steps = {page: read_steps(page) for page in PAGES}
     used = {name for page_steps in steps.values() for _, name in page_steps}
@@ -149,6 +165,7 @@ def check(root, options):
 def main():
     # Windows のランナーでは、このスクリプトの表示も既定では日本語を書けない文字コードになる
     sys.stdout.reconfigure(encoding="utf-8")
+    check_fallback()
     for label, options in MODES.items():
         print(f"{label}：")
         with tempfile.TemporaryDirectory(prefix="code-design-steps-") as temp:

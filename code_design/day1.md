@@ -41,6 +41,15 @@ java BeforeExtraction
 
 各コマンドはWindowsのPowerShellとMacのターミナルで同じです。
 
+**Windowsで日本語が `?` になる場合**：パソコンの言語の設定によっては、出力の日本語が `?` になります。PowerShellで次の1行目を実行してから、`java` に `-Dstdout.encoding=UTF-8` を付けて実行してください。2行目は、Day 1の3節で動かす `PublishedVersion` の例です。
+
+```powershell
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+java -Dstdout.encoding=UTF-8 PublishedVersion
+```
+
+`プレビュー: 課長` のように日本語が読めれば、そのまま進めます。1行目の設定は、PowerShellを閉じると元に戻ります。開き直したときは1行目からやり直し、ほかの回でも `java` の行に `-Dstdout.encoding=UTF-8` を付けます。`javac` の行は変えません。
+
 ## 1. 紙の申請で考える（5分）
 
 紙で備品を申請していた頃、相談窓口の田中さんは「3万円のPCなら課長です」と答えました。その日の午後、実際に連絡してきたのは情報システム部門でした。書類を回す山本さんには「PCは金額にかかわらず情報システム部門へ」という改定が届いていました。

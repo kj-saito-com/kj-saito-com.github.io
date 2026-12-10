@@ -90,6 +90,27 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Day 6: javac failed' }
           java ApprovalNotifications
           if ($LASTEXITCODE -ne 1) { throw 'Day 6: the starter should fail' }
+
+          # Day 1「準備」の、日本語が ? になるときの手順（check_steps.py で、ページと同じ2行かを確かめる）。
+          # このランナーは英語版で、そのままでは日本語が ? になる。手順のあとに、PublishedVersion の2行が読めることを確かめる。
+          # 期待する行は、このスクリプトを ASCII だけにするため、UTF-8 を Base64 にして書く
+          javac -encoding UTF-8 PublishedVersion.java
+          if ($LASTEXITCODE -ne 0) { throw 'Day 1: javac failed' }
+          $before = @(java PublishedVersion)
+          $before
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          $after = @(java -Dstdout.encoding=UTF-8 PublishedVersion)
+          if ($LASTEXITCODE -ne 0) { throw 'Day 1: PublishedVersion failed' }
+          $expected = @(
+            '44OX44Os44OT44Ol44O8OiDoqrLplbc=',
+            '5L+d5a2Y44GV44KM44Gf55Sz6KuLOiDmg4XloLHjgrfjgrnjg4bjg6Dpg6jploA='
+          ) | ForEach-Object { [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($_)) }
+          if ($after.Count -ne 2 -or $after[0] -cne $expected[0] -or $after[1] -cne $expected[1]) {
+            $after | ForEach-Object { [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($_)) }
+            throw 'Day 1: Japanese lines are not readable after the fallback'
+          }
+          'OK: the two Japanese lines of PublishedVersion match after the fallback'
+
           # 雛形が失敗した終了コードのままだと、このステップが失敗になるので戻す
           $global:LASTEXITCODE = 0
           'OK: Windows PowerShell'
