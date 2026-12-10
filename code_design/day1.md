@@ -73,6 +73,19 @@ class OrderService {
 - `switch (…) { case 値 -> 式; … }` は、`case` に書いた値に合う行の式を、`switch` 全体の値にする書き方です（Java 14 から使えます）。ここでは、配送方法に合う行の金額が `shippingFee` に入ります。
 - `a ? b : c` は、`a` が成り立てば `b`、成り立たなければ `c` になる式です。
 
+注文を確定する処理（`Checkout`）は、注文処理に合計を聞くだけです。
+
+<!-- code-check: SwitchVersion.java -->
+```java
+class Checkout {
+    private final OrderService orderService = new OrderService();
+
+    int confirm(Order order) {
+        return orderService.totalPrice(order);
+    }
+}
+```
+
 <div class="callout important" markdown="1">
 <span class="box-title">先に考える</span>
 
@@ -167,7 +180,7 @@ class ShippingFeeCalculators {
 }
 ```
 
-注文を確定する処理（`Checkout`）が、選んだ部品を注文処理に渡します。
+注文を確定する処理（`Checkout`）は、2節では注文処理に合計を聞くだけでしたが、この形では、選んだ部品を注文処理に渡します。
 
 <!-- code-check: StrategyVersion.java -->
 ```java

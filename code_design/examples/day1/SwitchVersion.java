@@ -17,11 +17,19 @@ class OrderService {
     }
 }
 
+class Checkout {
+    private final OrderService orderService = new OrderService();
+
+    int confirm(Order order) {
+        return orderService.totalPrice(order);
+    }
+}
+
 public class SwitchVersion {
     public static void main(String[] args) {
-        var orderService = new OrderService();
+        var checkout = new Checkout();
         for (Order order : Examples.ORDERS) {
-            int total = orderService.totalPrice(order);
+            int total = checkout.confirm(order);
             System.out.println(Examples.line(order, total));
         }
     }

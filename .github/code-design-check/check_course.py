@@ -14,14 +14,24 @@ class Page(HTMLParser):
         self.links = set()
         self.ids = set()
         self.details = []
+        self.pager = set()   # 前へ・次へ（nav.pager）のリンク
+        self.in_pager = False
         self.feed(path.read_text(encoding="utf-8"))
+
+    def handle_endtag(self, tag):
+        if tag == "nav":
+            self.in_pager = False
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
         if "id" in attributes:
             self.ids.add(attributes["id"])
+        if tag == "nav" and "pager" in (attributes.get("class") or "").split():
+            self.in_pager = True
         if tag == "a" and "href" in attributes:
             self.links.add(attributes["href"])
+            if self.in_pager:
+                self.pager.add(page_path(urlsplit(attributes["href"]).path))
         # サイドバーとページの目次の折りたたみは、レイアウトの部品なので数えない（本文の折りたたみだけを見る）
         if tag == "details" and not {"sidebar-phase", "page-toc"} & set((attributes.get("class") or "").split()):
             self.details.append(attributes)
@@ -60,9 +70,13 @@ def check_pages(site, course):
             if url.netloc == "github.com" and "/blob/main/code_design/" in url.path:
                 target = url.path.split("/blob/main/code_design/", 1)[1]
                 assert (course / target).is_file(), (name, link)
-    for previous, following in zip(lessons, lessons[1:]):
-        assert following in links[previous], previous
-        assert previous in links[following], following
+    # 前へ・次へは、本編（Day 1）と見直し前の回（Day 2〜最終課題）をまたがない
+    assert "day2.html" not in pages["day1.html"].pager, "本編の Day 1 から、見直し前の Day 2 へ「次へ」でつながっている"
+    assert "day1.html" not in pages["day2.html"].pager, "見直し前の Day 2 から、本編の Day 1 へ「前へ」でつながっている"
+    old = lessons[1:]
+    for previous, following in zip(old, old[1:]):
+        assert following in pages[previous].pager, previous
+        assert previous in pages[following].pager, following
     print("OK: 教材一覧、Day 1〜6、最終課題、演習の準備、配布リンク、折りたたみ")
 
 

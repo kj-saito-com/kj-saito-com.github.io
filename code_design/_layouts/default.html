@@ -7,7 +7,9 @@
 {%- if cur_path == "/index" -%}{%- assign cur_path = "/" -%}{%- endif -%}
 {%- assign cur = nil -%}{%- assign cur_phase = nil -%}{%- assign is_answer = false -%}
 {%- assign prev = nil -%}{%- assign next = nil -%}{%- assign take_next = false -%}{%- assign last = nil -%}
+{%- comment -%} 前へ・次へは、同じ phase の中だけでつなぐ（本編と見直し前の回は話がつながっていないため） {%- endcomment -%}
 {%- for ph in site.data.curriculum.phases -%}
+  {%- assign last = nil -%}{%- assign take_next = false -%}
   {%- for it in ph.items -%}
     {%- if it.ready == false -%}{%- continue -%}{%- endif -%}
     {%- if take_next and next == nil -%}{%- assign next = it -%}{%- endif -%}
