@@ -71,11 +71,15 @@ jobs:
         with:
           source: ./ai_secretary
           destination: ./_site/ai_secretary
+      # 公開停止中。手元の preview.py はこの source と destination から組み立てる。
       - name: Build code_design
+        if: ${{ false }}
         uses: actions/jekyll-build-pages@v1
         with:
           source: ./code_design
           destination: ./_site/code_design
+      - name: 公開停止中の教材が成果物に含まれていないことを確認する
+        run: test ! -e _site/code_design
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 
@@ -90,31 +94,30 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-      - name: 公開したコード設計教材のページと図を確認する
+      - name: 公開停止とほかの教材の配信を確認する
         shell: bash
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           set -euo pipefail
-          course_url="${PAGE_URL%/}/code_design"
-          preview_dir=$(mktemp -d)
-          fetch() {
-            curl --fail --silent --show-error --location --max-time 15 \
-              --retry 5 --retry-all-errors --retry-max-time 45 \
-              "$course_url/$1" -o "$preview_dir/$2"
-          }
-          fetch "" index.html
-          for day in 1 2 3 4 5 6; do
-            page="day$day.html"
-            fetch "$page" "$page"
-            grep -Fq "href=\"/code_design/$page\"" "$preview_dir/index.html"
-            grep -Fq "Day $day" "$preview_dir/$page"
+          site="${PAGE_URL%/}"
+          code_url="$site/code_design"
+          for path in / /day1.html /day2.html /day3.html /day4.html /day5.html /day6.html /final.html; do
+            for attempt in 1 2 3 4 5; do
+              status=$(curl -sS -L --max-time 15 -o /dev/null -w '%{http_code}' "$code_url$path?deployment=$GITHUB_SHA" || true)
+              [ "$status" = 404 ] && break
+              [ "$attempt" = 5 ] && break
+              sleep 3
+            done
+            test "$status" = 404
+            echo "確認: /code_design$path → $status"
           done
-          fetch final.html final.html
-          fetch assets/style.css style.css
-          fetch assets/approval-routing.svg approval-routing.svg
-          grep -Fq 'href="/code_design/final.html"' "$preview_dir/day6.html"
-          grep -Fq '発注前だけ取り消せるようにする' "$preview_dir/final.html"
-          grep -Fq '.lesson-flow' "$preview_dir/style.css"
-          grep -Fq '承認先を決める場所の変化' "$preview_dir/approval-routing.svg"
-          echo 'OK: 公開サイトの教材一覧、Day 1〜6、最終課題、CSS、図の応答を確認'
+          home=$(curl -fsSL --max-time 15 "$site/?deployment=$GITHUB_SHA")
+          if grep -Fq '/code_design/' <<< "$home"; then
+            echo 'サイトの教材一覧に公開停止中のリンクがあります'
+            exit 1
+          fi
+          for course in java_sql_spring_curriculum algorithms_data_structures object_memory engineering_work_basics app_runtime ai_secretary; do
+            curl -fsSL --max-time 15 -o /dev/null "$site/$course/"
+          done
+          echo '確認: 教材一覧から削除済み。ほかの教材はすべて応答する'
