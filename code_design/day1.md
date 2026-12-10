@@ -228,10 +228,11 @@ static class RequestIntake {
 | タブレット 3万円 | 情報システム部門 | 今回足した条件 |
 | タブレット 10万円 | 情報システム部門 | 金額が境目以上でも、品目の条件が先に効く |
 | PC 3万円 | 情報システム部門 | 前からある条件が変わっていない |
+| PC 10万円 | 情報システム部門 | PCも、金額にかかわらず情報システム部門のまま |
 | PC・タブレット以外 49,999円 | 課長 | 金額だけで決まる品目の、境目の直前 |
 | PC・タブレット以外 50,000円 | 部長 | 金額だけで決まる品目の、境目ちょうど |
 
-判定が1か所にまとまっているので、直すのは承認ルールだけです。それでも、プレビューと申請受付が本当に同じ承認ルールを使っているかは、両方の結果を見て確かめます。
+判定が1か所にまとまっているので、直すのは品目の一覧と承認ルールだけで、プレビューと申請受付は直しません。それでも、プレビューと申請受付が本当に同じ承認ルールを使っているかは、両方の結果を見て確かめます。
 
 </details>
 
@@ -255,8 +256,8 @@ Java・SQL・Spring、アルゴリズムとデータ構造、オブジェクト�
 
 - **リポジトリを取得した場合**：ターミナルで、取得したリポジトリの中の `code_design/exercises` フォルダへ移動します。Day 1〜6と最終課題の配布ファイルは、すべてこのフォルダにあります。
 - **ファイルを個別に保存する場合**：作業用のフォルダを一つ作り、各回で案内するファイルをそこに保存します。ファイルのページの「Download raw file」から保存できます。Day 1の補足では、次の3ファイルを使います。
-  - [PublishedVersion.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/PublishedVersion.java)（本編2節・3節のコード）
-  - [ShareApprovalRule.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/ShareApprovalRule.java)（本編4節のコードに直す演習）
+  - [PublishedVersion.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/PublishedVersion.java)（本編2節「コードのどこで判断が分かれた？」と3節「判定するメソッドをどこに置く？」のコード）
+  - [ShareApprovalRule.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/ShareApprovalRule.java)（本編4節「次の改定ではどこを直す？」のコードに直す演習）
   - [BeforeExtraction.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/BeforeExtraction.java)（メソッドを切り出す練習）
 
 #### コンパイルしてから実行する
