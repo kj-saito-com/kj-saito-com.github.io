@@ -32,10 +32,11 @@ public class ShareApprovalRule {
 
     static class RequestIntake {
         private final ApprovalRule rule;
-        private final List<Submission> saved = new ArrayList<>();
+        private final List<Submission> saved;
 
-        RequestIntake(ApprovalRule rule) {
+        RequestIntake(ApprovalRule rule, List<Submission> saved) {
             this.rule = rule;
+            this.saved = saved;
         }
 
         Submission submit(ApprovalInput input) {
@@ -56,12 +57,13 @@ public class ShareApprovalRule {
     public static void main(String[] args) {
         var rule = new ApprovalRule();
         var preview = new Preview(rule);
-        var intake = new RequestIntake(rule);
+        var saved = new ArrayList<Submission>();
+        var intake = new RequestIntake(rule, saved);
         boolean pc = check(preview, intake, Item.PC, 30_000, "情報システム部門");
         boolean belowLimit = check(preview, intake, Item.OTHER, 49_999, "課長");
         boolean atLimit = check(preview, intake, Item.OTHER, 50_000, "部長");
 
-        if (!pc || !belowLimit || !atLimit || intake.saved.size() != 3) {
+        if (!pc || !belowLimit || !atLimit || saved.size() != 3) {
             throw new AssertionError("承認先の判定または保存件数を確認してください");
         }
     }

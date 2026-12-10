@@ -7,7 +7,7 @@ permalink: /day1.html
 
 **45分（環境準備を除く）**
 
-「画面では課長と出たのですが、申請したら情報システム部門から連絡が来ました。どちらが正しいですか？」
+「画面に出ていた承認先と、申請後に連絡してきた部署が違います。どちらが正しいですか？」
 
 あなたは備品申請アプリの保守担当です。画面に出す承認先と、申請を保存するときに決める承認先を、コードで追います。
 
@@ -90,11 +90,11 @@ java PublishedVersion.java
 
 | 案 | プレビューが使う呼び出し | テストで準備するもの | 次のルール改定で見る場所 |
 | --- | --- | --- | --- |
-| A　申請受付のメソッドを公開する | `intake.determineApprover(input)` | 受付を作る。保存先が外部の部品なら、その代役も渡す | 申請受付 |
+| A　申請受付のメソッドを公開する | `intake.determineApprover(input)` | 受付を作り、保存先となるリストを渡す | 申請受付 |
 | A′　申請受付に公開静的メソッドを置く | `RequestIntake.determineApprover(input)` | 受付のインスタンスを作らずに呼べる | 申請受付 |
 | B　承認ルールのクラスを作る | `rule.approverFor(input)` | 承認ルールを作る | 承認ルール |
 
-どの案もルールの変更箇所は1か所です。案Bでは承認ルールのクラスが一つ増え、その実装を読むときに別のクラスを開きます。後で承認者を担当者一覧から引くようになった場合、案A′でも照会する部品を引数で受け取れます。案Bなら、照会する部品を承認ルールに渡しておき、プレビューや受付は今までどおり `rule.approverFor(input)` を呼ぶ形を選べます。
+どの案もルールの変更箇所は1か所です。案Bでは承認ルールのクラスが一つ増え、その実装を読むときに別のクラスを開きます。この教材では、受付に渡すリストが保存先の代わりです。案Aでは判定だけを呼ぶ場合も受付を作るために必要です。後で承認者を担当者一覧から引くようになった場合、案A′でも照会する部品を引数で受け取れます。案Bなら、照会する部品を承認ルールに渡しておき、プレビューや受付は今までどおり `rule.approverFor(input)` を呼ぶ形を選べます。
 
 ### 案Bを手で直す
 
@@ -104,13 +104,13 @@ java PublishedVersion.java
 java ShareApprovalRule.java
 ```
 
-1. `RequestIntake.determineApprover` の判定を、`ApprovalRule.approverFor` の `TODO` の位置に移す。PCの条件を判定する順番も移します。
+1. `RequestIntake.determineApprover` の判定を、`ApprovalRule.approverFor` の `TODO` と直後の `throw` を置き換える。PCの条件を判定する順番も移します。
 2. `Preview.approverFor` と `RequestIntake.submit` の承認先を得る箇所から、`rule.approverFor(input)` を呼ぶ。
 3. 使わなくなった `RequestIntake.determineApprover` を消す。もう一度実行し、3万円のPCと、PC以外の49,999円・50,000円がすべて `OK` になることを確かめる。
 
 <figure>
   <img src="{{ '/assets/approval-routing.svg' | relative_url }}" width="540" height="370" alt="修正前はプレビューと申請受付が別々に判定する。案Bでは両方が承認ルールの判定を使う。">
-  <figcaption>案Bでは判定の置き場所が一つになり、プレビューは表示、申請受付は保存を担当します。</figcaption>
+  <figcaption>初めの場面に戻ると、田中さんと山本さんは、同じ相手に品目と金額を伝えます。相談窓口は案内し、回付係は書類を回します。</figcaption>
 </figure>
 
 共有定数を使ってプレビュー側で判断していた `input.amount() >= ApprovalLimits.MANAGER_LIMIT` と、承認ルールに判断を頼む `rule.approverFor(input)` を比べられます。**Tell, Don’t Ask** は、呼び出し側が他の部品に任せられる判断まで引き受けていないかを見るときの考え方です。承認先を受け取って表示することは、引き続きプレビューの仕事です。

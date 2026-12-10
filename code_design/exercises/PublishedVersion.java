@@ -18,7 +18,11 @@ public class PublishedVersion {
     }
 
     static class RequestIntake {
-        private final List<Submission> saved = new ArrayList<>();
+        private final List<Submission> saved;
+
+        RequestIntake(List<Submission> saved) {
+            this.saved = saved;
+        }
 
         Submission submit(ApprovalInput input) {
             String approver = determineApprover(input);
@@ -37,7 +41,7 @@ public class PublishedVersion {
 
     public static void main(String[] args) {
         var preview = new Preview();
-        var intake = new RequestIntake();
+        var intake = new RequestIntake(new ArrayList<>());
         var input = new ApprovalInput(Item.PC, 30_000);
 
         System.out.println("プレビュー: " + preview.approverFor(input));
