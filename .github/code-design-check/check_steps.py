@@ -35,7 +35,7 @@ POWERSHELL = re.compile(r"```powershell\n(.*?)```", re.S)
 # Day 1「準備」の、日本語が ? になるときの手順。code-design-check.yml の Windows PowerShell の確認で、同じ2行を打つ
 FALLBACK = [
     "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
-    "java -Dstdout.encoding=UTF-8 PublishedVersion",
+    'java "-Dstdout.encoding=UTF-8" PublishedVersion',
 ]
 
 # 実行するクラスごとの (雛形の終了コード, 雛形の出力, 完成版の出力)。

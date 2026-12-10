@@ -102,7 +102,7 @@ jobs:
           $before = @(java PublishedVersion)
           $before
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-          $after = @(java -Dstdout.encoding=UTF-8 PublishedVersion)
+          $after = @(java "-Dstdout.encoding=UTF-8" PublishedVersion)
           if ($LASTEXITCODE -ne 0) { throw 'Day 1: PublishedVersion failed' }
           $expected = @(
             '44OX44Os44OT44Ol44O8OiDoqrLplbc=',
