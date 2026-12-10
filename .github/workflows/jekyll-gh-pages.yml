@@ -90,3 +90,31 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: 公開したコード設計教材のページと図を確認する
+        shell: bash
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          course_url="${PAGE_URL%/}/code_design"
+          preview_dir=$(mktemp -d)
+          fetch() {
+            curl --fail --silent --show-error --location --max-time 15 \
+              --retry 5 --retry-all-errors --retry-max-time 45 \
+              "$course_url/$1" -o "$preview_dir/$2"
+          }
+          fetch "" index.html
+          for day in 1 2 3 4 5 6; do
+            page="day$day.html"
+            fetch "$page" "$page"
+            grep -Fq "href=\"/code_design/$page\"" "$preview_dir/index.html"
+            grep -Fq "Day $day" "$preview_dir/$page"
+          done
+          fetch final.html final.html
+          fetch assets/style.css style.css
+          fetch assets/approval-routing.svg approval-routing.svg
+          grep -Fq 'href="/code_design/final.html"' "$preview_dir/day6.html"
+          grep -Fq '発注前だけ取り消せるようにする' "$preview_dir/final.html"
+          grep -Fq '.lesson-flow' "$preview_dir/style.css"
+          grep -Fq '承認先を決める場所の変化' "$preview_dir/approval-routing.svg"
+          echo 'OK: 公開サイトの教材一覧、Day 1〜6、最終課題、CSS、図の応答を確認'

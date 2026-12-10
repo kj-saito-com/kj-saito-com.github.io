@@ -442,6 +442,9 @@ jobs:
           done
           grep -Fx 'OK PC 30000円: 表示=情報システム部門 / 保存=情報システム部門' solution.txt
 
+      - name: コードの設計とデザインパターンの全回と最終課題を確認する
+        run: python3 .github/code-design-check/check_course.py _site/code_design
+
       # レビュー用に、ビルドしたサイトをダウンロードできるようにする（Actions の実行結果の Artifacts）
       - name: ビルドしたサイトを保存する（プレビュー用）
         uses: actions/upload-artifact@v4

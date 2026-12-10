@@ -35,3 +35,29 @@ figcaption { font-size: .92rem; margin-block-start: .4rem; }
 @media (max-width: 34rem) {
   th, td { padding: .4rem; font-size: .88rem; }
 }
+
+.lesson-nav {
+  margin-block-start: 2.5rem;
+  padding: 1rem 0 0;
+  border-top: 1px solid #d5e1de;
+}
+.lesson-flow {
+  display: flex;
+  align-items: stretch;
+  gap: .5rem;
+}
+.lesson-flow span:not(.flow-arrow) {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: .65rem;
+  text-align: center;
+  border: 1px solid #a0b9b3;
+  border-radius: .45rem;
+  background: #edf4f1;
+}
+.flow-arrow { align-self: center; color: #155d52; }
+@media (max-width: 32rem) {
+  .lesson-flow { flex-direction: column; }
+  .flow-arrow { transform: rotate(90deg); }
+}

@@ -1,0 +1,5 @@
+<nav class="lesson-nav" aria-label="前後の教材">
+  {% if include.previous %}<a href="{{ include.previous | relative_url }}">← {{ include.previous_label }}</a>{% endif %}
+  <a href="{{ '/' | relative_url }}">全回の一覧</a>
+  {% if include.next %}<a href="{{ include.next | relative_url }}">{{ include.next_label }} →</a>{% endif %}
+</nav>
