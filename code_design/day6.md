@@ -10,7 +10,7 @@ permalink: /day6.html
 
 備品の申請が承認されると、購買が発注の手配をし、申請者が結果を受け取ります。今回は「承認を記録する係にも知らせたい」と依頼が来ました。承認を記録する処理はそのままに、連絡先を増やせるでしょうか。
 
-[ApprovalNotifications.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/ApprovalNotifications.java) と [PurchasePorts.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/examples/PurchasePorts.java) を同じフォルダに保存します。[準備]({{ '/day1.html#setup' | relative_url }})と同じ JDK 17 を使います。購買との接続にはDay 4と同じAdapterの完成コードが入っています。
+[演習の準備]({{ '/day1.html#setup' | relative_url }})と同じ JDK 21 と作業フォルダを使います。リポジトリを取得した場合、この回の配布ファイルは `code_design/exercises` にあります。ファイルを個別に保存する場合は、[ApprovalNotifications.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/ApprovalNotifications.java)と[PurchasePorts.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/PurchasePorts.java)を作業フォルダに保存します（各リンク先の「Download raw file」）。`PurchasePorts.java` はDay 4と同じファイルで、購買との接続にはDay 4と同じAdapterの完成コードが入っています。Day 4で保存した場合は、保存し直す必要はありません。
 
 ## 1. 承認を担当する部品が知ることを比べる（8分）
 

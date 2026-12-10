@@ -10,7 +10,7 @@ permalink: /day4.html
 
 購買システムを切り替えます。旧システムの部署と新システムの部署がしばらく混在します。申請側が購買へ伝えたいのは、どちらでも申請番号と金額です。
 
-[演習の準備]({{ '/day1.html#setup' | relative_url }})と同じ JDK 17 を使います。[PurchasingConnection.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/PurchasingConnection.java) と [PurchasePorts.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/examples/PurchasePorts.java) を同じフォルダに保存します。 GitHub から取得するときは各リンク先の「Download raw file」を使います。
+[演習の準備]({{ '/day1.html#setup' | relative_url }})と同じ JDK 21 と作業フォルダを使います。リポジトリを取得した場合、この回の配布ファイルは `code_design/exercises` にあります。ファイルを個別に保存する場合は、[PurchasingConnection.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/PurchasingConnection.java)と[PurchasePorts.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/PurchasePorts.java)を作業フォルダに保存します（各リンク先の「Download raw file」）。`PurchasePorts.java` は購買システムとの接続部品で、Day 6でも同じファイルを使います。この回は二つのファイルをまとめてコンパイルします。
 
 ## 1. 二つの窓口で求められるものを比べる（8分）
 

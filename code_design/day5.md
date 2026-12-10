@@ -10,7 +10,7 @@ permalink: /day5.html
 
 差し戻された備品申請を直し、もう一度送れるようにします。申請者から「承認される前と後で、同じ操作ができますか」と聞かれました。
 
-[RequestStates.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/RequestStates.java) を保存します。[準備]({{ '/day1.html#setup' | relative_url }})と同じ JDK 17 を使います。
+[演習の準備]({{ '/day1.html#setup' | relative_url }})と同じ JDK 21 と作業フォルダを使います。リポジトリを取得した場合、この回の配布ファイルは `code_design/exercises` にあります。ファイルを個別に保存する場合は、[RequestStates.java](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/code_design/exercises/RequestStates.java)を作業フォルダに保存します（リンク先の「Download raw file」）。
 
 ## 1. いまの状態でできる操作を読む（8分）
 
@@ -35,10 +35,11 @@ permalink: /day5.html
 </figure>
 
 ```console
-java RequestStates.java
+javac -encoding UTF-8 RequestStates.java
+java RequestStates
 ```
 
-「差し戻しの後に再提出」だけが途中で `NG` になります。表と `usingSwitch` を確認し、`Returned.after` に再提出の場合の遷移を追加します。ほかの操作では今の状態を返します。再実行して3件の `OK` を確認します。
+「差し戻しの後に再提出」だけが途中で `NG` になります。表と `usingSwitch` を確認し、`Returned.after` に再提出の場合の遷移を追加します。ほかの操作では今の状態を返します。もう一度コンパイルしてから実行し、3件の `OK` を確認します。
 
 ## 3. 状態をクラスにする理由を考える（8分）
 

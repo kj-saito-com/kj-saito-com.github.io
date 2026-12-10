@@ -17,3 +17,6 @@ object_memory/**/.settings/
 # Webアプリが動くしくみと調べ方の演習：Python の部品の置き場所と、ビルドで作るファイル
 app_runtime/exercises/.venv/
 app_runtime/exercises/web/dist/
+
+# コードの設計とデザインパターンの演習：javac が作るクラスファイル
+code_design/**/*.class

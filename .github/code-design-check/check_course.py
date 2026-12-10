@@ -89,7 +89,7 @@ def compile_java(destination, sources):
 
 
 def check_exercises(course):
-    ports = course / "examples" / "PurchasePorts.java"
+    ports = course / "exercises" / "PurchasePorts.java"
     with tempfile.TemporaryDirectory(prefix="code-design-") as temp:
         root = Path(temp)
         for name, (uses_ports, starter, solution) in EXERCISES.items():
@@ -114,7 +114,7 @@ def check_exercises(course):
         examples = root / "examples"
         examples.mkdir()
         compile_java(examples, [ports, course / "examples" / "PatternExamples.java",
-                                course / "examples" / "CancellationCase.java"])
+                                course / "exercises" / "CancellationCase.java"])
         print("OK: 発展のコードと最終課題の配布例をコンパイル")
 
 
