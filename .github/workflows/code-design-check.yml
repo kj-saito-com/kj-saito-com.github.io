@@ -91,7 +91,7 @@ jobs:
           java ApprovalNotifications
           if ($LASTEXITCODE -ne 1) { throw 'Day 6: the starter should fail' }
 
-          # Day 1「準備」の、日本語が ? になるときの手順（check_steps.py で、ページと同じ2行かを確かめる）。
+          # Day 1 の補足の、日本語が ? になるときの手順（check_steps.py で、ページと同じ2行かを確かめる）。
           # このランナーは英語版で、そのままでは日本語が ? になる。手順のあとに、PublishedVersion の2行が読めることを確かめる。
           # 期待する行は、このスクリプトを ASCII だけにするため、UTF-8 を Base64 にして書く
           javac -encoding UTF-8 PublishedVersion.java

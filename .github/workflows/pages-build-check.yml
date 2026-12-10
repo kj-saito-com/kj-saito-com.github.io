@@ -412,7 +412,8 @@ jobs:
           test ! -e "$d/solutions"
           grep -Fq 'href="/code_design/day1.html"' "$d/index.html"
           grep -Fq 'src="/code_design/assets/approval-routing.svg"' "$d/day1.html"
-          grep -Fq '<summary>予想して実行したあとに開く（結果と理由）</summary>' "$d/day1.html"
+          grep -Fq '<summary>2つを書いたあとに開く（分かれる条件と理由）</summary>' "$d/day1.html"
+          grep -Fq 'id="setup"' "$d/day1.html"
           grep -Fq 'href="https://kj-saito-com.github.io/code_design/"' _site/index.html
 
       - name: Java 21 を準備する
