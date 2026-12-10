@@ -336,9 +336,44 @@ class TodoRepositoryTest {
 ## 演習5: `#{…}` と `${…}` の違いを考える
 
 1. **`abc` が渡されたとき**
-   - A（`#{todoId}`）：`WHERE todo_id = ?` という SQL と、値 `abc` が **別々に** データベースに送られます。データベースは `?` の場所に値 `abc` を当てはめて実行します。
-   - B（`'${todoId}'`）：値が SQL の文字としてつながり、`WHERE todo_id = 'abc'` という SQL がそのまま送られます。この場合は、結果だけ見ると A と同じです。
+   - A（`#{todoId}`）：次の SQL と、値 `abc` が **別々に** データベースに送られます。データベースは `?` の場所に値 `abc` を当てはめて実行します。
+
+     ```sql
+     -- 送られる SQL
+     SELECT todo_id, todo_title, finished, created_at
+     FROM todo
+     WHERE todo_id = ?
+     -- 別に送られる値：1番目の ? = abc（文字列）
+     ```
+
+   - B（`'${todoId}'`）：値が SQL の文字としてつながり、次の SQL がそのまま送られます。この場合は、結果だけ見ると A と同じです。
+
+     ```sql
+     SELECT todo_id, todo_title, finished, created_at
+     FROM todo
+     WHERE todo_id = 'abc'
+     ```
+
 2. **`' OR '1'='1` が渡されたとき**
-   - B：`WHERE todo_id = '' OR '1'='1'` という SQL になります。`'1'='1'` は常に正しいので、**すべての行** が条件に合ってしまいます。他人の ToDo を見られたり、`DELETE` の SQL なら全件消されたりする危険があります（**SQLインジェクション**）。
-   - A：`' OR '1'='1` という **文字列そのもの** を ID として探すだけです。そんな ID の ToDo はないので、何も見つかりません。値が SQL の一部として解釈されることはありません。
+   - B：次の SQL になります。
+
+     ```sql
+     SELECT todo_id, todo_title, finished, created_at
+     FROM todo
+     WHERE todo_id = '' OR '1'='1'
+     ```
+
+     `'${todoId}'` の前後の `'` と、値の中の `'` がつながって、条件が「`todo_id = ''`（空文字）」**または**「`'1'='1'`」に変わってしまいます。`'1'='1'` は常に正しいので、**すべての行** が条件に合ってしまいます。他人の ToDo を見られたり、`DELETE` の SQL なら全件消されたりする危険があります（**SQLインジェクション**）。
+   - A：送られる SQL は、`abc` のときと **まったく同じ** です。変わるのは、別に送られる値だけです。
+
+     ```sql
+     -- 送られる SQL
+     SELECT todo_id, todo_title, finished, created_at
+     FROM todo
+     WHERE todo_id = ?
+     -- 別に送られる値：1番目の ? = ' OR '1'='1（文字列）
+     ```
+
+     データベースは、`' OR '1'='1` という11文字の **文字列そのもの** を ID として探すだけです。値の中の `'` はただの文字で、SQL の区切りにはなりません（あえて1本の SQL で書くと `WHERE todo_id = ''' OR ''1''=''1'` に当たります。`''` は文字列の中の `'` 1文字です）。そんな ID の ToDo はないので、何も見つかりません。
+   - A では、値に何が入っても SQL の形（`WHERE todo_id = ?`）は変わりません。B では、値によって SQL の形そのものが変わってしまいます。ここが2つの違いです。
 3. **Day10 との対応**：「プリペアドステートメントを使う」対策です。MyBatis の `#{…}` は、内部で JDBC の `PreparedStatement` を使っています。テストのログに出る `Preparing: … WHERE todo_id = ?` と `Parameters: …` は、SQL と値が別々に送られている様子です。
