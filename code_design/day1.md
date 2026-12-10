@@ -17,7 +17,7 @@ title: "Day 1: Strategy ― 送料の計算方法を差し替える"
 - 送料の計算を注文処理の中に置く形と、別の部品に任せる形の違いを、コードの行を指して説明できる
 - 今回の改定ならどちらで進めるかを選び、どんな変更が来たら判断を変えるかを説明できる
 
-**目安**：30分。このページのコードを読むだけで進められます。Java を動かす必要はありません。
+**目安**：30分。このページのコードを読むだけで進められます。Java を動かす必要はありません。ページの最後の「発展：期間限定の送料無料を足すなら」は任意で、30分に含みません。
 
 ## 1. 何が変わるのか（5分）
 
@@ -197,7 +197,46 @@ class Checkout {
 
 2節の形では、`switch` の1か所が「どの配送方法か」と「いくらか」の両方を決めていました。この形では、`ShippingFeeCalculators.forMethod` が「どの部品を使うか」だけを決め、金額は部品の `feeFor` が決めます。
 
-次の注文の例では、2節の形でもこの形でも、送料と合計は同じになります（この教材のコードで確かめています）。
+### 選ぶ処理を enum に持たせる書き方
+
+`forMethod` の `switch` は、配送方法の enum に部品を持たせると、なくすこともできます。
+
+<!-- code-check: EnumVersion.java -->
+```java
+enum ShippingMethod {
+    STANDARD(new StandardShipping()),
+    EXPRESS(new ExpressShipping()),
+    STORE_PICKUP(new StorePickup());
+
+    private final ShippingFeeCalculator calculator;
+
+    ShippingMethod(ShippingFeeCalculator calculator) {
+        this.calculator = calculator;
+    }
+
+    ShippingFeeCalculator calculator() {
+        return calculator;
+    }
+}
+```
+
+`STANDARD(new StandardShipping())` は、定数 `STANDARD` を作るときに、コンストラクタへ `StandardShipping` の部品を渡す書き方です。`Checkout` は、注文の配送方法から部品を受け取るだけになります。
+
+<!-- code-check: EnumVersion.java -->
+```java
+ShippingFeeCalculator calculator = order.shippingMethod().calculator();
+```
+
+配送方法と部品の対応を書くのは、`forMethod` でも enum でも1か所です。配送方法を足すときに対応を書き忘れるとコンパイルエラーになるのも、同じです（`forMethod` の `switch` は、`default` がないので、すべての配送方法を書かないとコンパイルできません）。違うのは次の2点です。
+
+- **対応の置き場所**：配送方法の定義そのものに置くか、選ぶ専用のクラスに置くか。
+- **`ShippingMethod` がつながる先**：enum に持たせると、`ShippingMethod` が送料の計算クラスに依存します。`Order` や画面の選択肢のように、送料と関係なく配送方法を使うところも、計算クラスとつながります。`forMethod` に分けておけば、`ShippingMethod` はただの一覧のままです。
+
+もう一つ、enum の定数は、そのクラスが最初に使われたときに一度だけ作られ、コンストラクタに渡した部品はアプリが終わるまで変わりません。今回の計算は状態を持たないので、困ることはありません。日付などの条件で部品を切り替えたくなったときにどうなるかは、ページの最後の「発展：期間限定の送料無料を足すなら」で比べます。
+
+この先は、`forMethod` で選ぶ形で進めます。どちらの書き方でも、`OrderService` が知っている範囲は同じです。
+
+次の注文の例では、2節の形でも、この節の二つの書き方でも、送料と合計は同じになります（この教材のコードで確かめています）。
 
 | 配送方法 | 商品の合計 | 重さ | 送料 | 合計 |
 | --- | --- | --- | --- | --- |
@@ -239,7 +278,7 @@ class OrderService {
 
 ### クラスを増やすと、読むときに何が変わるか
 
-この形では、2節の `switch` の形になかったものが増えています。インターフェース `ShippingFeeCalculator` が1つ、配送方法ごとのクラスが3つ、部品を選ぶ `ShippingFeeCalculators` が1つです。`Checkout` も、部品を選んで渡す処理に変わりました。
+この形では、2節の `switch` の形になかったものが増えています。インターフェース `ShippingFeeCalculator` が1つ、配送方法ごとのクラスが3つ、部品を選ぶ `ShippingFeeCalculators` が1つです（enum に持たせる書き方なら、`ShippingFeeCalculators` の代わりに、`ShippingMethod` が部品を持ちます）。`Checkout` も、部品を選んで渡す処理に変わりました。
 
 読むときにたどる先も変わります。2節の形では、お急ぎ便の送料は `OrderService.totalPrice` を開けば見えました。この形では、`Checkout.confirm` → `ShippingFeeCalculators.forMethod` → `ExpressShipping.feeFor` とたどって、やっと 1,000円が出てきます。その代わり、お急ぎ便の計算は `ExpressShipping` の中だけに書かれ、ほかの配送方法の計算と同じメソッドに並ぶことはありません。
 
@@ -278,7 +317,7 @@ class OrderService {
 - ある配送方法の計算が長くなる。たとえば、地域・サイズ・離島の追加料金の表を使うようになり、`case` の1行に収まらなくなる
 - 配送会社ごとに、改定の時期や担当者が別々で、別の会社の料金を直すたびに同じメソッドを開くことになる
 - 配送方法がたびたび増える。部品に任せる形でも、クラスを1つ足し、`forMethod` に1行足す必要はあります。ただ、送料の計算そのものは、新しいクラスの中だけで書けます
-- 同じ配送方法でも、期間限定の送料無料のように、条件によって計算を差し替えたい
+- 同じ配送方法でも、期間限定の送料無料のように、日付などの条件で計算を切り替えたい。部品に任せる形なら、無料の部品を1つ足し、選ぶ処理に条件を足せば済み、注文処理と配送会社の料金のクラスは開きません。`switch` の形では、注文処理が日付とキャンペーンまで知ることになります（ページの最後の「発展：期間限定の送料無料を足すなら」に、直し方を並べています）
 
 逆に、部品に任せる形で書いてあっても、どの計算も1行のままで、ほとんど変わらないなら、`switch` にまとめ直したほうが読みやすい、という判断もありえます。
 
@@ -287,3 +326,164 @@ class OrderService {
 ## まとめ
 
 送料の改定は、`switch` の形でも、部品に任せる形でも、1行の変更で済みました。違いが出たのは、注文処理がどこまで知っているかと、増えるクラス・たどる先です。`switch` の形では、注文処理が全部の送料を知っていて、1つのメソッドを開けば読めます。部品に任せる形では、注文処理は `feeFor` を呼ぶだけになり、そのぶん部品のクラスと、部品を選ぶ処理が増えます。どちらで進めるかは、今回の変更と、次に来そうな変更から決めます。
+
+## 発展：期間限定の送料無料を足すなら
+
+ここからは任意です。4節「今回はどちらを選ぶか」の「判断を変えるきっかけ」に挙げた、期間限定の送料無料を、それぞれの形に足すとどうなるかを比べます。仕様は架空のもので、「12月1日から7日までに確定した注文は、お急ぎ便の送料を無料にする」とします。お急ぎ便の料金は、改定前の1,000円のコードに足す場合で書きます。
+
+### どの形でも共通の部品
+
+期間かどうかの判定は、どの形でも同じものを使います。
+
+<!-- code-check: CampaignStrategy.java -->
+```java
+class FreeShippingCampaign {
+    static final LocalDate START = LocalDate.of(2026, 12, 1);
+    static final LocalDate END = LocalDate.of(2026, 12, 7);
+
+    static boolean isActive(LocalDate today) {
+        return !today.isBefore(START) && !today.isAfter(END);
+    }
+}
+```
+
+今日の日付は、`Checkout` が受け取る `Clock`（今の時刻を返す部品）から `LocalDate.now(clock)` で得ます。`LocalDate.now()` を直接呼ぶと、テストで「12月1日の注文」を試せないためです。
+
+<!-- code-check: CampaignStrategy.java -->
+```java
+class Checkout {
+    private final OrderService orderService = new OrderService();
+    private final Clock clock;
+
+    Checkout(Clock clock) {
+        this.clock = clock;
+    }
+```
+
+### switch の形に足す
+
+送料を決めているのは `OrderService` なので、`OrderService` が今日の日付を受け取ります。
+
+<!-- code-check: CampaignSwitch.java -->
+```java
+class OrderService {
+    int totalPrice(Order order, LocalDate today) {
+        int shippingFee = switch (order.shippingMethod()) {
+            case STANDARD -> order.subtotal() >= 5_000 ? 0 : 600;
+            case EXPRESS -> FreeShippingCampaign.isActive(today) ? 0 : 1_000;
+            case STORE_PICKUP -> 0;
+        };
+        return order.subtotal() + shippingFee;
+    }
+}
+```
+
+<!-- code-check: CampaignSwitch.java -->
+```java
+int confirm(Order order) {
+    return orderService.totalPrice(order, LocalDate.now(clock));
+}
+```
+
+直すのは、`OrderService` の引数と `case EXPRESS` の行、`Checkout` の呼び出しです。注文処理が、配送会社の料金に加えて、店のキャンペーンと今日の日付まで知ることになります。
+
+### Strategy の形（forMethod で選ぶ）に足す
+
+キャンペーン中の計算を、部品として1つ足します。
+
+<!-- code-check: CampaignStrategy.java -->
+```java
+class FreeShipping implements ShippingFeeCalculator {
+    @Override
+    public int feeFor(Order order) {
+        return 0;
+    }
+}
+```
+
+期間中はこの部品を選ぶように、選ぶ処理に今日の日付を渡します。
+
+<!-- code-check: CampaignStrategy.java -->
+```java
+class ShippingFeeCalculators {
+    static ShippingFeeCalculator forMethod(ShippingMethod method, LocalDate today) {
+        return switch (method) {
+            case STANDARD -> new StandardShipping();
+            case EXPRESS -> FreeShippingCampaign.isActive(today)
+                    ? new FreeShipping() : new ExpressShipping();
+            case STORE_PICKUP -> new StorePickup();
+        };
+    }
+}
+```
+
+<!-- code-check: CampaignStrategy.java -->
+```java
+int confirm(Order order) {
+    ShippingFeeCalculator calculator =
+            ShippingFeeCalculators.forMethod(order.shippingMethod(), LocalDate.now(clock));
+    return orderService.totalPrice(order, calculator);
+}
+```
+
+`FreeShipping` を新しく作り、`forMethod` と `Checkout` の呼び出しを直します。`OrderService` と `ExpressShipping` は開きません。「どの計算を使うか」は選ぶ処理、「いくらか」は部品、という分担がそのまま保たれます。
+
+`ExpressShipping` の `feeFor` の中に日付の条件を書く手もあります。ただそうすると、はやて急便の料金（配送会社が決めること）と、送料無料のキャンペーン（店が決めること）が、一つのクラスに混ざります。キャンペーンが終わったときにも、配送会社の料金のクラスを開くことになります。
+
+### enum に部品を持たせる形に足す
+
+3節「計算を任せると何が変わるか」の「選ぶ処理を enum に持たせる書き方」では、各定数の部品は、定数を作るときに一度だけ決まります。日付で切り替える場所が enum の中にないので、条件は `Checkout` に書くことになります。
+
+<!-- code-check: CampaignEnumField.java -->
+```java
+int confirm(Order order) {
+    ShippingMethod method = order.shippingMethod();
+    ShippingFeeCalculator calculator =
+            method == ShippingMethod.EXPRESS && FreeShippingCampaign.isActive(LocalDate.now(clock))
+                    ? new FreeShipping()
+                    : method.calculator();
+    return orderService.totalPrice(order, calculator);
+}
+```
+
+`FreeShipping` を新しく作り、`Checkout` に条件を足します。どの部品を使うかの判断が、enum の定義（ふだんの対応）と `Checkout`（キャンペーン中の例外）の2か所に分かれます。次に別のキャンペーンが来たとき、両方を見ないと、どの部品が使われるかが分かりません。
+
+### enum に、部品を選ぶメソッドを持たせる
+
+判断を1か所に戻したいなら、enum に、今日の日付を受け取って部品を返すメソッドを持たせる手もあります。
+
+<!-- code-check: CampaignEnumMethod.java -->
+```java
+enum ShippingMethod {
+    STANDARD, EXPRESS, STORE_PICKUP;
+
+    ShippingFeeCalculator calculatorOn(LocalDate today) {
+        return switch (this) {
+            case STANDARD -> new StandardShipping();
+            case EXPRESS -> FreeShippingCampaign.isActive(today)
+                    ? new FreeShipping() : new ExpressShipping();
+            case STORE_PICKUP -> new StorePickup();
+        };
+    }
+}
+```
+
+<!-- code-check: CampaignEnumMethod.java -->
+```java
+ShippingFeeCalculator calculator = order.shippingMethod().calculatorOn(LocalDate.now(clock));
+```
+
+これで動きますし、日付は引数で受け取るのでテストもしやすく、判断も1か所にまとまります。中身をよく見ると、`forMethod` の `switch` を、そのまま enum の中に移したものです。できることは `forMethod` と同じで、違いは置き場所だけです。
+
+その置き場所の違いが、次の差になります。配送方法の一覧（通常便・お急ぎ便・店舗受け取り）は、めったに変わりません。キャンペーンは、店の都合で何度も入れ替わります。enum に入れると、キャンペーンのたびに `ShippingMethod` を直すことになり、`Order` や画面の選択肢のように配送方法を使うだけのところまで、キャンペーンの日付とつながります。`forMethod` を別のクラスに置いておけば、キャンペーンで直すのはそのクラスだけです。配送方法が少なく、キャンペーンもめったに入らないなら、enum に持たせる形でも十分成り立ちます。
+
+### 比べると
+
+| 形 | 新しく作るもの | 直すもの | 今日の日付を知るところ |
+| --- | --- | --- | --- |
+| switch | なし | `OrderService`、`Checkout` | 注文処理 |
+| Strategy（`forMethod` で選ぶ） | `FreeShipping` | `forMethod`、`Checkout` | 選ぶ処理 |
+| enum に部品を持たせる | `FreeShipping` | `Checkout` | `Checkout`（判断が enum と2か所に分かれる） |
+| enum に選ぶメソッドを持たせる | `FreeShipping` | `ShippingMethod`、`Checkout` | 配送方法の enum |
+
+4つの形は、同じ日付・同じ注文で同じ送料になります（11月30日と12月8日はお急ぎ便1,000円、12月1日と7日は0円。この教材のコードで確かめています）。また、どの形でも、キャンペーンを始める・終えるにはコードを変えて出し直す必要があります。キャンペーンがたびたび入るようになったら、期間を設定ファイルやデータベースから読み、コードを変えずに切り替える段階に進みます。
