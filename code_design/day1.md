@@ -122,7 +122,7 @@ interface ShippingFeeCalculator {
 }
 ```
 
-`interface`（インターフェース）は、メソッドの名前と引数・戻り値だけを決めたものです。中身の計算は、これを実装（`implements`）するクラスが書きます。配送方法ごとに一つずつ作ります。
+`interface`（インターフェース）を使って、ここでは `feeFor` の呼び出し方だけを決めています。送料の計算そのものは、このインターフェースを実装（`implements`）するクラスが書きます。配送方法ごとに一つずつ作ります。
 
 <!-- code-check: StrategyVersion.java -->
 ```java
@@ -249,7 +249,7 @@ class OrderService {
 <div class="callout important" markdown="1">
 <span class="box-title">先に考える</span>
 
-今回の改定（お急ぎ便を重さで2段階にする）なら、2節の `switch` の形と、3節の部品に任せる形の、どちらで進めますか。次にどんな変更が来たら、その判断を変えますか。
+今回の改定（お急ぎ便を重さで2段階にする）なら、2節「今のコードならどこを直すか」の `switch` の形と、3節「計算を任せると何が変わるか」の部品に任せる形の、どちらで進めますか。次にどんな変更が来たら、その判断を変えますか。
 </div>
 
 <details markdown="1">
