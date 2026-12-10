@@ -1,0 +1,6 @@
+title: コードの設計とデザインパターン
+description: 備品申請アプリの変更から、判断を任せる場所とコードの分け方を考える教材
+baseurl: "/code_design"
+exclude:
+  - exercises
+  - solutions

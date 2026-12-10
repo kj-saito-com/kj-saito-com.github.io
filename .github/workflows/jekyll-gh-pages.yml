@@ -71,6 +71,11 @@ jobs:
         with:
           source: ./ai_secretary
           destination: ./_site/ai_secretary
+      - name: Build code_design
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./code_design
+          destination: ./_site/code_design
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 

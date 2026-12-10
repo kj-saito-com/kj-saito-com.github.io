@@ -62,6 +62,11 @@ jobs:
         with:
           source: ./ai_secretary
           destination: ./_site/ai_secretary
+      - name: Build code_design
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./code_design
+          destination: ./_site/code_design
 
       - name: 成果物に reference-app が入っていないことを確認する
         run: |
@@ -395,6 +400,47 @@ jobs:
 
       - name: AI秘書を動かして、仕組みを調べる：ページの実行記録の「送った文章」が、ローカル版のアプリの作る文章と同じことを確認する
         run: python3 .github/ai-secretary-check/check_prompts.py _site/ai_secretary
+
+      - name: コードの設計とデザインパターンのページと図を確認する
+        run: |
+          d=_site/code_design
+          test -f "$d/index.html"
+          test -f "$d/day1.html"
+          test -f "$d/assets/style.css"
+          test -f "$d/assets/approval-routing.svg"
+          test ! -e "$d/exercises"
+          test ! -e "$d/solutions"
+          grep -Fq 'href="/code_design/day1.html"' "$d/index.html"
+          grep -Fq 'src="/code_design/assets/approval-routing.svg"' "$d/day1.html"
+          grep -Fq '<summary>予想して実行したあとに開く（結果と理由）</summary>' "$d/day1.html"
+          grep -Fq 'href="https://kj-saito-com.github.io/code_design/"' _site/index.html
+
+      - name: Java 17 を準備する
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: コードの設計とデザインパターンのJava演習を確認する
+        working-directory: code_design
+        run: |
+          java exercises/BeforeExtraction.java > before.txt
+          grep -Fx '確認OK: 3万円は課長、10万円は部長。申請を2件保存' before.txt
+          java exercises/PublishedVersion.java > published.txt
+          grep -Fx 'プレビュー: 課長' published.txt
+          grep -Fx '保存された申請: 情報システム部門' published.txt
+          if java exercises/ShareApprovalRule.java > exercise.txt 2>&1; then
+            echo 'NG: 演習の雛形で不一致を確かめられない'
+            exit 1
+          fi
+          grep -Fx 'NG PC 30000円: 表示=課長 / 保存=情報システム部門' exercise.txt
+          grep -Fq 'java.lang.AssertionError: 承認先の判定または保存件数を確認してください' exercise.txt
+          java solutions/ShareApprovalRule.java > solution.txt
+          for output in exercise.txt solution.txt; do
+            grep -Fx 'OK OTHER 49999円: 表示=課長 / 保存=課長' "$output"
+            grep -Fx 'OK OTHER 50000円: 表示=部長 / 保存=部長' "$output"
+          done
+          grep -Fx 'OK PC 30000円: 表示=情報システム部門 / 保存=情報システム部門' solution.txt
 
       # レビュー用に、ビルドしたサイトをダウンロードできるようにする（Actions の実行結果の Artifacts）
       - name: ビルドしたサイトを保存する（プレビュー用）

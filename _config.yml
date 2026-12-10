@@ -10,6 +10,7 @@ exclude:
   - engineering_work_basics
   - app_runtime
   - ai_secretary
+  - code_design
 # 作業の決まりと設計メモ（GitHub で見る）
   - AGENTS.md
   - CLAUDE.md
