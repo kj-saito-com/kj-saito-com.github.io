@@ -8,6 +8,9 @@
 name: コードの設計とデザインパターンの確認
 
 on:
+  # 一時：draft の間に Windows・Mac で確かめるため。Ready for review の前に消す
+  push:
+    branches: [code-design-jdk21-steps]
   pull_request:
     # draft の間はジョブを動かさない（ジョブの if）。「Ready for review」にしたとき（ready_for_review）と、そのあとの push で動かす
     types: [opened, synchronize, reopened, ready_for_review]
