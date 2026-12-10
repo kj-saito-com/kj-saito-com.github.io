@@ -10,17 +10,17 @@ interface ShippingFeeCalculator {
     int feeFor(Order order);
 }
 
-class StandardShipping implements ShippingFeeCalculator {
-    @Override
-    public int feeFor(Order order) {
-        return order.subtotal() >= 5_000 ? 0 : 600;
-    }
-}
-
 class ExpressShipping implements ShippingFeeCalculator {
     @Override
     public int feeFor(Order order) {
         return 1_000;
+    }
+}
+
+class StandardShipping implements ShippingFeeCalculator {
+    @Override
+    public int feeFor(Order order) {
+        return order.subtotal() >= 5_000 ? 0 : 600;
     }
 }
 

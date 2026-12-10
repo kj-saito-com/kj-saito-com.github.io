@@ -2,7 +2,8 @@
 
 - 本文の ```java のうち、直前に <!-- code-check: ファイル名 --> を付けたものが、
   code_design/examples/day1/ のそのファイルの一部と同じであること
-- switch の形（SwitchVersion）、Strategy の形（StrategyVersion）、選ぶ処理を enum に持たせる形（EnumVersion）が、
+- switch の形（SwitchVersion）、Strategy の形（StrategyVersion）、選ぶ処理を enum に持たせる形（EnumVersion）、
+  選ぶ処理を Map で書いた形（MapVersion）が、
   同じ注文の例で同じ送料・合計になること
 - 本文の解説に書いた「お急ぎ便の改定」の1行を、それぞれの形に当てても、改定後の送料で一致すること
 - 発展「期間限定の送料無料を足すなら」の4つの形（Campaign*）が、同じ日付・同じ注文で同じ送料になり、
@@ -19,7 +20,7 @@ from pathlib import Path
 
 PAGE = Path("code_design/day1.md")
 FOLDER = Path("code_design/examples/day1")
-VERSIONS = ["SwitchVersion", "StrategyVersion", "EnumVersion"]
+VERSIONS = ["SwitchVersion", "StrategyVersion", "EnumVersion", "MapVersion"]
 CAMPAIGNS = ["CampaignSwitch", "CampaignStrategy", "CampaignEnumField", "CampaignEnumMethod"]
 CHECKED = re.compile(r"<!-- code-check: (\w+\.java) -->\n```java\n(.*?)```", re.S)
 
@@ -45,6 +46,8 @@ REVISIONS = {
                         "return order.weightGrams() <= 2_000 ? 900 : 1_400;"),
     "EnumVersion": ("return 1_000;",
                     "return order.weightGrams() <= 2_000 ? 900 : 1_400;"),
+    "MapVersion": ("return 1_000;",
+                   "return order.weightGrams() <= 2_000 ? 900 : 1_400;"),
 }
 
 
@@ -99,7 +102,7 @@ def main():
             assert run(name, source.replace(old, new), root / f"{name}-revised") == REVISED, name
         for name in CAMPAIGNS:
             assert run(name, read(FOLDER / f"{name}.java"), root / name) == campaign_expected(), name
-    print("OK: switch・Strategy・enum に持たせる形が、例の注文で同じ送料（改定の前も後も）")
+    print("OK: switch・Strategy・enum に持たせる形・Map で選ぶ形が、例の注文で同じ送料（改定の前も後も）")
     print("OK: 期間限定の送料無料の4つの形が、同じ日付・同じ注文で同じ送料（期間の中だけお急ぎ便が無料）")
 
 
