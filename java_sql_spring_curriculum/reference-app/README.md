@@ -33,7 +33,7 @@ Java・SQL・Spring カリキュラムの Phase3 で作る ToDo アプリの完�
    mvn verify
    ```
 
-3. Eclipse で「既存の Maven プロジェクト」としてインポートし、Tomcat 11 のサーバーに追加して起動します。
+3. Eclipse で「既存の Maven プロジェクト」としてインポートし、Tomcat 11 のサーバーに追加して起動します。インポートの前に、「ウィンドウ」→「設定」→「Maven」→「注釈処理」で「JDT APT を自動的に構成する」を選んでおきます（初期設定のままだと MapStruct の `TodoMapperImpl` が作られず、起動に失敗します。Day12 の演習1の手順3と同じ設定です）。
 4. ブラウザで `http://localhost:8080/todo/` を開き、ユーザー名 `demo`、パスワード `demo` でログインします。
 
 最初の状態に戻したいときは、手順1をもう一度実行します。

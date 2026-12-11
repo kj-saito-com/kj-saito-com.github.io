@@ -359,6 +359,7 @@ git remote -v
    .settings/
    .classpath
    .project
+   .factorypath
 
    # OS
    .DS_Store
