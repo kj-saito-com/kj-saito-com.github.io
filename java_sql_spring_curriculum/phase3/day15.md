@@ -200,7 +200,8 @@ public interface TodoMapper {
 > 自動で作られたクラスは `target/generated-sources/annotations` の下にあります（`TodoMapperImpl.java`）。中を見ると、`setTodoTitle(form.getTodoTitle())` のようなコードが書かれています。
 
 > **Eclipse でも作られているか確かめる**：演習2で `TodoMapper` を作ったら、プロジェクトを右クリック →「プロパティ」→「Java コンパイラー」→「注釈処理」を開き、「注釈処理を使用可能にする」にチェックが入っていることと、プロジェクト・エクスプローラーの `target/generated-sources/annotations` の `com.example.todo.app.todo` の下に `TodoMapperImpl.java` があることを確かめます。
-> チェックが入っていないときは、Eclipse の注釈処理の設定が初期設定（「構成/実行しない」）のままです。Day12 の演習1の手順3のとおりに「ウィンドウ」→「設定」→「Maven」→「注釈処理」で「JDT APT を自動的に構成する」を選び、プロジェクトを右クリック →「Maven」→「プロジェクトの更新」を実行してから、もう一度確かめます。このままでは、`mvn test` が通っても、Eclipse の Tomcat で起動したとき（演習6）に `TodoMapper` が見つからないエラーになります。
+> チェックが入っていないときは、Eclipse の注釈処理の設定が初期設定（「構成/実行しない」）のままです。Day12 の演習1の手順3のとおりに「ウィンドウ」→「設定」→「Maven」→「注釈処理」で「JDT APT を自動的に構成する」を選び、プロジェクトを右クリック →「Maven」→「プロジェクトの更新」を実行してから、もう一度確かめます。このままでは、`mvn test` が通っても、Eclipse の Tomcat で起動したとき（演習6）に `TodoMapper` が見つからないエラーになります（`mvn test` のあとは、Maven が作った `TodoMapperImpl.java` が残っていることがあります。Eclipse が作ったかを確かめる手順は、解答ページの「TodoMapper の Bean が見つからないとき」にあります）。
+> ここで初めて設定を変えた人は、プロジェクトのフォルダに `.factorypath` ができます。コミットする前に、Day12 の演習5「作業の保存」の手順1のとおりに、`.gitignore` に `.factorypath` が書かれていることを確かめます。
 
 ## 7. JSP
 
