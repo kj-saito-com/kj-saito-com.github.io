@@ -1,4 +1,4 @@
-// Day 2 の4節の答え（案A）：お急ぎ便の重さの境目も設定できるようにしたもの。
+// Day 2 の4節の答え（案A）：お急ぎ便の重さの境目も、取り出して forMethod に渡すようにしたもの。
 // 本文のコードブロックは、このファイルの一部と同じであることを CI で確かめる（.github/code-design-check/check_day2.py）。
 // 例の注文と設定で、もう一方の案と同じ送料になり、カートの送料と確定の送料がそろうことも確かめる。
 import java.util.List;
@@ -48,10 +48,11 @@ class StorePickup implements ShippingFeeCalculator {
 }
 
 class ShippingFeeCalculators {
-    static ShippingFeeCalculator forMethod(ShippingMethod method) {
+    static ShippingFeeCalculator forMethod(
+            ShippingMethod method, int freeShippingThreshold, int expressWeightLimitGrams) {
         return switch (method) {
-            case STANDARD -> throw new IllegalArgumentException("通常便は、送料無料ラインを渡して作る");
-            case EXPRESS -> throw new IllegalArgumentException("お急ぎ便は、重さの境目を渡して作る");
+            case STANDARD -> new StandardShipping(freeShippingThreshold);
+            case EXPRESS -> new ExpressShipping(expressWeightLimitGrams);
             case STORE_PICKUP -> new StorePickup();
         };
     }
@@ -65,11 +66,8 @@ class OrderService {
 
 class CartPage {
     int shippingFee(Order order, ShopSettings settings) {
-        ShippingFeeCalculator calculator = switch (order.shippingMethod()) {
-            case STANDARD -> new StandardShipping(settings.freeShippingThreshold());
-            case EXPRESS -> new ExpressShipping(settings.expressWeightLimitGrams());
-            case STORE_PICKUP -> ShippingFeeCalculators.forMethod(order.shippingMethod());
-        };
+        ShippingFeeCalculator calculator = ShippingFeeCalculators.forMethod(order.shippingMethod(),
+                settings.freeShippingThreshold(), settings.expressWeightLimitGrams());
         return calculator.feeFor(order);
     }
 }
@@ -78,11 +76,8 @@ class Checkout {
     private final OrderService orderService = new OrderService();
 
     int confirm(Order order, ShopSettings settings) {
-        ShippingFeeCalculator calculator = switch (order.shippingMethod()) {
-            case STANDARD -> new StandardShipping(settings.freeShippingThreshold());
-            case EXPRESS -> new ExpressShipping(settings.expressWeightLimitGrams());
-            case STORE_PICKUP -> ShippingFeeCalculators.forMethod(order.shippingMethod());
-        };
+        ShippingFeeCalculator calculator = ShippingFeeCalculators.forMethod(order.shippingMethod(),
+                settings.freeShippingThreshold(), settings.expressWeightLimitGrams());
         return orderService.totalPrice(order, calculator);
     }
 }

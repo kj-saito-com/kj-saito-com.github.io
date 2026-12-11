@@ -1,4 +1,4 @@
-// Day 2 の案A：各呼び出し元が設定から送料無料ラインを取り出し、通常便の部品を自分で作る。
+// Day 2 の案A：カートと注文の確定が、設定から送料無料ラインを取り出して forMethod に渡す。
 // 本文のコードブロックは、このファイルの一部と同じであることを CI で確かめる（.github/code-design-check/check_day2.py）。
 // 例の注文と設定で、もう一方の案と同じ送料になり、カートの送料と確定の送料がそろうことも確かめる。
 import java.util.List;
@@ -42,9 +42,9 @@ class StorePickup implements ShippingFeeCalculator {
 }
 
 class ShippingFeeCalculators {
-    static ShippingFeeCalculator forMethod(ShippingMethod method) {
+    static ShippingFeeCalculator forMethod(ShippingMethod method, int freeShippingThreshold) {
         return switch (method) {
-            case STANDARD -> throw new IllegalArgumentException("通常便は、送料無料ラインを渡して作る");
+            case STANDARD -> new StandardShipping(freeShippingThreshold);
             case EXPRESS -> new ExpressShipping();
             case STORE_PICKUP -> new StorePickup();
         };
@@ -59,9 +59,7 @@ class OrderService {
 
 class CartPage {
     int shippingFee(Order order, ShopSettings settings) {
-        ShippingFeeCalculator calculator = order.shippingMethod() == ShippingMethod.STANDARD
-                ? new StandardShipping(settings.freeShippingThreshold())
-                : ShippingFeeCalculators.forMethod(order.shippingMethod());
+        ShippingFeeCalculator calculator = ShippingFeeCalculators.forMethod(order.shippingMethod(), settings.freeShippingThreshold());
         return calculator.feeFor(order);
     }
 }
@@ -70,9 +68,7 @@ class Checkout {
     private final OrderService orderService = new OrderService();
 
     int confirm(Order order, ShopSettings settings) {
-        ShippingFeeCalculator calculator = order.shippingMethod() == ShippingMethod.STANDARD
-                ? new StandardShipping(settings.freeShippingThreshold())
-                : ShippingFeeCalculators.forMethod(order.shippingMethod());
+        ShippingFeeCalculator calculator = ShippingFeeCalculators.forMethod(order.shippingMethod(), settings.freeShippingThreshold());
         return orderService.totalPrice(order, calculator);
     }
 }
