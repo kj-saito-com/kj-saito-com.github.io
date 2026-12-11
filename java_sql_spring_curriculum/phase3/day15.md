@@ -199,6 +199,16 @@ public interface TodoMapper {
 
 > 自動で作られたクラスは `target/generated-sources/annotations` の下にあります（`TodoMapperImpl.java`）。中を見ると、`setTodoTitle(form.getTodoTitle())` のようなコードが書かれています。
 
+> **Eclipse でも作られているか確かめる**：演習2で `TodoMapper` を作ったら、Eclipse が `TodoMapperImpl.java` を作れることを確かめます。`mvn test` などを実行したことがあると、Maven が作った同じ名前のファイルが残っていて、Eclipse が作っていなくてもあるように見えるので、いったん消してから作り直させます。
+>
+> 1. プロジェクトを右クリック →「プロパティ」→「Java コンパイラー」→「注釈処理」を開き、「注釈処理を使用可能にする」にチェックが入っていることを確かめます。入っていないときは、Eclipse の注釈処理の設定が初期設定（「構成/実行しない」）のままです。Day12 の演習1の手順3のとおりに「ウィンドウ」→「設定」→「Maven」→「注釈処理」で「JDT APT を自動的に構成する」を選び、プロジェクトを右クリック →「Maven」→「プロジェクトの更新」を実行します。
+> 2. Tomcat が動いていれば止めます。プロジェクト・エクスプローラーで `target/generated-sources/annotations` の `com.example.todo.app.todo` の下に `TodoMapperImpl.java` があれば、右クリック →「削除」で消します。
+> 3. メニューの「プロジェクト」→「クリーン」で `todo` プロジェクトを選び、「クリーン」を押します。右下の進み具合の表示が消えたら、`TodoMapperImpl.java` がもう一度できていることを確かめます。
+>
+> できていないまま進むと、`mvn test` は通っても、Eclipse の Tomcat で起動したとき（演習6）に `TodoMapper` が見つからないエラーになります。
+>
+> ここで初めて設定を変えた人は、プロジェクトのフォルダに `.factorypath` ができます。コミットする前に、Day12 の演習5「作業の保存」の手順1のとおりに、`.gitignore` に `.factorypath` が書かれていることを確かめます。
+
 ## 7. JSP
 
 ### 7.1 タグライブラリ
@@ -299,7 +309,7 @@ public interface TodoMapper {
 #### 実装ヒント
 
 1. `Todo` にあって `TodoForm` にない項目を指定し忘れると、コンパイルのときに `Unmapped target properties: "createdAt, finished"` という **警告** が出ます。エラーではありませんが、「わざと詰め替えていない」ことをはっきりさせるため、`ignore = true` を書きます。
-2. `TodoMapper` を作ったら、プロジェクトを右クリック →「Maven」→「プロジェクトの更新」を実行すると、Eclipse が自動で作られたクラスを認識します。
+2. `TodoMapper` を作ったら、プロジェクトを右クリック →「Maven」→「プロジェクトの更新」を実行すると、Eclipse が自動で作られたクラスを認識します。そのあと、6節「MapStruct で Form を Todo に詰め替える」の「Eclipse でも作られているか確かめる」のとおりに、`TodoMapperImpl.java` ができていることを確かめます。
 
 ### 演習3: Controller を作る（難易度：応用）
 
