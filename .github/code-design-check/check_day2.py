@@ -6,7 +6,7 @@
 - 案A（呼び出し元で作る：CallerVersion）と案B（forMethod で組み立てる：FactoryVersion）が、
   同じ設定・同じ注文で同じ送料になり、カートの送料と確定の送料がそろうこと。送料無料ラインが5,000円のときは、今のコードとも同じこと
 - 4節の答え（お急ぎ便の重さの境目も設定する：CallerExpressVersion・FactoryExpressVersion）も同じく一致し、
-  境目を3,000gにすると、2,500gのお急ぎ便が900円になること
+  境目を3,000gにすると、2,500gのお急ぎ便が900円になること。送料無料ラインと境目の両方を変えたときも、両方が効くこと
 
 使い方（リポジトリ直下で）：python3 .github/code-design-check/check_day2.py
 """
@@ -52,8 +52,10 @@ EXPECTED = {
     "BeforeVersion": expected("固定 5000円", 5000, 2000),
     "CallerVersion": expected("設定 5000円", 5000, 2000) + expected("設定 4000円", 4000, 2000),
     "FactoryVersion": expected("設定 5000円", 5000, 2000) + expected("設定 4000円", 4000, 2000),
-    "CallerExpressVersion": expected("設定 5000円・2000g", 5000, 2000) + expected("設定 5000円・3000g", 5000, 3000),
-    "FactoryExpressVersion": expected("設定 5000円・2000g", 5000, 2000) + expected("設定 5000円・3000g", 5000, 3000),
+    "CallerExpressVersion": expected("設定 5000円・2000g", 5000, 2000) + expected("設定 5000円・3000g", 5000, 3000)
+    + expected("設定 4000円・3000g", 4000, 3000),
+    "FactoryExpressVersion": expected("設定 5000円・2000g", 5000, 2000) + expected("設定 5000円・3000g", 5000, 3000)
+    + expected("設定 4000円・3000g", 4000, 3000),
 }
 
 

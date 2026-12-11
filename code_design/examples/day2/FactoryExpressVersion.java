@@ -83,7 +83,7 @@ public class FactoryExpressVersion {
     public static void main(String[] args) {
         var cart = new CartPage();
         var checkout = new Checkout();
-        for (ShopSettings settings : List.of(new ShopSettings(5_000, 2_000), new ShopSettings(5_000, 3_000))) {
+        for (ShopSettings settings : List.of(new ShopSettings(5_000, 2_000), new ShopSettings(5_000, 3_000), new ShopSettings(4_000, 3_000))) {
             for (Order order : Examples.ORDERS) {
                 System.out.println(Examples.line(Examples.setting(settings), order,
                         cart.shippingFee(order, settings), checkout.confirm(order, settings)));
