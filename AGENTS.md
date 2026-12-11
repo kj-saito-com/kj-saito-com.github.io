@@ -26,6 +26,7 @@
 | `docs/app-runtime-design.md` | Webアプリが動くしくみと調べ方の設計書（各 Day の問い・観察・到達条件、サンプルとログの仕様、公開の条件） |
 | `docs/ai-secretary-curriculum-design.md` | AI秘書を動かして、仕組みを調べるの全編実装仕様（題材と資料・各回の問い・評価・技術構成） |
 | `docs/engineering-work-basics-design.md` | ITエンジニアの仕事の基礎の設計メモ（到達目標・題材・各 Day の詳細・評価の決まり・次にやること） |
+| `docs/code-design-design.md` | コードの設計とデザインパターンを題材から作り直す設計メモ（目指す形・題材・各回の順番・各回の比較・次にやること）。教材は公開停止中 |
 | `java_sql_spring_curriculum/spec.md` | Java・SQL・Spring の統一仕様と、教材を書くときの決まり（8節「教材を書くときのルール」） |
 
 ## 作業の進め方（必ず守る）
