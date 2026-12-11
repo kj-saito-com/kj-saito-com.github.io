@@ -1,6 +1,6 @@
 # 「コードの設計とデザインパターン」の受講手順を、Linux・Windows・Mac の JDK 21 で確かめる
-#   - ページ（setup.md・day2.md〜day6.md・final.md）に書いた javac と java のコマンドを、そのまま順に実行する
-#   - Day 1 は読むだけの回なので、本文のコードが examples/day1 と同じで、二つの形が同じ送料になることを確かめる（check_day1.py）
+#   - ページ（setup.md・old-day2.md・day3.md〜day6.md・final.md）に書いた javac と java のコマンドを、そのまま順に実行する
+#   - 本編の Day 1・Day 2 は読むだけの回なので、本文のコードが examples/dayN と同じで、比べる形が同じ送料になることを確かめる（check_day1.py・check_day2.py）
 #   - 取得の方法は、ページのリンク先を個別に保存した場合と、リポジトリの code_design/exercises で続けて実行した場合の二つ
 #   - 雛形は意図した確認だけが NG、完成版は全部 OK。既定の文字コードが MS932 でも、日本語が書いたとおりに出る
 #   - Windows では、Windows PowerShell からも同じコマンドを打つ
@@ -63,6 +63,9 @@ jobs:
 
       - name: Day 1 の二つのコードが同じ送料になることを確かめる
         run: python .github/code-design-check/check_day1.py
+
+      - name: Day 2 の二つの直し方が同じ送料になることを確かめる
+        run: python .github/code-design-check/check_day2.py
 
       # Windows PowerShell（5.1）から、ページと同じコマンドを打つ。
       # このスクリプトは文字コードの扱いが環境で変わるので ASCII だけで書き、日本語の出力は上の確認に任せる

@@ -14,14 +14,18 @@ phases:
         url: /day1
         short: "Strategy"
         title: "Strategy ― 送料の計算方法を差し替える"
+      - day: 2
+        url: /day2
+        short: "Factory"
+        title: "Factory ― 送料の部品を、設定を使って組み立てる"
 
   - id: phase2
     name: "旧版"
-    title: "見直し前の回（Day 2〜6・最終課題）"
-    summary: "見直しの前に書いた回です。題材は備品申請アプリで、本編の Day 1 とは話がつながっていません。見直しが終わるまで、参考として残しています。"
+    title: "見直し前の回（旧 Day 2〜6・最終課題）"
+    summary: "見直しの前に書いた回です。題材は備品申請アプリで、本編とは話がつながっていません。見直しが終わるまで、参考として残しています。"
     items:
       - day: 2
-        url: /day2
+        url: /old-day2
         short: "承認ルールを分ける"
         title: "部門ごとの承認ルールをどう分ける？"
       - day: 3

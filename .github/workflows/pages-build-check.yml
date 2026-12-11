@@ -406,6 +406,8 @@ jobs:
           d=_site/code_design
           test -f "$d/index.html"
           test -f "$d/day1.html"
+          test -f "$d/day2.html"
+          test -f "$d/old-day2.html"
           test -f "$d/setup.html"
           test -f "$d/assets/css/style.css"
           test -f "$d/assets/js/site.js"
@@ -415,6 +417,10 @@ jobs:
           grep -Fq 'href="/code_design/day1"' "$d/index.html"
           grep -Fq 'Strategy ― 送料の計算方法を差し替える' "$d/index.html"
           grep -Fq '<summary>自分の答えを書いてから開く（考え方の例）</summary>' "$d/day1.html"
+          grep -Fq 'href="/code_design/day2"' "$d/index.html"
+          grep -Fq 'Factory ― 送料の部品を、設定を使って組み立てる' "$d/index.html"
+          grep -Fq 'href="/code_design/old-day2"' "$d/index.html"
+          grep -Fq '<summary>自分の答えを書いてから開く（直す場所と考え方の例）</summary>' "$d/day2.html"
           grep -Fq 'href="https://kj-saito-com.github.io/code_design/"' _site/index.html
 
       - name: Java 21 を準備する
@@ -425,6 +431,9 @@ jobs:
 
       - name: コードの設計とデザインパターン Day 1 の二つのコードが同じ送料になることを確認する
         run: python3 .github/code-design-check/check_day1.py
+
+      - name: コードの設計とデザインパターン Day 2 の二つの直し方が同じ送料になることを確認する
+        run: python3 .github/code-design-check/check_day2.py
 
       - name: コードの設計とデザインパターンの全回と最終課題を確認する
         run: python3 .github/code-design-check/check_course.py _site/code_design
