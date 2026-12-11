@@ -31,7 +31,7 @@
 ## 各教材の範囲
 - ITエンジニアの仕事の基礎（全9 Day。保守・改修案件の SES の現場が舞台）：土台（仕事の流れと言葉・抽象化・図）→ 会話（答えのずれ・前提のずれ・相談と判断の依頼）→ 見通しの報告 → 障害の一次対応 → 最終課題。HTTP・Git・原因調査などの技術は扱わず、Java・SQL・Spring の各 Day に任せる。
 - Webアプリが動くしくみと調べ方（全5 Day。社内の備品申請アプリが題材。主な実演は Python＋Flask）：ブラウザの通信とログの対応づけ → 同じプロセスで同時に動く処理 → ビルド時と起動時の設定 → コンテナと接続先 → 2インスタンスとセッションの置き場所。Maven・Gradle・npm、jar と war、Tomcat、Spring Boot、JVM のメモリ設定は、補足で短く扱う。詳しくは [`app-runtime-design.md`](app-runtime-design.md)
-- コードの設計とデザインパターン（備品申請が題材）：判断を置く場所とメソッド・クラスの切り方から始める。本編では Strategy、単純な Factory と DI、Adapter、State、Observer を順に扱う。Template Method、Factory Method、Builder、Decorator、Facade は各回の発展。継承とポリモーフィズムは必要な回で補う。全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。
+- コードの設計とデザインパターン（備品申請が題材）：判断を置く場所とメソッド・クラスの切り方から始める。本編では Strategy、単純な Factory と DI、Adapter、State、Observer を順に扱う。Template Method、Factory Method、Builder、Decorator、Facade は各回の発展。継承とポリモーフィズムは必要な回で補う。全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。この内容は見直し中で、題材から作り直す設計メモは [`code-design-design.md`](code-design-design.md)（貸会議室の予約システムを題材にする案）。
 - アーキテクチャ：ステートレスなサーバと状態の置き場所（DB・外部キャッシュ）、セッションの共有、レイヤー構成、ほか（未検討）
 
 ## 作る順番（決定）
