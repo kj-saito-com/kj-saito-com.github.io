@@ -5,7 +5,7 @@ title: コードの設計とデザインパターン 学習カリキュラム概
 <div class="hero">
   <h1><span class="nowrap-phrase">コードの設計と</span><span class="nowrap-phrase">デザインパターン</span></h1>
   <p>仕様が変わったとき、そのまま直すか、形を変えてから直すか。同じ仕様を二つの形で書いたコードを読み比べて、今回の変更ならどちらで進めるかを決めます。</p>
-  <p>Java の基礎研修を終えた新人〜若手エンジニア向けの教材です。いまは白紙から見直している途中で、本編は Day 1（Strategy）の試作だけがあります。</p>
+  <p>Java の基礎研修を終えた新人〜若手エンジニア向けの教材です。いまは白紙から見直している途中で、本編は Day 1（Strategy）と Day 2（Factory）の試作があります。</p>
   <div class="hero-actions">
     <a class="is-primary" href="{{ '/day1' | relative_url }}">Day 1：Strategy から読む</a>
     <a href="#curriculum">Day の一覧へ</a>
@@ -36,4 +36,4 @@ title: コードの設計とデザインパターン 学習カリキュラム概
 
 {% include phase-cards.html %}
 
-本編の Day 1 は、ページのコードを読むだけで進められます。見直し前の回（Day 2〜6・最終課題）では手元で Java を動かします。そのときは「[演習の準備]({{ '/setup' | relative_url }})」で JDK を確かめてください。
+本編の Day 1・Day 2 は、ページのコードを読むだけで進められます。見直し前の回（旧 Day 2〜6・最終課題）では手元で Java を動かします。そのときは「[演習の準備]({{ '/setup' | relative_url }})」で JDK を確かめてください。

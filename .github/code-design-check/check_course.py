@@ -46,7 +46,7 @@ def page_path(path):
 
 
 def check_pages(site, course):
-    lessons = [*(f"day{day}.html" for day in range(1, 7)), "final.html"]
+    lessons = ["day1.html", "day2.html", "old-day2.html", *(f"day{day}.html" for day in range(3, 7)), "final.html"]
     names = ["index.html", *lessons, "setup.html"]
     pages = {name: Page(site / name) for name in names}
     assert not any(site.rglob("*.java")), "配布用のJavaが公開サイトに含まれる"
@@ -70,14 +70,16 @@ def check_pages(site, course):
             if url.netloc == "github.com" and "/blob/main/code_design/" in url.path:
                 target = url.path.split("/blob/main/code_design/", 1)[1]
                 assert (course / target).is_file(), (name, link)
-    # 前へ・次へは、本編（Day 1）と見直し前の回（Day 2〜最終課題）をまたがない
-    assert "day2.html" not in pages["day1.html"].pager, "本編の Day 1 から、見直し前の Day 2 へ「次へ」でつながっている"
-    assert "day1.html" not in pages["day2.html"].pager, "見直し前の Day 2 から、本編の Day 1 へ「前へ」でつながっている"
-    old = lessons[1:]
+    # 本編は Day 1 → Day 2 とつながり、見直し前の回（旧 Day 2〜最終課題）とはまたがない
+    assert "day2.html" in pages["day1.html"].pager, "本編の Day 1 から、Day 2 へ「次へ」でつながっていない"
+    assert "day1.html" in pages["day2.html"].pager, "本編の Day 2 から、Day 1 へ「前へ」でつながっていない"
+    assert not {"old-day2.html", "day3.html"} & pages["day2.html"].pager, "本編の Day 2 から、見直し前の回へつながっている"
+    assert "day2.html" not in pages["old-day2.html"].pager, "旧 Day 2 から、本編の Day 2 へつながっている"
+    old = lessons[2:]
     for previous, following in zip(old, old[1:]):
         assert following in pages[previous].pager, previous
         assert previous in pages[following].pager, following
-    print("OK: 教材一覧、Day 1〜6、最終課題、演習の準備、配布リンク、折りたたみ")
+    print("OK: 教材一覧、本編の Day 1・2、旧 Day 2〜6、最終課題、演習の準備、配布リンク、折りたたみ")
 
 
 EXERCISES = {

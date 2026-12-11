@@ -1,7 +1,7 @@
 """教材のページに書いた手順のとおりに、配布ファイルをコンパイルして実行できることを確かめる。
 
-ページ（setup.md・day2.md〜day6.md・final.md）の ```console のコマンドを、そのまま順に実行する。
-Day 1 は、ページのコードを読むだけの回なので、ここでは扱わない（check_day1.py で確かめる）。
+ページ（setup.md・old-day2.md・day3.md〜day6.md・final.md）の ```console のコマンドを、そのまま順に実行する。
+本編の Day 1・Day 2 は、ページのコードを読むだけの回なので、ここでは扱わない（check_day1.py・check_day2.py で確かめる）。
 取得の方法は二つ確かめる。
 
 - 個別に保存：その回のページがリンクする `code_design/exercises/` のファイルだけを、空のフォルダに置く
@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_course import EXERCISES  # noqa: E402
 
 COURSE = Path("code_design")
-PAGES = ["setup.md", *(f"day{day}.md" for day in range(2, 7)), "final.md"]
+PAGES = ["setup.md", "old-day2.md", *(f"day{day}.md" for day in range(3, 7)), "final.md"]
 LINK = re.compile(
     r"https://github\.com/kj-saito-com/kj-saito-com\.github\.io/blob/main/code_design/exercises/(\w+\.java)"
 )

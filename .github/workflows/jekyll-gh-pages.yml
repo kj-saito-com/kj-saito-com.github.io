@@ -111,6 +111,9 @@ jobs:
             grep -Fq "href=\"/code_design/day$day\"" "$preview_dir/index.html"
             grep -Fq "Day $day" "$preview_dir/$page"
           done
+          fetch old-day2.html old-day2.html
+          grep -Fq 'href="/code_design/old-day2"' "$preview_dir/index.html"
+          grep -Fq '部門ごとの承認ルールをどう分ける？' "$preview_dir/old-day2.html"
           fetch final.html final.html
           fetch setup.html setup.html
           fetch assets/css/style.css style.css
@@ -121,4 +124,4 @@ jobs:
           grep -Fq 'SetupCheck' "$preview_dir/setup.html"
           grep -Fq '.lesson-flow' "$preview_dir/style.css"
           grep -Fq 'sidebar' "$preview_dir/site.js"
-          echo 'OK: 公開サイトの教材一覧、Day 1〜6、最終課題、演習の準備、CSS、JavaScript の応答を確認'
+          echo 'OK: 公開サイトの教材一覧、Day 1〜6、旧 Day 2、最終課題、演習の準備、CSS、JavaScript の応答を確認'
