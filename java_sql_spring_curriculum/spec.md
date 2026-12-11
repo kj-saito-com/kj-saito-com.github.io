@@ -40,7 +40,7 @@ Phase3 で作るToDoアプリのテーブル・クラス・URL・メッセージ
 | APサーバ | Apache Tomcat | 11 | Spring 7 は Servlet 6.1（Jakarta EE 11）が必要なため |
 | DB | PostgreSQL | 18 | |
 | ビルド | Maven | 3.9系 | |
-| IDE | Eclipse（Pleiades All in One Java Full Edition） | 最新版 | JDKとTomcatの設定が楽なため |
+| IDE | Eclipse（Pleiades All in One Java Full Edition） | 最新版 | JDKとTomcatの設定が楽なため。MapStruct の実装クラスを Eclipse のビルドでも作るため、「ウィンドウ」→「設定」→「Maven」→「注釈処理」を「JDT APT を自動的に構成する」にする（手順は Phase3 Day12 の演習1の手順3）。このとき Eclipse が作る `.factorypath` は `.gitignore` で除外する |
 | テスト | JUnit Jupiter / Mockito | 6 / 5系 | TERASOLUNA 5.11 が使っているバージョン。JUnit4の書き方（`@RunWith`、`@Before`）は使わない |
 | 資産管理 | Git / GitHub | 最新版 | |
 
