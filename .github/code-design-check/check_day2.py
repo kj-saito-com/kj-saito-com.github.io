@@ -2,7 +2,7 @@
 
 - 本文の ```java のうち、直前に <!-- code-check: ファイル名 --> を付けたものが、
   code_design/examples/day2/ のそのファイルの一部と同じであること
-- 今のコード（BeforeVersion）が、Day 1 の改定後と同じ送料になること
+- 今のコード（BeforeVersion）のお急ぎ便の計算が、Day 1 の改定後の行（check_day1.py の REVISIONS）と同じこと
 - 案A（呼び出し元で作る：CallerVersion）と案B（forMethod で組み立てる：FactoryVersion）が、
   同じ設定・同じ注文で同じ送料になり、カートの送料と確定の送料がそろうこと。送料無料ラインが5,000円のときは、今のコードとも同じこと
 - 4節の答え（お急ぎ便の重さの境目も設定する：CallerExpressVersion・FactoryExpressVersion）も同じく一致し、
@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_day1 import CHECKED, flatten, read, run  # noqa: E402
+from check_day1 import CHECKED, REVISIONS, flatten, read, run  # noqa: E402
 
 PAGE = Path("code_design/day2.md")
 FOLDER = Path("code_design/examples/day2")
@@ -72,6 +72,9 @@ def main():
     assert "設定 4000円 STANDARD 4000円 1200g: カートの送料 0円 / 確定の送料 0円" in EXPECTED["FactoryVersion"]
     assert "設定 5000円 STANDARD 4000円 1200g: カートの送料 600円 / 確定の送料 600円" in EXPECTED["FactoryVersion"]
     assert "設定 5000円・3000g EXPRESS 3000円 2500g: カートの送料 900円 / 確定の送料 900円" in EXPECTED["FactoryExpressVersion"]
+
+    # 今のコードは、Day 1 の改定後（部品に任せる形）から始まる。お急ぎ便の計算が Day 1 の改定の行と同じこと
+    assert REVISIONS["StrategyVersion"][1] in read(FOLDER / "BeforeVersion.java"), "お急ぎ便の計算が Day 1 の改定後と違う"
 
     with tempfile.TemporaryDirectory(prefix="code-design-day2-") as temp:
         root = Path(temp)

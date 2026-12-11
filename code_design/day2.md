@@ -4,6 +4,8 @@ title: "Day 2: Factory ― 送料の部品を、設定を使って組み立て�
 ---
 # Day 2: Factory ― 送料の部品を、設定を使って組み立てる
 
+見直し前の Day 2「部門ごとの承認ルールをどう分ける？」は、[旧 Day 2]({{ '/old-day2' | relative_url }})に移しました。
+
 <div class="key-points" markdown="1">
 <span class="box-title">この日の要点</span>
 
@@ -207,7 +209,7 @@ class Checkout {
 }
 ```
 
-`forMethod` は、引数を一つ足しただけで、`static` メソッドのままです。部品を作るのに要る値を引数で受け取れば、インスタンスを作らなくても組み立てられます。
+`forMethod` は、引数を一つ足しただけで、`static` メソッドのままです。送料の部品は、これまでどおり `forMethod` の中で `new` して作ります。部品を作るのに要る値を引数で受け取れば、`ShippingFeeCalculators` のほうのインスタンスを作らなくても、`ShippingFeeCalculators.forMethod(…)` と呼ぶだけで組み立てられます。
 
 ### 呼び出し元が知っていること
 
