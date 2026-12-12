@@ -1,6 +1,6 @@
 # コードの設計とデザインパターン カリキュラム 設計メモ（題材から作り直し）
 
-最終更新: 2026-12-12（Day 5（Adapter）の比較結果を記載。レビューを受けて、問いを「外部の部品が返したものを、予約のどこまで持ち込むか」に絞り、発行に失敗したときの流れと、取消に要るものの保存をそろえた（発行後の保存の失敗は範囲外と明記）。Day 1〜5 はコードで比較を確かめた。Day 6 と候補は未検証）
+最終更新: 2026-12-13（Day 6（Decorator）の比較結果を記載。本編6回（Day 1〜6）の比較がそろった。候補（Day 5 の発展・Day 7）は未検証）
 
 このメモは、今ある `code_design/` の教材（送料の Strategy・Factory の試作、備品申請の旧版）を前提にしない。`code_design/` の本文・演習・CI には、まだ何も反映していない。旧版の全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。
 
@@ -56,7 +56,7 @@
 | Day 3 State | 問い合わせ対応で、「社内で確認している間は保留にしたい」という依頼が来る | 入力ごとのメソッドで状態を調べる形と、状態ごとに動作をまとめる形を比べる。保留中に何が起きるかを、どこで読むか | コードで確認済み |
 | Day 4 Observer | 予約の確定後に、清掃の手配と受付スタッフへの通知が加わる。取り消されたら、それも取り消す | 確定・取消の処理から順に呼ぶ形と、確定・取消を知らせて受け手がそれぞれ動く形を比べる。受け手を足すときに、どこを開くか | コードで確認済み |
 | Day 5 Adapter | 2号店で、ビル指定の B社製の鍵を使う。確定メールで暗証番号を案内し、キャンセルされたら使えなくする | 外部の部品が返したもの（お客さんに渡す暗証番号、取消に要る発行の番号、失敗の知らせ方）を、予約のどこまで持ち込むか | コードで確認済み |
-| Day 6 Decorator | 一部の拠点でだけ、鍵サービスの所要時間と失敗を記録する | Day 5 でそろえた呼び方のまま、記録を追加できるか | 未検証 |
+| Day 6 Decorator | 西拠点だけ、鍵サービスの呼び出しの所要時間と失敗を記録する | Day 5 でそろえた呼び方のまま計測を足すとき、振り分けるクラスに書く形と、同じ呼び方のまま包む形を比べる。拠点ごとのやめ方と、試すときに用意するもの | コードで確認済み |
 | Day 7 Template Method（候補） | 月次の処理が、請求書に加えて清掃業者への支払明細などに増える。全部に「失敗した相手は飛ばして、最後に一覧で知らせる」を入れる | 共通の流れに、処理ごとの手順（対象を集める・1件処理する・結果をまとめる）を渡す形と、親クラスが流れを持ち、サブクラスが手順を埋める形を、同じ依頼で比べる | 未検証。差が出なければ外す |
 
 回どうしのつながり：
@@ -680,13 +680,155 @@ class RoomKeys {                                    // 拠点から、鍵を扱�
 ### 検討して採らなかった別の題材
 ビル管理会社の設備点検の予定を、空き枠の判定に取り込む案（外部の点検予定を、予約の側の「利用できない時間帯」に直す）。メーカーを選ぶ話を外しても比較が成り立つ利点がある。採らなかった理由は、空き枠の判定の説明が増えることと、Day 6（鍵サービスの記録）とのつながりが薄くなること。鍵を残し、発行と取消の1往復で何が直されるかに絞った。
 
-## Day 6・7 と Day 5 の発展（未検証。コードでの公平な比較はこれから）
-どれも、Day 1〜5 と同じように、素直な形と分けた形を短いコードで比べてから本文にする。下は現時点の見立て。
+## Day 6：Decorator（同じ呼び方のまま、計測を足す）
 
-### Day 6：Decorator
-- 変更前の素直な形：メーカーごとの部品の中に記録を書く（メーカーの数だけ書く）か、呼ぶ側に拠点の `if` を書く
-- 減る手間（見立て）：呼ぶ側もメーカーごとの部品も開かず、拠点の部品を組み立てる場所で包むだけで済む
-- 元の形で十分な条件（見立て）：全拠点で記録するなら部品の中に書けば済む。呼び出しが1か所だけなら、呼ぶ側に書けば済む
+### 最初にあるもの
+Day 5 のあと。暗証番号の発行と無効化は、`RoomKey` という一つの呼び方にそろっていて、拠点のメーカーに合ったクラスを `RoomKeys` が選んでいる。
+
+### 変更の依頼
+「西拠点で、暗証番号の発行に時間がかかる、失敗することがある、という声が出ている。西拠点だけ、鍵サービスの呼び出しの所要時間と失敗を記録して、様子を見たい」
+
+西拠点は、Day 5 で開いた2号店のこと（本文では、拠点の呼び名を Day 5 とそろえる）。計測する拠点は、拠点の設定（`site.measuresKeyCalls()`）で決める。
+
+受講者への問い：「西拠点だけ計測をやめるとき、どこを変えますか。鍵が失敗したときの記録だけを試すには、何を用意しますか」
+
+### 所要時間の測り方（両方の形で同じ）
+- 所要時間は `System.nanoTime()` の差で測る（経過時間を測るためのもので、時計の時刻とは関係がない値）
+- 計測する側は、`System.nanoTime()` を直接呼ばず、`LongSupplier` として受け取る。本番では `System::nanoTime` を渡し、試すときは開始と終了の値を指定して渡す
+- 「依存を外から渡す」の名前は、ここで紹介する。処理に使う値を引数で渡す（Day 3 の今の日時）のとは違い、値の取り方そのものを外から受け取っている
+- `Clock` は、記録に「何時に起きたか」を付けたくなったときに使える、と添える
+
+### 変更前の素直な形（振り分けるクラスで計測する）
+Day 5 で、鍵の呼び出しは `RoomKeys` の1か所を通るようになっている。そこに計測を書く。
+
+```java
+class RoomKeys {
+    private final RoomKey alpha, beta; private final KeyCallLog log; private final LongSupplier nanoTime;
+
+    private RoomKey forSite(Site site) {
+        return switch (site.lockMaker()) {
+            case ALPHA -> alpha;
+            case BETA -> beta;
+        };
+    }
+
+    IssuedKey issue(Room room, TimeSlot slot) {
+        return measured(room.site(), "発行", () -> forSite(room.site()).issue(room, slot));
+    }
+
+    void revoke(Room room, String revokeRef) {
+        measured(room.site(), "無効化", () -> { forSite(room.site()).revoke(room, revokeRef); return null; });
+    }
+
+    private <T> T measured(Site site, String operation, Supplier<T> call) {
+        if (!site.measuresKeyCalls()) return call.get();          // 計測しない拠点は、そのまま呼ぶ
+        long start = nanoTime.getAsLong();
+        try {
+            T result = call.get();
+            log.record(site, operation, nanoTime.getAsLong() - start, null);
+            return result;
+        } catch (KeyException e) {
+            log.record(site, operation, nanoTime.getAsLong() - start, e);
+            throw e;
+        }
+    }
+}
+```
+
+### 変更後の形（同じ呼び方のまま包む）
+```java
+class MeasuredRoomKey implements RoomKey {          // 同じ呼び方のまま、計測を足す
+    private final RoomKey inner; private final KeyCallLog log; private final LongSupplier nanoTime;
+
+    public IssuedKey issue(Room room, TimeSlot slot) {
+        return measured(room.site(), "発行", () -> inner.issue(room, slot));
+    }
+
+    public void revoke(Room room, String revokeRef) {
+        measured(room.site(), "無効化", () -> { inner.revoke(room, revokeRef); return null; });
+    }
+
+    private <T> T measured(Site site, String operation, Supplier<T> call) {
+        long start = nanoTime.getAsLong();
+        try {
+            T result = call.get();
+            log.record(site, operation, nanoTime.getAsLong() - start, null);
+            return result;
+        } catch (KeyException e) {
+            log.record(site, operation, nanoTime.getAsLong() - start, e);
+            throw e;
+        }
+    }
+}
+
+class RoomKeys {
+    private RoomKey forSite(Site site) {
+        RoomKey key = switch (site.lockMaker()) {
+            case ALPHA -> alpha;
+            case BETA -> beta;
+        };
+        return site.measuresKeyCalls() ? new MeasuredRoomKey(key, log, nanoTime) : key;   // 計測する拠点だけ包む
+    }
+
+    IssuedKey issue(Room room, TimeSlot slot) { return forSite(room.site()).issue(room, slot); }
+    void revoke(Room room, String revokeRef) { forSite(room.site()).revoke(room, revokeRef); }
+}
+```
+
+どちらの形でも、予約の処理と、メーカーの鍵を扱うクラス（`AlphaRoomKey`・`BetaRoomKey`）は開かない。計測は失敗（`KeyException`）をそのまま呼び出し元に投げ直すので、鍵の振る舞いは変わらない。
+
+### 変更後に減る手間（コードで確認済み）
+
+| 読みたいこと・やりたいこと | 振り分けるクラスで計測する（30行） | 同じ呼び方のまま包む（36行） |
+|---|---|---|
+| 西拠点だけ計測をやめる | 拠点の設定を変える。コードは開かない | 拠点の設定を変える。コードは開かない |
+| 計測の機能を全部取り除く | `RoomKeys` から、計測のメソッドと、それを通している2か所を消す | `forSite` の1行と、`MeasuredRoomKey` を消す |
+| 鍵が失敗したときの記録だけを試す | `RoomKeys` を組み立てる。偽の鍵をメーカーの枠に入れ、拠点（メーカーと、計測する設定）を用意する | `MeasuredRoomKey` に、偽の鍵と、開始・終了の値を渡すだけ。メーカーや拠点の設定は組み立てない |
+| `RoomKeys` の仕事 | 鍵を選ぶことと、計測すること | 鍵を選ぶこと（計測する拠点なら包む） |
+
+- 「ある拠点だけ計測をやめる」と「計測の機能を全部取り除く」は、別の変更。前者は、どちらの形でも設定の変更で済み、差がない
+- 差が出るのは、試すときに用意するものと、`RoomKeys` の仕事の範囲
+- 行数は近い（30行と36行）。差が小さいことも、そのまま本文に書く
+
+### 試すときの例（包む形。実行して確かめた）
+```java
+List<Entry> recorded = new ArrayList<>();
+KeyCallLog log = (site, operation, elapsedNanos, failure) -> recorded.add(new Entry(site, operation, elapsedNanos, failure));
+long[] ticks = {1_000, 4_000}; int[] next = {0};
+RoomKey key = new MeasuredRoomKey(new FailingKey(), log, () -> ticks[next[0]++]);   // 偽の鍵と、開始・終了の値を渡すだけ
+
+KeyException thrown = null;
+try {
+    key.issue(room, slot);
+} catch (KeyException e) {
+    thrown = e;
+}
+
+// 1. 鍵の例外が、呼び出し元に届いた（計測を足しても、鍵の振る舞いは変わらない）
+if (thrown == null) throw new AssertionError("例外が届いていない");
+// 2. 失敗と 3,000 ナノ秒が、1件だけ記録された
+if (recorded.size() != 1) throw new AssertionError("記録が1件ではない");
+Entry entry = recorded.get(0);
+if (!entry.operation().equals("発行") || entry.elapsedNanos() != 3_000 || entry.failure() != thrown)
+    throw new AssertionError("記録の中身が違う");
+```
+
+- `FailingKey` は、いつも `KeyException` を投げる偽の鍵。`Entry` は、記録の中身を持つだけの型
+- 確かめることは二つ。「鍵の例外が呼び出し元に届いた」と「失敗と3,000ナノ秒が1件記録された」。例外が届かなかった場合も、1 で検出できる
+- 教材の形（読むだけか、JUnit を付けるか）が決まったら、JUnit の書き方（`assertThrows` など）に置き換える
+- 振り分けるクラスで計測する形で同じことを試すには、`new RoomKeys(偽の鍵, 偽の鍵, log, …)` と、メーカーと計測の設定を持つ拠点が要る
+
+### 元の形で十分な条件
+- 足すものが計測の一つだけで、鍵の呼び出しが1か所（`RoomKeys`）を通っているなら、そこに書く形で十分。クラスが増えず、「計測しているか」を `RoomKeys` だけで読める
+- メーカーの鍵を扱うクラスの中に計測を書く形は、採らない。計測はメーカーと関係のない仕事なので、メーカーの数だけ同じコードを書くことになる（B社のクラスに書いて確かめた。A社の拠点でも計測したくなると、A社のクラスにも同じ行を書く）
+- 予約の処理の側に書く形も、採らない。Day 5 で、鍵の呼び出しを予約の処理から切り離したばかりなので
+
+### 本文にするときの注意
+- 比べるのは、振り分けるクラスで計測する形と、包む形の二つ。メーカーのクラスの中に書く形は、「なぜそこに書かないか」を一言で済ませる
+- 計測のほかにもう一つ足したくなる（失敗したら1回やり直す、など）と、包む形は重ねられる。ただし、そのための依頼は今回の流れにないので、利点として主張しない。「もっと知りたい人へ」で触れる程度にする
+
+## 候補：Day 5 の発展と Day 7（未検証。コードでの公平な比較はこれから）
+どちらも、Day 1〜6 と同じように、素直な形と分けた形を短いコードで比べてから、入れるか外すかを決める。下は現時点の見立て。
 
 ### Day 5 の発展：鍵のサービスがない拠点（Null Object。候補）
 - 場面：有人受付の拠点には、鍵のサービスがない。素直に書くと「鍵があるか」の `if` が、暗証番号の発行・取消・日時の変更に入る
@@ -720,7 +862,7 @@ class RoomKeys {                                    // 拠点から、鍵を扱�
 | Null Object | Day 5 の発展（候補） | 鍵のサービスがない拠点。コードで確かめてから入れる |
 | Template Method | Day 7（候補） | 月次の処理。コードで確かめ、差が出なければ外す |
 | Factory Method | Day 7 の発展（候補） | Day 7 が成り立つ場合だけ。単独の回にはしない |
-| 依存を外から渡す（DI） | 独立した回にしない | 業務の依頼ではなく、「試すときに何を用意するか」として各回に出る（Day 1：月次請求だけを試す。Day 3：時間の経過を、時刻を固定して試す。Day 4：確定の処理を、清掃や通知の部品なしで試す）。名前を紹介するなら、処理に使う値を引数で渡す例（Day 3 の今の日時）ではなく、時刻を取得する側が `Clock` を受け取る例で示す（通常の引数との違いが伝わるため）。どの回に置くかは未決。DI コンテナ（Spring）は、Java・SQL・Spring の教材に任せる |
+| 依存を外から渡す（DI） | 独立した回にしない | 業務の依頼ではなく、「試すときに何を用意するか」として各回に出る（Day 1：月次請求だけを試す。Day 3：時間の経過を、時刻を固定して試す。Day 4：確定の処理を、清掃や通知の部品なしで試す。Day 6：計測の部品を、偽の鍵と指定した値で試す）。名前は Day 6 で紹介する。計測の部品が、所要時間の測り方（`System.nanoTime()`）を `LongSupplier` として受け取る例を使う。処理に使う値を引数で渡す例（Day 3 の今の日時）は、DI の例としては出さない。DI コンテナ（Spring）は、Java・SQL・Spring の教材に任せる |
 | Builder | この教材では扱わない | 予約は必須の項目が中心で、省略できる項目が少ない。項目が増えても、入力をまとめた型を渡せば足りる |
 | Facade | この教材では扱わない | 「いくつかの処理をまとめた窓口」は、層の分け方の話に近い。扱うなら、アーキテクチャの教材（レイヤー構成）で |
 | Singleton | この教材では扱わない | 「オブジェクトとメモリ」で、1つしかないことの性質と事故として扱っている |
@@ -762,7 +904,8 @@ class RoomKeys {                                    // 拠点から、鍵を扱�
 - 候補（Day 5 の発展・Day 7）の比較は、本編6回のあとに行う。本文の着手は、候補の結果を待たない。候補は、入れると決まってから本文にする
 
 ### 順番
-1. Day 6（Decorator）を比べる
-2. 「本文に着手する前に決める」の2〜5を決める
-3. `code_design/` の本文（Day 1 から）と、地図（`curriculum-map.md`）の「各教材の範囲」を作り直す（別の issue で行う）
-4. Day 5 の発展（Null Object）と Day 7（Template Method）を同じやり方で比べ、入れるか外すかを決める（1 のあとなら、2・3 と並行でよい）
+本編6回（Day 1〜6）の比較はそろった。
+
+1. 「本文に着手する前に決める」の2〜5を決める
+2. `code_design/` の本文を作り直す。Day 1 を先に仕上げ、受講者の目線で読んでから、残りの回に展開する（別の issue で行う）。あわせて、地図（`curriculum-map.md`）の「各教材の範囲」も直す
+3. Day 5 の発展（Null Object）と Day 7（Template Method）を同じやり方で比べ、入れるか外すかを決める（1・2 と並行でよい）
