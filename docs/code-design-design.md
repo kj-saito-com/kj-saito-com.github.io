@@ -688,13 +688,13 @@ class RoomKeys {                                    // 拠点から、鍵を扱�
 - 言えるのはここまで。「Decorator を自分で実装することは滅多にない」「ほかに方法がないときだけ包む」とは言い切らない。本文でも、今回の例で分かったこととして書く
 
 ### この回の問い
-入口は、前後に処理を足したくなったときに探す順番。
+入口は、前後に処理を足したくなったときに、順に確かめる問い。当てはまったら決まり、ではなく、それで足りるかを確かめる。
 
-1. 呼び出しの通り道が1か所にあるか（あるなら、そこに書く）
-2. フレームワークやライブラリに、差し込み口があるか（あるなら、それを使う）
-3. 同じ呼び方のまま、包む
+1. 共通の通り道（呼び出しが必ず通る1か所）に書けば足りるか
+2. フレームワークやライブラリの、既存の差し込み口でできるか
+3. 同じ呼び方のまま包む形が合うか
 
-採用の判断は、順番ではなく次の問いに置く。Java の入出力も、最後の障害のテストも、この問いで読む。
+採用の判断は、次の問いに置く。Java の入出力も、最後の障害のテストも、この問いで読む。
 
 **「元の部品と同じ呼び方を保って、使う場所ごとに、振る舞いを足したり外したりしたいか」**
 
@@ -741,7 +741,7 @@ beforeGzip.close();
 - 素直な別の方法も書く：この大きさなら、メモリにためて `ByteArrayOutputStream` の `size()` を見る形でも、同じ2つの数字が取れる（実行して確かめた）。夜間の連携なら、送ったファイルを残して大きさを調べるのが普通。ここは「数え方の正解」ではなく、重ねた部品の読み方を見せる場面
 
 ### 2. 現場での出会い方：HTTP の Interceptor
-- 「外部の API を呼ぶたびに、認証のヘッダーを付けたい」「通信のログを残したい」は、HTTP クライアントに Interceptor を一つ登録して済ませる。探す順番の2（差し込み口を使う）に当たる
+- 「外部の API を呼ぶたびに、認証のヘッダーを付けたい」「通信のログを残したい」は、HTTP クライアントに Interceptor を一つ登録して済ませる。入口の問いの2（既存の差し込み口でできるか）に当たる
 - 本編はここまで。Interceptor を「中も包む形でできている」と一括りには書かない
 - 発展（実行して確かめた。Spring Framework 6.2.1、`RestClient`、`SimpleClientHttpRequestFactory`）：ログのために Interceptor で応答の本文を読むと、アプリの側で受け取る本文が空になった（`null`）。本文は一度しか読めないため。`new BufferingClientHttpRequestFactory(new SimpleClientHttpRequestFactory())` のように包むと、Interceptor でもアプリでも読めた
   - `BufferingClientHttpRequestFactory` は、元の部品を中に持ち、同じ型のまま、本文をメモリに持って何度も読めるようにする部品。1 の入出力の例と同じ形で、こちらは自分で包む一行を書く
@@ -751,7 +751,7 @@ beforeGzip.close();
 #### 運用からの連絡
 「確定メールが届かなかったのに、鍵の管理画面には暗証番号が残っている」
 
-手元で再現したい状態は2つ。予約の側には、どちらも同じ通信エラーに見える。違いは、鍵サービスの側に発行の記録が残るかどうか。
+手元で再現したい状態は2つ。呼び出し側には、どちらも同じエラーに見える。違いは、鍵サービスの側に発行の記録が残るかどうか。
 
 | 再現したい状態 | テスト用の鍵の動き |
 |---|---|
@@ -759,29 +759,36 @@ beforeGzip.close();
 | 発行された直後に応答が失われた | 発行の処理を実行してから、通信エラーを返す |
 
 #### 3つの形（どれも実行して、同じ2つを確かめた）
-確かめたこと：(a) 予約の側は、どちらの状態でも同じ結果になる（確定にならない）。(b) 発行後に応答を失った状態だけ、偽の鍵に発行の記録が残る。
+比べるのは `RoomKey.issue` だけ。呼び方（引数と `KeyException`）は Day 5 のまま。確かめたこと：
+
+- (a) 呼び出し側に届くエラーは、どちらの状態でも同じ（同じ `KeyException`、同じメッセージ）
+- (b) 発行後に応答を失った状態だけ、偽の鍵に発行の記録が残る
+
+予約の側は、Day 5 の流れのまま。確定を保存してから鍵を発行するので、どちらの状態でも予約は確定済みのままで、失敗が記録され、確定のメールは送られない（運用からの連絡と合う）。予約の処理まで含めて試すなら、両方の状態で確定済みのままであることを確かめる。
 
 ```java
 // (1) 偽の鍵に、失敗モードを持たせる
 class FakeRoomKey implements RoomKey {
     enum Fail { NONE, BEFORE_ISSUE, AFTER_ISSUE }
     Fail fail = Fail.NONE;
-    final Map<String, String> issued = new LinkedHashMap<>();   // 予約ID → 暗証番号
+    final List<String> issued = new ArrayList<>();   // 発行して、まだ有効な鍵（無効にするときに要るもの）
 
-    public IssuedKey issue(String reservationId) throws IOException {
-        if (fail == Fail.BEFORE_ISSUE) throw new IOException("通信エラー");
-        issued.put(reservationId, "1234");
-        if (fail == Fail.AFTER_ISSUE) throw new IOException("通信エラー");
-        return new IssuedKey("1234", "ref-" + reservationId);
+    public IssuedKey issue(Room room, TimeSlot slot) {
+        if (fail == Fail.BEFORE_ISSUE) throw new KeyException("鍵サービスと通信できませんでした");
+        String ref = "ref-" + (issued.size() + 1);
+        issued.add(ref);
+        if (fail == Fail.AFTER_ISSUE) throw new KeyException("鍵サービスと通信できませんでした");
+        return new IssuedKey("1234", ref);
     }
-    public void revoke(String revokeRef) { issued.remove(revokeRef.substring(4)); }
+    public void revoke(Room room, String revokeRef) { issued.remove(revokeRef); }
 }
 ```
 
 ```java
 // (2) Mockito で差し替える（偽の鍵は、発行を覚えるだけ）
 FakeRoomKey key = spy(new FakeRoomKey());
-doAnswer(inv -> { inv.callRealMethod(); throw new IOException("通信エラー"); }).when(key).issue(any());
+doAnswer(inv -> { inv.callRealMethod(); throw new KeyException("鍵サービスと通信できませんでした"); })
+        .when(key).issue(any(), any());
 ```
 
 ```java
@@ -790,34 +797,33 @@ class LoseResponseAfterIssue implements RoomKey {
     private final RoomKey inner;
     LoseResponseAfterIssue(RoomKey inner) { this.inner = inner; }
 
-    public IssuedKey issue(String reservationId) throws IOException {
-        inner.issue(reservationId);
-        throw new IOException("通信エラー");
+    public IssuedKey issue(Room room, TimeSlot slot) {
+        inner.issue(room, slot);
+        throw new KeyException("鍵サービスと通信できませんでした");
     }
-    public void revoke(String revokeRef) throws IOException { inner.revoke(revokeRef); }
+    public void revoke(Room room, String revokeRef) { inner.revoke(room, revokeRef); }
 }
 // 発行される前に切れた状態は、FailBeforeIssue（inner.issue を呼ばずに投げる）
 ```
 
 | | (1) 失敗モード | (2) Mockito | (3) 包む |
 |---|---|---|---|
-| 書く量 | 偽の鍵 12行 | 偽の鍵 8行＋テストごとに2行 | 偽の鍵 8行＋包むクラス2つ（8行と9行） |
+| 書く量 | 偽の鍵 13行 | 偽の鍵 9行＋テストごとに2行 | 偽の鍵 9行＋包むクラス2つ（8行と9行） |
 | 障害の位置を決める場所 | 偽の鍵の中 | 各テストの中 | 包むクラス（名前が、再現したい状態を表す） |
 | 偽の鍵に、障害の話が混ざるか | 混ざる | 混ざらない | 混ざらない |
 | 偽の鍵ではない実装（メーカーの検証用のクライアントなど）にも付けられるか | 付けられない | 付けられる | 付けられる |
 
-- 受講者への問い：「(3) の部品は、内側の `issue()` を呼ぶ前と後の、どちらで例外を投げているか。予約の側は同じ例外を受け取ったのに、なぜ後者だけ鍵が残るか」
+- 受講者への問い：「(3) の部品は、内側の `issue()` を呼ぶ前と後の、どちらで例外を投げているか。呼び出し側は同じ例外を受け取ったのに、なぜ後者だけ鍵が残るか」
 - 判断：**偽の鍵一つで、この2つの状態を試すだけなら、(1) の失敗モードで十分**。包む形を選ぶ理由が出るのは、同じ障害を、別の実装にも組み合わせたいとき（採用の判断の問い：使う場所ごとに、足したり外したりしたいか）
 - (2) は、Mockito を使っている現場なら先に考える。ただ、「本物を呼んでから投げる」書き方は、知らないと読みにくい。`spy` は元のオブジェクトの写しを作るので、記録は `spy` のほうで確かめる
 - 締め：本番では、2つの状態はこう現れる。名前が引けない・接続できない・証明書で失敗した、は「届く前の失敗」で、発行されていない。応答待ちが時間切れになった、は「届いたかもしれない失敗」で、**発行済みかどうかは分からない**。この「分からない」をどう扱うかは、Day 5 の発展（候補）に置く
-- 確認に使った呼び出し側は、発行に失敗したら確定にしない、という簡略なもの。本文では、Day 5 の `issueKeyAndMail`（失敗を記録し、確定のメールを送らない）に合わせる
 - 「依存を外から渡す」の名前は、ここで紹介する。偽の鍵に差し替えて試せるのは、呼び出し側が `RoomKey` を外から受け取っているから
 
-### 探す順番の1の例：鍵サービスの計測（比べた結果だけを残す）
+### 入口の問いの1の例：鍵サービスの計測（比べた結果だけを残す）
 - 依頼：「西拠点だけ、鍵サービスの呼び出しの所要時間と失敗を記録して、様子を見たい」
 - Day 5 のあとは、鍵の呼び出しが `RoomKeys`（拠点で振り分けるクラス）を必ず通る。そこで計測する形（30行）で足りた。包む形（`MeasuredRoomKey`。36行）にしても、直す場所は減らない（どちらもコンパイルして確かめた）
 - ある拠点だけやめるのは、どちらの形でも拠点の設定を変えるだけ。機能を全部取り除くときに、包む形はクラスを一つ消せば済む、という違いは残る
-- 本文では、「通り道が1か所にあったので、そこに書いた」例として短く使う。コードの全体は、このメモの以前の版（コミット `519bc06`）にある
+- 本文では、「共通の通り道に書けば足りた」例として短く使う。コードの全体は、このメモの以前の版（コミット `519bc06`）にある
 
 ### 包む形では済まなかった例（理由を一言ずつ）
 | 例 | 理由 |
