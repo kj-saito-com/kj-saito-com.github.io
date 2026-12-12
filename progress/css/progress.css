@@ -1,0 +1,26 @@
+/* 最小限の CSS（決定20）：読みやすさだけを整える */
+body { font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; line-height: 1.6; margin: 0 auto; max-width: 64rem; padding: 0 1rem 2rem; color: #222; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid #ddd; }
+h1 { font-size: 1.5rem; } h2 { font-size: 1.2rem; margin-top: 2rem; } h3 { font-size: 1rem; }
+.banner { background: #fff3cd; border: 1px solid #e0c060; padding: .5rem 1rem; margin: 0; font-weight: bold; }
+table { border-collapse: collapse; width: 100%; margin: .5rem 0; }
+th, td { border: 1px solid #ccc; padding: .3rem .5rem; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+tr.flagged td { background: #fdecea; }
+tr.inactive td { color: #888; }
+.badge { display: inline-block; margin-left: .4rem; padding: 0 .4rem; border: 1px solid #999; border-radius: .3rem; font-size: .85em; }
+.badge.warn { border-color: #c0392b; color: #c0392b; }
+.notice { border: 1px solid #9c9; background: #eef8ee; padding: .5rem 1rem; margin: .5rem 0; }
+.notice-error { border-color: #d99; background: #fdecea; }
+.notice-warn { border-color: #e0c060; background: #fff8e1; }
+.notice p { margin: .2rem 0; } .notice-title { font-weight: bold; }
+.confirm { border: 2px solid #3366cc; padding: .5rem 1rem; margin: .5rem 0; background: #f0f4ff; }
+.stack label, label { display: block; margin: .4rem 0; }
+.inline { display: flex; gap: .3rem; margin-top: .3rem; }
+.actions input, .actions select, .actions button { margin: .1rem; }
+button { font: inherit; padding: .2rem .7rem; }
+button.primary { font-weight: bold; }
+.mono { font-family: ui-monospace, monospace; font-size: .85em; word-break: break-all; }
+.menu li { margin: .3rem 0; }
+ul.plain { list-style: none; padding-left: 0; }
+.unavailable, .pending, .preview-no-data { font-size: 1.1rem; }

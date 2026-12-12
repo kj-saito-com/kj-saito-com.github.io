@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>管理画面 | 研修ポータル 管理</title>
+<link rel="stylesheet" href="/progress/css/progress.css">
+<script src="/progress/js/config.js"></script>
+<script src="/progress/js/vendor/supabase.js"></script>
+<script type="module" src="/progress/js/admin/top.js"></script>
+</head>
+<body>
+<p id="preview-banner" class="banner">編集中：見た目の確認用です。ログインはまだできません</p>
+<header>
+<a href="/progress/admin/">管理画面</a>
+<span id="who"></span>
+</header>
+<main>
+<h1>管理画面</h1>
+<div id="notice" role="status"></div>
+<ul class="menu">
+  <li><a href="/progress/admin/programs/">研修期</a></li>
+  <li><a href="/progress/admin/enroll/">受講者の登録</a></li>
+  <li><a href="/progress/admin/enrollments/">在籍</a></li>
+  <li><a href="/progress/admin/profiles/">役割と停止</a></li>
+  <li><a href="/progress/admin/milestones/">節目日</a></li>
+  <li><a href="/progress/admin/curriculum/">教材索引の読み込み</a></li>
+</ul>
+<div id="content"></div>
+</main>
+</body>
+</html>
