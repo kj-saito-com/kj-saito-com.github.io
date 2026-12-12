@@ -1,6 +1,6 @@
 # コードの設計とデザインパターン カリキュラム 設計メモ（題材から作り直し）
 
-最終更新: 2026-12-12（Day 5（Adapter）の比較結果を記載。Day 1〜5 はコードで比較を確かめた。Day 6 と候補は未検証）
+最終更新: 2026-12-12（Day 5（Adapter）の比較結果を記載。レビューを受けて、問いを「外部の部品が返したものを、予約のどこまで持ち込むか」に絞り、発行に失敗したときの流れと、取消に要るものの保存をそろえた。Day 1〜5 はコードで比較を確かめた。Day 6 と候補は未検証）
 
 このメモは、今ある `code_design/` の教材（送料の Strategy・Factory の試作、備品申請の旧版）を前提にしない。`code_design/` の本文・演習・CI には、まだ何も反映していない。旧版の全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。
 
@@ -55,7 +55,7 @@
 | Day 2 予約を組み立てる | Web 予約に加え、定期予約を受け付ける | 料金・取消期限・初期状態の決め方を共有しながら、空き枠の判断やメールの送り方を入口ごとに保てるか | コードで確認済み |
 | Day 3 State | 問い合わせ対応で、「社内で確認している間は保留にしたい」という依頼が来る | 入力ごとのメソッドで状態を調べる形と、状態ごとに動作をまとめる形を比べる。保留中に何が起きるかを、どこで読むか | コードで確認済み |
 | Day 4 Observer | 予約の確定後に、清掃の手配と受付スタッフへの通知が加わる。取り消されたら、それも取り消す | 確定・取消の処理から順に呼ぶ形と、確定・取消を知らせて受け手がそれぞれ動く形を比べる。受け手を足すときに、どこを開くか | コードで確認済み |
-| Day 5 Adapter | 2拠点目で別メーカーの鍵を使う | 暗証番号の発行・取消の呼び方をどこでそろえるか。予約の処理の中でメーカーごとに分ける形と、予約の側の言葉で呼び方を決めてメーカーの部品を合わせる形を比べる | コードで確認済み |
+| Day 5 Adapter | 2号店で、ビル指定の B社製の鍵を使う。確定メールで暗証番号を案内し、キャンセルされたら使えなくする | 外部の部品が返したもの（お客さんに渡す暗証番号、取消に要る発行の番号、失敗の知らせ方）を、予約のどこまで持ち込むか | コードで確認済み |
 | Day 6 Decorator | 一部の拠点でだけ、鍵サービスの所要時間と失敗を記録する | Day 5 でそろえた呼び方のまま、記録を追加できるか | 未検証 |
 | Day 7 Template Method（候補） | 月次の処理が、請求書に加えて清掃業者への支払明細などに増える。全部に「失敗した相手は飛ばして、最後に一覧で知らせる」を入れる | 共通の流れに、処理ごとの手順（対象を集める・1件処理する・結果をまとめる）を渡す形と、親クラスが流れを持ち、サブクラスが手順を埋める形を、同じ依頼で比べる | 未検証。差が出なければ外す |
 
@@ -503,130 +503,181 @@ new ReservationService(payments, cancelFees, slots, reservations,
 清掃を外部の業者に頼むようになると、「業者の返答待ち」「受諾済み」という状態が増える。取消・日時の変更・再手配は、どれも状態で中身が変わるが、違いは「今の依頼をどう止めるか」（返答待ちは取り下げる、受諾済みは取消を連絡する）の一点だった。この決まりを一つのメソッドにまとめれば足り、状態ごとのクラスは要らなかった。状態が増えたことは、状態ごとにまとめる理由にならない。
 
 ### 本文にするときの注意
-- 今の例では、メール・清掃・受付スタッフへの通知の3つが受け手になっている。さらに「鍵の暗証番号の発行」を足すなら4つ目になり、Day 5 の入口に使える。ただし、確定のメールに暗証番号を載せるなら、発行がメールより先である必要があり、順番に意味が出る。Day 5 では、受け手にせず、確定の処理から直接呼ぶ形にした（Day 5 の「最初にあるもの」を参照）
+- 今の例では、メール・清掃・受付スタッフへの通知の3つが受け手になっている。さらに「鍵の暗証番号の発行」を足すなら4つ目になり、Day 5 の入口に使える。ただし、確定のメールに暗証番号を載せるなら、発行がメールより先である必要があり、順番に意味が出る。Day 5 では、「発行 → 無効にするときに要るものの記録 → メール」を一つの処理にまとめ、その中で順に実行する形にした（Day 5 の「確定・取消の流れ」を参照）。このまとまりは、順に呼ぶ形にも、知らせる形の受け手の一つにも置ける
 - 受け手の一覧が `confirm` から見えなくなることは、欠点として本文にも書く
 - 本文では、`reservations.save(r)` が、この例では保存の確定まで（失敗したら例外で止まり、戻ってきたら保存できている）を表す、と一言添える。通知を始める境目が伝わるようにするため
 
-## Day 5：Adapter（鍵のメーカーが増える）
+## Day 5：Adapter（外部の部品が返したものを、予約のどこまで持ち込むか）
+
+### この回の問い
+Day 1 で考えたのは「カード払いの処理を、どこに置くか」。Day 5 で考えるのは「外部の部品が返したものを、予約のどこまで持ち込むか」。クラスの形は Day 1 と似ているが、コードから読み取るものが違う。
 
 ### 最初にあるもの
-1拠点目では、入室用の暗証番号を、鍵のメーカー A社の部品（メーカーが配っているもので、こちらでは変えられない）で発行している。確定のときに発行し、確定のメールに暗証番号を載せる。取り消されたら、暗証番号を無効にする。
-
-暗証番号の発行は、Day 4 の受け手にはせず、確定の処理から直接呼ぶ。確定のメールに暗証番号を載せるので、発行がメールより先である必要があり、順番に意味があるため（Day 4 の「元の形で十分な条件」のとおり）。
+1拠点目（1号店）では、入室用の暗証番号を、鍵のメーカー A社の部品で発行している。メーカーが配っている部品で、こちらでは変えられない。確定したら暗証番号を発行して確定のメールで案内し、取り消されたら、その暗証番号を使えなくする。A社では、使えなくするときにも、暗証番号そのものを渡す。
 
 ### 変更の依頼
-「2拠点目を開く。そこの鍵は B社のものを使う」
+「2号店は、ビル指定の B社製の鍵を使います。お客さまには今までどおり、確定メールで暗証番号を案内し、キャンセルされたらその番号を使えなくしてください」
 
-A社と B社では、部品の呼び方が違う。
+B社の部品は、A社と次の2点が違う。コードで見せるのは、この2点に絞る（扉の指定や時間の渡し方は、同じ形にしてある）。
 
 | | A社の部品 | B社の部品 |
 |---|---|---|
-| 扉の指定 | 文字の ID | 数字の機器番号 |
-| 使える時間 | 1970年からの秒数 | `2026-12-12T13:00` の形の文字 |
-| 結果 | 暗証番号（4桁）をそのまま返す | 暗証番号（6桁）と、発行の番号を入れた結果を返す |
-| 無効にするとき | 扉の ID と、暗証番号そのものを渡す | 発行の番号を渡す |
-| 失敗したとき | 例外を投げる | 例外は投げず、結果の中の成否と理由で知らせる |
+| 発行の結果 | 暗証番号を返す。使えなくするときも、この暗証番号を渡す | 暗証番号と、発行の番号を返す。**お客さんに渡すのは暗証番号、使えなくするときに要るのは発行の番号** |
+| 失敗の知らせ方 | 例外を投げる | 例外は投げない。結果の中の成否と理由で知らせる |
 
 メーカーの名前と部品の形は、この教材のための架空のもの。
 
-### 変更前の素直な形（予約の処理の中で、メーカーごとに分ける）
-```java
-class ReservationService {
-    void confirm(Reservation r) {
-        // …支払い・状態の変更・保存は省略…
-        Room room = r.room();
-        String pin;
-        if (room.site().lockMaker() == LockMaker.ALPHA) {
-            try {
-                ZoneId zone = room.site().zone();
-                pin = alpha.createPin(room.lockDeviceId(),
-                        r.slot().start().atZone(zone).toEpochSecond(), r.slot().end().atZone(zone).toEpochSecond());
-                r.setKeyRef(pin);                              // A社は、無効にするときに暗証番号そのものが要る
-            } catch (AlphaLockException e) {
-                throw new KeyException("暗証番号を発行できませんでした", e);
-            }
-        } else {                                               // ← 2拠点目（B社）で足す
-            BetaResult result = beta.issue(new BetaRequest(Integer.parseInt(room.lockDeviceId()),
-                    r.slot().start().format(BETA_TIME), r.slot().end().format(BETA_TIME)));
-            if (!result.ok()) throw new KeyException("暗証番号を発行できませんでした：" + result.message());
-            pin = result.code();
-            r.setKeyRef(result.ticketId());                    // B社は、無効にするときに発行の番号が要る
-        }
-        mailer.sendConfirmed(r, pin);
-    }
+受講者に先に聞く問い：「確定のときに、何をメールに載せ、翌日の取消のために何を残しますか」
 
-    void cancel(Reservation r) {
-        // …取消料・支払い・状態の変更・保存は省略…
-        // 確定と同じように、A社なら deletePin と例外の変換、B社なら revoke と結果の確認（← B社の分を足す）
-    }
+### 確定・取消の流れ（両方の形で同じ。Day 4 の境目に合わせる）
+```java
+void confirm(Reservation r) {
+    // …支払いの処理は省略…
+    r.setStatus(Status.CONFIRMED);
+    reservations.save(r);                                            // ここまでが確定
+    afterwards("暗証番号の発行と確定のメール", r, () -> issueKeyAndMail(r));
+    afterwards("清掃の手配", r, () -> cleaning.arrange(r));            // 発行に失敗しても、ここには進む
+    afterwards("受付スタッフへの通知", r, () -> frontDesk.notifyConfirmed(r));
+}
+
+void cancel(Reservation r) {
+    // …取消料・支払いの処理・枠の解放は省略…
+    r.setStatus(Status.CANCELLED);
+    reservations.save(r);                                            // ここまでが取消
+    afterwards("暗証番号を無効にする", r, () -> revokeKey(r));
+    afterwards("清掃の取消", r, () -> cleaning.cancelFor(r));
+    afterwards("受付スタッフへの通知", r, () -> frontDesk.notifyCancelled(r));
 }
 ```
 
-予約の確定を読みたいだけなのに、秒数への変換、時刻の書式、例外と結果の扱いを読むことになる。予約に記録する `keyRef` の意味も、メーカーによって違う（暗証番号そのものか、発行の番号か）。
+- 「発行 → 使えなくするときに要るものの記録 → メール」は、順番に意味があるので、一つの処理（`issueKeyAndMail`）にまとめて順に実行する
+- 発行に失敗したら、失敗を記録して、清掃の手配と受付スタッフへの通知に進む。確定は保存まで済んでいるので、取り消さない。利用者には、確定の操作が失敗したようには見せない
+- 使えなくするときに要るものは、発行のあとに予約に記録して保存する（下のコードの `reservations.save(r)`）。翌日の取消は別の操作なので、保存しておかないと使えない
+- 発行に失敗していて、使えなくするものが記録されていない予約も、取り消せる（`revokeKey` は何もせずに戻る）
+- 上は Day 4 の「順に呼ぶ形」で書いた。「知らせる形」なら、`issueKeyAndMail` と `revokeKey` を一つの受け手にまとめる。どちらの形でも、この回の比較は変わらない
 
-### 変更後の形（予約の側の言葉で呼び方を決め、メーカーの部品をそれに合わせる）
+### 変更前の素直な形（B社の発行の結果を、確定・取消のコードで扱う）
+予約に、A社用の暗証番号と、B社用の発行の番号の、両方の置き場所がある。
+
 ```java
-record IssuedKey(String pin, String ref) {}   // ref：無効にするときに要るもの。中身はメーカーの部品だけが知っている
-
-interface RoomKey {                             // 予約の側の言葉で決めた呼び方
-    IssuedKey issue(Room room, TimeSlot slot);
-    void revoke(Room room, String ref);
+private void issueKeyAndMail(Reservation r) {
+    Room room = r.room();
+    String pin;
+    if (room.site().lockMaker() == LockMaker.ALPHA) {
+        try {
+            pin = alpha.createPin(room.lockDeviceId(), r.slot().start(), r.slot().end());
+        } catch (AlphaLockException e) {                              // A社は、失敗を例外で知らせる
+            throw new KeyException("暗証番号を発行できませんでした", e);
+        }
+        r.setPin(pin);                                               // A社は、無効にするときも暗証番号を使う
+    } else {                                                         // ← 2号店（B社）で足す
+        BetaResult result = beta.issue(room.lockDeviceId(), r.slot().start(), r.slot().end());
+        if (!result.ok()) {                                          // B社は例外を投げない。成否を見る
+            throw new KeyException("暗証番号を発行できませんでした：" + result.message());
+        }
+        pin = result.code();                                         // お客さんに渡すのは、暗証番号
+        r.setBetaTicketId(result.ticketId());                        // 無効にするときに要るのは、発行の番号
+    }
+    reservations.save(r);                                            // 無効にするときに要るものを、保存する
+    mailer.sendConfirmed(r, pin);
 }
 
-class BetaKeyKey implements RoomKey {           // B社の部品を、こちらの呼び方に合わせる（← 2拠点目で足す）
-    public IssuedKey issue(Room room, TimeSlot slot) {
-        BetaResult result = beta.issue(new BetaRequest(Integer.parseInt(room.lockDeviceId()),
-                slot.start().format(TIME), slot.end().format(TIME)));
-        if (!result.ok()) throw new KeyException("暗証番号を発行できませんでした：" + result.message());
-        return new IssuedKey(result.code(), result.ticketId());
-    }
-    public void revoke(Room room, String ref) {
-        BetaResult result = beta.revoke(ref);
+private void revokeKey(Reservation r) {
+    Room room = r.room();
+    if (room.site().lockMaker() == LockMaker.ALPHA) {
+        if (r.pin() == null) return;                                 // 発行に失敗していたら、無効にするものがない
+        try {
+            alpha.deletePin(room.lockDeviceId(), r.pin());
+        } catch (AlphaLockException e) {
+            throw new KeyException("暗証番号を無効にできませんでした", e);
+        }
+    } else {                                                         // ← 2号店（B社）で足す
+        if (r.betaTicketId() == null) return;
+        BetaResult result = beta.revoke(r.betaTicketId());
         if (!result.ok()) throw new KeyException("暗証番号を無効にできませんでした：" + result.message());
     }
 }
-// AlphaLockKey も同じ形で、秒数への変換と、例外の変換を持つ
+```
 
-class ReservationService {
-    void confirm(Reservation r) {
-        // …支払い・状態の変更・保存は省略…
-        IssuedKey key = keys.issue(r.room(), r.slot());
-        r.setKeyRef(key.ref());
-        mailer.sendConfirmed(r, key.pin());
+B社が返したもの（結果の型、成否の見方、発行の番号）が、予約の処理と、予約そのもの（`betaTicketId`）まで入り込んでいる。
+
+### 変更後の形（B社の鍵を扱うクラスで、こちらの形に合わせる）
+```java
+record IssuedKey(String pin, String revokeRef) {}   // pin：お客さんに渡すもの。revokeRef：無効にするときに要るもの
+
+class BetaRoomKey implements RoomKey {              // B社の鍵を扱うクラス（← 2号店で足す）
+    public IssuedKey issue(Room room, TimeSlot slot) {
+        BetaResult result = beta.issue(room.lockDeviceId(), slot.start(), slot.end());
+        if (!result.ok()) throw new KeyException("暗証番号を発行できませんでした：" + result.message());
+        return new IssuedKey(result.code(), result.ticketId());
     }
-    void cancel(Reservation r) {
-        // …取消料・支払い・状態の変更・保存は省略…
-        keys.revoke(r.room(), r.keyRef());
+    public void revoke(Room room, String revokeRef) {
+        BetaResult result = beta.revoke(revokeRef);
+        if (!result.ok()) throw new KeyException("暗証番号を無効にできませんでした：" + result.message());
     }
+}
+// A社の鍵を扱うクラス（AlphaRoomKey）も同じ形。発行では new IssuedKey(pin, pin) を返し、例外を KeyException に直す
+
+// 予約の側
+private void issueKeyAndMail(Reservation r) {
+    IssuedKey key = keys.issue(r.room(), r.slot());
+    r.setRevokeRef(key.revokeRef());
+    reservations.save(r);                                            // 無効にするときに要るものを、保存する
+    mailer.sendConfirmed(r, key.pin());
+}
+
+private void revokeKey(Reservation r) {
+    if (r.revokeRef() == null) return;                               // 発行に失敗していたら、無効にするものがない
+    keys.revoke(r.room(), r.revokeRef());
 }
 ```
 
-拠点のメーカーから部品を選ぶところ（`keys`）は、Day 1 の `forMethod` と同じ形で、1か所に置く。
+予約が持つのは「無効にするときに要るもの」（`revokeRef`）一つで、その中身が暗証番号か発行の番号かは、メーカーの鍵を扱うクラスだけが知っている。失敗は、どちらのメーカーでも `KeyException` で届く。
 
-### 比べた形は3つ（どれもコードで確認）
+### 拠点による振り分け（最後に数行だけ）
+```java
+interface RoomKey {
+    IssuedKey issue(Room room, TimeSlot slot);
+    void revoke(Room room, String revokeRef);
+}
 
-| | 予約の処理の中で分ける | 共通のクラス1つにまとめ、中で `switch` | メーカーごとの部品に分ける |
-|---|---|---|---|
-| 行数 | 40行 | 55行 | 67行 |
-| 予約の処理に出てくるメーカーの形 | 秒数、時刻の書式、例外、結果の型が全部出る | 出ない（確定3行、取消1行） | 出ない（確定3行、取消1行） |
-| 予約に記録するものの意味 | メーカーで違うことを、予約の処理が知っている | 予約の処理は知らない | 予約の処理は知らない |
-| 3社目を足す | 確定と取消の `if` に足す | 共通のクラスの、発行と無効化の2か所に足す | 部品を1つ作り、選ぶところに1行 |
-| A社の部品だけを試す | 予約の処理ごと動かす | B社の部品も用意する | A社の部品だけ用意する |
+class RoomKeys {                                    // 拠点から、鍵を扱うクラスを選ぶ
+    private RoomKey forSite(Site site) {
+        return switch (site.lockMaker()) {
+            case ALPHA -> alpha;
+            case BETA -> beta;
+        };
+    }
+    IssuedKey issue(Room room, TimeSlot slot) { return forSite(room.site()).issue(room, slot); }
+    void revoke(Room room, String revokeRef) { forSite(room.site()).revoke(room, revokeRef); }
+}
+```
 
-- **この回で一番大きい差は、左の列と、右の2列の間にある。** 呼び方を予約の側の言葉（部屋、時間帯、暗証番号）でそろえ、メーカーの形への変換をその向こうに置くと、予約の処理からメーカーの形が消える。これは、共通のクラス1つにまとめるだけでも得られる
-- **右の2列の差は、Day 1 と同じ種類。** メーカーが増えるたびに共通のクラスの2か所を開くか、部品を1つ足すか。試すときに、使わないメーカーの部品まで用意するか
-- 3社目を `enum` に足しただけの場合：共通のクラスは、発行（値を返す `switch` 式）ではコンパイルエラーになるが、無効化（値を返さない `switch` 文）は通ってしまう。メーカーごとの部品は、選ぶところ（`switch` 式）でコンパイルエラーになる。Day 3・4 と同じく、書き方で得られる利点
+同じ呼び方（`issue` と `revoke`）は、共通のクラス1つの中で `switch` して出すこともできる。その形でも、予約の側のコードは上と一字も変わらない（確かめた）。メーカーごとのクラスに分けるか、共通のクラス1つにまとめるかは、Day 1 と同じ判断（メーカーが増えるたびに開く場所、試すときに用意するもの）。この回の主題ではないので、本文ではここで短く触れるだけにする。
+
+### 変更後に減る手間（コードで確認済み）
+
+| 読みたいこと・やりたいこと | B社の結果を確定・取消のコードで扱う形 | 鍵を扱うクラスで合わせる形 |
+|---|---|---|
+| 予約に、取消のために何を残しているか | メーカーごとに別の項目（`pin`・`betaTicketId`）。予約の処理が、どちらを使うか知っている | `revokeRef` 一つ。中身はメーカーのクラスだけが知っている |
+| 発行に失敗したことを、どう知るか | A社は例外、B社は結果の成否。予約の処理が両方を書き分ける | どちらも `KeyException`。予約の処理は書き分けない |
+| 確定のあと、鍵について何をするか | 20行ほどの分岐を読む | 4行（発行する、記録する、保存する、メールを送る） |
+| B社の部品の返し方が変わった | 予約の処理と、予約の項目を直す | `BetaRoomKey` だけ直す |
+
+行数は、確定・取消の流れを含めて、左が60行、右が83行（メーカーごとのクラスに分けた場合。共通のクラス1つにまとめた場合は68行）。
 
 ### 元の形で十分な条件
-- メーカーが1社のうちは、インターフェースは要らない。ただし1社でも、秒数への変換や例外の変換を、予約の処理の外の小さなクラスに出しておく価値はある（予約の処理が読みやすくなる。2社目が来たときに、そのクラスが最初の部品になる）
-- メーカーが2社で、この先増えないなら、共通のクラス1つにまとめる形でも足りる
-- 部品の呼び方（発行・無効化）のほうが増えていく（有効な時間の変更、一時的な解錠など）なら、メーカーごとの部品は、インターフェースと全部の部品を開く。Day 1 の「操作が増えるとき」と同じ
+- メーカーが1社のうちは、インターフェースも振り分けも要らない。ただし1社でも、例外の変換などを、予約の処理の外の小さなクラスに出しておく価値はある（2社目が来たときに、そのクラスが最初の「鍵を扱うクラス」になる）
+- 外部の部品が返すものが、こちらの欲しい形とほとんど同じなら（暗証番号を返すだけ、失敗は例外）、合わせるクラスを挟んでも、中身は素通しになる。挟む理由が要るのは、今回のように、返すものの意味や失敗の知らせ方が違うとき
+- 呼び方（発行・無効化）のほうが増えていく（有効な時間の変更、一時的な解錠など）なら、メーカーごとのクラスは、インターフェースと全部のクラスを開く。Day 1 の「操作が増えるとき」と同じ
 
 ### 本文にするときの注意
-- 本編の比較は、「予約の処理の中で分ける形」と「メーカーごとの部品に分ける形」の二つにする。共通のクラス1つにまとめる形は、「これでも予約の処理はきれいになる。メーカーごとに分ける理由は Day 1 と同じ」と短く添える
-- Strategy（Day 1）と形は同じ（インターフェースと、種類ごとの実装）。違いは目的で、Day 1 は自分たちの処理を種類ごとにまとめ、Day 5 は、こちらで変えられない外の部品を、こちらの呼び方に合わせる。本文でも、形が同じであることを隠さない
-- 発行に失敗したときの扱いは未決（確定は保存まで済んでいる。確定はそのままにし、メールの文面を変えてスタッフに知らせる、などが考えられる）。上のコードは、例外を投げるところまで
-- 部屋の機器の指定（`lockDeviceId`）を、B社の部品が数字に直している。拠点の設定の持ち方は、本文にするときに決める
+- Strategy（Day 1）と形は同じ（インターフェースと、種類ごとの実装）。本文でも、形が同じであることを隠さない。違いは問いで、Day 5 は「外部の部品が返したものを、予約のどこまで持ち込むか」
+- 発行に失敗したときに、利用者に何を送るか（確定のメールを、暗証番号なしで送るか、スタッフが連絡するか）は未決。上のコードでは、失敗を記録して先に進み、確定のメールは送られない
+- Day 6 は、この回でそろえた呼び方（`issue` と `revoke`）に、記録を足す話として続ける
+
+### 検討して採らなかった別の題材
+ビル管理会社の設備点検の予定を、空き枠の判定に取り込む案（外部の点検予定を、予約の側の「利用できない時間帯」に直す）。メーカーを選ぶ話を外しても比較が成り立つ利点がある。採らなかった理由は、空き枠の判定の説明が増えることと、Day 6（鍵サービスの記録）とのつながりが薄くなること。鍵を残し、発行と取消の1往復で何が直されるかに絞った。
 
 ## Day 6・7 と Day 5 の発展（未検証。コードでの公平な比較はこれから）
 どれも、Day 1〜5 と同じように、素直な形と分けた形を短いコードで比べてから本文にする。下は現時点の見立て。
