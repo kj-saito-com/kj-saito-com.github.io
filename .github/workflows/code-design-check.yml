@@ -1,0 +1,43 @@
+# 「コードの設計とデザインパターン」の、比較のコードと本文を確かめる
+#   - 比較のコード（examples）がコンパイルでき、両方の形が、仕様から決めた期待値どおりに動いて、結果も一致する
+#   - 前払いを足すときに変わるファイルと、部品の登録を忘れたときの動きが、本文の説明のとおり
+#   - 本文に載せたコードが、比較のコードと同じ
+# 組み立てたページの確認は、pages-build-check.yml で行う。
+# PR のときに加えて、毎月1回も動かす（Actions のランナーや JDK が変わって動かなくなったことに気づくため）
+name: コードの設計とデザインパターンの確認
+
+on:
+  pull_request:
+    # draft の間はジョブを動かさない（各ジョブの if）。「Ready for review」にしたとき（ready_for_review）と、そのあとの push で動かす
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'code_design/**'
+      - '.github/code-design-check/**'
+      - '.github/workflows/code-design-check.yml'
+  schedule:
+    # 毎月1日 9:43（日本時間）
+    - cron: '43 0 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同じ PR に続けて push したら、古い実行を止めて最後の1回だけにする（定期実行・手動実行は止めない）
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  examples:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: 比較のコードが、本文の説明と期待値のとおりに動く
+        run: python3 .github/code-design-check/check_examples.py
+      - name: 本文のコードが、比較のコードと一致する
+        run: python3 .github/code-design-check/check_code.py
