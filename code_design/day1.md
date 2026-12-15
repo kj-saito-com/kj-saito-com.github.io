@@ -99,7 +99,7 @@ public enum PaymentMethod {
 
 ### 操作ごとに、switch で分ける形
 
-`PaymentService` の3つのメソッドの中で、支払い方法を `switch` で分けます。API は、外部のサービスを、プログラムから呼び出すための窓口です。
+`PaymentService` の3つのメソッドの中で、支払い方法を `switch` で分けます。API は、外部のサービスを、プログラムから呼び出すための窓口です。`cardToken` は、お客さんが登録したカードを表す文字列です。
 
 <!-- code-check: examples/day1/2-card/rental/switchform/PaymentService.java -->
 ```java
@@ -117,13 +117,9 @@ public class PaymentService {
     // お客さんが、仮予約を確定したとき
     public void onConfirm(Reservation r) {
         switch (r.paymentMethod()) {
-            // 確定：予約の料金を、
-            // 明細に加える
+            // 確定：予約の料金を、明細に加える
             case MONTHLY_BILLING -> billing.add(r.customer(), r.id(), r.price());
-            // 確定：予約の料金を、
-            // カードに請求する
-            // （cardToken は、登録した
-            // カードを表す文字列）
+            // 確定：予約の料金を、カードに請求する
             case CARD -> cards.charge(r.id(), r.customer().cardToken(), r.price());
         }
     }
@@ -131,18 +127,14 @@ public class PaymentService {
     // 確定した予約を、利用の前に取り消したとき
     public void onCancel(Reservation r, int cancelFee) {
         switch (r.paymentMethod()) {
-            // 取消：取消料だけを
-            // 請求する
+            // 取消：取消料だけを請求する
             case MONTHLY_BILLING -> {
-                // この予約の明細を、
-                // 台帳から取り除く
+                // この予約の明細を、台帳から取り除く
                 billing.remove(r.id());
-                // 取消料があるときだけ、
-                // 明細に加える
+                // 取消料があるときだけ、明細に加える
                 if (cancelFee > 0) billing.add(r.customer(), r.id(), cancelFee);
             }
-            // 取消：予約の料金から取消料を
-            // 引いた額を、返金する
+            // 取消：予約の料金から取消料を引いた額を、返金する
             case CARD -> cards.refund(r.id(), r.price() - cancelFee);
         }
     }
@@ -150,11 +142,9 @@ public class PaymentService {
     // 利用の当日に、時間を延ばしたとき
     public void onExtend(Reservation r, int extraPrice) {
         switch (r.paymentMethod()) {
-            // 延長：追加料金を、
-            // 明細に加える
+            // 延長：追加料金を、明細に加える
             case MONTHLY_BILLING -> billing.add(r.customer(), r.id(), extraPrice);
-            // 延長：追加料金を、
-            // カードに請求する
+            // 延長：追加料金を、カードに請求する
             case CARD -> cards.charge(r.id(), r.customer().cardToken(), extraPrice);
         }
     }
@@ -219,14 +209,12 @@ public class CardPayment implements Payment {
     }
 
     // 確定：予約の料金を、カードに請求する
-    // （cardToken は、登録したカードを表す文字列）
     @Override
     public void onConfirm(Reservation r) {
         cards.charge(r.id(), r.customer().cardToken(), r.price());
     }
 
-    // 取消：予約の料金から取消料を
-    // 引いた額を、返金する
+    // 取消：予約の料金から取消料を引いた額を、返金する
     @Override
     public void onCancel(Reservation r, int cancelFee) {
         cards.refund(r.id(), r.price() - cancelFee);
@@ -333,8 +321,7 @@ public static ReservationService create(BillingLedger billing, CardGateway cards
 public void withdraw(Customer customer, int amount) {
     int balance = balanceOf(customer);
     if (balance < amount) {
-        // 足りなければ、残高を変えずに、
-        // 例外を投げて止まる
+        // 足りなければ、残高を変えずに、例外を投げて止まる
         throw new InsufficientBalanceException();
     }
     balances.put(customer, balance - amount);
@@ -367,17 +354,12 @@ public class PaymentService {
     // お客さんが、仮予約を確定したとき
     public void onConfirm(Reservation r) {
         switch (r.paymentMethod()) {
-            // 確定：予約の料金を、
-            // 明細に加える
+            // 確定：予約の料金を、明細に加える
             case MONTHLY_BILLING -> billing.add(r.customer(), r.id(), r.price());
-            // 確定：予約の料金を、
-            // カードに請求する
-            // （cardToken は、登録した
-            // カードを表す文字列）
+            // 確定：予約の料金を、カードに請求する
             case CARD -> cards.charge(r.id(), r.customer().cardToken(), r.price());
             // 足す
-            // 確定：残高から、
-            // 予約の料金を引く
+            // 確定：残高から、予約の料金を引く
             case PREPAID -> prepaid.withdraw(r.customer(), r.price());
         }
     }
@@ -385,22 +367,17 @@ public class PaymentService {
     // 確定した予約を、利用の前に取り消したとき
     public void onCancel(Reservation r, int cancelFee) {
         switch (r.paymentMethod()) {
-            // 取消：取消料だけを
-            // 請求する
+            // 取消：取消料だけを請求する
             case MONTHLY_BILLING -> {
-                // この予約の明細を、
-                // 台帳から取り除く
+                // この予約の明細を、台帳から取り除く
                 billing.remove(r.id());
-                // 取消料があるときだけ、
-                // 明細に加える
+                // 取消料があるときだけ、明細に加える
                 if (cancelFee > 0) billing.add(r.customer(), r.id(), cancelFee);
             }
-            // 取消：予約の料金から取消料を
-            // 引いた額を、返金する
+            // 取消：予約の料金から取消料を引いた額を、返金する
             case CARD -> cards.refund(r.id(), r.price() - cancelFee);
             // 足す
-            // 取消：予約の料金から取消料を
-            // 引いた額を、残高に戻す
+            // 取消：予約の料金から取消料を引いた額を、残高に戻す
             case PREPAID -> prepaid.deposit(r.customer(), r.price() - cancelFee);
         }
     }
@@ -408,15 +385,12 @@ public class PaymentService {
     // 利用の当日に、時間を延ばしたとき
     public void onExtend(Reservation r, int extraPrice) {
         switch (r.paymentMethod()) {
-            // 延長：追加料金を、
-            // 明細に加える
+            // 延長：追加料金を、明細に加える
             case MONTHLY_BILLING -> billing.add(r.customer(), r.id(), extraPrice);
-            // 延長：追加料金を、
-            // カードに請求する
+            // 延長：追加料金を、カードに請求する
             case CARD -> cards.charge(r.id(), r.customer().cardToken(), extraPrice);
             // 足す
-            // 延長：残高から、
-            // 追加料金を引く
+            // 延長：残高から、追加料金を引く
             case PREPAID -> prepaid.withdraw(r.customer(), extraPrice);
         }
     }
@@ -443,8 +417,7 @@ public class PrepaidPayment implements Payment {
         prepaid.withdraw(r.customer(), r.price());
     }
 
-    // 取消：予約の料金から取消料を
-    // 引いた額を、残高に戻す
+    // 取消：予約の料金から取消料を引いた額を、残高に戻す
     @Override
     public void onCancel(Reservation r, int cancelFee) {
         prepaid.deposit(r.customer(), r.price() - cancelFee);

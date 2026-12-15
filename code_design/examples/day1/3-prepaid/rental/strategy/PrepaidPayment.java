@@ -18,8 +18,7 @@ public class PrepaidPayment implements Payment {
         prepaid.withdraw(r.customer(), r.price());
     }
 
-    // 取消：予約の料金から取消料を
-    // 引いた額を、残高に戻す
+    // 取消：予約の料金から取消料を引いた額を、残高に戻す
     @Override
     public void onCancel(Reservation r, int cancelFee) {
         prepaid.deposit(r.customer(), r.price() - cancelFee);

@@ -20,8 +20,7 @@ public class PrepaidLedger {
     public void withdraw(Customer customer, int amount) {
         int balance = balanceOf(customer);
         if (balance < amount) {
-            // 足りなければ、残高を変えずに、
-            // 例外を投げて止まる
+            // 足りなければ、残高を変えずに、例外を投げて止まる
             throw new InsufficientBalanceException();
         }
         balances.put(customer, balance - amount);

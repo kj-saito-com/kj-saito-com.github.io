@@ -13,14 +13,12 @@ public class CardPayment implements Payment {
     }
 
     // 確定：予約の料金を、カードに請求する
-    // （cardToken は、登録したカードを表す文字列）
     @Override
     public void onConfirm(Reservation r) {
         cards.charge(r.id(), r.customer().cardToken(), r.price());
     }
 
-    // 取消：予約の料金から取消料を
-    // 引いた額を、返金する
+    // 取消：予約の料金から取消料を引いた額を、返金する
     @Override
     public void onCancel(Reservation r, int cancelFee) {
         cards.refund(r.id(), r.price() - cancelFee);
