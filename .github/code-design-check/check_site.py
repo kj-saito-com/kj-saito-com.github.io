@@ -141,13 +141,16 @@ def main(site):
         before, found, _ = article.shown.partition(day['reveal'])
         if not found or day['name'] in before + article.hidden:
             errors.append(f'{page}: パターンの名前「{day["name"]}」が、「{day["reveal"]}」の節より前か、折りたたみの中に出ている')
+        title = re.search(r'<title>(.*?)</title>', html, re.S)
+        if not title or day['name'] in title[1]:
+            errors.append(f'{page}: ページの題名（title）がないか、パターンの名前「{day["name"]}」がある')
         if day['name'] in article.headings:
             errors.append(f'{page}: 見出しにパターンの名前「{day["name"]}」がある（ページの目次に、比べる前から出てしまう）')
         m = re.search(r'<div class="done-check">(.*?)</div>', html, re.S)
         if not m or '<ul>' not in m.group(1):
             errors.append(f'{page}: done-check の囲みがないか、中が HTML になっていない')
 
-    # 題名とメニュー（curriculum.yml）にも、パターンの名前を出さない
+    # 一覧とメニュー（curriculum.yml）にも、パターンの名前を出さない
     menu = re.sub(r'#.*', '', open(os.path.join(COURSE, '_data', 'curriculum.yml'), encoding='utf-8').read())
     for name in ('Strategy', 'Factory', 'State', 'Observer', 'Adapter', 'Decorator'):
         if name in menu:

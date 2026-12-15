@@ -56,6 +56,10 @@ public class Day1Check {
 
         int balance() { return prepaid.balanceOf(customer); }
 
+        List<Integer> billedAmounts() {
+            return billing.lines().stream().map(BillingLedger.Line::amount).toList();
+        }
+
         String state() {
             return "状態=" + r.status() + " 終了=" + r.end() + " 追加料金=" + r.extraCharges()
                     + " 請求明細=" + billing.lines() + " カード=" + cards.calls() + " 残高=" + balance();
@@ -122,15 +126,28 @@ public class Day1Check {
     static void monthlyBillingAndCard(String form) {
         Scene monthly = new Scene(form, PaymentMethod.MONTHLY_BILLING, 0, 6_000);
         monthly.confirm.run(monthly.r);
+        check("月次請求で、6,000円の予約を確定：明細の金額", List.of(6_000), monthly.billedAmounts());
         monthly.cancel.run(monthly.r, 1_000);
-        check("月次請求で確定し、取消料1,000円で取消：明細の金額", List.of(1_000),
-                monthly.billing.lines().stream().map(BillingLedger.Line::amount).toList());
+        check("　取消料1,000円で取消", List.of(1_000), monthly.billedAmounts());
+
+        Scene monthlyExtended = new Scene(form, PaymentMethod.MONTHLY_BILLING, 0, 6_000);
+        monthlyExtended.confirm.run(monthlyExtended.r);
+        monthlyExtended.extend.run(monthlyExtended.r, ONE, 2_000);
+        check("　確定のあと、2,000円の延長", List.of(6_000, 2_000), monthlyExtended.billedAmounts());
 
         Scene card = new Scene(form, PaymentMethod.CARD, 0, 6_000);
         card.confirm.run(card.r);
+        check("カードで、6,000円の予約を確定：カード会社への呼び出し",
+                List.of("請求 R001 card-001 6000円"), card.cards.calls());
         card.cancel.run(card.r, 1_000);
-        check("カードで確定し、取消料1,000円で取消：カード会社への呼び出し",
+        check("　取消料1,000円で取消",
                 List.of("請求 R001 card-001 6000円", "返金 R001 5000円"), card.cards.calls());
+
+        Scene cardExtended = new Scene(form, PaymentMethod.CARD, 0, 6_000);
+        cardExtended.confirm.run(cardExtended.r);
+        cardExtended.extend.run(cardExtended.r, ONE, 2_000);
+        check("　確定のあと、2,000円の延長",
+                List.of("請求 R001 card-001 6000円", "請求 R001 card-001 2000円"), cardExtended.cards.calls());
     }
 
     /** 「確定して取り消す」「確定して延長する」を行い、操作のたびに、支払いの結果と予約の状態を書き出す。 */
