@@ -14,6 +14,7 @@
 | `object_memory/` | オブジェクトとメモリ 8日間 | https://kj-saito-com.github.io/object_memory/ |
 | `engineering_work_basics/` | ITエンジニアの仕事の基礎 全9 Day | https://kj-saito-com.github.io/engineering_work_basics/ |
 | `app_runtime/` | Webアプリが動くしくみと調べ方 5日間 | https://kj-saito-com.github.io/app_runtime/ |
+| `ai_secretary/` | AI秘書を動かして、仕組みを調べる 導入・全4回・MCP | https://kj-saito-com.github.io/ai_secretary/ |
 
 設計メモは `docs/` にあります（サイトには公開しません）。作業の前に、関係するものを読んでください。
 
@@ -23,7 +24,9 @@
 | `docs/algorithms_data_structures-design.md` | アルゴリズムとデータ構造の設計メモ（全体像・★の決まり・書き方の決まり・次にやること） |
 | `docs/object-memory-design.md` | オブジェクトとメモリの設計メモ（構成・各 Day の主演習・作る順番・次にやること） |
 | `docs/app-runtime-design.md` | Webアプリが動くしくみと調べ方の設計書（各 Day の問い・観察・到達条件、サンプルとログの仕様、公開の条件） |
+| `docs/ai-secretary-curriculum-design.md` | AI秘書を動かして、仕組みを調べるの全編実装仕様（題材と資料・各回の問い・評価・技術構成） |
 | `docs/engineering-work-basics-design.md` | ITエンジニアの仕事の基礎の設計メモ（到達目標・題材・各 Day の詳細・評価の決まり・次にやること） |
+| `docs/code-design-design.md` | コードの設計とデザインパターンを題材から作り直す設計メモ（目指す形・題材・各回の順番・各回の比較・次にやること）。教材は公開停止中 |
 | `java_sql_spring_curriculum/spec.md` | Java・SQL・Spring の統一仕様と、教材を書くときの決まり（8節「教材を書くときのルール」） |
 
 ## 作業の進め方（必ず守る）
@@ -143,6 +146,24 @@
 - **図の色**：灰＝ブラウザ、緑（teal）＝動いているもの、紫＝置いてあるデータ、点線のオレンジ（coral）＝見つからない・届かないところ、琥珀＝強調したい1か所。色だけで区別しない
 - **CI**：アプリと、Day 4・5 の環境は `app-runtime-check.yml`、サイトは `pages-build-check.yml` と `.github/app-runtime-check/check_site.py`。Day を足したら、このスクリプトの `DAYS`（折りたたみの中にだけ置く図も書く）と、`_tools/figures.py` の `DAYS` に足す
 
+## AI秘書を動かして、仕組みを調べる（`ai_secretary/`）
+
+設計は `docs/ai-secretary-curriculum-design.md` に従う（#196 は凍結した旧案なので使わない）。
+
+- **対象**：既存のコードを読める新人・若手。Python や AI 開発の経験は前提にしない。Python の穴埋めや実装課題は置かず、受講者は、条件を選ぶ・結果を予想する・記録を確かめる・根拠を説明する。短いコード・検索ワード・AI への質問例は、各回の「Tips」に置く
+- **題材**：土曜のボードゲーム会。資料（4通の連絡）は `_data/documents.json`、ページに出す実行記録は `_data/records.yml`、モデルへの指示は `_data/prompt.json`。人と時刻は、設計メモの「共通の題材とデータ」と食い違わせない
+- **教材用の再現**：公開版の記録は固定の例で、`_includes/record.html` で出すと「教材用の再現」の印が付く。画面に出たもの（質問・回答・引用元）と、裏で使ったもの（検索対象・検索結果・モデルに渡した資料）を分けて見せる
+- **選んでから開く**：問いは `_includes/choice.html`、説明を書く欄は `_includes/memo.html`。答えは `<details markdown="1" data-after="問いのid">` に置き、選ぶ・書くまで開けない（`assets/js/lab.js`。JavaScript がないときは開ける）。`<summary>` は文字だけにし、答えを書かない。中に見出し（h2・h3）と別の `<details>` を置かない
+- **回の名前**：「導入」「第1回」〜「第4回」「MCP」。`_data/curriculum.yml` の `label` に書く
+- **ローカル版**：`ai_secretary/app/`（Python・FastAPI。サイトには公開しない）。資料とモデルへの指示は、公開版と同じ `_data` を読む。標準は Ollama（`qwen3.5:4b`）で、OpenAI API は `--provider openai` を明示したときだけ使う。つながらなくても、もう一方へ自動で切り替えない。API キーはサーバーの環境変数だけで扱い、画面・記録・教材に出さない。実行記録には、実際の検索結果・送った文章・モデルの出力をそのまま出す（教材の例に置き換えない）
+- **テスト**：`ai-secretary-check.yml`。モデルの応答は固定（`FixedClient`）。公開版の記録（`_data/records.yml`）とローカル版の検索の結果が同じことと、Tips に載せたコードがアプリのコードと同じことも確かめる。実際のモデルでの確認は手元で行い、PR に版・モデル名・条件を書く
+- **教材用の操作画面**：第2回からは、秘書アプリの画面を `_includes/lab-N.html` と `lab.js` の `sims` で再現する。状態はこのブラウザの localStorage にだけ置き、「演習開始状態に戻す」で最初に戻せる。JavaScript がないときは、操作の部分を隠し、記録を順に読めるようにする
+- **操作と権限（第3回〜）**：モデルは変更案を返すだけで、保存しない。保存は、画面にだけ渡した合言葉で主催者の確定を確かめてから、アプリが行う。操作のたびに、操作履歴（`operations` 表。公開版は `_data/operations.yml`）に、誰が・何を・結果・保存されている値を残す。あとから届く資料は `arrives_late: true` にし、索引に入っている記録でだけ並べる
+- **オーケストレーション（第4回）**：分かれ道と止まる所はアプリ（`orchestrate.py`）が決め、モデルは頼みごとから条件と変更後の時刻を取り出すだけ。公開版の記録（`_data/runs.yml`）は、ローカル版の処理と同じ段階になることをテストで確かめる
+- **MCP**：ローカル版の `mcp_server.py` は、ツールを読むもの（`get_schedule`）だけ出し、保存先を読み取り専用（`mode=ro`）で開く。公開版のやりとり（`_data/mcp.yml`）は、`mcp_check.py` で取った実際のやりとりで、ローカル版のサーバーと同じ中身になることをテストで確かめる
+- **第3回の操作画面はタブごと**：確定した予定・変更案・操作履歴を1つにまとめて、タブの sessionStorage に置く（`assets/js/day3-sim.js`）。同じタブで再読み込みすると戻り、ほかのタブの操作やリセットとは混ざらない。「演習開始状態に戻す」で消す問い・欄（`data-resets`）も、`data-scope="tab"` でそのタブに置く。確定のときに書き込めなければ保存失敗として扱う。テストは `.github/ai-secretary-check/test_day3_sim.js`（`node --test`。`ai-secretary-check.yml` で動かす）
+- **CI**：`pages-build-check.yml` と `.github/ai-secretary-check/check_site.py`。ページの記録の「送った文章」がアプリの作る文章と同じかは `check_prompts.py` で確かめる。答えになる文を、折りたたみの外に出していないかは、スクリプトの `SPOILERS` に足して確かめる
+
 ## 手元で確かめるコマンド
 
 どれもリポジトリ直下で、上から順に実行できます。bash 用の書き方です（Windows では Git Bash で実行します。`|| true` と行末の `\` はコマンドプロンプトでは使えません）。
@@ -207,6 +228,14 @@ python3 app_runtime/exercises/tests/check_day5.py
 
 python3 app_runtime/_tools/figures.py
 python3 app_runtime/_tools/figures.py --check
+```
+
+AI秘書を動かして、仕組みを調べるのローカル版は、次のとおりです。1行目と2行目は、初めてのときだけ実行します。実際のモデルで確かめるときは、Ollama を動かして `qwen3.5:4b` を入れておき、`start.py` で起動します。
+
+```
+python3 -m venv ai_secretary/app/.venv
+ai_secretary/app/.venv/bin/python -m pip install -r ai_secretary/app/requirements.txt   # Windows の Git Bash では .venv/Scripts/python
+(cd ai_secretary/app && .venv/bin/python -m unittest discover tests)
 ```
 
 Jekyll の本番どおりのビルドは GitHub Actions（`pages-build-check.yml`）で確かめます。手元に Ruby がなくてもかまいません。

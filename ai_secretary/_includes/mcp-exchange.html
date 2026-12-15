@@ -1,0 +1,19 @@
+{%- comment -%}
+  MCP の回のやりとり（教材用の再現）。使い方: {% include mcp-exchange.html methods="tools/list" after="mcp-tools" %}
+  _data/mcp.yml の steps から、methods に書いた method（空白で区切る）のものだけを、送ったもの・返ってきたものの順に出す。
+  after を書くと、その問いで選ぶまで、返ってきたものを開けない。
+{%- endcomment -%}
+{%- assign wanted = include.methods | split: " " -%}
+<div class="record mcp-exchange">
+  <p class="record-head"><span class="record-name">MCP のやりとり</span><span class="record-time">別の AI アプリ（クライアント）⇄ 秘書アプリの MCP サーバー</span><span class="replay-badge">教材用の再現</span></p>
+  {%- for s in site.data.mcp.steps %}{% if wanted contains s.method %}
+  <p class="trace-label">{{ s.label }}（<code>{{ s.method }}</code>）：クライアント → サーバー</p>
+<pre class="trace-prompt"><code>{{ s.sent }}</code></pre>
+  {%- if s.reply %}
+  <details class="record-trace"{% if include.after %} data-after="{{ include.after }}"{% endif %}>
+    <summary>サーバー → クライアント：返ってきたもの</summary>
+<pre class="trace-output"><code>{{ s.reply }}</code></pre>
+  </details>
+  {%- endif %}
+  {%- endif %}{% endfor %}
+</div>

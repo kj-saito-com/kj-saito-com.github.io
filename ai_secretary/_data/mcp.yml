@@ -1,0 +1,167 @@
+# MCP の回：別の AI アプリ（MCP のクライアント）と、秘書アプリの MCP サーバー（app/mcp_server.py）のやりとり（教材用の再現）。
+# 確定した予定が「集合 15:00（変更連絡）」のときに、app/mcp_check.py で取った実際のやりとり。confirmed_at だけ、話の時刻（金曜 21:35）に置き換えた。
+# tests/test_mcp.py で、ローカル版のサーバーと同じ中身になることを確かめる。
+steps:
+  - method: "initialize"
+    label: "あいさつ（使える機能を伝え合う）"
+    sent: |-
+      {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-06-18",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "mcp-check",
+            "version": "1.0.0"
+          }
+        }
+      }
+    reply: |-
+      {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": "2025-06-18",
+          "capabilities": {
+            "tools": {
+              "listChanged": false
+            }
+          },
+          "serverInfo": {
+            "name": "secretary-schedule",
+            "version": "1.0.0"
+          },
+          "instructions": "秘書アプリの確定した予定を読むだけのサーバーです。予定を変えるツールはありません。"
+        }
+      }
+  - method: "notifications/initialized"
+    label: "あいさつが済んだ知らせ"
+    sent: |-
+      {
+        "jsonrpc": "2.0",
+        "method": "notifications/initialized"
+      }
+  - method: "tools/list"
+    label: "ツールの一覧を聞く"
+    sent: |-
+      {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/list"
+      }
+    reply: |-
+      {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "tools": [
+            {
+              "name": "get_schedule",
+              "title": "確定した予定を読む",
+              "description": "秘書アプリに保存されている、確定した予定（集まりの集合時刻）を読みます。読むだけで、予定は変えません。",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "description": "集まりの名前",
+                    "enum": [
+                      "土曜のボードゲーム会"
+                    ],
+                    "default": "土曜のボードゲーム会"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "outputSchema": {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "確定済み",
+                      "未登録"
+                    ]
+                  },
+                  "meet_time": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "confirmed_by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "evidence": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "confirmed_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "event",
+                  "status",
+                  "meet_time"
+                ]
+              },
+              "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            }
+          ]
+        }
+      }
+  - method: "tools/call"
+    label: "ツールを呼ぶ（get_schedule）"
+    sent: |-
+      {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {
+          "name": "get_schedule",
+          "arguments": {
+            "event": "土曜のボードゲーム会"
+          }
+        }
+      }
+    reply: |-
+      {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "土曜のボードゲーム会：集合 15:00（あなた（主催者）が確定。金曜 21:35）"
+            }
+          ],
+          "structuredContent": {
+            "event": "土曜のボードゲーム会",
+            "status": "確定済み",
+            "meet_time": "15:00",
+            "confirmed_by": "あなた（主催者）",
+            "evidence": "change-notice",
+            "confirmed_at": "金曜 21:35"
+          },
+          "isError": false
+        }
+      }

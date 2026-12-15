@@ -104,6 +104,34 @@ def task_classes():
     return s
 
 
+def aop_proxy():
+    """Day11 2.2 と演習3：プロキシを通した summary() の呼び出し"""
+    s = Svg(720, 540, 'プロキシを通した summary() の呼び出し',
+            '演習3のクラスで、Main が taskService.summary() を呼んだときの流れ。'
+            '①Main の summary() の呼び出しを、Spring が作ったプロキシ（代理のクラス TaskService$$SpringCGLIB$$0）が受け取る。'
+            '②プロキシが、Spring の処理を通して、ExecutionTimeLoggingAspect の @Around のメソッド logExecutionTime を呼ぶ。'
+            '③logExecutionTime が計測を始める。④joinPoint.proceed() で、本物の TaskService.summary() が動く。'
+            '⑤summary() が「未完了のタスクは 3 件です」を返す。⑥finally で [AOP] の行（かかった時間）を表示する。'
+            '⑦logExecutionTime がメッセージをプロキシに返し、⑧プロキシが Main に返す。⑨Main がメッセージを表示する。')
+    m, p, a, t = 60, 225, 450, 640
+    lanes(s, [(m, 'Main', 'gray', None, 100),
+              (p, 'プロキシ', 'purple', 'Spring が作る代理のクラス', 210),
+              (a, 'アスペクト', 'teal', 'ExecutionTimeLoggingAspect', 220),
+              (t, 'TaskService', 'teal', '本物のオブジェクト', 140)], 14, 524)
+    message(s, m, p, 104, '① summary()')
+    message(s, p, a, 160, '② logExecutionTime(…)', ['Spring の処理を通して呼ぶ'])
+    s.text(a - 10, 212, '③ 計測を始める', cls='ts tb', anchor='end')
+    s.text(a - 10, 231, '（System.nanoTime()）', cls='ts', anchor='end')
+    message(s, a, t, 270, '④ proceed()', ['本物の summary()'])
+    message(s, t, a, 330, '⑤ メッセージを返す', back=True)
+    s.text(a - 10, 372, '⑥ finally で', cls='ts tb', anchor='end')
+    s.text(a - 10, 391, '[AOP] の行を表示', cls='ts', anchor='end')
+    message(s, a, p, 436, '⑦ メッセージを返す', back=True)
+    message(s, p, m, 484, '⑧ 返す', back=True)
+    s.text(m + 12, 510, '⑨ 表示する', cls='ts tb')
+    return s
+
+
 def layers():
     """Day12：アプリの層"""
     s = Svg(720, 470, 'アプリの層',
@@ -301,6 +329,7 @@ FIGURES = {
     'session': session,
     'spring-mvc': spring_mvc,
     'task-classes': task_classes,
+    'aop-proxy': aop_proxy,
     'layers': layers,
     'prg': prg,
     'todo-create': todo_create,

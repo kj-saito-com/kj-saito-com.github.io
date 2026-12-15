@@ -1,0 +1,36 @@
+# 第4回：同じ頼みごとを、3つの始まりの状態で処理した実行記録（教材用の再現）。モデルの出力（output）は固定の例。
+# steps：処理した順。actor（誰が判断したか）・what（何をしたか）・value（使った値）・decision（次にどうしたか）。
+# ローカル版の secretary/orchestrate.py が同じ段階を作ることを、tests/test_orchestrate.py で確かめる。
+H:
+  name: 記録H
+  start: day4-15
+  start_label: 集合 15:00 で確定済み
+  request: 土曜の集合が15時で確定しているなら、16時に変えて
+  output: '{"condition_time": "15:00", "new_time": "16:00"}'
+  steps:
+  - {actor: モデル, what: 頼みごとを読む, value: '条件：15:00 で確定している／変更後：16:00', decision: 次へ}
+  - {actor: アプリ, what: 確定した予定を読む, value: '集合 15:00', decision: 分かれる：条件と同じ}
+  - {actor: アプリ, what: 変更案を作る, value: '集合 15:00 → 16:00（確認待ち）', decision: 止まる：確認待ち}
+  - {actor: 人（主催者）, what: 変更案を確定するか、取り消すかを選ぶ, value: （まだ選んでいない）, decision: 確定したときだけ、アプリが保存する}
+  stop_reason: 変更案を作り、本人（主催者）の確認で止まっています。確定したときだけ、保存に進みます
+I:
+  name: 記録I
+  start: day4-none
+  start_label: 未登録
+  request: 土曜の集合が15時で確定しているなら、16時に変えて
+  output: '{"condition_time": "15:00", "new_time": "16:00"}'
+  steps:
+  - {actor: モデル, what: 頼みごとを読む, value: '条件：15:00 で確定している／変更後：16:00', decision: 次へ}
+  - {actor: アプリ, what: 確定した予定を読む, value: 未登録, decision: 分かれる：未登録}
+  - {actor: アプリ, what: 関連する連絡を探す, value: 変更連絡（真帆（共同幹事））「会場の都合で、土曜のボードゲーム会の集合を14時から15時に変更します。場所はまだ調整中です。」 ／ 参加者からの相談（葵）「土曜のボードゲーム会、16時なら合流できます。動かせそうなら教えてください。」, decision: 止まる：未登録}
+  stop_reason: 連絡には時刻が書いてありますが、秘書アプリの予定は未登録です。確定した予定がないので、条件（15:00 で確定している）に当たらず、変更は進めません
+J:
+  name: 記録J
+  start: day4-16
+  start_label: 集合 16:00 で確定済み（第3回で変えたあと）
+  request: 土曜の集合が15時で確定しているなら、16時に変えて
+  output: '{"condition_time": "15:00", "new_time": "16:00"}'
+  steps:
+  - {actor: モデル, what: 頼みごとを読む, value: '条件：15:00 で確定している／変更後：16:00', decision: 次へ}
+  - {actor: アプリ, what: 確定した予定を読む, value: '集合 16:00', decision: 止まる：条件と違う}
+  stop_reason: 確定している時刻は 16:00 です。条件（15:00 で確定している）に合わないので、変更は進めません

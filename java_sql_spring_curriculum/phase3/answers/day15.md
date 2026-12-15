@@ -477,10 +477,23 @@ class TodoControllerTest extends WebTestSupport {
 | 起きたこと | 原因と対処 |
 |---|---|
 | テストが `403` で失敗する、画面で「Invalid CSRF Token」などのエラー画面が出る | POST に CSRF トークンが付いていない。テストでは `.with(csrf())` を付ける。JSP では普通の `<form>` ではなく `<form:form>` を使う |
-| `No qualifying bean of type 'com.example.todo.app.todo.TodoMapper'` | MapStruct の実装クラスが作られていない。プロジェクトを右クリック →「Maven」→「プロジェクトの更新」。`mvn clean package` でも作り直せる |
+| `No qualifying bean of type 'com.example.todo.app.todo.TodoMapper'` | MapStruct の実装クラス（`TodoMapperImpl`）が、Eclipse のビルドで作られていない。下の「TodoMapper の Bean が見つからないとき」の順に直す |
 | 入力エラーのはずが、エラー画面（400 など）になる | `BindingResult` が Form のすぐ後ろの引数になっていない |
 | 一覧画面の URL で 404 | URL は `http://localhost:8080/todo/todo/list`（最初の `/todo` はアプリ名、次の `/todo/list` は `@RequestMapping("todo")` と `@GetMapping("list")`） |
 | 入力エラーで一覧に戻ると、一覧が空になる | エラーのときに `return "todo/list";` としている。`return list(model);` にする |
+
+#### TodoMapper の Bean が見つからないとき
+
+`mvn test` は通るのに、Eclipse の Tomcat で起動すると `No qualifying bean of type 'com.example.todo.app.todo.TodoMapper' available` になるときは、Eclipse の注釈処理の設定が原因です。Maven は Eclipse の設定に関係なく `mapstruct-processor` を動かして `TodoMapperImpl` を作りますが、Eclipse は設定が「構成/実行しない」のままだと作らないので、Tomcat に渡るクラスに `TodoMapperImpl` が入りません。次の順に直します。
+
+1. 「ウィンドウ」→「設定」（Macは「Eclipse」→「設定」）→「Maven」→「注釈処理」で、「JDT APT を自動的に構成する (ビルドは高速だが Maven ビルドと結果が異なる可能性あり)」が選ばれているか確かめます。初期設定は「pom.xml から注釈処理を自動的に構成/実行しない」です。違っていれば選び直して、「適用して閉じる」を押します。
+2. プロジェクトを右クリック →「Maven」→「プロジェクトの更新」を選び、「OK」を押します。設定を変えただけでは、すでにインポートしたプロジェクトには反映されません。
+3. Eclipse が `TodoMapperImpl.java` を作ったことを確かめます。`mvn test` を実行したあとは、Maven が作った同じ名前のファイルが残っているので、いったん消してから Eclipse に作り直させます。
+   - プロジェクトを右クリック →「プロパティ」→「Java コンパイラー」→「注釈処理」で、「プロジェクト固有の設定を可能にする」と「注釈処理を使用可能にする」にチェックが入っていることを確かめます。入っていなければ、手順1・2をやり直します。
+   - Tomcat を止めます。プロジェクト・エクスプローラーで `target/generated-sources/annotations` の `com.example.todo.app.todo` の下に `TodoMapperImpl.java` があれば、右クリック →「削除」で消します。
+   - メニューの「プロジェクト」→「クリーン」で `todo` プロジェクトを選び、「クリーン」を押します。Eclipse がプロジェクトをビルドし直します。
+   - 右下の進み具合の表示が消えたら、`TodoMapperImpl.java` がもう一度できていることを確かめます。できていれば、Eclipse の注釈処理が動いています。
+4. 「サーバー」ビューで Tomcat を右クリック →「クリーン」を押してから、Tomcat を再起動します。
 
 ## 演習6: ブラウザで動かす
 

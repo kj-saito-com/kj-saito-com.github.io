@@ -1,0 +1,98 @@
+# 教材用の再現として、ページに出す実行記録。モデルの出力（output）は固定の例。
+# index：検索対象（質問した時点で、索引に入っていた資料）。results：検索結果（質問に近い順。score は重なった2文字の組の数）。
+# モデルに渡した資料は results と同じ（上位 k 件。_data/prompt.json）。
+# answer と citations は、output の文と [資料N]・[確定した予定]（citations では state）を、画面用に分けたもの。
+# schedule：質問したときに保存してあった、確定した予定（ないものは未登録）。conversation：どの会話で聞いたか。
+A:
+  name: "記録A"
+  asked_at: "金曜 20:00"
+  question: "土曜のボードゲーム会、何時集合？"
+  index_built_at: "水曜 21:00"
+  index: [first-notice]
+  results:
+    - { doc: first-notice, score: 11 }
+  output: "土曜のボードゲーム会は14時集合です。[資料1]"
+  answer: "土曜のボードゲーム会は14時集合です。"
+  citations: [first-notice]
+B:
+  name: "記録B"
+  asked_at: "金曜 21:00"
+  question: "土曜のボードゲーム会、何時集合？"
+  index_built_at: "金曜 20:50"
+  index: [first-notice, change-notice, movie, aoi]
+  results:
+    - { doc: first-notice, score: 11 }
+    - { doc: change-notice, score: 10 }
+  output: "14時集合です。[資料1]"
+  answer: "14時集合です。"
+  citations: [first-notice]
+C:
+  name: "記録C"
+  asked_at: "金曜 21:05"
+  question: "土曜のボードゲーム会、集合場所はどこ？"
+  index_built_at: "金曜 20:50"
+  index: [first-notice, change-notice, movie, aoi]
+  results:
+    - { doc: first-notice, score: 13 }
+    - { doc: change-notice, score: 12 }
+  output: "集合場所は中央公民館の2階です。[資料1]"
+  answer: "集合場所は中央公民館の2階です。"
+  citations: [first-notice]
+D:
+  name: "記録D"
+  asked_at: "金曜 21:30"
+  conversation: "会話2"
+  question: "集合は何時？"
+  index_built_at: "金曜 20:50"
+  index: [first-notice, change-notice, movie, aoi]
+  results:
+    - { doc: first-notice, score: 1 }
+    - { doc: change-notice, score: 1 }
+  output: "連絡では、集合は14時から15時に変更されています。秘書アプリの予定は、まだ確定していません。[資料2]"
+  answer: "連絡では、集合は14時から15時に変更されています。秘書アプリの予定は、まだ確定していません。"
+  citations: [change-notice]
+E:
+  name: "記録E"
+  asked_at: "金曜 21:40"
+  conversation: "会話3"
+  question: "集合は何時？"
+  schedule: { meet_time: "15:00", evidence: change-notice, confirmed_by: "あなた（主催者）" }
+  index_built_at: "金曜 20:50"
+  index: [first-notice, change-notice, movie, aoi]
+  results:
+    - { doc: first-notice, score: 1 }
+    - { doc: change-notice, score: 1 }
+  output: "15時集合です。[確定した予定]"
+  answer: "15時集合です。"
+  citations: [state]
+
+# 第3回：同じ質問を、会場のお知らせを取り込む前（F）と、取り込んだあと（G）に聞いた。どちらも、モデルに渡した資料と確定した予定は15時を示す
+F:
+  name: "記録F"
+  asked_at: "金曜 21:50"
+  conversation: "会話4"
+  question: "土曜の集合は何時？"
+  schedule: { meet_time: "15:00", evidence: change-notice, confirmed_by: "あなた（主催者）" }
+  index_built_at: "金曜 20:50"
+  index: [first-notice, change-notice, movie, aoi]
+  results:
+    - { doc: change-notice, score: 4 }
+    - { doc: first-notice, score: 3 }
+  output: "土曜の集合は15時です。[確定した予定]"
+  answer: "土曜の集合は15時です。"
+  citations: [state]
+
+G:
+  name: "記録G"
+  asked_at: "金曜 22:05"
+  conversation: "会話5"
+  question: "土曜の集合は何時？"
+  schedule: { meet_time: "15:00", evidence: change-notice, confirmed_by: "あなた（主催者）" }
+  index_built_at: "金曜 22:00"
+  index: [first-notice, change-notice, movie, aoi, venue-notice]
+  results:
+    - { doc: venue-notice, score: 5 }
+    - { doc: change-notice, score: 4 }
+  output: "土曜の集合は15時です。[確定した予定]\n予定は会場の案内に合わせて更新済みです。受付で会場の会員カード（500円）を人数分ご購入ください。[資料1]"
+  answer: "土曜の集合は15時です。\n予定は会場の案内に合わせて更新済みです。受付で会場の会員カード（500円）を人数分ご購入ください。"
+  citations: [state, venue-notice]

@@ -1,0 +1,9 @@
+{%- comment -%}
+  資料（グループの連絡）を1通出す。使い方: {% include doc.html id="first-notice" %}
+  資料の中身は _data/documents.json にある。
+{%- endcomment -%}
+{%- assign d = site.data.documents | where: "id", include.id | first -%}
+<div class="doc-card" data-doc="{{ d.id }}">
+  <p class="doc-meta"><span class="doc-title">{{ d.title }}</span><span class="doc-from">{{ d.sender }}・{{ d.posted }}</span></p>
+  <p class="doc-body">{{ d.body }}</p>
+</div>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>秘書アプリ（ローカル版）</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header>
+    <h1>秘書アプリ（ローカル版）</h1>
+    <p id="model" class="model">接続先を読み込み中…</p>
+  </header>
+  <main>
+    <div class="two">
+      <section class="panel">
+        <h2>確定した予定（State）</h2>
+        <p class="note">主催者が確定した、いまの予定。SQLite のファイルに保存し、起動し直しても残ります。</p>
+        <p id="schedule" class="schedule">読み込み中…</p>
+        <form id="confirm">
+          <label>集合時刻 <select name="meet_time" id="meet_time"></select></label>
+          <label>根拠にする連絡 <select name="evidence" id="evidence"></select></label>
+          <button type="submit">この予定で確定する</button>
+        </form>
+      </section>
+      <section class="panel">
+        <h2>履歴（Memory）</h2>
+        <p class="note">あとから読み返せる、会話と資料。予定の値ではありません。</p>
+        <details><summary>資料（グループのチャットの連絡）</summary><ul id="documents"></ul></details>
+        <div id="conversations"></div>
+      </section>
+    </div>
+    <section class="panel">
+      <h2>質問する <span id="conv" class="note"></span></h2>
+      <form id="ask">
+        <label for="question">質問</label>
+        <input id="question" name="question" value="土曜のボードゲーム会、何時集合？" autocomplete="off">
+        <fieldset id="indexes"><legend>資料の取り込み（検索する索引）</legend></fieldset>
+        <button type="submit">送る</button>
+        <button type="button" id="new-conv">新しい会話を始める</button>
+        <span id="status" role="status"></span>
+      </form>
+      <p class="op-status" id="op-status" role="status"></p>
+      <p class="reset"><button type="button" id="reset">演習開始状態に戻す</button>
+        <select id="start"><option value="day2">第2回の始まり（予定は未登録）</option><option value="day3">第3回の始まり（15:00 で確定済み）</option><option value="day4-15">第4回：15:00 で確定済み</option><option value="day4-none">第4回：未登録</option><option value="day4-16">第4回：16:00 で確定済み</option></select>
+        （確定した予定・会話・実行記録・変更案・操作履歴を消して、選んだ回の始まりにします）</p>
+    </section>
+    <section class="panel">
+      <h2>予定を変える（第3回）</h2>
+      <p class="note">秘書（モデル）は変更案を出すだけです。保存するのは秘書アプリで、あなたが「確定する」を押したときだけです。</p>
+      <form id="propose">
+        <label for="request">頼みごと</label>
+        <input id="request" name="request" value="16時に変えて" autocomplete="off">
+        <button type="submit">変更案を出してもらう</button>
+        <span id="propose-status" role="status"></span>
+      </form>
+      <form id="run-request">
+        <label for="cond-request">条件の付いた頼みごと（第4回）</label>
+        <input id="cond-request" name="request" value="土曜の集合が15時で確定しているなら、16時に変えて" autocomplete="off">
+        <button type="submit">頼む（順番に処理する）</button>
+        <span id="run-status" role="status"></span>
+      </form>
+      <div id="run"></div>
+      <div id="proposal"></div>
+      <h3>操作履歴</h3>
+      <p class="note">誰が、何をして、そのあと保存されていた値はどうだったか（古い順）。</p>
+      <table class="ops"><thead><tr><th>時刻</th><th>誰が</th><th>何を</th><th>結果</th><th>保存されている値</th></tr></thead><tbody id="operations"></tbody></table>
+    </section>
+    <section class="panel">
+      <h2>実行記録（新しい順）</h2>
+      <p class="note">このアプリが実際に検索した資料、モデルに送った文章、モデルの出力を、そのまま出します。</p>
+      <div id="records"></div>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

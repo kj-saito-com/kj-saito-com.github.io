@@ -1,0 +1,123 @@
+"""コード設計の全回がつながり、配布コードが教材どおり動くことを確認する。"""
+
+import subprocess
+import sys
+import tempfile
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+
+class Page(HTMLParser):
+    def __init__(self, path):
+        super().__init__()
+        self.links = set()
+        self.ids = set()
+        self.details = []
+        self.feed(path.read_text(encoding="utf-8"))
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if "id" in attributes:
+            self.ids.add(attributes["id"])
+        if tag == "a" and "href" in attributes:
+            self.links.add(attributes["href"])
+        if tag == "details":
+            self.details.append(attributes)
+
+
+def check_pages(site, course):
+    names = ["index.html", *(f"day{day}.html" for day in range(1, 7)), "final.html"]
+    pages = {name: Page(site / name) for name in names}
+    assert not any(site.rglob("*.java")), "配布用のJavaが公開サイトに含まれる"
+
+    for name, page in pages.items():
+        if name != "index.html":
+            assert f"/code_design/{name}" in pages["index.html"].links, name
+            assert "/code_design/" in page.links, name
+            assert page.details and all("open" not in tag for tag in page.details), name
+        for link in page.links:
+            url = urlsplit(link)
+            if url.path.startswith("/code_design/"):
+                target = url.path.removeprefix("/code_design/") or "index.html"
+                assert target in pages, (name, link)
+                if url.fragment:
+                    assert unquote(url.fragment) in pages[target].ids, (name, link)
+            if url.netloc == "github.com" and "/blob/main/code_design/" in url.path:
+                target = url.path.split("/blob/main/code_design/", 1)[1]
+                assert (course / target).is_file(), (name, link)
+    for previous, following in zip(names[1:], names[2:]):
+        assert f"/code_design/{following}" in pages[previous].links, previous
+        assert f"/code_design/{previous}" in pages[following].links, following
+    print("OK: 教材一覧、Day 1〜6、最終課題、配布リンク、折りたたみ")
+
+
+EXERCISES = {
+    "DepartmentRules": (False, (
+        "OK OFFICE OTHER 30000円: 課長",
+        "NG LAB OTHER 30000円: 課長",
+        "OK LAB OTHER 29999円: 課長",
+        "OK LAB PC 30000円: 情報システム部門",
+    ), (
+        "OK OFFICE OTHER 30000円: 課長",
+        "OK LAB OTHER 30000円: 研究責任者",
+        "OK LAB OTHER 29999円: 課長",
+        "OK LAB PC 30000円: 情報システム部門",
+    )),
+    "WiringApproval": (
+        False, ("OK 管理部門", "NG 研究部門", "NG テストの代役"),
+        ("OK 管理部門", "OK 研究部門", "OK テストの代役"),
+    ),
+    "PurchasingConnection": (True, ("OK 旧API", "NG 新API"), ("OK 旧API", "OK 新API")),
+    "RequestStates": (
+        False,
+        ("NG 差し戻しの後に再提出（RESUBMIT の後）", "OK 承認済みの申請を取消操作", "OK 取消後に再提出"),
+        ("OK 差し戻しの後に再提出", "OK 承認済みの申請を取消操作", "OK 取消後に再提出"),
+    ),
+    "ApprovalNotifications": (
+        True, ("NG 購買", "NG 申請者", "NG 追加した記録係"),
+        ("OK 購買", "OK 申請者", "OK 追加した記録係"),
+    ),
+}
+
+
+def compile_java(destination, sources):
+    subprocess.run(
+        ["javac", "-encoding", "UTF-8", "-d", str(destination), *map(str, sources)],
+        check=True,
+    )
+
+
+def check_exercises(course):
+    ports = course / "examples" / "PurchasePorts.java"
+    with tempfile.TemporaryDirectory(prefix="code-design-") as temp:
+        root = Path(temp)
+        for name, (uses_ports, starter, solution) in EXERCISES.items():
+            for folder, expected in (("exercises", starter), ("solutions", solution)):
+                out = root / folder / name
+                out.mkdir(parents=True)
+                inputs = [course / folder / f"{name}.java"]
+                if uses_ports:
+                    inputs.append(ports)
+                compile_java(out, inputs)
+                run = subprocess.run(
+                    ["java", "-cp", str(out), name],
+                    capture_output=True, text=True, encoding="utf-8",
+                )
+                if folder == "exercises":
+                    assert run.returncode == 1 and "java.lang.AssertionError" in run.stderr, run
+                else:
+                    assert run.returncode == 0 and not run.stderr, run
+                assert tuple(run.stdout.splitlines()) == expected, (name, folder, run.stdout)
+            print(f"OK: {name} の雛形と完成版")
+
+        examples = root / "examples"
+        examples.mkdir()
+        compile_java(examples, [ports, course / "examples" / "PatternExamples.java",
+                                course / "examples" / "CancellationCase.java"])
+        print("OK: 発展のコードと最終課題の配布例をコンパイル")
+
+
+if __name__ == "__main__":
+    check_pages(Path(sys.argv[1]), Path("code_design"))
+    check_exercises(Path("code_design"))

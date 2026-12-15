@@ -1,0 +1,66 @@
+{%- comment -%}
+  ソースと図を並べ、「次へ」「前へ」「最初に戻る」で1ステップずつ実行を追う部品（Day 1 のスタンプカード）。
+  動きは assets/js/site.js の「実行を追う図」が、下の <ol class="trace-steps"> の各 <li> を読んで作る。
+  - data-show   : 図に出すもの（data-el の名前）
+  - data-values : 箱に書く値（名前=値）
+  - data-hl     : 光らせるソースの部分（data-hl の名前）
+  - data-fig    : 図で光らせるもの
+  - data-move   : 「元>先」。前のステップから進んだときに、元の値のコピーが先へ動く
+  - data-pre-*  : 前のステップから進んだときに、先に見せる途中の状態。値が動く間（data-move がないときは少しの間）見せてから、本来の状態にする
+  JavaScript が動かないときは、<ol> がそのまま番号付きの説明として表示される。
+  参照だけを矢印で表し、int の値は箱に直接書く。値の「=」の右に空白は書けないので、「0+2」は「0 + 2」と表示する。メモリ番地は書かない。
+{%- endcomment -%}
+<div class="trace" data-trace markdown="0">
+<div class="trace-code">
+<p class="trace-label">呼び出し元</p>
+<pre class="trace-src"><code><span data-hl="c-decl">StampCard card</span> <span data-hl="c-assign">=</span> <span data-hl="c-new">new StampCard()</span>;
+<span data-hl="c-add">card.add(<span data-hl="c-arg">2</span>)</span>;
+<span data-hl="c-int">int</span> <span data-hl="c-total">total</span> = <span data-hl="c-get">card.getCount()</span>;</code></pre>
+<p class="trace-label">クラス</p>
+<pre class="trace-src"><code>class StampCard {
+    <span data-hl="k-field">private int count = 0;</span>
+
+    <span data-hl="k-void">void</span> <span data-hl="k-add">add(int amount)</span> {
+        <span data-hl="k-plus">count += amount;</span>
+    }
+
+    <span data-hl="k-int">int</span> <span data-hl="k-get">getCount()</span> {
+        <span data-hl="k-return">return count;</span>
+    }
+}</code></pre>
+</div>
+<div class="trace-stage">
+<div class="trace-current" aria-hidden="true"></div>
+<div class="trace-fig-scroll">
+<svg class="trace-fig" viewBox="0 0 400 300" aria-hidden="true" focusable="false">
+<text class="trace-head" x="10" y="20">呼び出し元の変数</text>
+<g class="trace-el trace-var" data-el="card"><rect x="10" y="40" width="130" height="56" rx="6"/><text class="trace-name" x="18" y="58">StampCard card</text><circle class="trace-dot" cx="110" cy="76" r="5"/></g>
+<g class="trace-el trace-arrow" data-el="arrow"><line x1="116" y1="76" x2="226" y2="80"/><path d="M219 74 L230 80 L219 86"/></g>
+<g class="trace-el trace-inst" data-el="inst"><rect x="236" y="32" width="156" height="104" rx="8"/><text class="trace-title" x="314" y="50" text-anchor="middle">StampCard の実体</text><g class="trace-field" data-el="count"><rect x="252" y="62" width="124" height="60" rx="6"/><text class="trace-name" x="260" y="80">int count</text><text class="trace-val" x="314" y="108" text-anchor="middle" data-val="count"></text></g></g>
+<g class="trace-el trace-var" data-el="amount"><text class="trace-sub" x="314" y="160" text-anchor="middle">add の引数</text><rect x="252" y="168" width="124" height="56" rx="6"/><text class="trace-name" x="260" y="186">int amount</text><text class="trace-val" x="314" y="212" text-anchor="middle" data-val="amount"></text></g>
+<g class="trace-el trace-pill" data-el="arg"><text class="trace-sub" x="190" y="164" text-anchor="middle">渡す値</text><rect x="160" y="172" width="60" height="44" rx="6"/><text class="trace-val" x="190" y="200" text-anchor="middle" data-val="arg"></text></g>
+<g class="trace-el trace-var" data-el="total"><rect x="10" y="236" width="130" height="56" rx="6"/><text class="trace-name" x="18" y="254">int total</text><text class="trace-val" x="75" y="280" text-anchor="middle" data-val="total"></text></g>
+<g class="trace-el trace-pill" data-el="ret"><text class="trace-sub" x="195" y="232" text-anchor="middle">戻り値</text><rect x="160" y="240" width="70" height="44" rx="6"/><text class="trace-val" x="195" y="268" text-anchor="middle" data-val="ret"></text></g>
+<text class="trace-token" x="0" y="0" text-anchor="middle"></text>
+</svg>
+</div>
+<ol class="trace-steps">
+<li data-show="" data-hl="">実行前です。左（狭い画面では上）が呼び出し元、その下がクラスのソースです。図には、まだ何もありません。ここから、呼び出し元を上から1行ずつ実行します。</li>
+<li data-show="inst" data-values="count=0" data-hl="c-new k-field" data-fig="inst"><code>new StampCard()</code> で、StampCard の<strong>実体</strong>が1つ作られます。実体はフィールド <code>count</code> を持ち、初期値は <code>0</code> です。この時点では、まだどの変数にも入っていません。</li>
+<li data-show="inst card arrow" data-values="count=0" data-hl="c-decl c-assign" data-fig="card arrow"><code>new</code> が返した<strong>参照</strong>（実体へのたどり方）が、変数 <code>card</code> に入ります。<code>card</code> に入っているのは実体そのものではなく、実体を指す矢印です。</li>
+<li data-show="inst card arrow amount" data-values="count=0 amount=2" data-hl="c-add c-arg k-add" data-fig="amount" data-move="arg>amount" data-pre-show="inst card arrow amount arg" data-pre-values="count=0 arg=2" data-pre-hl="c-add c-arg k-add"><code>card.add(2)</code> で、<code>card</code> が指す実体の <code>add</code> を呼びます。呼び出し元の <code>2</code> が、引数 <code>amount</code> に渡ります。<code>count</code> は、まだ <code>0</code> のままです。</li>
+<li data-show="inst card arrow amount" data-values="count=2 amount=2" data-hl="k-plus" data-fig="count" data-pre-show="inst card arrow amount" data-pre-values="count=0+2 amount=2" data-pre-hl="k-plus" data-pre-fig="count amount"><code>count += amount;</code> で、今の <code>count</code> の <code>0</code> に <code>amount</code> の <code>2</code> を足した結果（<code>0 + 2</code>）が、同じ実体の <code>count</code> に入り、<code>2</code> になります。<code>amount</code> の <code>2</code> は、読んでも消えません。</li>
+<li data-show="inst card arrow" data-values="count=2" data-hl="k-void"><code>add</code> が終わり、引数 <code>amount</code> はなくなります。<code>add</code> は <code>void</code> なので、呼び出し元に値を返しません。<code>count</code> の <code>2</code> は、実体に残っています。</li>
+<li data-show="inst card arrow" data-values="count=2" data-hl="c-get k-get" data-fig="inst">次の行の右辺 <code>card.getCount()</code> で、<code>card</code> が指す実体の <code>getCount</code> を呼びます。引数はありません。</li>
+<li data-show="inst card arrow ret" data-values="count=2 ret=2" data-hl="k-return" data-fig="ret" data-move="count>ret" data-pre-show="inst card arrow ret" data-pre-values="count=2" data-pre-hl="k-return"><code>return count;</code> で、実体の <code>count</code> から読んだ <code>2</code> が、戻り値として呼び出し元へ返ります。<code>count</code> は <code>2</code> のままです。</li>
+<li data-show="inst card arrow total" data-values="count=2 total=2" data-hl="c-int k-int c-total" data-fig="total" data-move="ret>total" data-pre-show="inst card arrow ret total" data-pre-values="count=2 ret=2" data-pre-hl="c-get">戻り値の <code>2</code> が、変数 <code>total</code> に入ります。<code>getCount()</code> の戻り値の型 <code>int</code> と、<code>total</code> の型 <code>int</code> がそろっているので、そのまま入れられます。実体の <code>count</code> にも <code>2</code> が残っています。</li>
+</ol>
+<p class="trace-now" aria-live="polite"></p>
+</div>
+<div class="trace-controls" hidden>
+<button type="button" class="trace-btn" data-act="first">最初に戻る</button>
+<button type="button" class="trace-btn" data-act="prev">前へ</button>
+<button type="button" class="trace-btn trace-btn-next" data-act="next">次へ</button>
+<span class="trace-count" aria-hidden="true"></span>
+</div>
+</div>

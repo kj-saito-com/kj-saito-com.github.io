@@ -1,0 +1,29 @@
+{%- comment -%}
+  第4回の実行記録（教材用の再現）。使い方: {% include run.html id="H" after="day4-first" %}（after：この問いで選ぶまで「何を見た？」を開けない）
+  _data/runs.yml の1件を、頼みごと・始まりの状態・処理した順（誰が・何を・使った値・次にどうしたか）・止まった理由で見せる。
+  「何を見た？」には、頼みごとを読ませるためにモデルに送った文章と、モデルの出力を出す。
+{%- endcomment -%}
+{%- assign r = site.data.runs[include.id] -%}
+<div class="record run" id="run-{{ include.id }}">
+  <p class="record-head"><span class="record-name">{{ r.name }}</span><span class="record-time">始まりの状態：{{ r.start_label }}</span><span class="replay-badge">教材用の再現</span></p>
+  <div class="msg msg-user"><span class="who">あなた</span><p>{{ r.request }}</p></div>
+  <table class="trace-table run-steps">
+    <thead><tr><th scope="col">順</th><th scope="col">誰が</th><th scope="col">何を</th><th scope="col">使った値</th><th scope="col">次にどうしたか</th></tr></thead>
+    <tbody>
+    {%- for s in r.steps %}
+      <tr><td>{{ forloop.index }}</td><td>{{ s.actor }}</td><td>{{ s.what }}</td><td>{{ s.value }}</td><td>{{ s.decision }}</td></tr>
+    {%- endfor %}
+    </tbody>
+  </table>
+  <p class="run-stop"><strong>止まった理由</strong>：{{ r.stop_reason }}</p>
+  <details class="record-trace" data-after="{{ include.after }}">
+    <summary>何を見た？（頼みごとを読ませた文章と、モデルの出力）</summary>
+    <p class="trace-label">モデルに送った文章（全文）</p>
+<pre class="trace-prompt"><code>{{ site.data.prompt.request_instructions }}
+
+【主催者の頼みごと】
+{{ r.request }}</code></pre>
+    <p class="trace-label">モデルの出力（そのまま）</p>
+<pre class="trace-output"><code>{{ r.output }}</code></pre>
+  </details>
+</div>

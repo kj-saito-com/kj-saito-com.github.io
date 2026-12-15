@@ -1,0 +1,9 @@
+title: AI秘書を動かして、仕組みを調べる
+description: AI秘書の回答と操作を、参照した資料・保存した値・操作の履歴から説明する教材。友人とのボードゲーム会を題材に、画面で予想し、条件を変え、根拠を確かめる
+baseurl: "/ai_secretary"
+# ヘッダーとフッターの「GitHub」リンク先
+repository_url: "https://github.com/kj-saito-com/kj-saito-com.github.io"
+# テーマは使わず、_layouts/default.html と assets/css/style.scss で見た目を決める。
+# 教材の中の資料・実行記録・問いは _data に置き、_includes の部品でページに出す。
+exclude:
+  - app

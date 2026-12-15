@@ -57,6 +57,16 @@ jobs:
         with:
           source: ./app_runtime
           destination: ./_site/app_runtime
+      - name: Build ai_secretary
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./ai_secretary
+          destination: ./_site/ai_secretary
+      - name: Build code_design
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./code_design
+          destination: ./_site/code_design
 
       - name: 成果物に reference-app が入っていないことを確認する
         run: |
@@ -105,6 +115,7 @@ jobs:
           grep -q 'href="https://kj-saito-com.github.io/algorithms_data_structures/"' _site/index.html
           grep -q 'href="https://kj-saito-com.github.io/object_memory/"' _site/index.html
           grep -q 'href="https://kj-saito-com.github.io/app_runtime/"' _site/index.html
+          grep -q 'href="https://kj-saito-com.github.io/ai_secretary/"' _site/index.html
           echo "OK  トップページに教材へのリンクがある"
 
       - name: 作業の決まり・設計メモ・手元用のスクリプト（AGENTS.md・CLAUDE.md・docs・script）を公開していないことを確認する
@@ -142,6 +153,17 @@ jobs:
           grep -q 'class="pager-link pager-next" href="/java_sql_spring_curriculum/phase1/day2"' $d/phase1/day1.html
           grep -q 'pager-dir">← 問題に戻る' $d/phase3/answers/day20.html
           echo "OK  ヘッダーのTOPリンク、問題⇔解答の切り替え、前後リンクがある"
+
+      - name: Java Phase 1 Day 1：実行を追う図（ステップで進む図）があることを確認する
+        run: |
+          f=_site/java_sql_spring_curriculum/phase1/day1.html
+          # 図は _includes/stamp-card-trace.html に直接書いてあり、assets/figures の確認の対象外なので、ここで確かめる
+          for s in 'data-trace' 'class="trace-fig"' 'data-el="inst"' 'data-el="card"' 'data-el="arrow"' 'data-el="amount"' 'data-el="total"' 'data-act="next"' 'data-act="prev"' 'data-act="first"'; do
+            grep -qF "$s" "$f" || { echo "NG: $f に $s がない"; exit 1; }
+          done
+          n=$(grep -o '<li data-show=' "$f" | wc -l)
+          [ "$n" -eq 9 ] || { echo "NG: $f のステップが9つではない（$n）"; exit 1; }
+          echo "OK  Day 1 に、実行を追う図と9つのステップがある"
 
       - name: アルゴリズムとデータ構造：演習のソースが入っておらず、ページと図があることを確認する
         run: |
@@ -372,6 +394,59 @@ jobs:
 
       - name: Webアプリが動くしくみと調べ方：ページと図があり、答えの図が開く前に見えないことを確認する
         run: python3 .github/app-runtime-check/check_site.py _site/app_runtime
+
+      - name: AI秘書を動かして、仕組みを調べる：ページと部品があり、答えが選ぶ前に見えないことを確認する
+        run: python3 .github/ai-secretary-check/check_site.py _site/ai_secretary
+
+      - name: AI秘書を動かして、仕組みを調べる：ページの実行記録の「送った文章」が、ローカル版のアプリの作る文章と同じことを確認する
+        run: python3 .github/ai-secretary-check/check_prompts.py _site/ai_secretary
+
+      - name: コードの設計とデザインパターンのページと図を確認する
+        run: |
+          d=_site/code_design
+          test -f "$d/index.html"
+          test -f "$d/day1.html"
+          test -f "$d/assets/style.css"
+          test -f "$d/assets/approval-routing.svg"
+          test ! -e "$d/exercises"
+          test ! -e "$d/solutions"
+          grep -Fq 'href="/code_design/day1.html"' "$d/index.html"
+          grep -Fq 'src="/code_design/assets/approval-routing.svg"' "$d/day1.html"
+          grep -Fq '<summary>予想して実行したあとに開く（結果と理由）</summary>' "$d/day1.html"
+          if grep -Fq 'href="https://kj-saito-com.github.io/code_design/"' _site/index.html; then
+            echo '公開停止中の教材が一覧に含まれています'
+            exit 1
+          fi
+
+      - name: Java 17 を準備する
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: コードの設計とデザインパターンのJava演習を確認する
+        working-directory: code_design
+        run: |
+          java exercises/BeforeExtraction.java > before.txt
+          grep -Fx '確認OK: 3万円は課長、10万円は部長。申請を2件保存' before.txt
+          java exercises/PublishedVersion.java > published.txt
+          grep -Fx 'プレビュー: 課長' published.txt
+          grep -Fx '保存された申請: 情報システム部門' published.txt
+          if java exercises/ShareApprovalRule.java > exercise.txt 2>&1; then
+            echo 'NG: 演習の雛形で不一致を確かめられない'
+            exit 1
+          fi
+          grep -Fx 'NG PC 30000円: 表示=課長 / 保存=情報システム部門' exercise.txt
+          grep -Fq 'java.lang.AssertionError: 承認先の判定または保存件数を確認してください' exercise.txt
+          java solutions/ShareApprovalRule.java > solution.txt
+          for output in exercise.txt solution.txt; do
+            grep -Fx 'OK OTHER 49999円: 表示=課長 / 保存=課長' "$output"
+            grep -Fx 'OK OTHER 50000円: 表示=部長 / 保存=部長' "$output"
+          done
+          grep -Fx 'OK PC 30000円: 表示=情報システム部門 / 保存=情報システム部門' solution.txt
+
+      - name: コードの設計とデザインパターンの全回と最終課題を確認する
+        run: python3 .github/code-design-check/check_course.py _site/code_design
 
       # レビュー用に、ビルドしたサイトをダウンロードできるようにする（Actions の実行結果の Artifacts）
       - name: ビルドしたサイトを保存する（プレビュー用）
