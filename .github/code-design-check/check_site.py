@@ -25,7 +25,7 @@ BASE = '/code_design/'
 #   name・reveal：パターンの名前と、初めて名前を出してよい見出し
 DAYS = {
     'day1': {
-        'spoilers': ['PrepaidPayment', 'PrepaidLedger', 'PREPAID', '6か所', '4か所', '全部開いて'],
+        'spoilers': ['PrepaidPayment', 'PrepaidLedger', 'PREPAID', 'InsufficientBalanceException', '6か所', '登録の1行', '全部開いて'],
         'name': 'Strategy',
         'reveal': 'この形の名前',
     },

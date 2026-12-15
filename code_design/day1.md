@@ -23,37 +23,43 @@ title: "Day 1: 支払い方法が増えたとき、どこを直すか"
 
 貸会議室の予約システムには、予約の確定・取消・延長の操作があります。支払い方法は、**月次請求** だけです。お客さんごとに明細をためておき、月末にまとめて請求書を送ります。
 
-支払いの処理は、`PaymentService` にあります。`Reservation r` は予約、`r.price()` は予約したときの料金です。
+支払いの処理は、`PaymentService` にあります。`Reservation r` は予約、`r.price()` は予約したときの料金です。`//` の行には、業務として何をしているかを書いています。
 
 <!-- code-check: examples/day1/1-monthly/rental/PaymentService.java -->
 ```java
 public class PaymentService {
-    private final BillingLedger billing;   // 月次請求の明細
+    // 月次請求の明細をためておく台帳
+    private final BillingLedger billing;
 
     public PaymentService(BillingLedger billing) {
         this.billing = billing;
     }
 
+    // 確定：予約の料金を、明細に加える
     public void onConfirm(Reservation r) {
         billing.add(r.customer(), r.id(), r.price());
     }
 
+    // 取消：取消料だけを請求する
     public void onCancel(Reservation r, int cancelFee) {
+        // この予約の明細を、台帳から取り除く
         billing.remove(r.id());
+        // 取消料があるときだけ、明細に加える
         if (cancelFee > 0) billing.add(r.customer(), r.id(), cancelFee);
     }
 
+    // 延長：追加料金を、明細に加える
     public void onExtend(Reservation r, int extraPrice) {
         billing.add(r.customer(), r.id(), extraPrice);
     }
 }
 ```
 
-| メソッド | いつ呼ばれるか | 月次請求ですること |
-|---|---|---|
-| `onConfirm` | お客さんが、仮予約を確定したとき | 予約の料金を、明細に足す |
-| `onCancel` | 確定した予約を、利用の前に取り消したとき | 明細を取り除き、取消料があれば足す |
-| `onExtend` | 利用の当日に、時間を延ばしたとき | 追加料金を、明細に足す |
+| メソッド | いつ呼ばれるか |
+|---|---|
+| `onConfirm` | お客さんが、仮予約を確定したとき |
+| `onCancel` | 確定した予約を、利用の前に取り消したとき |
+| `onExtend` | 利用の当日に、時間を延ばしたとき |
 
 延長は、利用の当日に起きる別の追加料金です。予約の料金（`r.price()`）は変わりません。取消は利用の前にしか起きないので、延長した予約を取り消すことはありません。
 
@@ -70,7 +76,9 @@ public class PaymentService {
 <!-- code-check: examples/day1/2-card/rental/PaymentMethod.java -->
 ```java
 public enum PaymentMethod {
+    // 月次請求：1か月分をまとめて請求する
     MONTHLY_BILLING,
+    // カード：操作のたびに、カードに請求する
     CARD
 }
 ```
@@ -91,39 +99,62 @@ public enum PaymentMethod {
 
 ### 操作ごとに、switch で分ける形
 
-`PaymentService` の3つのメソッドの中で、支払い方法を `switch` で分けます。`cards` は、カード会社の API（外部のサービスを呼び出す窓口）を使う部品です。
+`PaymentService` の3つのメソッドの中で、支払い方法を `switch` で分けます。API は、外部のサービスを、プログラムから呼び出すための窓口です。
 
 <!-- code-check: examples/day1/2-card/rental/switchform/PaymentService.java -->
 ```java
 public class PaymentService {
-    private final BillingLedger billing;   // 月次請求の明細
-    private final CardGateway cards;       // カード会社の API
+    // 月次請求の明細をためておく台帳
+    private final BillingLedger billing;
+    // カード会社の API を呼び出す部品
+    private final CardGateway cards;
 
     public PaymentService(BillingLedger billing, CardGateway cards) {
         this.billing = billing;
         this.cards = cards;
     }
 
+    // お客さんが、仮予約を確定したとき
     public void onConfirm(Reservation r) {
         switch (r.paymentMethod()) {
+            // 確定：予約の料金を、
+            // 明細に加える
             case MONTHLY_BILLING -> billing.add(r.customer(), r.id(), r.price());
+            // 確定：予約の料金を、
+            // カードに請求する
+            // （cardToken は、登録した
+            // カードを表す文字列）
             case CARD -> cards.charge(r.id(), r.customer().cardToken(), r.price());
         }
     }
 
+    // 確定した予約を、利用の前に取り消したとき
     public void onCancel(Reservation r, int cancelFee) {
         switch (r.paymentMethod()) {
+            // 取消：取消料だけを
+            // 請求する
             case MONTHLY_BILLING -> {
+                // この予約の明細を、
+                // 台帳から取り除く
                 billing.remove(r.id());
+                // 取消料があるときだけ、
+                // 明細に加える
                 if (cancelFee > 0) billing.add(r.customer(), r.id(), cancelFee);
             }
+            // 取消：予約の料金から取消料を
+            // 引いた額を、返金する
             case CARD -> cards.refund(r.id(), r.price() - cancelFee);
         }
     }
 
+    // 利用の当日に、時間を延ばしたとき
     public void onExtend(Reservation r, int extraPrice) {
         switch (r.paymentMethod()) {
+            // 延長：追加料金を、
+            // 明細に加える
             case MONTHLY_BILLING -> billing.add(r.customer(), r.id(), extraPrice);
+            // 延長：追加料金を、
+            // カードに請求する
             case CARD -> cards.charge(r.id(), r.customer().cardToken(), extraPrice);
         }
     }
@@ -134,19 +165,24 @@ public class PaymentService {
 
 <!-- code-check: examples/day1/2-card/rental/switchform/ReservationService.java -->
 ```java
+// 仮予約を確定する
 public void confirm(Reservation r) {
+    // 仮予約でなければ、例外を投げて止まる
     requireStatus(r, ReservationStatus.TENTATIVE);
+    // 支払いの処理を、先にする
     paymentService.onConfirm(r);
+    // 成功したら、予約を確定にする
     r.setStatus(ReservationStatus.CONFIRMED);
 }
 ```
 
-`requireStatus` は、予約の状態を確かめるメソッドです。仮予約（`TENTATIVE`）でなければ、例外を投げて止まります。支払いの処理が成功したら、状態を確定（`CONFIRMED`）にします。
+`TENTATIVE` は仮予約、`CONFIRMED` は確定を表します。支払いの処理で例外が起きたら、そこで止まるので、予約は仮予約のままです。
 
 部品は、`AppSetup` で組み立てます。
 
 <!-- code-check: examples/day1/2-card/rental/switchform/AppSetup.java -->
 ```java
+// 部品を組み立てる
 public static ReservationService create(BillingLedger billing, CardGateway cards) {
     return new ReservationService(new PaymentService(billing, cards));
 }
@@ -159,8 +195,13 @@ public static ReservationService create(BillingLedger billing, CardGateway cards
 <!-- code-check: examples/day1/2-card/rental/strategy/Payment.java -->
 ```java
 public interface Payment {
+    // お客さんが、仮予約を確定したとき
     void onConfirm(Reservation r);
+
+    // 確定した予約を、利用の前に取り消したとき
     void onCancel(Reservation r, int cancelFee);
+
+    // 利用の当日に、時間を延ばしたとき
     void onExtend(Reservation r, int extraPrice);
 }
 ```
@@ -170,22 +211,28 @@ public interface Payment {
 <!-- code-check: examples/day1/2-card/rental/strategy/CardPayment.java -->
 ```java
 public class CardPayment implements Payment {
+    // カード会社の API を呼び出す部品
     private final CardGateway cards;
 
     public CardPayment(CardGateway cards) {
         this.cards = cards;
     }
 
+    // 確定：予約の料金を、カードに請求する
+    // （cardToken は、登録したカードを表す文字列）
     @Override
     public void onConfirm(Reservation r) {
         cards.charge(r.id(), r.customer().cardToken(), r.price());
     }
 
+    // 取消：予約の料金から取消料を
+    // 引いた額を、返金する
     @Override
     public void onCancel(Reservation r, int cancelFee) {
         cards.refund(r.id(), r.price() - cancelFee);
     }
 
+    // 延長：追加料金を、カードに請求する
     @Override
     public void onExtend(Reservation r, int extraPrice) {
         cards.charge(r.id(), r.customer().cardToken(), extraPrice);
@@ -195,50 +242,44 @@ public class CardPayment implements Payment {
 
 月次請求のクラス `MonthlyBilling` も、同じように3つのメソッドを持ちます。中の処理は、`switch` の形の `case MONTHLY_BILLING` と同じです。
 
-どのクラスを使うかは、`Payments` が選びます。
-
-<!-- code-check: examples/day1/2-card/rental/strategy/Payments.java -->
-```java
-public class Payments {
-    private final Payment monthlyBilling;
-    private final Payment card;
-
-    public Payments(Payment monthlyBilling, Payment card) {
-        this.monthlyBilling = monthlyBilling;
-        this.card = card;
-    }
-
-    public Payment forMethod(PaymentMethod method) {
-        return switch (method) {
-            case MONTHLY_BILLING -> monthlyBilling;
-            case CARD -> card;
-        };
-    }
-}
-```
-
-`ReservationService` の確定では、`forMethod` で選んだ部品の `onConfirm` を呼びます。前後の行は、`switch` の形と同じです。
+`ReservationService` は、支払い方法と部品の対応を `Map` で受け取ります。`Map` は、キーと値の組をしまう入れ物です。ここでは、支払い方法がキー、その処理をする部品が値です。
 
 <!-- code-check: examples/day1/2-card/rental/strategy/ReservationService.java -->
 ```java
+// 支払い方法と、その処理をする部品の対応
+private final Map<PaymentMethod, Payment> payments;
+
+public ReservationService(Map<PaymentMethod, Payment> payments) {
+    this.payments = payments;
+}
+
+// 仮予約を確定する
 public void confirm(Reservation r) {
+    // 仮予約でなければ、例外を投げて止まる
     requireStatus(r, ReservationStatus.TENTATIVE);
-    payments.forMethod(r.paymentMethod()).onConfirm(r);
+    // 支払いの処理を、先にする
+    payments.get(r.paymentMethod()).onConfirm(r);
+    // 成功したら、予約を確定にする
     r.setStatus(ReservationStatus.CONFIRMED);
 }
 ```
+
+確定では、予約に記録された支払い方法で部品を取り出し、`onConfirm` を呼びます。ほかの行は、`switch` の形と同じです。
 
 部品は、こちらも `AppSetup` で組み立てます。
 
 <!-- code-check: examples/day1/2-card/rental/strategy/AppSetup.java -->
 ```java
+// 部品を組み立てる
 public static ReservationService create(BillingLedger billing, CardGateway cards) {
-    Payments payments = new Payments(new MonthlyBilling(billing), new CardPayment(cards));
-    return new ReservationService(payments);
+    // 支払い方法と、その処理をする部品の対応
+    return new ReservationService(Map.of(
+            PaymentMethod.MONTHLY_BILLING, new MonthlyBilling(billing),
+            PaymentMethod.CARD, new CardPayment(cards)));
 }
 ```
 
-この形にも、`forMethod` に `switch` が残っています。支払い方法を見て部品を選ぶところが、どこかに一つは要るためです。
+`Map.of` には、キーと値を交互に並べます。支払い方法と部品の対応は、この組み立てる場所に **一度だけ** 書きます。
 
 ### 今のコードを読むときの違い
 
@@ -281,16 +322,20 @@ public static ReservationService create(BillingLedger billing, CardGateway cards
 
 - `PaymentMethod` に、`PREPAID` を足す
 - 残高の台帳 `PrepaidLedger` を、新しく作る
-- `AppSetup` で、台帳を渡す
+- 残高が足りないことを知らせる例外 `InsufficientBalanceException` を、新しく作る
+- `AppSetup` で、台帳を受け取って渡す
 
-「残高が足りなければ、何も変えない」というルールは、台帳の `withdraw`（残高から引くメソッド）に置きます。2つの形は、同じ台帳を使います。
+「残高が足りなければ、何も変えない」というルールは、台帳の `withdraw`（残高から引くメソッド）に置きます。2つの形は、同じ台帳を使います。専用の例外にしたのは、「予約の状態が違う」などの、ほかの失敗と区別できるようにするためです。
 
 <!-- code-check: examples/day1/3-prepaid/rental/PrepaidLedger.java -->
 ```java
+// 残高から引く
 public void withdraw(Customer customer, int amount) {
     int balance = balanceOf(customer);
     if (balance < amount) {
-        throw new IllegalStateException("前払いの残高が足りません");
+        // 足りなければ、残高を変えずに、
+        // 例外を投げて止まる
+        throw new InsufficientBalanceException();
     }
     balances.put(customer, balance - amount);
 }
@@ -298,14 +343,17 @@ public void withdraw(Customer customer, int amount) {
 
 **`switch` の形で直すところ**
 
-`PaymentService` を開き、「足す」と書いた6か所を直します。
+`PaymentService` を開き、`// 足す` の印がある6か所を直します。印の下の行は、処理の説明です。
 
 <!-- code-check: examples/day1/3-prepaid/rental/switchform/PaymentService.java -->
 ```java
 public class PaymentService {
-    private final BillingLedger billing;   // 月次請求の明細
-    private final CardGateway cards;       // カード会社の API
-    // 足す（前払いの残高）
+    // 月次請求の明細をためておく台帳
+    private final BillingLedger billing;
+    // カード会社の API を呼び出す部品
+    private final CardGateway cards;
+    // 足す
+    // 前払いの残高の台帳
     private final PrepaidLedger prepaid;
 
     // 足す（引数 prepaid）
@@ -316,32 +364,59 @@ public class PaymentService {
         this.prepaid = prepaid;
     }
 
+    // お客さんが、仮予約を確定したとき
     public void onConfirm(Reservation r) {
         switch (r.paymentMethod()) {
+            // 確定：予約の料金を、
+            // 明細に加える
             case MONTHLY_BILLING -> billing.add(r.customer(), r.id(), r.price());
+            // 確定：予約の料金を、
+            // カードに請求する
+            // （cardToken は、登録した
+            // カードを表す文字列）
             case CARD -> cards.charge(r.id(), r.customer().cardToken(), r.price());
             // 足す
+            // 確定：残高から、
+            // 予約の料金を引く
             case PREPAID -> prepaid.withdraw(r.customer(), r.price());
         }
     }
 
+    // 確定した予約を、利用の前に取り消したとき
     public void onCancel(Reservation r, int cancelFee) {
         switch (r.paymentMethod()) {
+            // 取消：取消料だけを
+            // 請求する
             case MONTHLY_BILLING -> {
+                // この予約の明細を、
+                // 台帳から取り除く
                 billing.remove(r.id());
+                // 取消料があるときだけ、
+                // 明細に加える
                 if (cancelFee > 0) billing.add(r.customer(), r.id(), cancelFee);
             }
+            // 取消：予約の料金から取消料を
+            // 引いた額を、返金する
             case CARD -> cards.refund(r.id(), r.price() - cancelFee);
             // 足す
+            // 取消：予約の料金から取消料を
+            // 引いた額を、残高に戻す
             case PREPAID -> prepaid.deposit(r.customer(), r.price() - cancelFee);
         }
     }
 
+    // 利用の当日に、時間を延ばしたとき
     public void onExtend(Reservation r, int extraPrice) {
         switch (r.paymentMethod()) {
+            // 延長：追加料金を、
+            // 明細に加える
             case MONTHLY_BILLING -> billing.add(r.customer(), r.id(), extraPrice);
+            // 延長：追加料金を、
+            // カードに請求する
             case CARD -> cards.charge(r.id(), r.customer().cardToken(), extraPrice);
             // 足す
+            // 延長：残高から、
+            // 追加料金を引く
             case PREPAID -> prepaid.withdraw(r.customer(), extraPrice);
         }
     }
@@ -355,22 +430,27 @@ public class PaymentService {
 <!-- code-check: examples/day1/3-prepaid/rental/strategy/PrepaidPayment.java -->
 ```java
 public class PrepaidPayment implements Payment {
+    // 前払いの残高の台帳
     private final PrepaidLedger prepaid;
 
     public PrepaidPayment(PrepaidLedger prepaid) {
         this.prepaid = prepaid;
     }
 
+    // 確定：残高から、予約の料金を引く
     @Override
     public void onConfirm(Reservation r) {
         prepaid.withdraw(r.customer(), r.price());
     }
 
+    // 取消：予約の料金から取消料を
+    // 引いた額を、残高に戻す
     @Override
     public void onCancel(Reservation r, int cancelFee) {
         prepaid.deposit(r.customer(), r.price() - cancelFee);
     }
 
+    // 延長：残高から、追加料金を引く
     @Override
     public void onExtend(Reservation r, int extraPrice) {
         prepaid.withdraw(r.customer(), extraPrice);
@@ -378,45 +458,34 @@ public class PrepaidPayment implements Payment {
 }
 ```
 
-そして `Payments` を開き、「足す」と書いた4か所を直します。
+そして `AppSetup` を開き、登録の1行を足します。引数 `prepaid` を足すのは、どちらの形でも要る変更です。
 
-<!-- code-check: examples/day1/3-prepaid/rental/strategy/Payments.java -->
+<!-- code-check: examples/day1/3-prepaid/rental/strategy/AppSetup.java -->
 ```java
-public class Payments {
-    private final Payment monthlyBilling;
-    private final Payment card;
-    // 足す
-    private final Payment prepaid;
-
-    // 足す（引数 prepaid）
-    public Payments(Payment monthlyBilling, Payment card, Payment prepaid) {
-        this.monthlyBilling = monthlyBilling;
-        this.card = card;
-        // 足す
-        this.prepaid = prepaid;
-    }
-
-    public Payment forMethod(PaymentMethod method) {
-        return switch (method) {
-            case MONTHLY_BILLING -> monthlyBilling;
-            case CARD -> card;
-            // 足す
-            case PREPAID -> prepaid;
-        };
-    }
+// 部品を組み立てる
+// 足す（引数 prepaid）
+public static ReservationService create(BillingLedger billing, CardGateway cards, PrepaidLedger prepaid) {
+    // 支払い方法と、その処理をする部品の対応
+    return new ReservationService(Map.of(
+            PaymentMethod.MONTHLY_BILLING, new MonthlyBilling(billing),
+            PaymentMethod.CARD, new CardPayment(cards),
+            // 足す（登録の1行）
+            PaymentMethod.PREPAID, new PrepaidPayment(prepaid)));
 }
 ```
+
+登録の1行を忘れると、その支払い方法の予約を確定したところで例外になります。予約も残高も変わりません。
 
 **並べて比べる**
 
 | | `switch` の形 | クラスにまとめる形 |
 |---|---|---|
 | 支払いの処理 | `PaymentService` の6か所 | `PrepaidPayment` を新しく作る |
-| 部品の登録 | なし（`case` がそのまま登録になる） | `Payments` の4か所 |
+| 部品の登録 | なし（`case` がそのまま登録になる） | `AppSetup` の1行 |
 | 月次請求・カードの処理 | 同じメソッドの中に足すので、3つのメソッドを開く | 開かない |
 | 前払いの処理を読む場所 | 3つのメソッドの `case PREPAID` | `PrepaidPayment` の1か所 |
 
-直す場所の数は、6か所と「1クラス＋4か所」で、**大きくは変わりません**。違うのは、次の2つです。
+`switch` の形は、支払いの処理を `PaymentService` の6か所に足します。クラスにまとめる形は、クラスを一つ作り、登録を1行足します。ほかに、次の2つが違います。
 
 - 動いている月次請求・カードの処理が入ったメソッドを、開くかどうか
 - 前払いの処理を、1か所で読めるかどうか
@@ -427,15 +496,19 @@ public class Payments {
 
 <!-- code-check: examples/day1/3-prepaid/rental/strategy/ReservationService.java -->
 ```java
+// 利用の当日に、終了時刻を延ばす
 public void extend(Reservation r, LocalTime newEnd, int extraPrice) {
+    // 確定した予約でなければ、例外を投げて止まる
     requireStatus(r, ReservationStatus.CONFIRMED);
-    payments.forMethod(r.paymentMethod()).onExtend(r, extraPrice);
+    // 支払いの処理を、先にする
+    payments.get(r.paymentMethod()).onExtend(r, extraPrice);
+    // 成功したら、追加料金と終了時刻を変える
     r.addExtraCharge(extraPrice);
     r.setEnd(newEnd);
 }
 ```
 
-支払いの処理を先に呼び、成功してから、追加料金と終了時刻を変えています。残高が足りなければ、`withdraw` の例外でここまで進まないので、残高も予約も変わりません。確定も同じ順番なので、仮予約のまま残ります。
+支払いの処理を先に呼び、成功してから、追加料金と終了時刻を変えています。残高が足りなければ、`withdraw` が例外を投げ、そこで止まります。だから、残高も、追加料金も、終了時刻も変わりません。確定も同じ順番なので、仮予約のまま残ります。
 
 </details>
 
@@ -498,18 +571,7 @@ Strategy の形は、いつも `switch` の形よりよいわけではありま�
 
 もう一つ、分ける前に考えることがあります。**データの変更で済まないか** です。1節「最初にあるもの：月次請求だけ」の取消料は、料率の数字が変わるだけなので、表を直せば済みました。支払い方法の追加は、請求する・返金する・残高から引くと、**することそのもの** が違うので、表の変更だけでは済みませんでした。
 
-## 9. 補足：case の書き忘れに気づけるか
-
-支払い方法を `enum` に足したあと、処理を書き忘れたら、コンパイル（Java のコードを、実行できる形に変える作業）で気づけるでしょうか。今回のコードでは、次のようになります。
-
-- `PaymentService` の `switch` は、値を返さない **`switch` 文** です。この `enum` を使った `switch` 文では、`case` を書き忘れてもコンパイルが通ります。足した支払い方法の予約は、確定しても、支払いの処理が何も動きません
-- `forMethod` の `switch` は、値を返す **`switch` 式** です。`switch` 式は全部のケースを扱う必要があるので、`case` を書き忘れるとコンパイルエラーになります
-
-これは、Strategy だから気づける、という話ではありません。**書き忘れを検出できるかは、パターンではなく、コードの書き方で決まります。**
-
-たとえば、当日に受付スタッフに払う「現地払い」を足すとします。確定のときにする支払いの処理は、ありません。それでも `case ON_SITE -> { }` と書いておけば、「何もしない」と決めたことが、読む人に伝わります。`case` ごと書かないと、わざとなのか、忘れたのかが分かりません。
-
-## 10. 完了チェックとまとめ
+## 9. 完了チェックとまとめ
 
 <div class="done-check" markdown="1">
 <span class="box-title">完了チェック</span>

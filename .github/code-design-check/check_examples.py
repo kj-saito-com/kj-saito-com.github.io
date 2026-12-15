@@ -5,11 +5,10 @@
 
 Day 1
 1. 3つの段階（月次請求だけ・カードを追加・前払いを追加）が、それぞれコンパイルできる
-2. 前払いを足した段階で、switch の形と Strategy の形が、仕様から決めた期待値どおりに動き、結果も一致する（Day1Check）
+2. 前払いを足した段階で、switch の形と Strategy の形が、仕様から決めた期待値どおりに動き、結果も一致する。
+   前払いの登録だけを忘れると、確定で例外になり、予約も残高も変わらない（Day1Check）
 3. 前払いを足すときに変わるファイルが、本文の説明のとおり（MonthlyBilling・CardPayment・ReservationService は変わらない）
-4. 列挙値だけを足して処理を書き忘れると、switch 文の形はコンパイルが通り、forMethod の switch 式はエラーになる
 """
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,11 +19,11 @@ DAY1 = Path(__file__).resolve().parents[2] / 'code_design' / 'examples' / 'day1'
 EXPECTED_CHANGES = {
     'Day1Check.java': '増えた',
     'rental/PrepaidLedger.java': '増えた',
+    'rental/InsufficientBalanceException.java': '増えた',
     'rental/PaymentMethod.java': '変わった',
     'rental/switchform/PaymentService.java': '変わった',
     'rental/switchform/AppSetup.java': '変わった',
     'rental/strategy/PrepaidPayment.java': '増えた',
-    'rental/strategy/Payments.java': '変わった',
     'rental/strategy/AppSetup.java': '変わった',
 }
 
@@ -34,8 +33,7 @@ def run(*command):
 
 
 def javac(source_root, out, files):
-    # エラーの文を確かめるので、英語にそろえる
-    return run('javac', '-J-Duser.language=en', '-J-Dstderr.encoding=UTF-8', '-encoding', 'UTF-8', '--release', '21',
+    return run('javac', '-J-Dstderr.encoding=UTF-8', '-encoding', 'UTF-8', '--release', '21',
                '-sourcepath', str(source_root), '-d', str(out), *map(str, files))
 
 
@@ -67,15 +65,6 @@ def main():
         changes |= {name: '変わった' for name in before.keys() & after.keys()
                     if before[name].read_bytes() != after[name].read_bytes()}
         need(changes == EXPECTED_CHANGES, '前払いを足すときに変わるファイルが、本文の説明のとおり', str(changes))
-
-        forgot = tmp / 'forgot'
-        shutil.copytree(DAY1 / '2-card', forgot, ignore=shutil.ignore_patterns('out'))
-        shutil.copy(DAY1 / '3-prepaid/rental/PaymentMethod.java', forgot / 'rental/PaymentMethod.java')
-        result = javac(forgot, tmp / 'forgot-switch', [forgot / 'rental/switchform/PaymentService.java'])
-        need(result.returncode == 0, '列挙値だけを足しても、PaymentService の switch 文はコンパイルが通る', result.stdout)
-        result = javac(forgot, tmp / 'forgot-strategy', [forgot / 'rental/strategy/Payments.java'])
-        need(result.returncode != 0 and 'does not cover all possible input values' in result.stdout,
-             '列挙値だけを足すと、forMethod の switch 式はコンパイルエラーになる', result.stdout)
 
 
 if __name__ == '__main__':

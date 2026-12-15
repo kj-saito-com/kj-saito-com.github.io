@@ -1,10 +1,12 @@
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import rental.BillingLedger;
 import rental.Customer;
+import rental.InsufficientBalanceException;
 import rental.PaymentMethod;
 import rental.PrepaidLedger;
 import rental.RecordingCardGateway;
@@ -75,6 +77,8 @@ public class Day1Check {
             extendWithoutEnoughBalance(form);
             monthlyBillingAndCard(form);
         }
+        System.out.println("【前払いの登録を忘れたとき（Strategy の形）】");
+        confirmWithoutRegistration();
         System.out.println("【両方の形の一致】");
         for (PaymentMethod method : PaymentMethod.values()) {
             check(method + "：確定・取消・延長の結果", history("switch", method), history("Strategy", method));
@@ -108,7 +112,8 @@ public class Day1Check {
 
     static void confirmWithoutEnoughBalance(String form) {
         Scene s = new Scene(form, PaymentMethod.PREPAID, 5_000, 6_000);
-        checkShortage("残高5,000円で6,000円の予約を確定：成立しない", () -> s.confirm.run(s.r));
+        checkThrows("残高5,000円で6,000円の予約を確定：成立しない", InsufficientBalanceException.class,
+                () -> s.confirm.run(s.r));
         check("　残高", 5_000, s.balance());
         check("　状態", ReservationStatus.TENTATIVE, s.r.status());
     }
@@ -116,7 +121,8 @@ public class Day1Check {
     static void extendWithoutEnoughBalance(String form) {
         Scene s = new Scene(form, PaymentMethod.PREPAID, 5_000, 4_000);
         s.confirm.run(s.r);
-        checkShortage("残高1,000円で2,000円の延長：成立しない", () -> s.extend.run(s.r, ONE, 2_000));
+        checkThrows("残高1,000円で2,000円の延長：成立しない", InsufficientBalanceException.class,
+                () -> s.extend.run(s.r, ONE, 2_000));
         check("　残高", 1_000, s.balance());
         check("　追加料金", List.of(), s.r.extraCharges());
         check("　終了時刻", NOON, s.r.end());
@@ -165,14 +171,29 @@ public class Day1Check {
         return states;
     }
 
-    static void checkShortage(String what, Runnable operation) {
-        String message = "例外は起きなかった";
+    /** 部品の登録を忘れたとき。Strategy の形で、前払いだけを Map に入れずに組み立てる。 */
+    static void confirmWithoutRegistration() {
+        PrepaidLedger prepaid = new PrepaidLedger();
+        Customer customer = new Customer("青葉商事", "card-001");
+        prepaid.deposit(customer, 10_000);
+        var service = new rental.strategy.ReservationService(Map.of(
+                PaymentMethod.MONTHLY_BILLING, new rental.strategy.MonthlyBilling(new BillingLedger()),
+                PaymentMethod.CARD, new rental.strategy.CardPayment(new RecordingCardGateway())));
+        Reservation r = new Reservation("R001", customer, PaymentMethod.PREPAID, 6_000, NOON);
+        checkThrows("前払いの予約を確定：例外になる", NullPointerException.class, () -> service.confirm(r));
+        check("　残高", 10_000, prepaid.balanceOf(customer));
+        check("　状態", ReservationStatus.TENTATIVE, r.status());
+    }
+
+    /** ちょうど expected の例外が投げられたことを確かめる。 */
+    static void checkThrows(String what, Class<? extends RuntimeException> expected, Runnable operation) {
+        Object actual = "例外は起きなかった";
         try {
             operation.run();
-        } catch (IllegalStateException e) {
-            message = e.getMessage();
+        } catch (RuntimeException e) {
+            actual = e.getClass();
         }
-        report(what, message.startsWith("前払いの残高が足りません"), message);
+        check(what, expected, actual);
     }
 
     static void check(String what, Object expected, Object actual) {

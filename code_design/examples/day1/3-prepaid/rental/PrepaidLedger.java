@@ -16,11 +16,13 @@ public class PrepaidLedger {
         balances.put(customer, balanceOf(customer) + amount);
     }
 
-    /** 残高から引く。足りなければ、何も変えずに例外を投げる。 */
+    // 残高から引く
     public void withdraw(Customer customer, int amount) {
         int balance = balanceOf(customer);
         if (balance < amount) {
-            throw new IllegalStateException("前払いの残高が足りません");
+            // 足りなければ、残高を変えずに、
+            // 例外を投げて止まる
+            throw new InsufficientBalanceException();
         }
         balances.put(customer, balance - amount);
     }
