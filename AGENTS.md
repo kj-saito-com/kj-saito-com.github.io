@@ -15,6 +15,7 @@
 | `engineering_work_basics/` | ITエンジニアの仕事の基礎 全9 Day | https://kj-saito-com.github.io/engineering_work_basics/ |
 | `app_runtime/` | Webアプリが動くしくみと調べ方 5日間 | https://kj-saito-com.github.io/app_runtime/ |
 | `ai_secretary/` | AI秘書を動かして、仕組みを調べる 導入・全4回・MCP | https://kj-saito-com.github.io/ai_secretary/ |
+| `code_design/` | コードの設計とデザインパターン 本編6 Day（TOP と Day 1 まで作成） | 公開停止中 |
 
 設計メモは `docs/` にあります（サイトには公開しません）。作業の前に、関係するものを読んでください。
 
@@ -26,7 +27,7 @@
 | `docs/app-runtime-design.md` | Webアプリが動くしくみと調べ方の設計書（各 Day の問い・観察・到達条件、サンプルとログの仕様、公開の条件） |
 | `docs/ai-secretary-curriculum-design.md` | AI秘書を動かして、仕組みを調べるの全編実装仕様（題材と資料・各回の問い・評価・技術構成） |
 | `docs/engineering-work-basics-design.md` | ITエンジニアの仕事の基礎の設計メモ（到達目標・題材・各 Day の詳細・評価の決まり・次にやること） |
-| `docs/code-design-design.md` | コードの設計とデザインパターンを題材から作り直す設計メモ（目指す形・題材・各回の順番・各回の比較・次にやること）。教材は公開停止中 |
+| `docs/code-design-design.md` | コードの設計とデザインパターンの設計メモ（目指す形・題材・各回の順番・各回の比較・次にやること） |
 | `java_sql_spring_curriculum/spec.md` | Java・SQL・Spring の統一仕様と、教材を書くときの決まり（8節「教材を書くときのルール」） |
 
 ## 作業の進め方（必ず守る）
@@ -164,6 +165,19 @@
 - **第3回の操作画面はタブごと**：確定した予定・変更案・操作履歴を1つにまとめて、タブの sessionStorage に置く（`assets/js/day3-sim.js`）。同じタブで再読み込みすると戻り、ほかのタブの操作やリセットとは混ざらない。「演習開始状態に戻す」で消す問い・欄（`data-resets`）も、`data-scope="tab"` でそのタブに置く。確定のときに書き込めなければ保存失敗として扱う。テストは `.github/ai-secretary-check/test_day3_sim.js`（`node --test`。`ai-secretary-check.yml` で動かす）
 - **CI**：`pages-build-check.yml` と `.github/ai-secretary-check/check_site.py`。ページの記録の「送った文章」がアプリの作る文章と同じかは `check_prompts.py` で確かめる。答えになる文を、折りたたみの外に出していないかは、スクリプトの `SPOILERS` に足して確かめる
 
+## コードの設計とデザインパターン（`code_design/`）
+
+設計は `docs/code-design-design.md` に従う。公開は停止中で、再開はユーザーが決める。
+
+- **対象と形**：Java の基礎研修を終えた新人・若手。コードを読んで判断する教材で、環境構築と実装の演習は、受講の必須手順にしない
+- **ファイル**：`index.md`（TOP）、`dayN.md`（解答例もこのページの折りたたみに置き、`answers/` は作らない）、`_data/curriculum.yml`（Day の一覧。まだない Day は `ready: false`）。比較のコードは `examples/dayN/`（Java 21。サイトには公開しない）に、段階ごとにそのまま動く一式を置く
+- **ページの型**：この日の要点・ゴール → 最初にあるもの → 依頼 → 2つの形を読み比べる → 問い → パターンの名前 → 元の形で十分な条件 → 完了チェックとまとめ
+- **比較は公平に**：比べる相手は、現場で素直に書いた形。パターンを見せるための要件や不具合を足さない。データの変更や共通メソッドで済む例も見せ、直す場所の数の差を大きく見せない
+- **名前はあとで**：パターンの名前は、比べたあとの節で初めて出す。題名・要点・メニュー・折りたたみの中にも出さない（TOP の「この教材で扱うパターンと、扱わないパターン」は除く）
+- **先に書いてから開く**：問いの答えは `<details markdown="1">` に置く。`<summary>` は文字だけにし、答えを書かない。中に見出し（h2・h3）と別の `<details>` を置かない。変更後のコードと、直す場所の表も、折りたたみの中に置く
+- **本文のコード**：`examples/` から取り出し、前の行に `<!-- code-check: examples/dayN/…/X.java -->` を付ける（メソッドだけを載せるときは、左に詰めてよい）
+- **CI**：比較のコードと本文の一致は `code-design-check.yml`、ページは `pages-build-check.yml` と `check_site.py`（どちらのスクリプトも `.github/code-design-check/`）。比較のコードは、両方の形の一致だけでなく、仕様から決めた期待値でも確かめる。Day を足したら、`check_site.py` の `DAYS` と `check_examples.py` にも足す
+
 ## 手元で確かめるコマンド
 
 どれもリポジトリ直下で、上から順に実行できます。bash 用の書き方です（Windows では Git Bash で実行します。`|| true` と行末の `\` はコマンドプロンプトでは使えません）。
@@ -236,6 +250,13 @@ AI秘書を動かして、仕組みを調べるのローカル版は、次のと
 python3 -m venv ai_secretary/app/.venv
 ai_secretary/app/.venv/bin/python -m pip install -r ai_secretary/app/requirements.txt   # Windows の Git Bash では .venv/Scripts/python
 (cd ai_secretary/app && .venv/bin/python -m unittest discover tests)
+```
+
+コードの設計とデザインパターンは、次のとおりです。`check_examples.py` には JDK 21 が要ります。ページの確認（`check_site.py`）は、組み立てたサイトが要るので CI で行います。
+
+```
+python3 .github/code-design-check/check_examples.py
+python3 .github/code-design-check/check_code.py
 ```
 
 Jekyll の本番どおりのビルドは GitHub Actions（`pages-build-check.yml`）で確かめます。手元に Ruby がなくてもかまいません。

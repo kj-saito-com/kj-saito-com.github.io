@@ -1,0 +1,12 @@
+package rental.strategy;
+
+import rental.BillingLedger;
+import rental.CardGateway;
+
+/** 部品を組み立てる場所。 */
+public class AppSetup {
+    public static ReservationService create(BillingLedger billing, CardGateway cards) {
+        Payments payments = new Payments(new MonthlyBilling(billing), new CardPayment(cards));
+        return new ReservationService(payments);
+    }
+}

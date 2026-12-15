@@ -1,8 +1,8 @@
 # コードの設計とデザインパターン カリキュラム 設計メモ（題材から作り直し）
 
-最終更新: 2026-12-15（データの変更で済ませる依頼の置き場所と、今の `code_design/` の扱いを決めて記載。本文に着手する前に決めることは、すべて決まった。候補（Day 5 の発展・Day 7・Facade）は未検証）
+最終更新: 2026-12-15（旧版を、新しい TOP と Day 1 で置き換えた。候補（Day 5 の発展・Day 7・Facade）は未検証）
 
-このメモは、今ある `code_design/` の教材（送料の Strategy・Factory の試作、備品申請の旧版）を前提にしない。`code_design/` の本文・演習・CI には、まだ何も反映していない。旧版の全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。
+`code_design/` には、このメモに沿って作った TOP と Day 1 がある（[Issue #274](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/274)）。Day 2〜6 の本文は、まだない。公開は停止のまま。旧版（備品申請の Day 1〜6・最終課題、送料の Strategy・Factory の試作）は消した（git の履歴には残る）。旧版の全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。
 
 ## 目指す形（決定）
 - 一つの業務システムが小さく始まって運用され、自然な変更依頼が来るたびに、その箇所をリファクタリングする
@@ -132,11 +132,13 @@ class Payments {
     }
 }
 
-class CancelService {
+class ReservationService {
     void cancel(Reservation r, int cancelFee) {
-        Payment payment = payments.forMethod(r.paymentMethod());   // 予約に記録した支払い方法で選ぶ
-        payment.onCancel(r, cancelFee);
+        requireStatus(r, ReservationStatus.CONFIRMED);
+        payments.forMethod(r.paymentMethod()).onCancel(r, cancelFee);   // 予約に記録した支払い方法で選ぶ
+        r.setStatus(ReservationStatus.CANCELLED);                       // 支払いの処理が成功してから、予約を変える
     }
+    // confirm（確定）と extend（延長）も同じ順番
 }
 ```
 
@@ -224,6 +226,7 @@ class PrepaidPayment implements Payment {
 
 1. 支払い方法を一つ増やすとき、どのファイルを開いて、どこを直すか
 2. 全方式に共通の操作を一つ増やすとき、どこを直すか。自分ならどちらの形を選ぶか
+   - 操作の例は「予約の日時を変更して料金が変わったときの、差額の精算」。名前を挙げるだけにし、精算のルールとコードは書かない。解答例は、どこを開くかという構造の話にとどめる
 
 見たいのは、Strategy を書けるかではなく、変更の依頼を読んで、二つの形でどこを開くかを説明できるか。
 
@@ -1003,6 +1006,7 @@ class LoseResponseAfterIssue implements RoomKey {
 
 ### 比較を進めながら決める
 1. **言葉とクラス名**：`reserve`（予約の受付）・`confirm`（確定）・`cancel`（取消）・`extend`（延長）と、状態の名前。回をまたいで食い違わないように、比較を作りながらこのメモに足す
+   - Day 1 で決めた名前：呼び出し側は `ReservationService`（`confirm`・`cancel`・`extend`）、部品を組み立てる場所は `AppSetup`、予約の状態は `ReservationStatus`（`TENTATIVE`・`CONFIRMED`・`CANCELLED`）。Day 4・Day 5 の比較のコードにある `Status` は、本文にするときに `ReservationStatus` にそろえる
 
 ### 本文に着手する前に決める
 すべて決まった（上の「決まったこと」）。
@@ -1038,5 +1042,8 @@ class LoseResponseAfterIssue implements RoomKey {
 ### 順番
 本編6回（Day 1〜6）の比較はそろった。
 
-1. `code_design/` の本文を作り直す。Day 1 の PR で旧版を置き換え、Day 1 を先に仕上げ、受講者の目線で読んでから、残りの回に展開する（Day 1 は [Issue #274](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/274)）。あわせて、地図（`curriculum-map.md`）の「各教材の範囲」も直す
-2. Day 5 の発展（Null Object、発行できたか分からない結果）、Day 7（Template Method）、Facade（月次請求の Excel 出力）を同じやり方で比べ、入れるか外すかを決める（1 と並行でよい）
+旧版の置き換えと、TOP・Day 1 の本文は作った（[Issue #274](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/274)）。
+
+1. Day 1 を受講者の目線で読み、直すところ、受講者向けの穴埋めや自動採点が要るか、公開を再開する条件を決める
+2. 残りの回（Day 2〜6）の本文に展開する
+3. Day 5 の発展（Null Object、発行できたか分からない結果）、Day 7（Template Method）、Facade（月次請求の Excel 出力）を同じやり方で比べ、入れるか外すかを決める（1・2 と並行でよい）
