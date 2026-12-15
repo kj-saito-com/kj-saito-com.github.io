@@ -473,7 +473,7 @@ public void extend(Reservation r, LocalTime newEnd, int extraPrice) {
 
 </details>
 
-## 7. この形の名前：Strategy
+## 7. この形の名前
 
 支払い方法ごとにクラスにまとめた形は、**Strategy**（ストラテジー）と呼ばれるデザインパターンです。次の3つの役でできています。
 

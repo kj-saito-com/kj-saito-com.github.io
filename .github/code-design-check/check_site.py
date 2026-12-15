@@ -43,6 +43,7 @@ class Article(HTMLParser):
         self.errors = []
         self.shown = ''       # 折りたたみの外の文字と、折りたたみの summary
         self.hidden = ''      # 折りたたみの中の文字
+        self.headings = ''    # 見出し（h2・h3）の文字。site.js が、ページの目次に並べる
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -66,6 +67,8 @@ class Article(HTMLParser):
     def handle_data(self, data):
         if not self.stack:
             return
+        if {'h2', 'h3'} & set(self.stack):
+            self.headings += data
         if 'details' in self.stack and 'summary' not in self.stack:
             self.hidden += data
         else:
@@ -138,6 +141,8 @@ def main(site):
         before, found, _ = article.shown.partition(day['reveal'])
         if not found or day['name'] in before + article.hidden:
             errors.append(f'{page}: パターンの名前「{day["name"]}」が、「{day["reveal"]}」の節より前か、折りたたみの中に出ている')
+        if day['name'] in article.headings:
+            errors.append(f'{page}: 見出しにパターンの名前「{day["name"]}」がある（ページの目次に、比べる前から出てしまう）')
         m = re.search(r'<div class="done-check">(.*?)</div>', html, re.S)
         if not m or '<ul>' not in m.group(1):
             errors.append(f'{page}: done-check の囲みがないか、中が HTML になっていない')
