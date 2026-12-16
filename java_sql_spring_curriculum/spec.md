@@ -514,7 +514,7 @@ Day17（2周目の最初）で、次のコードを使って `src/main/resources
 | 14 | ― | `TodoService`（`findAll`、`create`、`finish`、`delete`）。B01・B02 | ― |
 | 15 | ― | ― | `TodoController`、`TodoForm`、`TodoMapper`、`todo/list.jsp`。**チュートリアルのアプリが完成** |
 | 16 | `account` を作り、`demo` を入れる | `Account`、`AccountRepository`、`AccountSharedService`、`AccountUserDetails`、`AccountUserDetailsService` | `SpringSecurityConfig`、`LoginController`、`AccountController`（view）、ログイン画面、ウェルカム画面、アカウント情報画面 |
-| 17 | `todo` に `username`・`todo_description`・`version` を足す（`migration-day17.sql`。既存のToDoは `demo` のものにする） | 持ち主のチェック（B03）、更新と楽観ロック（B05）、メッセージのコード化、`AccountRepository.create`（テストで2人目のユーザーを作るため） | `@AuthenticationPrincipal`、更新画面、`application-messages.properties` |
+| 17 | `todo` に `username`・`todo_description`・`version` を足す（`migration-day17.sql`。既存のToDoは `demo` のものにする） | 持ち主のチェック（B03）、更新と楽観ロック（B05）、メッセージのコード化、`AccountRepository.create`（テストで2人目のユーザーを作るため）。メッセージ → 持ち主 → 説明と更新 → 楽観ロックの、4つの区切りで作る | `@AuthenticationPrincipal`、更新画面、`application-messages.properties` |
 | 18 | ― | `TodoCriteria`、ページ単位の検索、`findByIdForUpdate`、`unfinish`（B01・B04） | 検索フォーム、`t:pagination`、未完了に戻すボタン |
 | 19 | ― | `AccountService`（B06・B07） | アカウント登録画面、相関チェック |
 | 20 | 追加課題：`todo` に `due_date` を足す（`migration-day20.sql`） | 追加課題：`Todo.dueDate`・`isOverdue`、更新で期限日も変える | 追加課題：期限日の入力（B08）と表示。総合演習（動作確認、例外処理、テスト、レビュー） |
@@ -529,7 +529,7 @@ Day17（2周目の最初）で、次のコードを使って `src/main/resources
 |---|---|---|
 | `reference-app/round1/` | 1周目の完成形（Todoチュートリアル＋セキュリティチュートリアルの範囲） | Day12〜16 の解答 |
 | `reference-app/final/` | 2周目まで終えた完成形 | Day17〜20 の解答 |
-| `reference-app/checkpoints/` | 途中の Day の状態を組み立てるための差分。`day20/` は、final に Day20 の追加課題（期限日）を足した解答例 | Day13〜15、17〜18、20 の解答 |
+| `reference-app/checkpoints/` | 途中の Day の状態を組み立てるための差分。`day17-step1/`〜`day17-step3/` は、Day17 の区切り1〜3が終わった時点の差分。`day20/` は、final に Day20 の追加課題（期限日）を足した解答例 | Day13〜15、17〜18、20 の解答 |
 
 - 解答例のコードは、ここから取ります。GitHub Actionsで、round1・final と、checkpoints で組み立てた途中の Day の状態を毎回ビルド・テストし、Tomcat 11 で起動して画面を通しで操作しています。
 - 受講者が自分のコードと見比べるときにも使えます。
