@@ -8,7 +8,7 @@
 
 | 教材 | URL | 内容 |
 |---|---|---|
-| [Java・SQL・Spring（TERASOLUNA）学習カリキュラム](https://kj-saito-com.github.io/java_sql_spring_curriculum/) | <https://kj-saito-com.github.io/java_sql_spring_curriculum/> | Java の基礎研修を終えた新人〜若手向けの20日間の教材。Java（Day1〜5）、SQL（Day6〜10）、TERASOLUNA での Web アプリ開発（Day11〜20） |
+| [Java・SQL・Spring（TERASOLUNA）学習カリキュラム](https://kj-saito-com.github.io/java_sql_spring_curriculum/) | <https://kj-saito-com.github.io/java_sql_spring_curriculum/> | Java の基礎研修を終えた新人〜若手向けの20日間の教材。Java（Day1〜5）、SQL（Day6〜10）、TERASOLUNA での Web アプリ開発（Day11〜19）と総合テスト・レビュー（Day20）。修了後は [発展A アカウント登録](https://kj-saito-com.github.io/java_sql_spring_curriculum/phase3/account)・[発展B 期限日](https://kj-saito-com.github.io/java_sql_spring_curriculum/phase3/deadline) に取り組めます |
 | [アルゴリズムとデータ構造](https://kj-saito-com.github.io/algorithms_data_structures/) | <https://kj-saito-com.github.io/algorithms_data_structures/> | Java の基礎研修を終えた新人〜若手向けの10日間の教材。計算量、配列・リスト・ハッシュ・木などの仕組み、業務コードの性能改善 |
 | [オブジェクトとメモリ](https://kj-saito-com.github.io/object_memory/) | <https://kj-saito-com.github.io/object_memory/> | Java の基礎研修を終えた新人〜若手向けの8日間の教材。参照・同一性・複製・生成・共有・寿命を、矢印の図で追う |
 | [ITエンジニアの仕事の基礎](https://kj-saito-com.github.io/engineering_work_basics/) | <https://kj-saito-com.github.io/engineering_work_basics/> | 新人〜若手向けの全9回の教材（Java などの受講歴は不要）。仕事の話を受け取り、まとめ、図と会話で相手と認識をそろえて、次に渡す |
@@ -75,8 +75,8 @@ Phase3 の解答例のコードは、`java_sql_spring_curriculum/reference-app/`
 | フォルダ | 中身 |
 |---|---|
 | `round1/` | 1周目（Day12〜16）の完成形。TERASOLUNA 公式の Todo・セキュリティチュートリアルの範囲 |
-| `final/` | 2周目（Day17〜19）まで終えた完成形 |
-| `checkpoints/` | 途中の Day（13〜15、17〜18）の状態を組み立てるための差分と、Day20 の追加課題の解答例 |
+| `final/` | 2周目（Day17〜19）まで終えた完成形。Day20 の総合テストでも使う |
+| `checkpoints/` | 途中の Day（13〜15、17〜18）の状態を組み立てるための差分と、修了後の発展A・Bの解答例 |
 | `day11-spring-basics/` | Day11 の演習（DI と AOP）の完成形 |
 
 詳しくは [reference-app/README.md](https://github.com/kj-saito-com/kj-saito-com.github.io/blob/main/java_sql_spring_curriculum/reference-app/README.md) を見てください。

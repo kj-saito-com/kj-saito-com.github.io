@@ -76,7 +76,7 @@ SQLを書くMyBatisのXMLは、`src/main/resources` の下の、Repositoryと同
 | ログイン・ログアウト | ユーザー名とパスワードでログインする | 16 |
 | アカウント情報 | ログイン中のアカウントの情報を表示する | 16 |
 
-2周目（Day17〜19）で、「自分のToDoだけを扱う」「更新」「検索とページ切り替え」「アカウント登録」などを足していきます。
+2周目（Day17〜19）で、「自分のToDoだけを扱う」「更新」「検索とページ切り替え」「作成日の相関チェック」などを足していきます。
 
 **`todo` テーブル**（今日作る。Todoチュートリアルと同じ4列）
 
@@ -272,12 +272,33 @@ database.driverClassName=org.h2.Driver
 
 3. 次のSQLで、テーブルができたことを確かめます。
 
-```sql
-SELECT column_name, data_type, is_nullable
-FROM information_schema.columns
-WHERE table_name = 'todo'
-ORDER BY ordinal_position;
-```
+   ```sql
+   SELECT column_name, data_type, character_maximum_length, is_nullable
+   FROM information_schema.columns
+   WHERE table_name = 'todo'
+   ORDER BY ordinal_position;
+   ```
+
+   次の4行が出れば成功です。`character_maximum_length` は、`VARCHAR(30)` の `30` のような、文字数の上限です。違うところがあれば、`schema.sql` を直して、もう一度実行します。
+
+   | column_name | data_type | character_maximum_length | is_nullable |
+   |---|---|---|---|
+   | `todo_id` | `character varying` | 36 | `NO` |
+   | `todo_title` | `character varying` | 30 | `NO` |
+   | `finished` | `boolean` | （空） | `NO` |
+   | `created_at` | `timestamp without time zone` | （空） | `NO` |
+
+4. 次のSQLで、主キーを確かめます。`todo_id` の1行だけが出れば成功です。1行も出ないときは、`PRIMARY KEY` を書き忘れています。
+
+   ```sql
+   SELECT k.column_name
+   FROM information_schema.table_constraints t
+   JOIN information_schema.key_column_usage k
+     ON k.constraint_schema = t.constraint_schema
+    AND k.constraint_name = t.constraint_name
+   WHERE t.table_name = 'todo'
+     AND t.constraint_type = 'PRIMARY KEY';
+   ```
 
 #### 実装ヒント
 
@@ -313,6 +334,8 @@ Eclipse の中で Tomcat を動かし、アプリを起動します。
 6. ブラウザで `http://localhost:8080/todo/` を開きます。
 
 `Hello world!` と、サーバーの時刻が表示されれば成功です。
+
+> **データベースの設定を間違えていても、今日は画面が表示されます。** ブランクプロジェクトは、起動のときにはまだデータベースに接続しないためです。接続先・ユーザー名・パスワードが正しいかは、Day13 で Repository のテストを動かすときに分かります。そのときに接続のエラーが出たら、今日の演習2の `todo-infra.properties` を見直してください。
 
 #### Eclipse でうまく起動できないとき：war ファイルを Tomcat に置く
 

@@ -11,7 +11,7 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
  */
 public interface TodoService {
 
-    /** Day18：検索条件に合うToDoを1ページ分取得する（チュートリアルの findAll を置き換え）。 */
+    /** Day19：検索条件に合うToDoを1ページ分取得する（チュートリアルの findAll を置き換え）。 */
     Page<Todo> findPage(TodoCriteria criteria, Pageable pageable);
 
     /** Day17：自分のものでなければ ResourceNotFoundException（B03）。 */
@@ -20,7 +20,7 @@ public interface TodoService {
     /** Todoチュートリアル：B01。 */
     Todo create(Todo todo);
 
-    /** Day17：B03、B05。 */
+    /** Day18：B03、B05。 */
     Todo update(Todo todo);
 
     /** Todoチュートリアル：B02（Day17 から B03 も）。 */

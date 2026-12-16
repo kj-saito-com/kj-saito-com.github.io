@@ -1,423 +1,211 @@
 ---
 layout: default
-title: "Day 19: アカウント登録（パスワードのハッシュ化、相関チェック）"
+title: "Day 19: 検索、ページ切り替え、作成日の相関チェック"
 ---
-# Day 19: アカウント登録（パスワードのハッシュ化、相関チェック）
+# Day 19: 検索、ページ切り替え、作成日の相関チェック
 
-## 学習の目的と背景
+## 学習の目的
 
-1周目のアプリでは、ユーザーは初期データの `demo` だけで、ほかのユーザーは SQL で入れるしかありませんでした。今日は、ログイン画面から **自分でアカウントを登録できる** ようにします。今日で、統一仕様の機能（F01〜F09）がすべてそろい、`reference-app/final` と同じ形になります。
+「4月に作った完了済みの買い物だけ見たい」。タイトルと状態に、作成日の範囲を加えます。11件以上あれば、同じ条件で続きを表示します。ログイン中の人以外のデータを件数にも含めないことが大切です。
 
-アカウント登録では、次の3つを学びます。
+Day18 の40件が成功したら、作業ブランチ `day19` を作ります。今日はデータベースの列は変えません。`mvn` のコマンドは `todo` フォルダで実行します。
 
-| 学ぶこと | 内容 |
-|---|---|
-| パスワードのハッシュ化（B07） | パスワードはそのまま保存せず、元に戻せない形（ハッシュ値）にして保存する |
-| 相関チェック | 「パスワードと確認用パスワードが同じ」のような、**2つ以上の項目を比べる** 入力チェック |
-| 重複のチェック（B06） | ユーザー名は、すでに使われていたら登録できない。同時に登録された場合も、データベースの主キー制約で防ぐ |
+## 1. 検索
 
-**今日の業務ルール**
+### 1.1 検索フォームと検索条件
 
-| No | ルール | 違反したとき |
+| クラス | 層 | 役割 |
 |---|---|---|
-| B06 | ユーザー名は重複できない | 登録できない（業務エラー） |
-| B07 | パスワードはハッシュ化して保存する（ブランクプロジェクトの初期設定の PBKDF2）。平文では保存しない | ― |
+| `TodoSearchForm` | アプリケーション層 | 画面から送られた検索条件（タイトル、完了状態、作成日）を受け取る |
+| `TodoCriteria` | ドメイン層（`domain.repository.todo`） | Repository に渡す検索条件。画面の項目に加えて、**持ち主**（ログイン中のユーザー）を持つ |
 
-**前提**
+画面の Form をそのまま Repository に渡さず、ドメイン層の `TodoCriteria` に詰め替えるのは、Day15 の `TodoForm` → `Todo` と同じ理由です。ドメイン層は画面のことを知らないようにします。持ち主は、画面からは受け取らず、Controller でログイン中のユーザー名を入れます。
 
-- Day18 の演習が終わっていること
-- Day16（Spring Security、`PasswordEncoder`、`permitAll`）、Day15（入力チェック、Form）
-- 今日の作業用のブランチ（`day19`）を作っておくこと（前の日のプルリクエストがまだマージされていないときは、[Gitによる資産管理](../phase0/git.md)の「8.2 前の日のレビューを待っているときの始め方」の手順で作ります）
+**検索フォームは GET で送ります。** 検索はデータを変えない操作なので、GET でよく（Day11）、検索条件が URL のクエリ文字列に残るので、ブックマークしたり、ページ切り替えのリンクに条件を付けたりできます。
 
----
+### 1.2 動的 SQL
 
-## 1. パスワードのハッシュ化（B07）
+「タイトルが入力されていればタイトルで絞り込む」「完了状態が選ばれていれば完了状態で絞り込む」のように、条件によって SQL を変えることを **動的 SQL** といいます。MyBatis では、XML のタグで書きます。
 
-### 1.1 なぜハッシュ化するのか
-
-データベースのデータが漏れてしまったときに、パスワードがそのまま保存されていると、すぐに不正ログインされます。多くの人は同じパスワードを別のサービスでも使っているので、被害はこのアプリだけで済みません。
-
-そこで、パスワードは **ハッシュ関数** で変換した値（ハッシュ値）だけを保存します。
-
-- ハッシュ値から、元のパスワードには戻せません。
-- ログインのときは、入力されたパスワードを同じ方法でハッシュ化し、保存しているハッシュ値と同じかどうかを比べます。
-
-### 1.2 PasswordEncoder
-
-Spring Security の `PasswordEncoder` が、ハッシュ化と比較をしてくれます。
-
-| メソッド | 意味 |
+| タグ | 意味 |
 |---|---|
-| `encode(平文)` | ハッシュ化する。登録のときに使う |
-| `matches(平文, ハッシュ値)` | 同じパスワードかどうかを比べる。ログインのときに Spring Security が使う |
+| `<if test="条件">` | 条件が正しいときだけ、中の SQL を入れる。条件には `!=`・`and` と、空文字の `''`、`null` が使える（XML なので `&&` はそのまま書けない） |
+| `<where>` | 中に条件があれば `WHERE` を付ける。先頭の余分な `AND`・`OR` は取り除く |
+| `<sql id="…">` と `<include refid="…" />` | SQL の一部に名前を付けて、何か所かで使い回す |
 
-ブランクプロジェクトの `ApplicationContextConfig` には、`passwordEncoder` という名前の `DelegatingPasswordEncoder` が定義されています（Day16）。ハッシュ値の先頭に `{pbkdf2}` のような **方式の名前** が付き、その方式でハッシュ化・比較します。初期データの `demo` のパスワードも `{pbkdf2}…` の形です。
+**書き方の例**：Day6 の4節「PostgreSQLの基本操作」で使った `employees`（社員）テーブルを、給与（`salary`）の範囲で絞り込みます。下限と上限は、どちらも入力しなくて構いません。
 
+```xml
+<select id="findBySalary" resultType="map">
+    SELECT
+        id,
+        last_name,
+        salary
+    FROM
+        employees
+    <where>
+        <if test="minSalary != null">
+            salary &gt;= #{minSalary}
+        </if>
+        <if test="maxSalary != null">
+            AND salary &lt;= #{maxSalary}
+        </if>
+    </where>
+</select>
 ```
-{pbkdf2}6d9b8764c4873286f2334f50814c2aa8e396b46d85afaeb12d4120dfae7c28…
-```
 
-- PBKDF2 は、わざと計算に時間がかかるようにしたハッシュ化の方式です。漏れたハッシュ値から、総当たりでパスワードを探すのに時間がかかるようにしています。
-- `encode` は、毎回ちがう **ソルト**（ランダムな値）を混ぜるので、同じパスワードでも毎回ちがうハッシュ値になります。そのため、「ハッシュ値が同じユーザーは、パスワードも同じ」ということが分かりません。
+XML では `<` をそのまま書けないので、`&lt;` と書きます（`>` は `&gt;`）。入力によって、実行される SQL は次のように変わります。
 
-> ブランクプロジェクトには、`passwordEncoder` のほかに、`pbkdf2PasswordEncoder` と `bCryptPasswordEncoder` の Bean もあります。`PasswordEncoder` 型の Bean が3つあるので、型だけでは1つに決まりません。`@Qualifier("passwordEncoder")` で名前を指定して、ログインのとき（`SpringSecurityConfig`）と同じものを使います。
-
-### 1.3 パスワードの長さ
-
-統一仕様では、パスワードは **8〜128文字** です。
-
-- 下限の8文字は、短すぎて推測されやすいパスワードを防ぐためです。
-- 上限の128文字は、極端に長い入力でハッシュ化に時間がかかり、サーバーが重くなるのを防ぐためです。
-
-## 2. 相関チェック
-
-### 2.1 単項目チェックと相関チェック
-
-| | 単項目チェック | 相関チェック |
+| 下限 | 上限 | `FROM employees` の後ろ |
 |---|---|---|
-| 確かめること | 1つの項目だけで判断できること（必須、文字数、使える文字） | 2つ以上の項目を比べないと判断できないこと（パスワードと確認用パスワードが同じ） |
-| 書き方 | Form のフィールドに Bean Validation のアノテーション（`@NotBlank`、`@Size`、`@Pattern`） | Spring の `Validator` を実装したクラス |
+| なし | なし | 何も付かない（全員） |
+| 50000 | なし | `WHERE salary >= ?` |
+| なし | 80000 | `WHERE salary <= ?`（先頭の `AND` は取り除かれる） |
+| 50000 | 80000 | `WHERE salary >= ? AND salary <= ?` |
 
-### 2.2 Validator
+自分で SQL を書く条件は次の3つです。作成日の範囲は演習2の雛形に入れました。
 
-`Validator` には、2つのメソッドを書きます。
+- **持ち主**：必ず絞り込む。他人の ToDo を見せないため（B03）
+- **タイトル**：入力されているとき（`null` でも空文字でもないとき）だけ、部分一致で絞り込む
+- **完了状態**：選ばれているとき（`null` でないとき）だけ絞り込む
 
-| メソッド | 書くこと |
+この条件は、件数を数える SQL と、1ページ分を取り出す SQL の両方で使います。`<sql>` に1つだけ書いて使い回すと、片方だけを直し忘れて、件数と一覧が食い違うことを防げます。
+
+### 1.3 LIKE のエスケープ
+
+部分一致は `todo_title LIKE '%牛乳%'` のように書きますが、`%` と `_` は `LIKE` の特別な文字です（`%` は「何文字でも」、`_` は「どれか1文字」）。利用者が「100%」と入力したときに、`%` をそのまま `LIKE` に入れると、「100 で始まるすべて」に一致してしまいます。
+
+そこで、入力された値の中の `%` と `_` の前に **エスケープ文字** を付けて、「次の文字は普通の文字」と伝えます。次の2つを組み合わせます。
+
+| 書くもの | 役割 |
 |---|---|
-| `supports(Class<?> clazz)` | どの Form をチェックするか |
-| `validate(Object target, Errors errors)` | チェックの中身。`target` が Form、`errors` がエラーの入れ物 |
+| `QueryEscapeUtils.toContainingCondition(値)`（TERASOLUNA の部品） | 値の中の `%`・`_` の前に `~` を付け、前後に部分一致の `%` を付ける（`100%` → `%100~%%`） |
+| SQL の `ESCAPE '~'`（`LIKE` の条件のすぐ後ろに書く） | エスケープ文字が `~` であることを、データベースに伝える |
 
-**書き方の例**：Day18 の「1.2 動的 SQL」で見た、社員を給与の範囲で探す画面を考えます。下限と上限を両方入力したときは、下限が上限以下かどうかを確かめます。
+SQL の中で Java の部品を呼ぶには、MyBatis の `<bind name="名前" value="式" />` を使います。式の結果に名前を付けて、そのあとの SQL で `#{名前}` として使えるようにするタグです。式の中では、`static` メソッドを `@クラスの完全修飾名@メソッド名(引数)` の形で呼びます。`QueryEscapeUtils` の完全修飾名は `org.terasoluna.gfw.common.query.QueryEscapeUtils` です。値は `#{…}` で渡すので、SQL インジェクションの心配はありません。
 
-```java
-@Component
-public class SalarySearchFormValidator implements Validator {
+**書き方の例**：部署が同じで、メールアドレスが入力した文字で **始まる** 社員を探します。前方一致なので、`toContainingCondition` ではなく `toStartingWithCondition`（後ろにだけ `%` を付ける）を使います。
 
-    @Override
-    public boolean supports(Class<?> clazz) {
-        return SalarySearchForm.class.isAssignableFrom(clazz);
-    }
-
-    @Override
-    public void validate(Object target, Errors errors) {
-        SalarySearchForm form = (SalarySearchForm) target;
-        // どちらかが空なら、比べない
-        if (form.getMinSalary() == null || form.getMaxSalary() == null) {
-            return;
-        }
-        if (form.getMinSalary() > form.getMaxSalary()) {
-            errors.rejectValue("maxSalary", "e.td.employee.8001");
-        }
-    }
-}
+```xml
+<select id="findByEmailPrefix" resultType="map">
+    <bind name="emailPrefix"
+        value="@org.terasoluna.gfw.common.query.QueryEscapeUtils@toStartingWithCondition(email)" />
+    SELECT
+        id,
+        last_name,
+        email
+    FROM
+        employees
+    WHERE
+        department = #{department}
+        AND email LIKE #{emailPrefix} ESCAPE '~'
+</select>
 ```
 
-- `errors.rejectValue(項目名, メッセージコード)` で、その項目のエラーにします。画面では `<form:errors path="maxSalary" />` に表示されます。
-- **単項目チェックでエラーになっている項目は、相関チェックをしない** ようにします。たとえばパスワードが空のときに「一致しません」まで表示されると、利用者はどちらを直せばよいか迷います。また、値が `null` のまま比べると、`NullPointerException` になることがあります。
-- ある項目が、すでに単項目チェックでエラーになっているかは、`errors.hasFieldErrors(項目名)` で分かります。
+`email` に「sato_」と入力すると、`emailPrefix` は `sato~_%` になります。`_` は文字として扱われるので、`sato_k@example.com` は見つかり、`satomi@example.com` は見つかりません。
 
-### 2.3 Controller に Validator を登録する
+## 2. ページ切り替え
 
-Controller に `@InitBinder` を付けたメソッドを作り、Validator を足します。
+### 2.1 Pageable と Page
 
-**書き方の例**：社員を探す画面で、給与の範囲と、入社日の範囲の2つを確かめます。
+Spring Data の部品（TERASOLUNA に入っています）を使います。
 
-```java
-    @InitBinder("employeeSearchForm")
-    public void initSearchBinder(WebDataBinder binder) {
-        binder.addValidators(salaryRangeValidator, hireDateRangeValidator);
-    }
+| クラス | 意味 |
+|---|---|
+| `Pageable` | 「何ページ目（0から数える）を、何件ずつ」という指定。`getPageSize()`・`getOffset()`（何件飛ばすか） |
+| `Page<T>` | 1ページ分のデータと、全体の件数などを持つ。`getContent()`（そのページのデータ）、`getTotalElements()`（全件数）、`getNumber()`（ページ番号） |
+| `PageRequest` | `Pageable` の実装。`PageRequest.of(ページ番号, 件数)` で作る |
+| `PageImpl` | `Page` の実装。`new PageImpl<>(1ページ分のリスト, pageable, 全件数)` で作る |
+
+Controller の引数に `Pageable` を書くと、リクエストの `page`（ページ番号）と `size`（1ページの件数）から作って渡してくれます（ブランクプロジェクトの `SpringMvcConfig` に設定があります）。`@PageableDefault(size = 10)` で、指定がないときの件数を決めます。
+
+### 2.2 SQL
+
+1ページ分を取り出す SQL と、全件数を数える SQL の **2つ** を実行します。全件数は、ページ切り替えのリンクと「N件中」の表示に使います。
+
+- 1ページ分だけを取り出すには、`LIMIT` に取り出す件数、`OFFSET` に先頭から飛ばす件数を書きます。10件ずつの2ページ目なら、10件を飛ばして10件を取り出します。
+- 並び順を必ず決めます。決まっていないと、ページごとに同じ行が出たり、出ない行があったりします。今日も Day13 と同じく、作成日時の新しい順で、作成日時が同じなら ID の順です。
+- Repository のメソッドの引数が2つ（検索条件と `Pageable`）あるので、`@Param("criteria")`・`@Param("pageable")` で名前を付け、XML では `#{criteria.username}`・`#{pageable.pageSize}`・`#{pageable.offset}` と書きます。
+
+**書き方の例**：社員を、部署ごとに、給与の高い順で、1ページ分だけ取り出します。
+
+```xml
+<select id="findPage" resultType="map">
+    SELECT
+        id,
+        department,
+        salary
+    FROM
+        employees
+    ORDER BY
+        department,
+        salary DESC,
+        id
+    LIMIT #{pageable.pageSize}
+    OFFSET #{pageable.offset}
+</select>
 ```
 
-- `@InitBinder` のかっこの中は、Model に入る Form の名前（クラス名の先頭を小文字にしたもの）です。名前を書かないと、この Controller のすべての Form にも Validator が使われ、`supports` で対象外の Form にも呼ばれてエラーになることがあります。
-- `addValidators` には、Controller がコンストラクタで受け取った Validator を渡します。1つだけでも構いません。
-- こうしておくと、Controller の引数で `@Validated` を付けた Form の入力チェックで、Bean Validation（単項目チェック）のあとに、Validator（相関チェック）も実行されます。結果はどちらも `BindingResult` に入ります。
+並べる列は、優先する順に `,` で区切ります。`DESC`（大きい順・新しい順）は、付けた列だけに効きます。最後の `id` は、部署も給与も同じ社員の順番を決めるためのものです。
 
-## 3. 重複のチェック（B06）
+### 2.3 画面：`t:pagination`
 
-Service で、登録する前にユーザー名が使われていないかを `findById` で確かめ、使われていれば業務エラー（`e.td.account.8001`）にします。
+TERASOLUNA の `<t:pagination>` タグに `Page` を渡すと、ページ切り替えのリンク（« ‹ 1 2 3 › »）を作ってくれます。`criteriaQuery="${f:query(todoSearchForm)}"` を付けると、検索条件（`todoTitle=…&finished=…`）もリンクに付くので、ページを切り替えても検索条件が保たれます。
 
-ただし、これだけでは十分ではありません。2人がほぼ同時に同じユーザー名で登録すると、どちらの `findById` も「まだない」と判断し、両方が `INSERT` に進みます（Day18 の B01 と同じ問題です）。
+**最後のページより後ろを開いたとき**：10件しかないのに URL で `page=1`（2ページ目）を開くと、データが0件のページになります。件数を「10件中 11〜10件」のように表示すると数字が逆転するので、統一仕様の F01 のとおり、「このページにはToDoがありません」と1ページ目へのリンクを表示します。
 
-このときは、`account` テーブルの **主キー制約** が、あとの `INSERT` をエラーにします。MyBatis と Spring は、このエラーを `DuplicateKeyException` という例外にして投げるので、Service でこれを受け取り、同じ業務エラーにします。
+## 3. 開始日と終了日を比べる（B09）
 
-**書き方の例**：データベースの制約のエラーを、業務エラーに変える形です。Day6 の6節「データベース設計の基本」の `departments`（部門）を削除します。その部門の社員（`employees`）がまだいると、**外部キー制約** のエラーになり、`DataIntegrityViolationException` が投げられます。
+「2月30日」は1つの日付だけで誤りが分かります。これに対して、4月2日から4月1日という指定は、どちらも正しい日付でも順序が逆です。複数の項目を組み合わせて判定することを **相関チェック** といいます。
 
-```java
-        try {
-            departmentRepository.delete(departmentId);
-        } catch (DataIntegrityViolationException e) {
-            // まだ社員がいる部門は、削除できない（外部キー制約で検出）
-            throw new BusinessException(ResultMessages.error().add("e.td.department.8001", departmentId), e);
-        }
-```
-
-`BusinessException` の2つ目の引数に、元の例外 `e` を渡しておくと、ログで本当の原因を調べられます。
-
-> 「先に確かめる」のは、ほとんどの場合に分かりやすいメッセージを出すため、「主キー制約」は、同時に登録されたときにも **データを確実に正しく保つため** です。データベースの制約は最後の守りです。
-
-## 4. 画面の流れ
-
-| HTTPメソッド | URL | 処理 |
+| 開始日 | 終了日 | 探す範囲 |
 |---|---|---|
-| GET | `/account/createForm` | 登録画面を表示する（ログインしなくても使える） |
-| POST | `/account/create` | 登録する。成功：「アカウントを登録しました。ログインしてください。」をフラッシュ属性に入れて、ログイン画面へリダイレクト。入力エラー・業務エラー：登録画面にメッセージを出す |
+| 空 | 空 | 全期間 |
+| 4月2日 | 空 | 4月2日 0時以降 |
+| 空 | 4月2日 | 4月3日 0時より前 |
+| 4月2日 | 4月2日 | 4月2日の丸一日 |
+| 4月2日 | 4月1日 | 終了日欄にエラーを出し、検索しない |
 
-ログインしていない人が使う画面なので、`SpringSecurityConfig` で `permitAll()` にします（Day16 のログイン画面と同じ）。
+`created_at` には時刻があります。終了日を「その日の0時以下」とすると昼の買い物が落ちます。翌日0時**未満**にすれば、秒より細かい時刻も含みます。件数と一覧で同じ条件を使います。
 
-> 登録したあと、自動でログインした状態にはしません。ログイン画面で、登録したユーザー名とパスワードでログインしてもらうことで、登録した内容が正しいことを確かめられます。
+Spring の `Validator` は、`supports` で担当するクラスを示し、`validate` で入力を調べます。たとえば人数の下限が上限を超えていたら、`errors.rejectValue("maximum", "range.invalid")` で上限欄にエラーを付けます。日付への変換でエラーがあれば、先にそれを直してもらいます。
 
----
+## 実践課題
 
-## 実践課題（演習）
+### 演習1：検索条件
 
-完成版のコードは、[`reference-app/final`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/final) です。今日の演習が終わると、同じ形になります。
-
-> **自分で書くのは `TODO` の部分です。** 今日の狙いは、アカウントを登録する処理（B06・B07）、相関チェック、登録の流れと、それを確かめるテストです。それ以外の部分は、完成したコードを渡します。貼り付ける前に、「どこが今日の変更で、何のためか」を読んでください。
->
-> **演習ごとに `mvn test` で確かめます。** Controller は、演習3で入力チェックまで、演習4で登録の処理まで、と2回に分けて書きます。
-
-### 演習1: メッセージを足す（難易度：基本）
-
-#### 課題
-
-`application-messages.properties` に、アカウント登録のメッセージを足します。文言は、統一仕様の「5.6 メッセージ」と同じです。
-
-**① ToDo のメッセージの下**：登録できたときと、業務エラー（B06）、相関チェックのメッセージです。
-
-```properties
-i.td.account.0001 = アカウントを登録しました。ログインしてください。
-e.td.account.8001 = このユーザー名はすでに使われています。
-e.td.account.8002 = パスワードと確認用パスワードが一致しません。
-```
-
-**② `Size.todoForm.todoDescription` の下**：アカウント登録の Form だけで使う、入力チェックの文言です。
-
-```properties
-Size.accountCreateForm.username = {0}は{2}文字以上{1}文字以内で入力してください。
-Size.accountCreateForm.password = {0}は{2}文字以上{1}文字以内で入力してください。
-Size.accountCreateForm.firstName = {0}は{1}文字以内で入力してください。
-Size.accountCreateForm.lastName = {0}は{1}文字以内で入力してください。
-Pattern.accountCreateForm.username = {0}は半角英数字と「_」だけで入力してください。
-```
-
-**③ ファイルの最後（`todoDescription = 説明` の下）**：②の文言の `{0}` に入る、項目名です。
-
-```properties
-username = ユーザー名
-password = パスワード
-confirmPassword = 確認用パスワード
-firstName = 名
-lastName = 姓
-```
-
-> `@Pattern` のメッセージは、正規表現をそのまま見せても利用者には分からないので、何を入力すればよいかを日本語で書きます。
-
-### 演習2: Service（難易度：応用）
-
-#### 課題
-
-`com.example.todo.domain.service.account` パッケージに、次の2つを作ります。
-
-**① `AccountService.java`**
-
-平文のパスワードは、`Account` に入れずに、別の引数（`rawPassword`）で受け取ります。`Account` の `password` には、ハッシュ値だけを入れるためです。
-
-```java
-package com.example.todo.domain.service.account;
-
-import com.example.todo.domain.model.Account;
-
-/**
- * アカウントの登録（Day19）。
- */
-public interface AccountService {
-
-    /** B06：ユーザー名が使われていれば BusinessException。B07：パスワードはハッシュ化して保存する。 */
-    Account create(Account account, String rawPassword);
-}
-```
-
-**② `AccountServiceImpl.java`**：`create` の `TODO` を埋めます。
-
-```java
-package com.example.todo.domain.service.account;
-
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.terasoluna.gfw.common.exception.BusinessException;
-import org.terasoluna.gfw.common.message.ResultMessages;
-
-import com.example.todo.domain.model.Account;
-import com.example.todo.domain.repository.account.AccountRepository;
-
-@Service
-@Transactional
-public class AccountServiceImpl implements AccountService {
-
-    private final AccountRepository accountRepository;
-
-    private final PasswordEncoder passwordEncoder;
-
-    // PasswordEncoder は3つあるので、ログイン時（SpringSecurityConfig）と同じ passwordEncoder を名前で指定する
-    public AccountServiceImpl(AccountRepository accountRepository,
-            @Qualifier("passwordEncoder") PasswordEncoder passwordEncoder) {
-        this.accountRepository = accountRepository;
-        this.passwordEncoder = passwordEncoder;
-    }
-
-    @Override
-    public Account create(Account account, String rawPassword) {
-        // TODO: B06：ユーザー名が、すでに使われていれば登録しない
-        // TODO: B07：パスワードを、平文のまま保存しないようにする
-        // TODO: アカウントを登録する。同時に同じユーザー名で登録された場合も、B06 と同じ業務エラーにする（「3. 重複のチェック（B06）」）
-        return account;
-    }
-}
-```
-
-**③ テスト：`AccountServiceImplTest.java`**（`src/test/java` の同じパッケージに作る）：3つのテストの `TODO` を埋めます。`fail` は、書き終えたら消します。
-
-```java
-package com.example.todo.domain.service.account;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.fail;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
-import java.util.Optional;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.terasoluna.gfw.common.exception.BusinessException;
-
-import com.example.todo.domain.model.Account;
-import com.example.todo.domain.repository.account.AccountRepository;
-
-@ExtendWith(MockitoExtension.class)
-class AccountServiceImplTest {
-
-    @Mock
-    AccountRepository accountRepository;
-
-    @Mock
-    PasswordEncoder passwordEncoder;
-
-    @InjectMocks
-    AccountServiceImpl accountService;
-
-    @Test
-    void 登録するとパスワードはハッシュ化して保存される_B07() {
-        // TODO: まだ使われていないユーザー名で登録すると、ハッシュ化した値が保存されることを確かめる
-        fail("未実装：テストを書いたら、この行を消す");
-    }
-
-    @Test
-    void ユーザー名が使われていたら登録できない_B06() {
-        // TODO: すでに使われているユーザー名で登録すると、業務エラー（e.td.account.8001）になり、登録されないことを確かめる
-        fail("未実装：テストを書いたら、この行を消す");
-    }
-
-    @Test
-    void 同時に同じユーザー名が登録されたら登録できない_B06() {
-        // TODO: 先の確認では見つからなかったのに、登録するときに主キー制約のエラーになった場面を作り、
-        //       B06 と同じ業務エラーになることを確かめる
-        fail("未実装：テストを書いたら、この行を消す");
-    }
-}
-```
-
-3つ目のテストでは、2人を本当に同時に動かす必要はありません。「3. 重複のチェック（B06）」で説明した場面が、Service からどう見えるかを、モックで作ります。
-
-**書き方の例**：`create` のように **戻り値のないメソッド** に例外を投げさせるときは、`when(…).thenReturn(…)` ではなく、`doThrow(投げる例外).when(モック).メソッド(引数)` の形で書きます。次の例は、「3. 重複のチェック（B06）」の例の `departmentRepository` をモックにして、部門の削除を失敗させています。
-
-```java
-doThrow(new DataIntegrityViolationException("社員がいる")).when(departmentRepository).delete(1);
-```
-
-`when(…)` のかっこに入れるのは **モックだけ** で、`.delete(1)` はその外に書きます。
-
-> `PasswordEncoder` もモックにします。本物のハッシュ化は時間がかかり、毎回ちがう値になるので、テストでは「`encode` が返した値が、そのまま保存される」ことを確かめれば十分です。本物の `PasswordEncoder` で正しくログインできることは、演習4の Controller のテストで確かめます。
-
-#### 動かし方
-
-`（リポジトリ）\todo` フォルダで次を実行し、`Tests run: 3, Failures: 0, Errors: 0` になれば成功です。PostgreSQL は使いません。
-
-```
-mvn test -Dtest=AccountServiceImplTest
-```
-
-続けて `mvn test` を実行すると、全部で `Tests run: 39, Failures: 0, Errors: 0` になります（Day18 の終わりの36件に、今日の3件が加わります）。
-
-> **「同時に同じユーザー名が登録されたら登録できない_B06」だけが失敗するとき**：`DuplicateKeyException` が投げられたと出ていれば、`AccountServiceImpl` の `create` で、登録するときの例外を業務エラーに変えていません。「3. 重複のチェック（B06）」を見直してください。
-
-### 演習3: 入力チェック（難易度：応用）
-
-#### 課題
-
-登録画面を開いて、入力チェックをするところまでを作ります。登録の処理は、演習4で足します。
-
-**① `AccountCreateForm.java`（新しく作る。`com.example.todo.app.account` パッケージ）**
-
-統一仕様の「5.5 パッケージとクラス」の `AccountCreateForm` の表のとおりに、`TODO` の4つの項目に入力チェックを付けます。`username` は、見本として付けてあります。
-
-```java
-package com.example.todo.app.account;
-
-import java.io.Serializable;
-
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
-
-/**
- * アカウント登録画面の入力値（Day19）。
- * 入力チェックは、ハッシュ化する前の平文のパスワードに対して行う。
- */
-public class AccountCreateForm implements Serializable {
-
-    private static final long serialVersionUID = 1L;
-
-    @NotBlank
-    @Size(min = 4, max = 128)
-    @Pattern(regexp = "^[a-zA-Z0-9_]*$")
-    private String username;
-
-    /** 上限の128文字は、極端に長い入力でハッシュ化に時間がかかるのを防ぐため。 */
-    // TODO: password の入力チェックを付ける
-    private String password;
-
-    // TODO: confirmPassword の入力チェックを付ける
-    private String confirmPassword;
-
-    // TODO: firstName の入力チェックを付ける
-    private String firstName;
-
-    // TODO: lastName の入力チェックを付ける
-    private String lastName;
-
-    // （ここに、下のゲッターとセッターを貼り付ける）
-}
-```
+次の2クラスを新しく作ります。`TodoCriteria` は `domain.repository.todo`、`TodoSearchForm` は `app.todo` に置きます。`Boolean` の `null` は状態を指定しなかったときの値です。`@DateTimeFormat` で HTML の日付欄と Java の `LocalDate` を相互に変換します。
 
 <div class="paste-code" markdown="1">
 <details markdown="1">
-<summary>貼り付け用：AccountCreateForm.java のゲッターとセッター</summary>
+<summary>貼り付け用：TodoCriteria.java</summary>
 
 ```java
+package com.example.todo.domain.repository.todo;
+
+import java.io.Serializable;
+import java.time.LocalDate;
+
+/**
+ * ToDo一覧の検索条件（Day19）。
+ */
+public class TodoCriteria implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /** 必須。自分のToDoだけを探すため。 */
+    private String username;
+
+    /** 部分一致。空なら条件にしない。 */
+    private String todoTitle;
+
+    /** null なら条件にしない。 */
+    private Boolean finished;
+
+    private LocalDate createdFrom;
+
+    private LocalDate createdTo;
+
     public String getUsername() {
         return username;
     }
@@ -426,404 +214,589 @@ public class AccountCreateForm implements Serializable {
         this.username = username;
     }
 
-    public String getPassword() {
-        return password;
+    public String getTodoTitle() {
+        return todoTitle;
     }
 
-    public void setPassword(String password) {
-        this.password = password;
+    public void setTodoTitle(String todoTitle) {
+        this.todoTitle = todoTitle;
     }
 
-    public String getConfirmPassword() {
-        return confirmPassword;
+    public Boolean getFinished() {
+        return finished;
     }
 
-    public void setConfirmPassword(String confirmPassword) {
-        this.confirmPassword = confirmPassword;
+    public void setFinished(Boolean finished) {
+        this.finished = finished;
     }
 
-    public String getFirstName() {
-        return firstName;
+    public LocalDate getCreatedFrom() {
+        return createdFrom;
     }
 
-    public void setFirstName(String firstName) {
-        this.firstName = firstName;
+    public void setCreatedFrom(LocalDate createdFrom) {
+        this.createdFrom = createdFrom;
     }
 
-    public String getLastName() {
-        return lastName;
+    public LocalDate getCreatedTo() {
+        return createdTo;
     }
 
-    public void setLastName(String lastName) {
-        this.lastName = lastName;
+    public void setCreatedTo(LocalDate createdTo) {
+        this.createdTo = createdTo;
     }
+}
 ```
 
 </details>
 </div>
 
-> 入力チェックは、ハッシュ化する **前の** 平文のパスワードに対して行います。`Account` の `password`（ハッシュ値が入る）とは、意味がちがう値です。
-
-**② `AccountCreateFormValidator.java`（新しく作る。同じパッケージ）**
-
-相関チェックの `TODO` を埋めます。メッセージコードは `e.td.account.8002` です。
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：TodoSearchForm.java</summary>
 
 ```java
-package com.example.todo.app.account;
+package com.example.todo.app.todo;
 
-import org.springframework.stereotype.Component;
+import java.io.Serializable;
+import java.time.LocalDate;
+
+import org.springframework.format.annotation.DateTimeFormat;
+
+/**
+ * ToDo一覧の検索条件の入力値（Day19）。
+ */
+public class TodoSearchForm implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /** タイトル（部分一致）。 */
+    private String todoTitle;
+
+    /** 完了状態。未選択なら null。 */
+    private Boolean finished;
+
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate createdFrom;
+
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate createdTo;
+
+    public String getTodoTitle() {
+        return todoTitle;
+    }
+
+    public void setTodoTitle(String todoTitle) {
+        this.todoTitle = todoTitle;
+    }
+
+    public Boolean getFinished() {
+        return finished;
+    }
+
+    public void setFinished(Boolean finished) {
+        this.finished = finished;
+    }
+
+    public LocalDate getCreatedFrom() {
+        return createdFrom;
+    }
+
+    public void setCreatedFrom(LocalDate createdFrom) {
+        this.createdFrom = createdFrom;
+    }
+
+    public LocalDate getCreatedTo() {
+        return createdTo;
+    }
+
+    public void setCreatedTo(LocalDate createdTo) {
+        this.createdTo = createdTo;
+    }
+}
+```
+
+</details>
+</div>
+
+**③ `TodoMapper.java`**
+
+`TodoSearchForm` を `TodoCriteria` に詰め替えるメソッドを、今あるメソッドの下に足します。`username` は Form にないので、詰め替えない（`ignore`）と指定します。`com.example.todo.domain.repository.todo.TodoCriteria` の import も足します。
+
+```java
+    /** 検索条件の詰め替え（Day19）。持ち主は Controller でログイン中のユーザーを入れる。 */
+    @Mapping(target = "username", ignore = true)
+    TodoCriteria map(TodoSearchForm form);
+```
+
+**④ 見比べる**
+
+`TodoCriteria` と `TodoSearchForm` を見比べて、`TodoSearchForm` にないフィールドはどれか、それを画面から受け取ると何が困るかを、メモに1〜2行で書いてください。
+
+### 演習2: Repository（難易度：応用）
+
+#### 課題
+
+**① `TodoRepository.java`**：次の2つを足します。Day17 の `findAllByUsername` は、まだ消しません。
+
+```java
+    /** Day19：検索条件に合うToDoを1ページ分取得する。 */
+    List<Todo> findPageByCriteria(@Param("criteria") TodoCriteria criteria,
+            @Param("pageable") Pageable pageable);
+
+    /** Day19：検索条件に合うToDoの件数。 */
+    long countByCriteria(@Param("criteria") TodoCriteria criteria);
+```
+
+`Pageable` は `org.springframework.data.domain.Pageable` です（`java.awt.print.Pageable` を選ばないように注意してください）。
+
+`TodoCriteria` は同じパッケージにあるので、import は要りません。
+
+**② `TodoRepository.xml`**：次を足して、`TODO` を埋めます。`findAllByUsername` の `<select>` は、まだ消しません。
+
+```xml
+    <!-- 検索条件。件数取得と一覧取得で同じ条件を使うので、共通にしておく（Day19） -->
+    <sql id="whereByCriteria">
+        <where>
+            <!-- TODO: 「1.2 動的 SQL」の3つの条件を書く。タイトルの % と _ は、文字として検索できるようにする（「1.3 LIKE のエスケープ」） -->
+            <if test="criteria.createdFrom != null">
+                AND created_at >= #{criteria.createdFrom}
+            </if>
+            <if test="criteria.createdTo != null">
+                AND created_at &lt; (CAST(#{criteria.createdTo} AS date) + 1)
+            </if>
+        </where>
+    </sql>
+
+    <select id="findPageByCriteria" resultMap="todoResultMap">
+        SELECT
+            <include refid="selectColumns" />
+        FROM
+            todo
+        <include refid="whereByCriteria" />
+        <!-- TODO: 並び順を決めて、pageable で指定された1ページ分だけを取り出す（「2.2 SQL」） -->
+    </select>
+
+    <select id="countByCriteria" resultType="_long">
+        SELECT
+            COUNT(*)
+        FROM
+            todo
+        <include refid="whereByCriteria" />
+    </select>
+```
+
+**③ テスト：`TodoRepositoryTest`**
+
+Day17 の「自分のToDoだけを新しい順に取得できる」を消して、次の2つのテストを足し、`TODO` を埋めます（雛形のままだと `fail` で失敗します）。
+
+```java
+    @Test
+    void 検索条件で自分のToDoだけを絞り込める() {
+        todo(todoRepository, "repo_me", "牛乳を買う", false, NOW);
+        todo(todoRepository, "repo_me", "報告書を書く", true, NOW);
+        todo(todoRepository, "repo_me", "100%の確認", false, NOW);
+        todo(todoRepository, "repo_other", "牛乳を買う（他人）", false, NOW);
+
+        // TODO: 持ち主だけを指定すると、自分の ToDo を全部数えられることを確かめる
+        // TODO: タイトル「牛乳」で、他人の ToDo を数えないことを確かめる
+        // TODO: タイトル「%」で、% を文字として検索できていることを確かめる
+        // TODO: 完了状態だけで絞り込んで1ページ目を取り出し、完了済みの ToDo だけが出ることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void ページ単位で新しい順に取得できる() {
+        for (int i = 1; i <= 12; i++) {
+            todo(todoRepository, "repo_me", "ToDo" + i, false, NOW.plusMinutes(i));
+        }
+
+        // TODO: 10件ずつのとき、1ページ目と2ページ目の、件数と並び順が正しいことを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+```
+
+足す import は、次の2つです。`fail` は、2つとも書き終えたら消します。
+
+```java
+import static org.junit.jupiter.api.Assertions.fail;
+
+import org.springframework.data.domain.PageRequest;
+```
+
+`NOW` は、テストで使う日時の定数です。クラスの中になければ、`static final LocalDateTime NOW = LocalDateTime.of(2026, 4, 1, 9, 0);` を足します。
+
+#### 動かし方
+
+PostgreSQL が動いていることを確かめて、`（リポジトリ）\todo` フォルダで次を実行します。
+
+```
+mvn test -Dtest=AccountRepositoryTest,TodoRepositoryTest
+```
+
+`Tests run: 10, Failures: 0, Errors: 0`（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7）になれば、今日の SQL は正しく動いています。続けて `mvn test` を実行すると、全部で `Tests run: 41, Failures: 0, Errors: 0` になります。Service から上は変えていないので、画面もまだ Day18 と同じように動きます。
+
+### 演習3：1ページ分をまとめる
+
+`TodoService` に `Page<Todo> findPage(TodoCriteria criteria, Pageable pageable);` を追加し、`TodoServiceImpl` に次のメソッドを追加します。既存の `findAll` はまだ使います。必要な型は `org.springframework.data.domain` の `Page`、`Pageable`、`PageImpl` と、演習1の `TodoCriteria` です。
+
+```java
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Todo> findPage(TodoCriteria criteria, Pageable pageable) {
+        // TODO: 件数と1ページ分のリストを Page にまとめる。0件なら一覧のSQLは実行しない。
+        return null;
+    }
+```
+
+`mvn test` は引き続き41件です。まだ画面はこのメソッドを使っていません。
+
+### 演習4：入力チェックと画面
+
+**① `app.todo.TodoSearchFormValidator` を作る。** 両方の日付が変換できたら、B09 を自分で実装します。`LocalDate` の `isAfter` で日付を比べられます。逆順なら `createdTo` に `e.td.todo.8005` を付けます。
+
+```java
+package com.example.todo.app.todo;
+
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 
-/**
- * 相関チェック（Day19）：パスワードと確認用パスワードが一致すること。
- * 1つの項目だけでは判断できないチェックなので、Bean Validation ではなく Spring の Validator で書く。
- */
-@Component
-public class AccountCreateFormValidator implements Validator {
+public class TodoSearchFormValidator implements Validator {
 
     @Override
     public boolean supports(Class<?> clazz) {
-        return AccountCreateForm.class.isAssignableFrom(clazz);
+        return TodoSearchForm.class.isAssignableFrom(clazz);
     }
 
     @Override
     public void validate(Object target, Errors errors) {
-        // TODO: パスワードと確認用パスワードが違うときに、confirmPassword のエラーにする。
-        //       どちらかが単項目チェックでエラーになっていれば、何もしない
+        if (errors.hasFieldErrors("createdFrom") || errors.hasFieldErrors("createdTo")) {
+            return;
+        }
+        TodoSearchForm form = (TodoSearchForm) target;
+        // TODO: 未入力と同日を許し、逆順の場合だけ終了日にエラーを付ける。
     }
 }
 ```
 
-**③ `AccountController.java`**：ファイルの中身を、次に置き換えます。1周目の `view` は、そのまま残っています。**`TODO（演習3）` の2か所を埋めます。** `TODO（演習4）` は、まだ書きません。
+Day17 の `application-messages.properties` の最後に次を足します。
+
+```properties
+e.td.todo.8005 = 終了日は開始日以降の日付を入力してください。
+typeMismatch.todoSearchForm.createdFrom = 開始日を正しい日付で入力してください。
+typeMismatch.todoSearchForm.createdTo = 終了日を正しい日付で入力してください。
+```
+
+**② `TodoController`**　既存の `list` と `showListAgain` を次に置き換えます。`@InitBinder` は指定したフォームだけにチェックを登録します。`@Validated` の直後の引数 `BindingResult` に結果が入ります。入力エラーなら一覧を取得せずフォームを再表示します。作成などに失敗したときは条件なしの先頭ページに戻します。
+
+```java
+    private static final int PAGE_SIZE = 10;
+
+    @ModelAttribute
+    public TodoSearchForm setUpSearchForm() {
+        return new TodoSearchForm();
+    }
+
+    @InitBinder("todoSearchForm")
+    public void initSearchBinder(WebDataBinder binder) {
+        binder.addValidators(new TodoSearchFormValidator());
+    }
+
+    @GetMapping("list")
+    public String list(@AuthenticationPrincipal AccountUserDetails userDetails,
+            @Validated TodoSearchForm todoSearchForm, BindingResult errors,
+            @PageableDefault(size = PAGE_SIZE) Pageable pageable,
+            Model model) {
+        if (errors.hasErrors()) {
+            return "todo/list";
+        }
+        return showPage(userDetails, todoSearchForm, pageable, model);
+    }
+
+    private String showPage(AccountUserDetails userDetails, TodoSearchForm todoSearchForm,
+            Pageable pageable, Model model) {
+        TodoCriteria criteria = beanMapper.map(todoSearchForm);
+        // TODO: ログイン中の人の ToDo だけを検索できるようにする。
+
+        Page<Todo> page = todoService.findPage(criteria, pageable);
+        model.addAttribute("page", page);
+        return "todo/list";
+    }
+
+    /** 作成・完了・削除でエラーになったときに、検索条件なしの1ページ目で一覧を表示し直す。 */
+    private String showListAgain(AccountUserDetails userDetails, Model model) {
+        return showPage(userDetails, new TodoSearchForm(), PageRequest.of(0, PAGE_SIZE), model);
+    }
+```
+
+追加する import は次のとおりです。
+
+```java
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.InitBinder;
+import com.example.todo.domain.repository.todo.TodoCriteria;
+```
+
+**ここで、古いメソッドを消します。** Controller が `findPage` を使うようになったので、次のメソッドは、もう要りません。使っている側の、上の層から順に消します。
+
+1. `TodoService.java` と `TodoServiceImpl.java` の `findAll(String username)`（片方だけを消した間は赤い印が出るので、続けて消す）
+2. `TodoRepository.java` の `findAllByUsername` と、`TodoRepository.xml` の `<select id="findAllByUsername" …>`
+
+消したあとに赤い印が出たら、古いメソッドをまだ使っているところが残っています。そこを新しいメソッドに変えます。使わなくなった `java.util.List` などの import も消します。`mvn test` は、④でテストを直してから実行します（今の `TodoControllerTest` は、Model の `todos` を見ているので失敗します）。
+
+**③ `todo/list.jsp`**：ファイルの中身を全部、次に置き換えます。画面の部品は今日の狙いではないので、完成したコードを渡します。Day18 で自分の書いた形と違っていても、`TodoForm` と `Todo` の項目名が同じなら、そのまま動きます。
 
 | 今日の変更 | 何のためか |
 |---|---|
-| コンストラクタで `AccountService` と `AccountCreateFormValidator` を受け取る | 登録の処理と、相関チェックに使う |
-| `createForm` の引数の `AccountCreateForm` | 空の Form を Model に入れる。画面の `<form:form modelAttribute="accountCreateForm">` が、この Form を使う |
-| `create` の引数の `@Validated` と `BindingResult` | 入力チェックを行い、結果を受け取る |
+| 検索フォーム（`<form:form … method="get">`） | 検索条件を URL に残すため、GET で送る。「状態」の「すべて」は値が空なので、`finished` が `null` になり、絞り込まない |
+| `todos` の代わりに `page` を使う（`page.totalElements`・`page.content`） | 1ページ分だけを表示し、全件数も出すため |
 
-```java
-package com.example.todo.app.account;
-
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.validation.BindingResult;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.WebDataBinder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.InitBinder;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.terasoluna.gfw.common.exception.BusinessException;
-import org.terasoluna.gfw.common.message.ResultMessages;
-
-import com.example.todo.domain.model.Account;
-import com.example.todo.domain.service.account.AccountService;
-import com.example.todo.domain.service.userdetails.AccountUserDetails;
-
-@Controller
-@RequestMapping("account")
-public class AccountController {
-
-    private final AccountService accountService;
-
-    private final AccountCreateFormValidator accountCreateFormValidator;
-
-    public AccountController(AccountService accountService,
-            AccountCreateFormValidator accountCreateFormValidator) {
-        this.accountService = accountService;
-        this.accountCreateFormValidator = accountCreateFormValidator;
-    }
-
-    // TODO（演習3）: accountCreateForm の入力チェックに、相関チェックの Validator を加える
-
-    /** ログイン中のアカウントの情報を表示する（セキュリティチュートリアルと同じ）。 */
-    @GetMapping
-    public String view(@AuthenticationPrincipal AccountUserDetails userDetails, Model model) {
-        Account account = userDetails.getAccount();
-        model.addAttribute(account);
-        return "account/view";
-    }
-
-    /** Day19：アカウント登録画面を表示する。 */
-    @GetMapping("createForm")
-    public String createForm(AccountCreateForm accountCreateForm) {
-        return "account/createForm";
-    }
-
-    /** Day19：アカウントを登録する。 */
-    @PostMapping("create")
-    public String create(@Validated AccountCreateForm accountCreateForm, BindingResult bindingResult,
-            Model model, RedirectAttributes attributes) {
-        // TODO（演習3）: 入力エラーがあれば、登録画面をもう一度表示する
-
-        // TODO（演習4）: Form の値で、アカウントを登録する。業務エラー（B06）なら、メッセージを出して登録画面を表示する
-        // TODO（演習4）: 登録できたら、成功のメッセージ（i.td.account.0001）を、リダイレクト先の画面で表示できるように渡す
-        return "redirect:/login/loginForm";
-    }
-}
-```
-
-**④ `SpringSecurityConfig.java`**：登録画面は、まだログインしていない人が使います。`authorizeHttpRequests` に、設定を1つ足します。
-
-```java
-                // ログイン画面は、ログインしなくても見られるようにする
-                .requestMatchers("/login/**").permitAll()
-                // TODO: アカウント登録の2つの URL（「4. 画面の流れ」）も、ログインしなくても使えるようにする
-
-                // それ以外はログインが必要
-                .requestMatchers("/**").authenticated());
-```
-
-> 最後の行 `.requestMatchers("/**").authenticated()` より **前** に書いてください。設定は上から順に見て、最初に当てはまったものが使われます。後ろに足すと、先に `/**`（すべての URL）に当てはまり、ログイン画面へリダイレクトされてしまいます。
-
-**⑤ テスト：`AccountControllerTest.java`**
-
-1周目の「ログイン中のアカウント情報を表示できる」の下に、次を足します。3つ目のテストの `TODO` を埋めてください。最後の `create` は、登録画面から送るのと同じリクエストを作るメソッドで、演習4のテストでも使います。
-
-```java
-    @Test
-    void 登録画面はログインしなくても表示できる() throws Exception {
-        mockMvc.perform(get("/account/createForm"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("account/createForm"));
-    }
-
-    @Test
-    void 確認用パスワードが違うとエラーになる() throws Exception {
-        mockMvc.perform(create("new_user", "password123", "password999"))
-                .andExpect(view().name("account/createForm"))
-                .andExpect(model().attributeHasFieldErrorCode("accountCreateForm", "confirmPassword",
-                        "e.td.account.8002"));
-    }
-
-    @Test
-    void パスワードが短すぎたり長すぎたりするとエラーになる() throws Exception {
-        // TODO: 下限より1文字短いパスワードと、上限より1文字長いパスワードが、どちらも password の入力エラーになることを確かめる
-        fail("未実装：テストを書いたら、この行を消す");
-    }
-
-    private MockHttpServletRequestBuilder create(String username, String password, String confirmPassword) {
-        return post("/account/create").with(csrf())
-                .param("username", username)
-                .param("password", password)
-                .param("confirmPassword", confirmPassword)
-                .param("firstName", "Hanako")
-                .param("lastName", "Sato");
-    }
-```
-
-足す import は、次のとおりです。すでに書いてあるものは、足さなくて構いません。`fail` は、書き終えたら消します。
-
-```java
-import static org.junit.jupiter.api.Assertions.fail;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-```
-
-#### 動かし方
-
-PostgreSQL が動いていることを確かめて、`（リポジトリ）\todo` フォルダで次を実行します。`Tests run: 4, Failures: 0, Errors: 0` になれば成功です。
-
-```
-mvn test -Dtest=AccountControllerTest
-```
-
-続けて `mvn test` を実行すると、全部で `Tests run: 42, Failures: 0, Errors: 0` になります。
-
-- 「登録画面はログインしなくても表示できる」が失敗したら、④の設定の場所と URL を見直します。
-- 「確認用パスワードが違うとエラーになる」が失敗したら、②の Validator と、③の `TODO（演習3）` の2か所を見直します。
-
-> 登録画面の JSP は、まだ作っていません。このテストは JSP を表示しないので、成功します。ブラウザで開くのは、演習4のあとです。
-
-### 演習4: 登録の流れと画面（難易度：応用）
-
-#### 課題
-
-**① `AccountController.java`**：`create` の `TODO（演習4）` の2か所を埋めます。流れは「4. 画面の流れ」のとおりで、Day17 で作った ToDo の更新と同じ形です。Form のパスワードは `Account` に入れず、`AccountService` の `create` に別の引数で渡します。
-
-**② `account/createForm.jsp`（新しく作る）**：次のコードを貼り付けて、`TODO` の2か所に、パスワードの入力欄を置きます。ほかの部分は、Day17 の更新画面と同じ形です。
-
-- パスワードの入力欄には、`<form:input>` ではなく `<form:password>` を使います。書き方は `<form:input>` と同じで、`path` に項目名を書きます。入力した文字が画面に見えません。
-- `<form:password>` は、エラーで画面に戻ったときに、入力したパスワードを表示しません。ページの HTML にパスワードが残らないようにするためです。
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：list.jsp</summary>
 
 ```jsp
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8" />
-<title>Create Account</title>
+<title>Todo List</title>
 <link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
 </head>
 <body>
     <div id="wrapper">
-        <h1>Create Account</h1>
+        <h1>Todo List</h1>
 
-        <%-- 業務エラー（ユーザー名の重複）のメッセージ --%>
+        <%-- 処理結果のメッセージ（成功・業務エラー）を表示する --%>
         <t:messagesPanel />
 
-        <form:form action="${pageContext.request.contextPath}/account/create" method="post"
-            modelAttribute="accountCreateForm">
-            <table>
-                <tr>
-                    <th><form:label path="username">ユーザー名</form:label></th>
-                    <td>
-                        <form:input path="username" />
-                        <div class="note">4〜128文字。半角英数字と「_」が使えます</div>
-                        <form:errors path="username" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-                <tr>
-                    <th><form:label path="password">パスワード</form:label></th>
-                    <td>
-                        <%-- TODO: password の入力欄を置く --%>
-                        <div class="note">8〜128文字</div>
-                        <form:errors path="password" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-                <tr>
-                    <th><form:label path="confirmPassword">確認用パスワード</form:label></th>
-                    <td>
-                        <%-- TODO: confirmPassword の入力欄を置く --%>
-                        <form:errors path="confirmPassword" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-                <tr>
-                    <th><form:label path="lastName">姓</form:label></th>
-                    <td>
-                        <form:input path="lastName" />
-                        <form:errors path="lastName" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-                <tr>
-                    <th><form:label path="firstName">名</form:label></th>
-                    <td>
-                        <form:input path="firstName" />
-                        <form:errors path="firstName" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-            </table>
-            <form:button>Create</form:button>
+        <%-- 作成フォーム（Todoチュートリアルと同じく一覧画面に置く。説明欄は Day18 で追加） --%>
+        <div id="todoForm">
+            <form:form action="${pageContext.request.contextPath}/todo/create" method="post" modelAttribute="todoForm">
+                <table>
+                    <tr>
+                        <th><form:label path="todoTitle">タイトル</form:label></th>
+                        <td>
+                            <form:input path="todoTitle" size="40" />
+                            <form:errors path="todoTitle" cssClass="text-error" element="div" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <th><form:label path="todoDescription">説明</form:label></th>
+                        <td>
+                            <form:textarea path="todoDescription" rows="2" cols="40" />
+                            <form:errors path="todoDescription" cssClass="text-error" element="div" />
+                        </td>
+                    </tr>
+                </table>
+                <form:button>Create Todo</form:button>
+            </form:form>
+        </div>
+        <hr />
+
+        <%-- 検索フォーム（Day19）。検索条件を URL に残すため GET で送る --%>
+        <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
+            modelAttribute="todoSearchForm" cssClass="search">
+            <label for="searchTitle">タイトル</label>
+            <form:input path="todoTitle" id="searchTitle" />
+            <form:label path="finished">状態</form:label>
+            <form:select path="finished">
+                <form:option value="">すべて</form:option>
+                <form:option value="false">未完了</form:option>
+                <form:option value="true">完了</form:option>
+            </form:select>
+            <form:label path="createdFrom">作成日（開始）</form:label>
+            <form:input path="createdFrom" type="date" />
+            <form:errors path="createdFrom" cssClass="text-error" />
+            <form:label path="createdTo">作成日（終了）</form:label>
+            <form:input path="createdTo" type="date" />
+            <form:errors path="createdTo" cssClass="text-error" />
+            <form:button>検索</form:button>
         </form:form>
 
-        <p><a href="${pageContext.request.contextPath}/login/loginForm">ログイン画面に戻る</a></p>
+        <div id="todoList">
+            <c:choose>
+                <c:when test="${empty page}">
+                    <p>検索条件を確かめてください。</p>
+                </c:when>
+                <c:when test="${page.totalElements == 0}">
+                    <p>ToDoはありません。</p>
+                </c:when>
+                <%-- 最後のページより後ろ（例：10件しかないのに2ページ目）を開いたとき。件数表示が「10件中 11〜10件」のように
+                     逆転しないよう、件数ではなくメッセージと1ページ目へのリンクを出す --%>
+                <c:when test="${page.numberOfElements == 0}">
+                    <p>このページにはToDoがありません（全${f:h(page.totalElements)}件）。
+                        <a href="${pageContext.request.contextPath}/todo/list?page=0&amp;size=${f:h(page.size)}&amp;${f:query(todoSearchForm)}">1ページ目に戻る</a>
+                    </p>
+                </c:when>
+                <c:otherwise>
+                    <p>${f:h(page.totalElements)}件中 ${f:h(page.number * page.size + 1)}〜${f:h(page.number * page.size + page.numberOfElements)}件</p>
+                    <table class="todo-list">
+                        <tr>
+                            <th>タイトル</th>
+                            <th>説明</th>
+                            <th>作成日時</th>
+                            <th>操作</th>
+                        </tr>
+                        <c:forEach items="${page.content}" var="todo">
+                            <tr>
+                                <%-- f:h() で HTML エスケープする（XSS対策）。画面に出す値は必ずエスケープする --%>
+                                <td class="${todo.finished ? 'strike' : ''}">${f:h(todo.todoTitle)}</td>
+                                <td>${f:h(todo.todoDescription)}</td>
+                                <%-- spring:eval は Todo の @DateTimeFormat に従って日時を整形し、HTMLエスケープもする --%>
+                                <td><spring:eval expression="todo.createdAt" /></td>
+                                <td>
+                                    <a href="${pageContext.request.contextPath}/todo/updateForm?todoId=${f:u(todo.todoId)}">Edit</a>
+                                    <c:choose>
+                                        <c:when test="${todo.finished}">
+                                            <form:form action="${pageContext.request.contextPath}/todo/unfinish" method="post"
+                                                modelAttribute="todoForm" cssClass="inline">
+                                                <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                                <form:button>Unfinish</form:button>
+                                            </form:form>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <form:form action="${pageContext.request.contextPath}/todo/finish" method="post"
+                                                modelAttribute="todoForm" cssClass="inline">
+                                                <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                                <form:button>Finish</form:button>
+                                            </form:form>
+                                        </c:otherwise>
+                                    </c:choose>
+                                    <form:form action="${pageContext.request.contextPath}/todo/delete" method="post"
+                                        modelAttribute="todoForm" cssClass="inline" onsubmit="return confirm('Delete this Todo?');">
+                                        <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                        <form:button>Delete</form:button>
+                                    </form:form>
+                                </td>
+                            </tr>
+                        </c:forEach>
+                    </table>
+
+                    <%-- ページ切り替えのリンク（Day19）。criteriaQuery で検索条件もリンクに付ける --%>
+                    <t:pagination page="${page}" outerElementClass="pagination"
+                        criteriaQuery="${f:query(todoSearchForm)}" />
+                </c:otherwise>
+            </c:choose>
+        </div>
+        <p><a href="${pageContext.request.contextPath}/">Home</a></p>
     </div>
 </body>
 </html>
 ```
 
-**③ `login/loginForm.jsp`**：次の2か所に足します。
+</details>
+</div>
 
-ログインのフォーム（`<form:form action="…/login" method="post">`）のすぐ上に足します。登録が終わってログイン画面へ移ったときに、「アカウントを登録しました。…」を表示するためです。ログインに失敗したときのメッセージとは、別のものです。
+**④ `TodoControllerTest`**　作成直後の一覧が `List` から `Page` に変わります。`import java.util.List;` を `import org.springframework.data.domain.Page;` に替え、「作成すると一覧に表示される」を次に置き換えます。「一覧には自分のToDoだけが表示される_B03」は、他人のデータを用意する下の日付テストにまとめるので削除します。**更新・未完了などのテストは残します。**
 
-```jsp
-        <%-- アカウント登録後のメッセージ（リダイレクト前に設定したもの）を表示する（Day19） --%>
-        <t:messagesPanel />
-```
-
-ログインのフォーム（`</form:form>`）のすぐ下に足します。登録画面への入口です。
-
-```jsp
-        <p><a href="${pageContext.request.contextPath}/account/createForm">アカウントを登録する</a></p>
-```
-
-**④ テスト：`AccountControllerTest.java`**：次の3つを、`create` メソッドの上に足します。2つ目のテストの `TODO` を埋めてください。
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：TodoControllerTest.java の「作成すると一覧に表示される」と置き換えるテスト</summary>
 
 ```java
     @Test
-    void 登録したアカウントでログインできる() throws Exception {
-        mockMvc.perform(create("new_user", "password123", "password123"))
-                .andExpect(redirectedUrl("/login/loginForm"));
+    void 作成すると一覧に表示される() throws Exception {
+        mockMvc.perform(post("/todo/create").with(loginAs(me)).with(csrf())
+                .param("todoTitle", "牛乳を買う").param("todoDescription", "2本"))
+                .andExpect(redirectedUrl("/todo/list"))
+                .andExpect(flash().attributeExists("resultMessages"));
 
-        // 本物の PasswordEncoder でハッシュ化して保存し、ログインのときに同じパスワードと判定できること
-        mockMvc.perform(formLogin("/login").user("new_user").password("password123"))
-                .andExpect(redirectedUrl("/"));
-    }
-
-    @Test
-    void 日本語や長いパスワードでも登録してログインできる() throws Exception {
-        // TODO: 日本語10文字のパスワードと、上限と同じ長さのパスワードで、それぞれ登録してログインできることを確かめる
-        fail("未実装：テストを書いたら、この行を消す");
-    }
-
-    @Test
-    void 使われているユーザー名は登録できない_B06() throws Exception {
-        mockMvc.perform(create("demo", "password123", "password123"))
-                .andExpect(view().name("account/createForm"))
-                .andExpect(model().attributeExists("resultMessages"));
+        MvcResult result = mockMvc.perform(get("/todo/list").with(loginAs(me)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("todo/list"))
+                .andReturn();
+        Page<?> page = (Page<?>) result.getModelAndView().getModel().get("page");
+        assertEquals(1, page.getTotalElements());
+        Todo todo = (Todo) page.getContent().get(0);
+        assertEquals("牛乳を買う", todo.getTodoTitle());
+        assertEquals("web_me", todo.getUsername());
     }
 ```
 
-`formLogin` は、ログイン画面からユーザー名とパスワードを送るのと同じリクエストを作ります。足す import は、次のとおりです。`fail` は、書き終えたら消します。
+</details>
+</div>
+
+続けて同じクラスの末尾に、変換エラーと境界を調べるテストを足します。
+
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：TodoControllerTest.java の最後に足すテスト</summary>
 
 ```java
-import static org.junit.jupiter.api.Assertions.fail;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+    @Test
+    void 不正な日付なら変換エラーで検索しない() throws Exception {
+        mockMvc.perform(get("/todo/list").with(loginAs(me)).param("createdFrom", "2026-02-30"))
+                .andExpect(model().attributeHasFieldErrors("todoSearchForm", "createdFrom"))
+                .andExpect(model().attributeDoesNotExist("page"));
+    }
+
+    @Test
+    void 作成日の両端を含めて自分の分だけを検索できる_B09() throws Exception {
+        LocalDateTime start = LocalDateTime.of(2026, 4, 1, 0, 0);
+        todo(todoRepository, "web_me", "前日", false, start.minusSeconds(1));
+        todo(todoRepository, "web_me", "当日朝", false, start);
+        todo(todoRepository, "web_me", "当日夜", true, start.plusDays(1).minusSeconds(1));
+        todo(todoRepository, "web_me", "翌日", false, start.plusDays(1));
+        todo(todoRepository, "web_other", "他人", false, start);
+
+        assertEquals(2, search("2026-04-01", "2026-04-01").getTotalElements());
+        assertEquals(3, search("2026-04-01", "").getTotalElements());
+        assertEquals(3, search("", "2026-04-01").getTotalElements());
+        assertEquals(4, search("", "").getTotalElements());
+    }
+
+    private Page<?> search(String from, String to) throws Exception {
+        MvcResult result = mockMvc.perform(get("/todo/list").with(loginAs(me))
+                .param("createdFrom", from).param("createdTo", to))
+                .andExpect(model().hasNoErrors()).andReturn();
+        return (Page<?>) result.getModelAndView().getModel().get("page");
+    }
 ```
 
-テストは `@Transactional` でロールバックされるので、登録したアカウントはデータベースに残りません。
+</details>
+</div>
 
-#### 動かし方
+逆順のテストは自分で書きます。`model().attributeHasFieldErrorCode(フォーム名, 項目名, コード)` と `model().attributeDoesNotExist("page")` を使います。URL は `/todo/list`、フォーム名は `todoSearchForm` です。
 
-`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 45, Failures: 0, Errors: 0` になれば成功です（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7・`AccountServiceImplTest` 3・`TodoServiceImplTest` 12・`AccountControllerTest` 7・`TodoControllerTest` 8・`LoginTest` 5）。
+```java
+    @Test
+    void 開始日が終了日より後なら検索しない_B09() throws Exception {
+        // TODO: web_me で 2026-04-02 から 2026-04-01 を指定し、エラーと検索結果の有無を確認する。
+        throw new UnsupportedOperationException("実装したら消す");
+    }
+```
 
-> **Day18 の終わりが36件でなかった人**：演習2〜4の件数も、同じ数だけ違います。多くても、失敗がなければ、そのまま進めて構いません。
+`mvn test` で **43件** 成功します。41件から1件をまとめて3件を追加した数です。
 
-### 演習5: ブラウザで動かす（難易度：基本）
+### 演習5：検索条件が次のページに残るか
 
-#### 課題
+次を `src/main/resources/database/search-test-data.sql` として保存します。完了済みの練習データを追加するので、未完了の上限には影響しません。決めた ID がある場合はその行を変更しません。
 
-1. ログアウトした状態で、ログイン画面の「アカウントを登録する」から登録画面を開けることを確かめる。
-2. 次の入力で、それぞれのメッセージが出ることを確かめる。
-   - 何も入力しない
-   - ユーザー名に「ab」（短い）、「taro!」（使えない文字）
-   - パスワードに7文字
-   - パスワードと確認用パスワードを違う値にする
-   - ユーザー名に「demo」（使われている）
-3. エラーで画面に戻ったとき、パスワードの欄が空になっていることを確かめる。`<form:input>` で書いていても `mvn test` は成功するので、ここで必ず確かめる。
-4. 正しく入力して登録し、ログイン画面に「アカウントを登録しました。ログインしてください。」と表示されることを確かめる。そのユーザーでログインし、ToDo が1件もないこと（`demo` の ToDo が見えないこと）を確かめる。
-5. A5:SQL Mk-2 で `SELECT username, password FROM account;` を実行し、登録したユーザーのパスワードが `{pbkdf2}…` の形で保存されていて、入力したパスワードがどこにも見えないことを確かめる。同じパスワードでもう1人登録し、ハッシュ値が違うことも確かめる。
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：search-test-data.sql</summary>
 
-### 演習6: 考えてみよう（難易度：発展）
+```sql
+INSERT INTO account (username, password, first_name, last_name)
+SELECT 'hanako', password, 'Hanako', 'Sato' FROM account WHERE username = 'demo'
+ON CONFLICT (username) DO NOTHING;
 
-#### 課題
+INSERT INTO todo (todo_id, username, todo_title, finished, created_at)
+SELECT 'search-day19-' || n, CASE WHEN n = 13 THEN 'hanako' ELSE 'demo' END,
+       '買い物19_% ' || n, true, TIMESTAMP '2026-04-01 23:59:59' + (n - 1) * INTERVAL '1 day'
+FROM generate_series(1, 13) AS sample(n)
+ON CONFLICT (todo_id) DO NOTHING;
+```
 
-次の問いに、それぞれ3〜5行で答えてください。
+</details>
+</div>
 
-1. パスワードを `encode` せずにそのまま保存すると、ログインはどうなりますか。（ヒント：`DelegatingPasswordEncoder` は、ハッシュ値の先頭の `{pbkdf2}` を見て方式を決めます）
-2. 「このユーザー名はすでに使われています」というメッセージには、どんな危険がありますか。それでも多くのサービスがこのメッセージを出すのはなぜですか。
-3. 相関チェックを、Controller ではなく Service（`AccountServiceImpl`）で書くと、どんな違いがありますか。
-
----
-
-## 解説と補足
-
-### 今日変えたところ（層ごと）
-
-| 層 | ファイル | 変更 |
-|---|---|---|
-| Service | `AccountService`、`AccountServiceImpl` | 重複のチェック（B06）、ハッシュ化（B07） |
-| アプリケーション層 | `AccountCreateForm`、`AccountCreateFormValidator`、`AccountController` | 単項目チェック、相関チェック、登録の流れ |
-| 設定 | `SpringSecurityConfig` | 登録画面を `permitAll()` |
-| 画面 | `account/createForm.jsp`、`login/loginForm.jsp` | 登録画面、登録後のメッセージとリンク |
-| メッセージ | `application-messages.properties` | アカウントのメッセージ、入力チェックのメッセージ |
-
-Repository（`AccountRepository.create`）は Day17 で作ってあるので、今日は変えません。
-
-### 2周目のまとめ
-
-| Day | 1周目の問題 | 直したこと |
-|---|---|---|
-| 17 | ToDo が全員で共有、文言がコードの中 | 持ち主（B03）、更新と楽観ロック（B05）、メッセージファイル |
-| 18 | 一覧が長い、同時に作成すると B01 が破れる | 検索・ページ切り替え、未完了に戻す（B04）、行ロック |
-| 19 | ユーザーを増やせない | アカウント登録（B06・B07）、相関チェック |
-
-明日の Day20 は、ここまでのアプリに新しい機能を、自分で設計から足す総合演習です。
+1. `psql -h localhost -U todo -d todo -f src/main/resources/database/search-test-data.sql` で登録します。Tomcat に反映し（war の人は再作成・再配置）、`demo` でログインします。
+2. タイトルに `買い物19_%`、状態に「完了」、作成日に2026年4月1日から30日を指定します。1ページ目に10件、次に2件です。2ページ目でも日付とタイトルが残り、他人の13件目が混ざらないことを確認します。
+3. 開始日・終了日ともに4月1日にします。23時59分59秒の1件が残ります。開始日だけを4月2日に変えると終了日にエラーが出て、一覧は出ません。開始日を消して再検索すると1件です。
+4. 同じタイトルで「未完了」を選び、0件と入力エラーの表示が異なることを確認します。確認結果を記録し、コミットします。

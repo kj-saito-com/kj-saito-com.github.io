@@ -238,15 +238,23 @@ CREATE TABLE todo (
 確認のSQLの結果は、次のようになります。
 
 ```
- column_name |          data_type          | is_nullable
--------------+-----------------------------+-------------
- todo_id     | character varying           | NO
- todo_title  | character varying           | NO
- finished    | boolean                     | NO
- created_at  | timestamp without time zone | NO
+ column_name |          data_type          | character_maximum_length | is_nullable
+-------------+-----------------------------+--------------------------+-------------
+ todo_id     | character varying           |                       36 | NO
+ todo_title  | character varying           |                       30 | NO
+ finished    | boolean                     |                          | NO
+ created_at  | timestamp without time zone |                          | NO
 ```
 
 （`todo_id` は主キーなので、NOT NULL を書かなくても自動で NOT NULL になります）
+
+主キーを確かめるSQLの結果は、`todo_id` の1行です。
+
+```
+ column_name
+-------------
+ todo_id
+```
 
 ## 演習4: Tomcat で起動する
 

@@ -19,7 +19,7 @@ import com.example.todo.domain.model.Todo;
 import com.example.todo.domain.repository.account.AccountRepository;
 
 /**
- * 期限日（Day20 追加課題）の登録・更新のテスト。
+ * 期限日（発展B）の登録・更新のテスト。
  */
 @SpringJUnitConfig(ApplicationContextConfig.class)
 @Transactional

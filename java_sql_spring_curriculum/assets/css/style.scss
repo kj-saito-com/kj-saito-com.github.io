@@ -402,6 +402,7 @@ html.sidebar-closed .sidebar { display: none; }
 .phase-phase1 { --phase-color: var(--phase1); }
 .phase-phase2 { --phase-color: var(--phase2); }
 .phase-phase3 { --phase-color: var(--phase3); }
+.phase-extensions { --phase-color: var(--phase0); }
 @media (prefers-color-scheme: dark) {
   .phase-badge { color: #0b1110; }
 }

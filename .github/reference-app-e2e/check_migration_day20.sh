@@ -1,11 +1,11 @@
 #!/bin/sh
-# CI 用：Day20 の追加課題の移行手順（migration-day20.sql）を確認する。
+# CI 用：発展Bの移行手順（migration-day20.sql）を確認する。
 # final（Day19）のテーブルにToDoが入った状態から移行し、データが残ること、
-# 移行後のテーブルが Day20 の schema.sql で作ったものと同じになることを確かめる。
-# 使い方: check_migration_day20.sh <Day20 のアプリ> <final のアプリ>
-# 接続先は環境変数 PGHOST / PGUSER / PGPASSWORD / PGDATABASE で指定する。最後に Day20 の schema.sql と data.sql で作り直す。
+# 移行後のテーブルが 発展Bの schema.sql で作ったものと同じになることを確かめる。
+# 使い方: check_migration_day20.sh <発展Bのアプリ> <final のアプリ>
+# 接続先は環境変数 PGHOST / PGUSER / PGPASSWORD / PGDATABASE で指定する。最後に 発展Bの schema.sql と data.sql で作り直す。
 set -eu
-APP="${1:?Day20 のアプリのディレクトリを指定してください}"
+APP="${1:?発展Bのアプリのディレクトリを指定してください}"
 FINAL="${2:?final のディレクトリを指定してください}"
 P="psql -v ON_ERROR_STOP=1 -q"
 
@@ -31,6 +31,6 @@ describe > /tmp/migrated20.txt
 $P -f "$APP/src/main/resources/database/schema.sql"
 describe > /tmp/day20.txt
 diff -u /tmp/day20.txt /tmp/migrated20.txt
-echo "OK  移行後のテーブルは Day20 の schema.sql と同じ"
+echo "OK  移行後のテーブルは 発展Bの schema.sql と同じ"
 
 $P -f "$APP/src/main/resources/database/schema.sql" -f "$APP/src/main/resources/database/data.sql"

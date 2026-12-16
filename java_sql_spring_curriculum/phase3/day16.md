@@ -60,7 +60,7 @@ Day15 で ToDo の画面ができましたが、今は誰でも URL を開くだ
 - 先頭の `{pbkdf2}` は、「どの方式でハッシュ化したか」の印です。
 - PBKDF2 は、ハッシュ化のたびにランダムな値（**ソルト**）を混ぜるので、同じパスワードでも毎回違う値になります。
 
-> 今日は、`demo` アカウント（パスワード `demo`）のハッシュ値を `data.sql` で直接入れます。画面からアカウントを登録して、パスワードをハッシュ化して保存する処理は、Day19 で作ります。
+> 今日は、`demo` アカウント（パスワード `demo`）のハッシュ値を `data.sql` で直接入れます。画面からアカウントを登録して、パスワードをハッシュ化して保存する処理は、発展Aで作ります。
 
 ## 4. Spring Security に渡す部品
 
@@ -103,7 +103,26 @@ http.authorizeHttpRequests(authz -> authz.requestMatchers("/**").permitAll());
 
 ## 6. ログイン画面と CSRF
 
-ログイン画面のフォームは、`POST /login` に `username` と `password` という名前で送ります（Spring Security が決めている名前です）。ログインも POST なので、**CSRF トークンが必要** です。`<form:form>` で書けば自動で入ります。ログアウトも同じく、`<form:form>` で `POST /logout` に送ります（GET ではログアウトできません。リンクを踏ませるだけで勝手にログアウトさせられないようにするためです）。
+ログイン画面のフォームは、`POST /login` に `username` と `password` という名前で送ります（Spring Security が決めている名前です）。ログアウトのフォームは、`POST /logout` に送ります（GET ではログアウトできません。リンクを踏ませるだけで勝手にログアウトさせられないようにするためです）。
+
+**ログインとログアウトのフォームは、Day15 のフォームと形が違います。** 送り先の `POST /login` と `POST /logout` は、Controller に届く前に **Spring Security が受け取って処理する** からです。受け取る Controller のメソッドがないので、入力値を入れる Form クラスも作りません。
+
+| | ToDo の作成（Day15） | ログイン・ログアウト（今日） |
+|---|---|---|
+| POST を受け取るもの | `TodoController` | Spring Security |
+| Form クラス | `TodoForm` | **作らない** |
+| `<form:form>` の `modelAttribute` | `todoForm` | **書かない** |
+| 入力欄とボタン | `<form:input>`、`<form:button>` | `form:` の付かない、普通の HTML の `<input>`、`<button>` |
+
+それでも、外側は普通の `<form>` ではなく `<form:form>` で書きます。どちらも POST なので **CSRF トークンが必要** で、`<form:form>` を使えば、トークンの隠し項目が自動で入るからです。
+
+中の入力欄とボタンに `<form:input>` や `<form:button>` を使うと、**画面を開いたときに 500 エラーになります。** `form:` の付くタグは、`modelAttribute` の Form を Model から探しますが（Day15 の7.1節「タグライブラリ」）、このフォームには、対応する Form がないためです。
+
+> **ログイン画面に、入力チェックはないのか**
+>
+> 今日のログイン画面には、入力チェックを入れません。ユーザー名が空でも、Spring Security が「そのユーザーはいない」と判断し、パスワードが違うときと同じように、ログインに失敗します。入力チェックは、1つの項目を調べる **単項目チェック** を Day15 で作りました。2つの項目を比べる **相関チェック** は、Day19 の作成日検索で、開始日と終了日の順序を確かめるときに作ります。
+>
+> 現場では、ログイン画面にも入力チェックを入れることがあります。`POST` をいったん Controller で受け取り、Form で入力チェックをしてから、問題がなければ Spring Security の処理に **フォワード**（サーバの中での転送）する形です。この形なら、Form クラスも Controller のメソッドも作ります。この教材では作りませんが、書き方は、TERASOLUNA のガイドラインの [「認証時の入力チェック」](https://terasolunaorg.github.io/guideline/5.11.0.RELEASE/ja/Security/Authentication.html#springsecurityauthenticationbeanvalidation) にあります。
 
 ログインに失敗したときの理由（例外）は、Spring Security がセッションに `SPRING_SECURITY_LAST_EXCEPTION` という名前で保存します。ログイン画面でそれを表示するため、共通の `include.jsp` の `session="false"` を `session="true"` に変えます（セキュリティチュートリアルと同じ）。
 
@@ -212,6 +231,60 @@ public interface AccountRepository {
     <!-- TODO: findById：username が一致する行を1件取り出す SELECT を書く -->
 </mapper>
 ```
+
+#### 確かめ方
+
+ログインの設定に進む前に、`demo` を探す SQL が正しいかを確かめます。`src/test/java` の下にパッケージ `com.example.todo.domain.repository.account` を作り、次の確認用のテストを置きます（完成版です）。
+
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：AccountRepositoryCheckTest.java</summary>
+
+```java
+package com.example.todo.domain.repository.account;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+
+import com.example.todo.config.app.ApplicationContextConfig;
+import com.example.todo.domain.model.Account;
+
+/** Day16 の途中で、AccountRepository だけを確かめるテスト。確かめたら消す。 */
+@SpringJUnitConfig(ApplicationContextConfig.class)
+class AccountRepositoryCheckTest {
+
+    @Autowired
+    AccountRepository accountRepository;
+
+    @Test
+    void demoを探せる_いないユーザーは空() {
+        Account demo = accountRepository.findById("demo").orElseThrow();
+
+        assertEquals("demo", demo.getUsername());
+        assertEquals(104, demo.getPassword().length(), "パスワードのハッシュ値は {pbkdf2} を含めて104文字");
+        assertEquals("Taro", demo.getFirstName());
+        assertEquals("Yamada", demo.getLastName());
+        assertFalse(accountRepository.findById("no-such-user").isPresent());
+    }
+}
+```
+
+</details>
+</div>
+
+`（リポジトリ）\todo` フォルダで、このテストだけを動かします。
+
+```
+mvn test -Dtest=AccountRepositoryCheckTest
+```
+
+`Tests run: 1, Failures: 0, Errors: 0` になれば、演習3に進みます。`No value present` のエラーなら、演習1の `data.sql` を実行したかを確かめます。`expected: <Taro> but was: <Yamada>` のような失敗なら、`resultMap` の列とフィールドの対応を見直します。
+
+確かめ終わったら、**`AccountRepositoryCheckTest.java` は消します**（Day17 で、`AccountRepository` のテストを改めて作ります。残しておくと、このあとのテストの件数が、課題文より1件多くなります）。
 
 ### 演習3: アカウントを探す Service と、Spring Security に渡す部品（難易度：応用）
 
@@ -415,7 +488,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 @RequestMapping("/login")
 public class LoginController {
 
-    // TODO: GET /login/loginForm で、login/loginForm.jsp を表示するメソッドを作る
+    // TODO: GET /login/loginForm で、login/loginForm.jsp を表示する loginForm メソッドを作る
 }
 ```
 
@@ -442,7 +515,8 @@ public class LoginController {
 
         <%-- TODO: POST で ${pageContext.request.contextPath}/login に送る form:form を作り、
              ユーザー名（name="username"）とパスワード（name="password"、type="password"）の入力欄と、
-             「Login」ボタンを置く。練習用なので、初期値に demo を入れておいてよい --%>
+             「Login」ボタンを置く。練習用なので、初期値に demo を入れておいてよい。
+             送り先は Spring Security で、対応する Form がない。入力欄もボタンも、form: の付かない普通の HTML で書く --%>
     </div>
 </body>
 </html>
@@ -450,8 +524,23 @@ public class LoginController {
 
 #### 実装ヒント
 
-1. ログイン画面のフォームでは `modelAttribute` は使わないので、`<form:form action="…" method="post">` だけで構いません。入力欄は普通の `<input type="text" name="username" />` で書きます。
+1. ログイン画面のフォームには、対応する Form クラスがありません。`modelAttribute` は書かず、`<form:form action="…" method="post">` だけにします（`<form:form>` を使うのは、CSRF トークンを自動で入れるためです）。
+   - 入力欄は `<input type="text" …>`、ボタンは `<button type="submit">…</button>` のように、**`form:` の付かない普通の HTML** で書きます。Day15 で使った `<form:input>` や `<form:button>` をここで使うと、画面を開いたときに 500 エラーになり、ログに `Neither BindingResult nor plain target object for bean name 'command' available as request attribute` と出ます。理由は、6節「ログイン画面と CSRF」にあります。
 2. `dispatcherTypeMatchers(…FORWARD, …ERROR)` を書き忘れると、ログインしていない状態でログイン画面を開こうとしたとき、「ログイン画面の JSP への転送」までログインが必要と判定され、ログイン画面へのリダイレクトが繰り返されます（ブラウザに「リダイレクトが多すぎます」と表示されます）。
+
+#### 確かめ方
+
+ログインの設定とログイン画面が、ここまでで動くことを確かめます。
+
+**`mvn test` は、まだ実行しません。** ログインが必要になったので、Day15 の `TodoControllerTest` は失敗するのが正しい状態です。演習6で直します。war ファイルを作って Tomcat に置いている人は、ここだけ `mvn package -DskipTests`（テストをせずに war を作る）で `todo.war` を作り直し、`webapps` フォルダに置き直してください。
+
+Tomcat を再起動して、次の2つを見てください。
+
+1. `http://localhost:8080/todo/todo/list` を開くと、ログイン画面が表示される。**500 エラーになったら**、ログイン画面のフォームの中で、`form:` の付く入力欄やボタンを使っていないかを確かめる（実装ヒントの1）。
+2. `demo` / `demo` でログインすると、ToDo 一覧が表示される。`Bad credentials` と出るときは、解答ページの「よくあるエラー」の表を見る。
+
+- ログアウトのボタンは、演習5で作ります。それまでにログインし直したいときは、ブラウザを閉じて開き直すか、シークレットウィンドウを使います。
+- 起動のログに、`WARN` で `Global AuthenticationManager configured with an AuthenticationProvider bean. UserDetailsService beans will not be used by Spring Security for automatically configuring username/password login.` と出ますが、**問題ありません**。「`AuthenticationProvider` の Bean があるので、`UserDetailsService` から自動で組み立てることはしない」という知らせです。5節「`SpringSecurityConfig` の設定」のとおり、`PasswordEncoder` を自分で指定するために、わざとそうしています。
 
 ### 演習5: アカウント情報の画面とウェルカム画面（難易度：基本）
 
@@ -535,7 +624,8 @@ public class AccountController {
             <%-- TODO: 「Hello 名 姓!」と表示する（f:h() でエスケープ） --%>
             <p>The time on the server is ${f:h(serverTime)}.</p>
             <%-- TODO: ToDo一覧（/todo/list）とアカウント情報（/account）へのリンクを置く --%>
-            <%-- TODO: POST で /logout に送る form:form と、「Logout」ボタンを置く --%>
+            <%-- TODO: POST で /logout に送る form:form と、「Logout」ボタンを置く。
+                 ログイン画面と同じく、対応する Form がないので、ボタンは form: の付かない普通の HTML で書く --%>
         </div>
         <jsp:include page="../layout/footer.jsp" />
     </div>
@@ -677,18 +767,22 @@ class AccountControllerTest extends WebTestSupport {
 
 #### 動かし方
 
-`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 25, Failures: 0, Errors: 0` になれば成功です（Repository 6・Service 6・Todo の Controller 7・ログイン 5・アカウント情報 1）。**演習1の `data.sql` を実行していないと、`demo` が見つからずに失敗します。**
+`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 25, Failures: 0, Errors: 0` になれば成功です（Repository 6・Service 6・Todo の Controller 7・ログイン 5・アカウント情報 1）。**演習1の `data.sql` を実行していないと、`demo` が見つからずに失敗します。** 26件になったときは、演習2の確認用の `AccountRepositoryCheckTest` が残っているので、消してください。
+
+> **テストが25件とも成功しても、画面が壊れていることがあります。** MockMvc のテストは、「どの JSP を表示するか」までを確かめるもので、JSP の中身は動かしません。例えば、ログイン画面やウェルカム画面で `<form:button>` を使って 500 エラーになる状態でも、テストは全部成功します。JSP を変えたら、次の演習7のように、必ずブラウザで開いて確かめてください。
 
 ### 演習7: ブラウザで動かす（難易度：基本）
 
 #### 課題
 
-Tomcat を再起動して、次を確かめてください。
+Tomcat を再起動して、次を確かめてください。war ファイルを Tomcat に置いている人は、演習5・6で変えた内容が入るように、再起動の前に `mvn package` で `todo.war` を作り直し、`webapps` フォルダに置き直します。
 
-1. `http://localhost:8080/todo/todo/list` を開くと、ログイン画面に移動する。
+1. `http://localhost:8080/todo/todo/list` を開くと、ログイン画面に移動する（一覧が表示されたら、演習4でログインした状態が残っています。ウェルカム画面の「Logout」を押してから、開き直してください）。
 2. `demo` / `demo` でログインすると、最初に開こうとした ToDo 一覧の画面に移る。
-3. わざと違うパスワードでログインすると、ログイン画面に戻り、エラーメッセージが出る。
-4. ウェルカム画面（`http://localhost:8080/todo/`）に `Hello Taro Yamada!` と表示され、アカウント情報の画面に氏名が表示される。
+3. ログインに失敗したときの表示を確かめる。先に一度ログアウトして（ウェルカム画面 `http://localhost:8080/todo/` の「Logout」）、ログイン画面で次の2つを試す。
+   - `demo` と、違うパスワード：ログイン画面に戻り、`Bad credentials` と出る。
+   - 存在しないユーザー名（`no-such-user` など）：**同じ `Bad credentials`** が出る。`The given account is not found! …` のように、別のメッセージが出たら、`AccountUserDetailsService` で、`ResourceNotFoundException` を `UsernameNotFoundException` に変えて投げているかを見直す。
+4. `demo` / `demo` でログインし直し、ウェルカム画面に `Hello Taro Yamada!` と表示され、アカウント情報の画面に氏名が表示される。
 5. 「Logout」を押すとログアウトし、もう一度 ToDo 一覧を開くとログイン画面に移動する。
 6. 開発者ツールの「アプリケーション」（Application）→「Cookie」で、`JSESSIONID` の値を、**ログインの前と後** で比べる。値は変わりましたか。それはなぜですか（「2. ログインの流れ」の③(c)）。
 
@@ -725,7 +819,6 @@ src/test/java/com/example/todo/app/todo/TodoControllerTest.java（変更）
 - **誰が作った ToDo も、全員に見えてしまう**（ToDo に持ち主の情報がない）
 - ToDo のタイトルを直せない
 - ToDo が増えると、一覧が長くなる
-- 画面からアカウントを登録できない
 - メッセージが英語で、Service の中に直接書かれている
 
-2周目（Day17〜19）では、これらを1つずつ足していきます。機能を1つ足すたびに、テーブル・Repository・Service・Controller・画面の **全部の層** を直すことになります。1周目で作った各層の役割を思い出しながら進めてください。
+2周目（Day17〜19）では、これらを1つずつ足していきます。機能を1つ足すたびに、テーブル・Repository・Service・Controller・画面のうち **必要な層** を直すことになります。1周目で作った各層の役割を思い出しながら進めてください。

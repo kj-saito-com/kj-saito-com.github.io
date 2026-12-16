@@ -81,7 +81,7 @@ phases:
   - id: phase3
     name: "Phase 3"
     title: "Spring（TERASOLUNA）でのWebアプリ開発実践（Day 11〜20）"
-    summary: "TERASOLUNA で ToDo アプリを作りながら、Web アプリ開発の全工程を学びます。"
+    summary: "TERASOLUNA で ToDo アプリを作ります。認証・認可、更新の競合、検索を学び、Day 20 に総合テストとレビューを行います。"
     items:
       - day: 11
         url: /phase3/day11
@@ -116,20 +116,38 @@ phases:
       - day: 17
         url: /phase3/day17
         answer: /phase3/answers/day17
-        short: "持ち主と更新（楽観ロック）"
-        title: "2周目の始まり（メッセージ、ToDoの持ち主、更新と楽観ロック）"
+        short: "認可と行ロック"
+        title: "メッセージ、既存データの移行、持ち主と行ロック"
       - day: 18
         url: /phase3/day18
         answer: /phase3/answers/day18
-        short: "検索とページ切り替え"
-        title: "検索とページ切り替え、未完了に戻す、行ロック"
+        short: "更新と楽観ロック"
+        title: "説明と更新、楽観ロック、未完了に戻す"
       - day: 19
         url: /phase3/day19
         answer: /phase3/answers/day19
-        short: "アカウント登録"
-        title: "アカウント登録（パスワードのハッシュ化、相関チェック）"
+        short: "検索と相関チェック"
+        title: "検索、ページ切り替え、作成日の相関チェック"
       - day: 20
         url: /phase3/day20
         answer: /phase3/answers/day20
-        short: "総合演習"
-        title: "総合演習（動作確認、例外処理、テストとレビュー、追加課題）"
+        short: "総合テストとレビュー"
+        title: "仕様照合、例外とログ、自動テスト、コードレビュー、振り返り"
+
+  # 本編の「前へ・次へ」には含めず、それぞれ Day 19 の完成形から始める。
+  - id: extensions
+    name: "任意"
+    title: "修了後の発展課題"
+    summary: "Day 19 の完成形から、興味のある課題を選べます。どちらも本編20日間の修了条件には含めません。"
+    optional: true
+    items:
+      - label: 発展A
+        url: /phase3/account
+        answer: /phase3/answers/account
+        short: "アカウント登録"
+        title: "アカウント登録とパスワードのハッシュ化"
+      - label: 発展B
+        url: /phase3/deadline
+        answer: /phase3/answers/deadline
+        short: "期限日"
+        title: "期限日を設計して追加する"

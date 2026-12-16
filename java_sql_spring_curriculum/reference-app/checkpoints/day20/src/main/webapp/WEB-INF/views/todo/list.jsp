@@ -12,7 +12,7 @@
         <%-- 処理結果のメッセージ（成功・業務エラー）を表示する --%>
         <t:messagesPanel />
 
-        <%-- 作成フォーム（Todoチュートリアルと同じく一覧画面に置く。説明欄は Day17 で追加） --%>
+        <%-- 作成フォーム（Todoチュートリアルと同じく一覧画面に置く。説明欄は Day18 で追加） --%>
         <div id="todoForm">
             <form:form action="${pageContext.request.contextPath}/todo/create" method="post" modelAttribute="todoForm">
                 <table>
@@ -30,7 +30,7 @@
                             <form:errors path="todoDescription" cssClass="text-error" element="div" />
                         </td>
                     </tr>
-                    <%-- 期限日（Day20 追加課題）。type="date" でブラウザのカレンダーから選べる --%>
+                    <%-- 期限日（発展B）。type="date" でブラウザのカレンダーから選べる --%>
                     <tr>
                         <th><form:label path="dueDate">期限日</form:label></th>
                         <td>
@@ -44,22 +44,31 @@
         </div>
         <hr />
 
-        <%-- 検索フォーム（Day18）。検索条件を URL に残すため GET で送る --%>
+        <%-- 検索フォーム（Day19）。検索条件を URL に残すため GET で送る --%>
         <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
             modelAttribute="todoSearchForm" cssClass="search">
-            <form:label path="todoTitle">タイトル</form:label>
-            <form:input path="todoTitle" />
+            <label for="searchTitle">タイトル</label>
+            <form:input path="todoTitle" id="searchTitle" />
             <form:label path="finished">状態</form:label>
             <form:select path="finished">
                 <form:option value="">すべて</form:option>
                 <form:option value="false">未完了</form:option>
                 <form:option value="true">完了</form:option>
             </form:select>
+            <form:label path="createdFrom">作成日（開始）</form:label>
+            <form:input path="createdFrom" type="date" />
+            <form:errors path="createdFrom" cssClass="text-error" />
+            <form:label path="createdTo">作成日（終了）</form:label>
+            <form:input path="createdTo" type="date" />
+            <form:errors path="createdTo" cssClass="text-error" />
             <form:button>検索</form:button>
         </form:form>
 
         <div id="todoList">
             <c:choose>
+                <c:when test="${empty page}">
+                    <p>検索条件を確かめてください。</p>
+                </c:when>
                 <c:when test="${page.totalElements == 0}">
                     <p>ToDoはありません。</p>
                 </c:when>
@@ -86,7 +95,7 @@
                                 <td class="${todo.finished ? 'strike' : ''}">${f:h(todo.todoTitle)}</td>
                                 <td>${f:h(todo.todoDescription)}</td>
                                 <%-- spring:eval は Todo の @DateTimeFormat に従って日時を整形し、HTMLエスケープもする --%>
-                                <%-- 期限日（Day20 追加課題）。期限切れ（未完了で今日より前）なら目立たせる --%>
+                                <%-- 期限日（発展B）。期限切れ（未完了で今日より前）なら目立たせる --%>
                                 <td>
                                     <spring:eval expression="todo.dueDate" />
                                     <c:if test="${todo.isOverdue(today)}"><span class="overdue">期限切れ</span></c:if>
@@ -120,7 +129,7 @@
                         </c:forEach>
                     </table>
 
-                    <%-- ページ切り替えのリンク（Day18）。criteriaQuery で検索条件もリンクに付ける --%>
+                    <%-- ページ切り替えのリンク（Day19）。criteriaQuery で検索条件もリンクに付ける --%>
                     <t:pagination page="${page}" outerElementClass="pagination"
                         criteriaQuery="${f:query(todoSearchForm)}" />
                 </c:otherwise>

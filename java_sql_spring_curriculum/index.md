@@ -4,10 +4,11 @@ title: Java・SQL・Spring（TERASOLUNA）学習カリキュラム概要
 ---
 <div class="hero">
   <h1><span class="nowrap-phrase">Java・SQL・Spring（TERASOLUNA）</span><span class="nowrap-phrase">学習カリキュラム</span></h1>
-  <p>Java の基礎研修を終えた新人〜若手エンジニア向けの、20日間の学習プログラムです。Java・SQL の実践演習から、TERASOLUNA を使った ToDo アプリの開発までを順番に学びます。</p>
+  <p>Java の基礎研修を終えた新人〜若手エンジニア向けの、20日間の学習プログラムです。Java・SQL の実践演習から、TERASOLUNA を使った ToDo アプリの開発までを順番に学びます。修了後は、アカウント登録と期限日の追加に挑戦できます。</p>
   <div class="hero-actions">
     <a class="is-primary" href="{{ '/phase0/setup' | relative_url }}">Phase0 から始める</a>
     <a href="#curriculum">Day の一覧へ</a>
+    <a href="#修了後の発展課題">修了後の発展課題へ</a>
     <a href="{{ '/spec' | relative_url }}">カリキュラム統一仕様</a>
   </div>
 </div>
@@ -33,7 +34,7 @@ title: Java・SQL・Spring（TERASOLUNA）学習カリキュラム概要
 ## 全体構成（3フェーズ）
 - **Phase 1（Day 1〜5）**：Java理解度確認（実践的なコード演習中心）
 - **Phase 2（Day 6〜10）**：SQL応用（JOIN・サブクエリ・集計・トラブルシュート演習）
-- **Phase 3（Day 11〜20）**：Spring（TERASOLUNAスタイル）でのWebアプリ開発実践
+- **Phase 3（Day 11〜20）**：Spring（TERASOLUNAスタイル）で ToDo アプリを開発し、総合テストとレビューを行う
 
 ## 使用技術
 - 言語：Java 21
@@ -44,20 +45,20 @@ title: Java・SQL・Spring（TERASOLUNA）学習カリキュラム概要
 - 詳しくは[カリキュラム統一仕様](spec)を参照してください
 
 ## 最終成果物
-- ToDoアプリケーション：ToDoの作成・更新・完了・削除、検索とページ切り替え、ログインとアカウント登録
+- ToDoアプリケーション：ToDoの作成・更新・完了・削除、検索とページ切り替え、ログインと利用者ごとのアクセス制御
 - 業務ルール（件数の上限、他人のデータを扱えないこと、同時に更新されたときの楽観ロック・行ロック）を守る実装と、それを確かめるテスト
 
-## Day の一覧 {#curriculum}
+## Day の一覧と発展課題 {#curriculum}
 
 各 Day は「問題」と「解答例」の2ページです。左のメニュー（スマホでは左上の ≡）からも、いつでも移動できます。
 
 {% include phase-cards.html %}
 
-Phase 3 の進め方：
+### Phase 3 の進め方
 
 - **1周目（Day 12〜16）**：TERASOLUNA公式の「Todoアプリ チュートリアル」と「セキュリティチュートリアル」と同じ範囲を、下の層から順に作ります。公式の手順書と見比べながら進められます。
-- **2周目（Day 17〜19）**：機能を1つ足すたびに、テーブルから画面までの全部の層を直します。
-- **Day 20**：仕様との照合、例外処理、テストとレビュー、追加課題で、作ったアプリを見直します。
+- **2周目（Day 17〜19）**：Day17 は認可と行ロック、Day18 は更新と楽観ロック、Day19 は検索と相関チェックを扱います。
+- **Day 20**：仕様との照合、例外処理、テストとレビューで、作ったアプリを見直します。
 
 ## 学習の進め方
 1. 各日のトピックに関する解説を読む

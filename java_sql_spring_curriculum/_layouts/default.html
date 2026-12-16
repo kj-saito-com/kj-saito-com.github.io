@@ -9,6 +9,9 @@
 {%- assign prev = nil -%}{%- assign next = nil -%}{%- assign take_next = false -%}{%- assign last = nil -%}
 {%- for ph in site.data.curriculum.phases -%}
   {%- for it in ph.items -%}
+    {%- if ph.optional -%}
+      {%- assign last = nil -%}{%- assign take_next = false -%}
+    {%- endif -%}
     {%- if take_next and next == nil -%}{%- assign next = it -%}{%- endif -%}
     {%- if it.url == cur_path -%}
       {%- assign cur = it -%}{%- assign cur_phase = ph -%}{%- assign prev = last -%}{%- assign take_next = true -%}
@@ -18,6 +21,7 @@
     {%- assign last = it -%}
   {%- endfor -%}
 {%- endfor -%}
+{%- capture cur_label -%}{% if cur.day %}Day {{ cur.day }}{% else %}{{ cur.label | default: cur.short }}{% endif %}{%- endcapture -%}
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
@@ -57,18 +61,19 @@
         <a class="sidebar-top{% if cur_path == '/' %} is-current{% endif %}" href="{{ '/' | relative_url }}">カリキュラムTOP（概要）</a>
         <a class="sidebar-top{% if cur_path == '/spec' %} is-current{% endif %}" href="{{ '/spec' | relative_url }}">カリキュラム統一仕様</a>
         {%- for ph in site.data.curriculum.phases %}
-        <details class="sidebar-phase phase-{{ ph.id }}"{% if cur_phase == nil or cur_phase.id == ph.id %} open{% endif %}>
+        <details class="sidebar-phase phase-{{ ph.id }}"{% if cur_phase == nil or cur_phase.id == ph.id or ph.optional %} open{% endif %}>
           <summary><span class="phase-badge">{{ ph.name }}</span>{{ ph.title | split: "（" | first }}</summary>
           <ul>
             {%- for it in ph.items %}
+            {%- capture item_label -%}{% if it.day %}Day {{ it.day }}{% else %}{{ it.label }}{% endif %}{%- endcapture -%}
             {%- assign here = false -%}{%- if cur and cur.url == it.url -%}{%- assign here = true -%}{%- endif %}
             <li class="{% if here %}is-current{% endif %}">
               <a class="sidebar-link{% if here and is_answer == false %} is-active{% endif %}" href="{{ it.url | relative_url }}"{% if here and is_answer == false %} aria-current="page"{% endif %}>
-                {%- if it.day %}<span class="day-num">Day {{ it.day }}</span>{% endif -%}
+                {%- if item_label != empty %}<span class="day-num">{{ item_label }}</span>{% endif -%}
                 <span class="day-label">{{ it.short }}</span>
               </a>
               {%- if it.answer %}
-              <a class="sidebar-answer{% if here and is_answer %} is-active{% endif %}" href="{{ it.answer | relative_url }}"{% if here and is_answer %} aria-current="page"{% endif %} title="Day {{ it.day }} の解答例">解答</a>
+              <a class="sidebar-answer{% if here and is_answer %} is-active{% endif %}" href="{{ it.answer | relative_url }}"{% if here and is_answer %} aria-current="page"{% endif %} title="{{ item_label }} の解答例">解答</a>
               {%- endif %}
             </li>
             {%- endfor %}
@@ -89,10 +94,10 @@
             {%- if cur %}
             <li><span class="phase-badge phase-{{ cur_phase.id }}">{{ cur_phase.name }}</span>{{ cur_phase.title | split: "（" | first }}</li>
             {%- if is_answer %}
-            <li><a href="{{ cur.url | relative_url }}">Day {{ cur.day }}</a></li>
+            <li><a href="{{ cur.url | relative_url }}">{{ cur_label }}</a></li>
             <li aria-current="page">解答例</li>
             {%- else %}
-            <li aria-current="page">{% if cur.day %}Day {{ cur.day }}{% else %}{{ cur.short }}{% endif %}</li>
+            <li aria-current="page">{{ cur_label }}</li>
             {%- endif %}
             {%- else %}
             <li aria-current="page">{{ page.title }}</li>
@@ -122,7 +127,12 @@
           {%- if is_answer %}
           <a class="pager-link pager-prev" href="{{ cur.url | relative_url }}">
             <span class="pager-dir">← 問題に戻る</span>
-            <span class="pager-title">Day {{ cur.day }}: {{ cur.short }}</span>
+            <span class="pager-title">{{ cur_label }}: {{ cur.short }}</span>
+          </a>
+          {%- elsif cur_phase.optional %}
+          <a class="pager-link pager-prev" href="{{ '/phase3/day20' | relative_url }}#修了後の発展課題">
+            <span class="pager-dir">← Day 20 に戻る</span>
+            <span class="pager-title">修了後の発展課題</span>
           </a>
           {%- elsif prev %}
           <a class="pager-link pager-prev" href="{{ prev.url | relative_url }}">
@@ -136,11 +146,16 @@
           {%- if is_answer == false and cur.answer %}
           <a class="pager-link pager-answer" href="{{ cur.answer | relative_url }}">
             <span class="pager-dir">解答例を見る</span>
-            <span class="pager-title">Day {{ cur.day }}</span>
+            <span class="pager-title">{{ cur_label }}</span>
           </a>
           {%- endif %}
 
-          {%- if next %}
+          {%- if cur_phase.optional %}
+          <a class="pager-link pager-next" href="{{ '/' | relative_url }}#修了後の発展課題">
+            <span class="pager-dir">カリキュラムTOPへ →</span>
+            <span class="pager-title">発展課題の一覧</span>
+          </a>
+          {%- elsif next %}
           <a class="pager-link pager-next" href="{{ next.url | relative_url }}">
             <span class="pager-dir">次へ →</span>
             <span class="pager-title">{% if next.day %}Day {{ next.day }}: {% endif %}{{ next.short }}</span>

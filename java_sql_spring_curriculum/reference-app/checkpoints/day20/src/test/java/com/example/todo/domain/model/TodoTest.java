@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
 /**
- * Todo の期限切れの判定（Day20 追加課題）のテスト。データベースも Spring も使わない。
+ * Todo の期限切れの判定（発展B）のテスト。データベースも Spring も使わない。
  */
 class TodoTest {
 

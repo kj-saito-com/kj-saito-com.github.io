@@ -82,22 +82,35 @@ class TodoRepositoryTest {
     @Test
     void 更新できる() {
         Todo todo = newTodo("ToDo", false, LocalDateTime.now());
+        Todo other = newTodo("ほかのToDo", false, LocalDateTime.now());
         todoRepository.create(todo);
+        todoRepository.create(other);
 
+        todo.setTodoTitle("変更後");
         todo.setFinished(true);
         assertTrue(todoRepository.update(todo));
 
-        assertTrue(todoRepository.findById(todo.getTodoId()).orElseThrow().isFinished());
+        Todo updated = todoRepository.findById(todo.getTodoId()).orElseThrow();
+        assertEquals("変更後", updated.getTodoTitle());
+        assertTrue(updated.isFinished());
+
+        // 更新していない ToDo は、変わらずに残っていること
+        Todo notUpdated = todoRepository.findById(other.getTodoId()).orElseThrow();
+        assertEquals("ほかのToDo", notUpdated.getTodoTitle());
+        assertFalse(notUpdated.isFinished());
     }
 
     @Test
     void 削除できる() {
         Todo todo = newTodo("ToDo", false, LocalDateTime.now());
+        Todo other = newTodo("ほかのToDo", false, LocalDateTime.now());
         todoRepository.create(todo);
+        todoRepository.create(other);
 
         todoRepository.delete(todo);
 
         assertFalse(todoRepository.findById(todo.getTodoId()).isPresent());
+        assertTrue(todoRepository.findById(other.getTodoId()).isPresent(), "削除していない ToDo は残る");
     }
 
     private Todo newTodo(String title, boolean finished, LocalDateTime createdAt) {

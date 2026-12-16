@@ -22,7 +22,7 @@
             username = #{username}
     </select>
 
-    <!-- FOR UPDATE（Day18）：この行をロックする。同じ行をロックしようとした別のトランザクションは、
+    <!-- FOR UPDATE（Day17）：この行をロックする。同じ行をロックしようとした別のトランザクションは、
          こちらのトランザクションが終わるまで待たされる -->
     <select id="findByIdForUpdate" parameterType="String" resultMap="accountResultMap">
         SELECT

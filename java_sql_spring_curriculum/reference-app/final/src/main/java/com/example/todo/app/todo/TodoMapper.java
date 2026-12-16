@@ -18,7 +18,7 @@ public interface TodoMapper {
     @Mapping(target = "username", ignore = true)
     Todo map(TodoForm form);
 
-    /** 検索条件の詰め替え（Day18）。持ち主は Controller でログイン中のユーザーを入れる。 */
+    /** 検索条件の詰め替え（Day19）。持ち主は Controller でログイン中のユーザーを入れる。 */
     @Mapping(target = "username", ignore = true)
     TodoCriteria map(TodoSearchForm form);
 }

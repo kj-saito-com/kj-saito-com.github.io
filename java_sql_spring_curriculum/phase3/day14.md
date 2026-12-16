@@ -56,6 +56,20 @@ TERASOLUNA では、Service を **インタフェース**（`TodoService`）と 
 - Controller（Day15）は `TodoService` インタフェースだけを知っていて、DI で `TodoServiceImpl` を受け取ります。
 - `@Service` は実装クラスの方に付けます。
 
+**なぜ分けるのか**
+
+この形が広まったのには、次の理由がありました。
+
+| 理由 | 内容 |
+|---|---|
+| 代理のクラス（プロキシ）を作るため | Java に最初から入っている代理を作る仕組みは、インタフェースがないと使えません。`@Transactional` のような AOP の処理を足すには、インタフェースが必要でした |
+| テストで偽物に差し替えるため | 呼び出す側のテストで、本物の Service の代わりに、インタフェースを実装した偽物を渡せます |
+| 約束と中身を分けるため | 「何ができるか」をインタフェースに、「どうやるか」を実装クラスに書きます。呼び出す側は約束だけを見ればよく、中身を変えても影響を受けません |
+
+ただし、**今は、分けなくても技術的には動きます。** Spring はクラスからも代理を作れます（Day11 の `TaskService` は、インタフェースのないクラスでした）。モックも、クラスから作れます。実装クラスが1つしかない Service では、分けずに書く現場もあります。
+
+この教材では、TERASOLUNA のガイドラインと、現場でよく見るコードがこの形なので、それに合わせています。分けてあると、コードを追うときに、インタフェースから実装クラスへ移るひと手間がかかります。その移り方が、下の「処理の追い方」です。
+
 > Repository はインタフェースだけでした（実装は MyBatis が作る）が、Service は自分で実装クラスを書きます。
 
 <!-- 上の囲みと、次の囲みを分ける -->
@@ -79,11 +93,22 @@ TERASOLUNA では、Service を **インタフェース**（`TodoService`）と 
 
 どちらも、画面に表示するメッセージを **`ResultMessages`** という入れ物に入れて渡します。
 
+次は、別のアプリの例です。Phase2 で使った部門（`departments`）と従業員（`employees`）に、「部門の下に、別の部門を置ける」ことを足したアプリを考えます。「従業員か、下の部門が残っている部門は、削除できない」というルールを確かめます。
+
 ```java
 ResultMessages messages = ResultMessages.error();          // エラーのメッセージの入れ物を作る
-messages.add(ResultMessage.fromText("[E002] The requested Todo is already finished."));  // 文言を入れる
-throw new BusinessException(messages);                     // 例外に入れて投げる
+if (employeeCount > 0) {
+    messages.add(ResultMessage.fromText("[E101] The department still has employees."));  // 文言を入れる
+}
+if (childDepartmentCount > 0) {
+    messages.add(ResultMessage.fromText("[E102] The department still has child departments."));
+}
+if (messages.isNotEmpty()) {                               // メッセージが1つでも入っていたら
+    throw new BusinessException(messages);                 // 例外に入れて投げる
+}
 ```
+
+入れ物なので、この例のように、メッセージを2つ以上入れることもできます。
 
 - `ResultMessages.error()` で「エラーの」メッセージの入れ物を作ります。ほかに `success()`（成功）、`info()` などがあります。
 - `ResultMessage.fromText("…")` で、文言をそのまま入れます。1周目は Todoチュートリアルと同じく、文言を英語で直接書きます。Day17 で、メッセージをファイルに移します。
@@ -101,6 +126,8 @@ throw new BusinessException(messages);                     // 例外に入れて
 
 `@Transactional` は、Day11 で学んだ **AOP** で動いています。Spring が `TodoServiceImpl` の代理のクラスを作り、「トランザクションを始める → 本物のメソッドを呼ぶ → コミットかロールバック」を自動で行います。自分で `BEGIN` や `COMMIT` を書く必要はありません。
 
+**`@Transactional` を付け忘れても、エラーにはなりません。** アプリは動き、今日のテストも全部成功します（今日のテストは Spring を使わないので、`@Transactional` も働きません）。途中で例外が起きて、取り消されるはずのデータが残ったときに、初めて分かります。そこで、付いているかどうかは、**トランザクションを始めたログ** で確かめます。ログが出るのはアプリを動かしたときなので、画面ができる Day15 の演習6「ブラウザで動かす」で確かめます。
+
 > トランザクションの範囲は **Service のメソッド** にします。Repository の1メソッドごとではなく、業務の処理1回をまとめて確定・取り消しするためです。
 
 ---
@@ -109,36 +136,45 @@ throw new BusinessException(messages);                     // 例外に入れて
 
 Service のテストで確かめたいのは「業務ルールが守られているか」です。データベースの中身に左右されず、速く、何回でも同じ結果になるように、Repository を **モック**（決められたとおりに動く偽物）に置き換えます。そのためのライブラリが **Mockito** です（ブランクプロジェクトに最初から入っています）。
 
+次は、2節「業務エラーの例外」の部門のアプリの例です。`DepartmentServiceImpl` の `delete` は、`employeeRepository` で従業員の人数を数え、0人なら `departmentRepository` で部門を削除します（短くするため、下の部門の確認は省いています）。
+
 ```java
 @ExtendWith(MockitoExtension.class)       // Mockito を使う
-class TodoServiceImplTest {
+class DepartmentServiceImplTest {
 
-    @Mock                                  // TodoRepository の偽物を作る
-    TodoRepository todoRepository;
+    @Mock                                  // DepartmentRepository の偽物を作る
+    DepartmentRepository departmentRepository;
 
-    @InjectMocks                           // 偽物をコンストラクタに渡して TodoServiceImpl を作る
-    TodoServiceImpl todoService;
+    @Mock                                  // EmployeeRepository の偽物を作る
+    EmployeeRepository employeeRepository;
+
+    @InjectMocks                           // 2つの偽物をコンストラクタに渡して DepartmentServiceImpl を作る
+    DepartmentServiceImpl departmentService;
 
     @Test
-    void create_未完了が5件なら作成できない_B01() {
-        // 準備：countByFinished(false) が呼ばれたら 5 を返す、と偽物に教える
-        when(todoRepository.countByFinished(false)).thenReturn(5L);
+    void delete_従業員がいなければ部門を削除できる() {
+        // 準備：部門 10 の人数を聞かれたら 0 を返す、と偽物に教える
+        when(employeeRepository.countByDepartmentId(10)).thenReturn(0L);
 
-        // 実行と確認：BusinessException が投げられること
-        assertThrows(BusinessException.class, () -> todoService.create(new Todo()));
+        // 実行
+        departmentService.delete(10);
 
-        // 確認：create は1回も呼ばれていないこと
-        verify(todoRepository, never()).create(any());
+        // 確認：部門 10 の削除が呼ばれたこと
+        verify(departmentRepository).deleteById(10);
     }
 }
 ```
 
+これは、うまくいく場合のテストです。業務エラーになる場合のテストでは、次の表の `assertThrows` と `never()` も使います。
+
 | 書き方 | 意味 |
 |---|---|
 | `when(偽物.メソッド(引数)).thenReturn(値)` | そのメソッドが呼ばれたら、この値を返す |
-| `assertThrows(例外.class, () -> 処理)` | 処理を実行すると、その例外が投げられることを確かめる。投げられた例外を戻り値で受け取れる |
 | `verify(偽物).メソッド(引数)` | そのメソッドが（1回）呼ばれたことを確かめる |
 | `verify(偽物, never()).メソッド(any())` | そのメソッドが一度も呼ばれていないことを確かめる（`any()` は「どんな引数でも」） |
+| `assertThrows(例外.class, () -> 処理)` | 処理を実行すると、その例外が投げられることを確かめる。投げられた例外を戻り値で受け取れる |
+
+`assertThrows` は、Mockito ではなく JUnit のメソッドです。例えば、`NumberFormatException e = assertThrows(NumberFormatException.class, () -> Integer.parseInt("abc"));` と書くと、`abc` を数に変えようとして例外が投げられることを確かめ、その例外を `e` で受け取れます。`e.getMessage()` のように、例外の中身も確かめられます。
 
 DIコンテナも PostgreSQL も使わないので、テストは一瞬で終わります。Day11 の `TaskServiceTest` でテスト用の部品を渡したのと同じ考え方を、Mockito で手軽に行っています。
 
@@ -309,6 +345,7 @@ class TodoServiceImplTest {
         when(todoRepository.countByFinished(false)).thenReturn(4L);
         Todo todo = new Todo();
         todo.setTodoTitle("新しいToDo");
+        todo.setFinished(true);     // 完了済みで渡しても、未完了で作られることを確かめるため
 
         Todo created = todoService.create(todo);
 
@@ -491,7 +528,7 @@ DROP TABLE todo_race;
 2. `create_未完了が5件なら作成できない_B01` のテストは、緑のままです。このテストが確かめていることと、確かめていないことは、それぞれ何ですか。
 3. Day10 の送金では、確かめたあとで残高が変わっても、`CHECK (balance >= 0)` がマイナスを止めました。「未完了は5件まで」も、`todo` テーブルの `CHECK` で止められるでしょうか。
 
-**今日は、ここまでにします。** `TodoServiceImpl` は直しません。1周目のアプリには、この問題が残ったままになります。Day18 で、同じ操作をもう一度行って、止められるようにします。
+**今日は、ここまでにします。** `TodoServiceImpl` は直しません。1周目のアプリには、この問題が残ったままになります。Day17 で行ロックを加え、用意された同時実行テストで6件目を防げることを確かめます。
 
 ---
 

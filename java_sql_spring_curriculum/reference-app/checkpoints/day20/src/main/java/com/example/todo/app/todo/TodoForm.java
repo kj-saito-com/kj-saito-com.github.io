@@ -28,7 +28,7 @@ public class TodoForm implements Serializable {
     public static interface TodoDelete {
     }
 
-    /** 更新のときだけチェックするグループ（Day17）。 */
+    /** 更新のときだけチェックするグループ（Day18）。 */
     public static interface TodoUpdate {
     }
 
@@ -45,12 +45,12 @@ public class TodoForm implements Serializable {
     @Size(min = 1, max = 30, groups = { TodoCreate.class, TodoUpdate.class })
     private String todoTitle;
 
-    /** 説明（Day17）。 */
+    /** 説明（Day18）。 */
     @Size(max = 1000, groups = { TodoCreate.class, TodoUpdate.class })
     private String todoDescription;
 
     /**
-     * 期限日（Day20 追加課題）。なくてもよい。
+     * 期限日（発展B）。なくてもよい。
      * 画面の <input type="date"> は「2026-12-24」の形で送るので、ISO 形式（yyyy-MM-dd）で受け取る。
      * B08：作成するときは、過去の日付にできない（更新では、期限を過ぎたToDoの内容を直せるようにチェックしない）。
      */
@@ -58,7 +58,7 @@ public class TodoForm implements Serializable {
     @FutureOrPresent(groups = { TodoCreate.class })
     private LocalDate dueDate;
 
-    /** 更新画面を開いたときのバージョン番号。hidden で持ち回る（Day17、楽観ロック用）。 */
+    /** 更新画面を開いたときのバージョン番号。hidden で持ち回る（Day18、楽観ロック用）。 */
     @NotNull(groups = { TodoUpdate.class })
     private Integer version;
 

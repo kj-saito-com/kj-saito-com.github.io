@@ -152,6 +152,17 @@ jobs:
           grep -q 'href="/java_sql_spring_curriculum/phase1/answers/day1"' $d/phase1/day1.html
           grep -q 'class="pager-link pager-next" href="/java_sql_spring_curriculum/phase1/day2"' $d/phase1/day1.html
           grep -q 'pager-dir">← 問題に戻る' $d/phase3/answers/day20.html
+          # 発展課題は本編の続きにせず、メニューとTOPの両方から選べるようにする
+          for task in account deadline; do
+            for part in "$task" "answers/$task"; do
+              url="/java_sql_spring_curriculum/phase3/$part"
+              test -f "$d/phase3/$part.html"
+              sed -n '/<nav class="sidebar"/,/<\/nav>/p' "$d/phase3/day20.html" | grep -F "href=\"$url\"" >/dev/null
+              sed -n '/<article /,/<\/article>/p' "$d/index.html" | grep -F "href=\"$url\"" >/dev/null
+              grep -F "href=\"$url\" aria-current=\"page\"" "$d/phase3/$part.html" >/dev/null
+            done
+          done
+          grep -q 'class="pager-link pager-next" href="/java_sql_spring_curriculum/"' "$d/phase3/day20.html"
           echo "OK  ヘッダーのTOPリンク、問題⇔解答の切り替え、前後リンクがある"
 
       - name: Java Phase 1 Day 1：実行を追う図（ステップで進む図）があることを確認する

@@ -55,7 +55,7 @@ class TodoControllerTest extends WebTestSupport {
     @Test
     void 作成すると一覧に表示される() throws Exception {
         mockMvc.perform(post("/todo/create").with(loginAs(me)).with(csrf())
-                .param("todoTitle", "牛乳を買う").param("todoDescription", "2本"))
+                .param("todoTitle", "牛乳を買う"))
                 .andExpect(redirectedUrl("/todo/list"))
                 .andExpect(flash().attributeExists("resultMessages"));
 
@@ -84,25 +84,6 @@ class TodoControllerTest extends WebTestSupport {
         }
         mockMvc.perform(post("/todo/create").with(loginAs(me)).with(csrf()).param("todoTitle", "6件目"))
                 .andExpect(view().name("todo/list"))
-                .andExpect(model().attributeExists("resultMessages"));
-    }
-
-    @Test
-    void 更新できる_古いバージョンでは更新できない_B05() throws Exception {
-        Todo todo = todo(todoRepository, "web_me", "変更前", false, LocalDateTime.now());
-
-        mockMvc.perform(get("/todo/updateForm").with(loginAs(me)).param("todoId", todo.getTodoId()))
-                .andExpect(view().name("todo/updateForm"));
-
-        mockMvc.perform(post("/todo/update").with(loginAs(me)).with(csrf())
-                .param("todoId", todo.getTodoId()).param("todoTitle", "変更後").param("version", "1"))
-                .andExpect(redirectedUrl("/todo/list"));
-        assertEquals("変更後", todoRepository.findById(todo.getTodoId()).orElseThrow().getTodoTitle());
-
-        // 同じ画面（version=1）からもう一度送ると、楽観ロックでエラーになる
-        mockMvc.perform(post("/todo/update").with(loginAs(me)).with(csrf())
-                .param("todoId", todo.getTodoId()).param("todoTitle", "古い画面から").param("version", "1"))
-                .andExpect(view().name("todo/updateForm"))
                 .andExpect(model().attributeExists("resultMessages"));
     }
 
@@ -136,11 +117,9 @@ class TodoControllerTest extends WebTestSupport {
     }
 
     @Test
-    void 他人のToDoは表示も削除もできない_B03() throws Exception {
+    void 他人のToDoは削除できない_B03() throws Exception {
         Todo others = todo(todoRepository, "web_other", "他人のToDo", false, LocalDateTime.now());
 
-        mockMvc.perform(get("/todo/updateForm").with(loginAs(me)).param("todoId", others.getTodoId()))
-                .andExpect(status().isNotFound());
         mockMvc.perform(post("/todo/delete").with(loginAs(me)).with(csrf()).param("todoId", others.getTodoId()))
                 .andExpect(status().isNotFound());
         assertTrue(todoRepository.findById(others.getTodoId()).isPresent());

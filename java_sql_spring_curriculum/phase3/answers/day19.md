@@ -1,12 +1,922 @@
 ---
 layout: default
-title: "Day 19: アカウント登録（パスワードのハッシュ化、相関チェック） - 解答例"
+title: "Day 19: 検索、ページ切り替え、作成日の相関チェック - 解答例"
 ---
-# Day 19: アカウント登録（パスワードのハッシュ化、相関チェック） - 解答例
+# Day 19: 検索、ページ切り替え、作成日の相関チェック - 解答例
 
-このページのコードは、[`reference-app/final`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/final)（Day19 の完成形）から取っています。GitHub Actions で、ビルド・テストと、Tomcat で起動して画面からアカウント登録・ログイン・ToDo の操作ができることを毎回確かめています。
+検索フォームには `username` を持たせません。利用者の条件はログイン情報で決めます。タイトルや日付と違い、検索する人が選べる条件ではないからです。
 
-## 演習1: メッセージを足す
+一覧と件数の SQL は `whereByCriteria` を共有します。終端を翌日の0時未満にすると、終了日当日の深夜も取りこぼしません。逆順は空の一覧とは区別し、`page` を作らずにフォームへ戻します。
+
+## 演習1：検索条件
+
+### `src/main/java/com/example/todo/domain/repository/todo/TodoCriteria.java`
+
+```java
+package com.example.todo.domain.repository.todo;
+
+import java.io.Serializable;
+import java.time.LocalDate;
+
+/**
+ * ToDo一覧の検索条件（Day19）。
+ */
+public class TodoCriteria implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /** 必須。自分のToDoだけを探すため。 */
+    private String username;
+
+    /** 部分一致。空なら条件にしない。 */
+    private String todoTitle;
+
+    /** null なら条件にしない。 */
+    private Boolean finished;
+
+    private LocalDate createdFrom;
+
+    private LocalDate createdTo;
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getTodoTitle() {
+        return todoTitle;
+    }
+
+    public void setTodoTitle(String todoTitle) {
+        this.todoTitle = todoTitle;
+    }
+
+    public Boolean getFinished() {
+        return finished;
+    }
+
+    public void setFinished(Boolean finished) {
+        this.finished = finished;
+    }
+
+    public LocalDate getCreatedFrom() {
+        return createdFrom;
+    }
+
+    public void setCreatedFrom(LocalDate createdFrom) {
+        this.createdFrom = createdFrom;
+    }
+
+    public LocalDate getCreatedTo() {
+        return createdTo;
+    }
+
+    public void setCreatedTo(LocalDate createdTo) {
+        this.createdTo = createdTo;
+    }
+}
+```
+
+### `src/main/java/com/example/todo/app/todo/TodoSearchForm.java`
+
+```java
+package com.example.todo.app.todo;
+
+import java.io.Serializable;
+import java.time.LocalDate;
+
+import org.springframework.format.annotation.DateTimeFormat;
+
+/**
+ * ToDo一覧の検索条件の入力値（Day19）。
+ */
+public class TodoSearchForm implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /** タイトル（部分一致）。 */
+    private String todoTitle;
+
+    /** 完了状態。未選択なら null。 */
+    private Boolean finished;
+
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate createdFrom;
+
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate createdTo;
+
+    public String getTodoTitle() {
+        return todoTitle;
+    }
+
+    public void setTodoTitle(String todoTitle) {
+        this.todoTitle = todoTitle;
+    }
+
+    public Boolean getFinished() {
+        return finished;
+    }
+
+    public void setFinished(Boolean finished) {
+        this.finished = finished;
+    }
+
+    public LocalDate getCreatedFrom() {
+        return createdFrom;
+    }
+
+    public void setCreatedFrom(LocalDate createdFrom) {
+        this.createdFrom = createdFrom;
+    }
+
+    public LocalDate getCreatedTo() {
+        return createdTo;
+    }
+
+    public void setCreatedTo(LocalDate createdTo) {
+        this.createdTo = createdTo;
+    }
+}
+```
+
+### `src/main/java/com/example/todo/app/todo/TodoMapper.java`
+
+```java
+package com.example.todo.app.todo;
+
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.todo.TodoCriteria;
+
+/**
+ * Form から ドメインのオブジェクトへの詰め替え（MapStruct が実装クラスを自動で作る）。
+ */
+@Mapper
+public interface TodoMapper {
+
+    /** 作成日時・完了状態・持ち主は画面から受け取らない（Service と Controller で決める）。 */
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "finished", ignore = true)
+    @Mapping(target = "username", ignore = true)
+    Todo map(TodoForm form);
+
+    /** 検索条件の詰め替え（Day19）。持ち主は Controller でログイン中のユーザーを入れる。 */
+    @Mapping(target = "username", ignore = true)
+    TodoCriteria map(TodoSearchForm form);
+}
+```
+
+## 演習2：Repository
+
+### `src/main/java/com/example/todo/domain/repository/todo/TodoRepository.java`
+
+```java
+package com.example.todo.domain.repository.todo;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.apache.ibatis.annotations.Param;
+import org.springframework.data.domain.Pageable;
+
+import com.example.todo.domain.model.Todo;
+
+/**
+ * todo テーブルを操作する Repository。
+ * このインタフェースがそのまま MyBatis の Mapper になる（実装クラスは作らない）。
+ * SQL は src/main/resources/com/example/todo/domain/repository/todo/TodoRepository.xml に書く。
+ */
+public interface TodoRepository {
+
+    /** Todoチュートリアルと同じ。 */
+    Optional<Todo> findById(String todoId);
+
+    /** Day19：検索条件に合うToDoを1ページ分取得する（チュートリアルの findAll を置き換え）。 */
+    List<Todo> findPageByCriteria(@Param("criteria") TodoCriteria criteria,
+            @Param("pageable") Pageable pageable);
+
+    /** Day19：検索条件に合うToDoの件数。 */
+    long countByCriteria(@Param("criteria") TodoCriteria criteria);
+
+    /** Todoチュートリアルと同じ。version は 1 で登録する。 */
+    void create(Todo todo);
+
+    /** Todoチュートリアルと同じ。Day18 から、version が一致したときだけ更新する。更新できたら true。 */
+    boolean update(Todo todo);
+
+    /** Todoチュートリアルと同じ。 */
+    void delete(Todo todo);
+
+    /** Day17：ユーザーごとに数える（チュートリアルの countByFinished を置き換え）。 */
+    long countByUsernameAndFinished(@Param("username") String username,
+            @Param("finished") boolean finished);
+}
+```
+
+### `src/main/resources/com/example/todo/domain/repository/todo/TodoRepository.xml`
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- namespace は Repository インタフェースの完全修飾名と同じにする -->
+<mapper namespace="com.example.todo.domain.repository.todo.TodoRepository">
+
+    <!-- 列（todo_id）と Todo のフィールド（todoId）の対応 -->
+    <resultMap id="todoResultMap" type="Todo">
+        <id property="todoId" column="todo_id" />
+        <result property="todoTitle" column="todo_title" />
+        <result property="finished" column="finished" />
+        <result property="createdAt" column="created_at" />
+        <result property="username" column="username" />
+        <result property="todoDescription" column="todo_description" />
+        <result property="version" column="version" />
+    </resultMap>
+
+    <sql id="selectColumns">
+        todo_id,
+        todo_title,
+        finished,
+        created_at,
+        username,
+        todo_description,
+        version
+    </sql>
+
+    <!-- 検索条件。件数取得と一覧取得で同じ条件を使うので、共通にしておく（Day19） -->
+    <sql id="whereByCriteria">
+        <where>
+            username = #{criteria.username}
+            <if test="criteria.todoTitle != null and criteria.todoTitle != ''">
+                <!-- %や_を含むタイトルでも正しく部分一致検索できるよう、TERASOLUNAの部品でエスケープする -->
+                <bind name="todoTitleContaining"
+                    value="@org.terasoluna.gfw.common.query.QueryEscapeUtils@toContainingCondition(criteria.todoTitle)" />
+                AND todo_title LIKE #{todoTitleContaining} ESCAPE '~'
+            </if>
+            <if test="criteria.createdFrom != null">
+                AND created_at >= #{criteria.createdFrom}
+            </if>
+            <if test="criteria.createdTo != null">
+                AND created_at &lt; (CAST(#{criteria.createdTo} AS date) + 1)
+            </if>
+            <if test="criteria.finished != null">
+                AND finished = #{criteria.finished}
+            </if>
+        </where>
+    </sql>
+
+    <select id="findById" parameterType="String" resultMap="todoResultMap">
+        SELECT
+            <include refid="selectColumns" />
+        FROM
+            todo
+        WHERE
+            todo_id = #{todoId}
+    </select>
+
+    <select id="findPageByCriteria" resultMap="todoResultMap">
+        SELECT
+            <include refid="selectColumns" />
+        FROM
+            todo
+        <include refid="whereByCriteria" />
+        ORDER BY
+            created_at DESC, todo_id
+        LIMIT #{pageable.pageSize}
+        OFFSET #{pageable.offset}
+    </select>
+
+    <select id="countByCriteria" resultType="_long">
+        SELECT
+            COUNT(*)
+        FROM
+            todo
+        <include refid="whereByCriteria" />
+    </select>
+
+    <insert id="create" parameterType="Todo">
+        INSERT INTO todo (
+            todo_id,
+            todo_title,
+            finished,
+            created_at,
+            username,
+            todo_description,
+            version
+        ) VALUES (
+            #{todoId},
+            #{todoTitle},
+            #{finished},
+            #{createdAt},
+            #{username},
+            #{todoDescription},
+            1
+        )
+    </insert>
+
+    <!-- 楽観ロック（Day18）：画面を開いたときの version と一致したときだけ更新し、version を1増やす。
+         ほかの画面で先に更新されていると、0件更新になる（戻り値は false） -->
+    <update id="update" parameterType="Todo">
+        UPDATE
+            todo
+        SET
+            todo_title = #{todoTitle},
+            todo_description = #{todoDescription},
+            finished = #{finished},
+            version = version + 1
+        WHERE
+            todo_id = #{todoId}
+            AND version = #{version}
+    </update>
+
+    <delete id="delete" parameterType="Todo">
+        DELETE FROM
+            todo
+        WHERE
+            todo_id = #{todoId}
+    </delete>
+
+    <select id="countByUsernameAndFinished" resultType="_long">
+        SELECT
+            COUNT(*)
+        FROM
+            todo
+        WHERE
+            username = #{username}
+            AND finished = #{finished}
+    </select>
+</mapper>
+```
+
+### `src/test/java/com/example/todo/domain/repository/todo/TodoRepositoryTest.java`
+
+```java
+package com.example.todo.domain.repository.todo;
+
+import static com.example.todo.domain.repository.TestData.account;
+import static com.example.todo.domain.repository.TestData.todo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.example.todo.config.app.ApplicationContextConfig;
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.account.AccountRepository;
+
+/**
+ * TodoRepository のテスト。実際の PostgreSQL（todo データベース）に接続して SQL を確認する。
+ * テストごとにトランザクションをロールバックするので、データベースの中身は変わらない。
+ */
+@SpringJUnitConfig(ApplicationContextConfig.class)
+@Transactional
+class TodoRepositoryTest {
+
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 4, 1, 9, 0);
+
+    @Autowired
+    TodoRepository todoRepository;
+
+    @Autowired
+    AccountRepository accountRepository;
+
+    @BeforeEach
+    void setUp() {
+        account(accountRepository, "repo_me");
+        account(accountRepository, "repo_other");
+    }
+
+    @Test
+    void createしたToDoをfindByIdで取得できる() {
+        Todo todo = todo(todoRepository, "repo_me", "牛乳を買う", false, NOW);
+
+        Todo found = todoRepository.findById(todo.getTodoId()).orElseThrow();
+
+        assertEquals("牛乳を買う", found.getTodoTitle());
+        assertEquals("repo_me", found.getUsername());
+        assertEquals(NOW, found.getCreatedAt());
+        assertEquals(1, found.getVersion());
+    }
+
+    @Test
+    void 検索条件で自分のToDoだけを絞り込める() {
+        todo(todoRepository, "repo_me", "牛乳を買う", false, NOW);
+        todo(todoRepository, "repo_me", "報告書を書く", true, NOW);
+        todo(todoRepository, "repo_me", "100%の確認", false, NOW);
+        todo(todoRepository, "repo_other", "牛乳を買う（他人）", false, NOW);
+
+        TodoCriteria criteria = new TodoCriteria();
+        criteria.setUsername("repo_me");
+        assertEquals(3, todoRepository.countByCriteria(criteria));
+
+        criteria.setTodoTitle("牛乳");
+        assertEquals(1, todoRepository.countByCriteria(criteria));
+
+        // % や _ は LIKE の特殊文字だが、エスケープしているので文字として検索できる
+        criteria.setTodoTitle("%");
+        assertEquals(1, todoRepository.countByCriteria(criteria));
+
+        criteria.setTodoTitle(null);
+        criteria.setFinished(true);
+        List<Todo> finished = todoRepository.findPageByCriteria(criteria, PageRequest.of(0, 10));
+        assertEquals(1, finished.size());
+        assertEquals("報告書を書く", finished.get(0).getTodoTitle());
+    }
+
+    @Test
+    void ページ単位で新しい順に取得できる() {
+        for (int i = 1; i <= 12; i++) {
+            todo(todoRepository, "repo_me", "ToDo" + i, false, NOW.plusMinutes(i));
+        }
+        TodoCriteria criteria = new TodoCriteria();
+        criteria.setUsername("repo_me");
+
+        List<Todo> page1 = todoRepository.findPageByCriteria(criteria, PageRequest.of(0, 10));
+        List<Todo> page2 = todoRepository.findPageByCriteria(criteria, PageRequest.of(1, 10));
+
+        assertEquals(10, page1.size());
+        assertEquals("ToDo12", page1.get(0).getTodoTitle());
+        assertEquals(2, page2.size());
+        assertEquals("ToDo1", page2.get(1).getTodoTitle());
+    }
+
+    @Test
+    void ユーザーごとに未完了の件数を数えられる() {
+        todo(todoRepository, "repo_me", "a", false, NOW);
+        todo(todoRepository, "repo_me", "b", false, NOW);
+        todo(todoRepository, "repo_me", "c", true, NOW);
+        todo(todoRepository, "repo_other", "d", false, NOW);
+
+        assertEquals(2, todoRepository.countByUsernameAndFinished("repo_me", false));
+        assertEquals(1, todoRepository.countByUsernameAndFinished("repo_me", true));
+    }
+
+    @Test
+    void バージョンが一致すれば更新でき_バージョンが1増える() {
+        Todo todo = todo(todoRepository, "repo_me", "変更前", false, NOW);
+
+        todo.setTodoTitle("変更後");
+        assertTrue(todoRepository.update(todo));
+
+        Todo found = todoRepository.findById(todo.getTodoId()).orElseThrow();
+        assertEquals("変更後", found.getTodoTitle());
+        assertEquals(2, found.getVersion());
+    }
+
+    @Test
+    void バージョンが古ければ更新されない_楽観ロック() {
+        Todo todo = todo(todoRepository, "repo_me", "変更前", false, NOW);
+        Todo first = todoRepository.findById(todo.getTodoId()).orElseThrow();
+        Todo second = todoRepository.findById(todo.getTodoId()).orElseThrow();
+
+        first.setTodoTitle("先に更新");
+        assertTrue(todoRepository.update(first));
+
+        second.setTodoTitle("あとから更新");
+        assertFalse(todoRepository.update(second), "先に更新されたのでバージョンが合わない");
+        assertEquals("先に更新", todoRepository.findById(todo.getTodoId()).orElseThrow().getTodoTitle());
+    }
+
+    @Test
+    void 削除できる() {
+        Todo todo = todo(todoRepository, "repo_me", "消す", false, NOW);
+
+        todoRepository.delete(todo);
+
+        assertFalse(todoRepository.findById(todo.getTodoId()).isPresent());
+    }
+}
+```
+
+## 演習3：1ページ分をまとめる
+
+### `src/main/java/com/example/todo/domain/service/todo/TodoService.java`
+
+```java
+package com.example.todo.domain.service.todo;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.todo.TodoCriteria;
+
+/**
+ * ToDoの業務処理。
+ */
+public interface TodoService {
+
+    /** Day19：検索条件に合うToDoを1ページ分取得する（チュートリアルの findAll を置き換え）。 */
+    Page<Todo> findPage(TodoCriteria criteria, Pageable pageable);
+
+    /** Day17：自分のものでなければ ResourceNotFoundException（B03）。 */
+    Todo findOne(String todoId, String username);
+
+    /** Todoチュートリアル：B01。 */
+    Todo create(Todo todo);
+
+    /** Day18：B03、B05。 */
+    Todo update(Todo todo);
+
+    /** Todoチュートリアル：B02（Day17 から B03 も）。 */
+    Todo finish(String todoId, String username);
+
+    /** Day18：B01、B03、B04。 */
+    Todo unfinish(String todoId, String username);
+
+    /** Todoチュートリアル（Day17 から B03 も）。 */
+    void delete(String todoId, String username);
+}
+```
+
+### `src/main/java/com/example/todo/domain/service/todo/TodoServiceImpl.java`
+
+```java
+package com.example.todo.domain.service.todo;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.exception.ResourceNotFoundException;
+import org.terasoluna.gfw.common.message.ResultMessages;
+
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.account.AccountRepository;
+import com.example.todo.domain.repository.todo.TodoCriteria;
+import com.example.todo.domain.repository.todo.TodoRepository;
+
+@Service
+@Transactional
+public class TodoServiceImpl implements TodoService {
+
+    /** 業務ルール B01：未完了のToDoの上限。 */
+    static final long MAX_UNFINISHED_COUNT = 5;
+
+    private final TodoRepository todoRepository;
+
+    private final AccountRepository accountRepository;
+
+    public TodoServiceImpl(TodoRepository todoRepository, AccountRepository accountRepository) {
+        this.todoRepository = todoRepository;
+        this.accountRepository = accountRepository;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Todo> findPage(TodoCriteria criteria, Pageable pageable) {
+        long total = todoRepository.countByCriteria(criteria);
+        List<Todo> todos = total == 0 ? List.of()
+                : todoRepository.findPageByCriteria(criteria, pageable);
+        return new PageImpl<>(todos, pageable, total);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Todo findOne(String todoId, String username) {
+        // B03：他人のToDoのときも「見つからない」と同じ扱いにする（他人のToDoがあることを教えない）
+        return todoRepository.findById(todoId)
+                .filter(todo -> todo.isOwnedBy(username))
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ResultMessages.error().add("e.td.todo.5001", todoId)));
+    }
+
+    @Override
+    public Todo create(Todo todo) {
+        checkUnfinishedCount(todo.getUsername());
+
+        // IDと作成日時は、画面から受け取らずにここで決める
+        todo.setTodoId(UUID.randomUUID().toString());
+        todo.setCreatedAt(LocalDateTime.now());
+        todo.setFinished(false);
+        todo.setVersion(1);
+        todoRepository.create(todo);
+        return todo;
+    }
+
+    @Override
+    public Todo update(Todo todo) {
+        Todo current = findOne(todo.getTodoId(), todo.getUsername());
+        current.setTodoTitle(todo.getTodoTitle());
+        current.setTodoDescription(todo.getTodoDescription());
+        // version は画面から受け取った値を使う（画面を開いたあとに誰かが更新していたら、ここで食い違う）
+        current.setVersion(todo.getVersion());
+        return save(current);
+    }
+
+    @Override
+    public Todo finish(String todoId, String username) {
+        Todo todo = findOne(todoId, username);
+        // B02：完了済みのToDoは完了にできない
+        if (todo.isFinished()) {
+            throw new BusinessException(ResultMessages.error().add("e.td.todo.8002"));
+        }
+        todo.setFinished(true);
+        return save(todo);
+    }
+
+    @Override
+    public Todo unfinish(String todoId, String username) {
+        Todo todo = findOne(todoId, username);
+        // B04：未完了のToDoは未完了に戻せない
+        if (!todo.isFinished()) {
+            throw new BusinessException(ResultMessages.error().add("e.td.todo.8003"));
+        }
+        checkUnfinishedCount(username);
+        todo.setFinished(false);
+        return save(todo);
+    }
+
+    @Override
+    public void delete(String todoId, String username) {
+        Todo todo = findOne(todoId, username);
+        todoRepository.delete(todo);
+    }
+
+    /**
+     * 業務ルール B01 のチェック。
+     * 件数を数える前にアカウント行をロックして、同じアカウントの処理が同時に進まないようにする。
+     */
+    private void checkUnfinishedCount(String username) {
+        accountRepository.findByIdForUpdate(username)
+                .orElseThrow(() -> new IllegalStateException("account not found: " + username));
+        long unfinishedCount = todoRepository.countByUsernameAndFinished(username, false);
+        if (unfinishedCount >= MAX_UNFINISHED_COUNT) {
+            throw new BusinessException(
+                    ResultMessages.error().add("e.td.todo.8001", MAX_UNFINISHED_COUNT));
+        }
+    }
+
+    /** 更新して、楽観ロックに失敗したら業務エラーにする（B05）。 */
+    private Todo save(Todo todo) {
+        if (!todoRepository.update(todo)) {
+            throw new BusinessException(ResultMessages.error().add("e.td.todo.8004"));
+        }
+        todo.setVersion(todo.getVersion() + 1);
+        return todo;
+    }
+}
+```
+
+## 演習4：入力チェックと画面
+
+### `src/main/java/com/example/todo/app/todo/TodoSearchFormValidator.java`
+
+```java
+package com.example.todo.app.todo;
+
+import org.springframework.validation.Errors;
+import org.springframework.validation.Validator;
+
+public class TodoSearchFormValidator implements Validator {
+
+    @Override
+    public boolean supports(Class<?> clazz) {
+        return TodoSearchForm.class.isAssignableFrom(clazz);
+    }
+
+    @Override
+    public void validate(Object target, Errors errors) {
+        if (errors.hasFieldErrors("createdFrom") || errors.hasFieldErrors("createdTo")) {
+            return;
+        }
+        TodoSearchForm form = (TodoSearchForm) target;
+        if (form.getCreatedFrom() != null && form.getCreatedTo() != null
+                && form.getCreatedFrom().isAfter(form.getCreatedTo())) {
+            errors.rejectValue("createdTo", "e.td.todo.8005");
+        }
+    }
+}
+```
+
+### `src/main/java/com/example/todo/app/todo/TodoController.java`
+
+```java
+package com.example.todo.app.todo;
+
+import jakarta.validation.groups.Default;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.message.ResultMessages;
+
+import com.example.todo.app.todo.TodoForm.TodoCreate;
+import com.example.todo.app.todo.TodoForm.TodoDelete;
+import com.example.todo.app.todo.TodoForm.TodoFinish;
+import com.example.todo.app.todo.TodoForm.TodoUnfinish;
+import com.example.todo.app.todo.TodoForm.TodoUpdate;
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.todo.TodoCriteria;
+import com.example.todo.domain.service.todo.TodoService;
+import com.example.todo.domain.service.userdetails.AccountUserDetails;
+
+@Controller
+@RequestMapping("todo")
+public class TodoController {
+
+    /** 一覧の1ページの件数。 */
+    private static final int PAGE_SIZE = 10;
+
+    private final TodoService todoService;
+
+    private final TodoMapper beanMapper;
+
+    public TodoController(TodoService todoService, TodoMapper beanMapper) {
+        this.todoService = todoService;
+        this.beanMapper = beanMapper;
+    }
+
+    /** 画面の入力欄で使う Form を用意する。 */
+    @ModelAttribute
+    public TodoForm setUpForm() {
+        return new TodoForm();
+    }
+
+    @ModelAttribute
+    public TodoSearchForm setUpSearchForm() {
+        return new TodoSearchForm();
+    }
+
+    @InitBinder("todoSearchForm")
+    public void initSearchBinder(WebDataBinder binder) {
+        binder.addValidators(new TodoSearchFormValidator());
+    }
+
+    @GetMapping("list")
+    public String list(@AuthenticationPrincipal AccountUserDetails userDetails,
+            @Validated TodoSearchForm todoSearchForm, BindingResult errors,
+            @PageableDefault(size = PAGE_SIZE) Pageable pageable,
+            Model model) {
+        if (errors.hasErrors()) {
+            return "todo/list";
+        }
+        return showPage(userDetails, todoSearchForm, pageable, model);
+    }
+
+    private String showPage(AccountUserDetails userDetails, TodoSearchForm todoSearchForm,
+            Pageable pageable, Model model) {
+        TodoCriteria criteria = beanMapper.map(todoSearchForm);
+        criteria.setUsername(userDetails.getUsername());
+
+        Page<Todo> page = todoService.findPage(criteria, pageable);
+        model.addAttribute("page", page);
+        return "todo/list";
+    }
+
+    /** 作成・完了・削除でエラーになったときに、検索条件なしの1ページ目で一覧を表示し直す。 */
+    private String showListAgain(AccountUserDetails userDetails, Model model) {
+        return showPage(userDetails, new TodoSearchForm(), PageRequest.of(0, PAGE_SIZE), model);
+    }
+
+    @PostMapping("create")
+    public String create(@AuthenticationPrincipal AccountUserDetails userDetails,
+            @Validated({ Default.class, TodoCreate.class }) TodoForm todoForm,
+            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
+        if (bindingResult.hasErrors()) {
+            return showListAgain(userDetails, model);
+        }
+
+        Todo todo = beanMapper.map(todoForm);
+        todo.setUsername(userDetails.getUsername());
+        try {
+            todoService.create(todo);
+        } catch (BusinessException e) {
+            model.addAttribute(e.getResultMessages());
+            return showListAgain(userDetails, model);
+        }
+
+        attributes.addFlashAttribute(ResultMessages.success().add("i.td.todo.0001"));
+        return "redirect:/todo/list";
+    }
+
+    @PostMapping("finish")
+    public String finish(@AuthenticationPrincipal AccountUserDetails userDetails,
+            @Validated({ Default.class, TodoFinish.class }) TodoForm form,
+            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
+        if (bindingResult.hasErrors()) {
+            return showListAgain(userDetails, model);
+        }
+
+        try {
+            todoService.finish(form.getTodoId(), userDetails.getUsername());
+        } catch (BusinessException e) {
+            model.addAttribute(e.getResultMessages());
+            return showListAgain(userDetails, model);
+        }
+
+        attributes.addFlashAttribute(ResultMessages.success().add("i.td.todo.0002"));
+        return "redirect:/todo/list";
+    }
+
+    @PostMapping("delete")
+    public String delete(@AuthenticationPrincipal AccountUserDetails userDetails,
+            @Validated({ Default.class, TodoDelete.class }) TodoForm form,
+            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
+        if (bindingResult.hasErrors()) {
+            return showListAgain(userDetails, model);
+        }
+
+        todoService.delete(form.getTodoId(), userDetails.getUsername());
+
+        attributes.addFlashAttribute(ResultMessages.success().add("i.td.todo.0003"));
+        return "redirect:/todo/list";
+    }
+
+    /** Day18：更新画面を表示する。 */
+    @GetMapping("updateForm")
+    public String updateForm(@AuthenticationPrincipal AccountUserDetails userDetails,
+            @RequestParam("todoId") String todoId, Model model) {
+        Todo todo = todoService.findOne(todoId, userDetails.getUsername());
+
+        TodoForm todoForm = new TodoForm();
+        todoForm.setTodoId(todo.getTodoId());
+        todoForm.setTodoTitle(todo.getTodoTitle());
+        todoForm.setTodoDescription(todo.getTodoDescription());
+        todoForm.setVersion(todo.getVersion());
+        model.addAttribute(todoForm);
+        return "todo/updateForm";
+    }
+
+    /** Day18：ToDoを更新する。 */
+    @PostMapping("update")
+    public String update(@AuthenticationPrincipal AccountUserDetails userDetails,
+            @Validated({ Default.class, TodoUpdate.class }) TodoForm todoForm,
+            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
+        if (bindingResult.hasErrors()) {
+            return "todo/updateForm";
+        }
+
+        Todo todo = beanMapper.map(todoForm);
+        todo.setUsername(userDetails.getUsername());
+        try {
+            todoService.update(todo);
+        } catch (BusinessException e) {
+            model.addAttribute(e.getResultMessages());
+            return "todo/updateForm";
+        }
+
+        attributes.addFlashAttribute(ResultMessages.success().add("i.td.todo.0004"));
+        return "redirect:/todo/list";
+    }
+
+    /** Day18：未完了に戻す。 */
+    @PostMapping("unfinish")
+    public String unfinish(@AuthenticationPrincipal AccountUserDetails userDetails,
+            @Validated({ Default.class, TodoUnfinish.class }) TodoForm form,
+            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
+        if (bindingResult.hasErrors()) {
+            return showListAgain(userDetails, model);
+        }
+
+        try {
+            todoService.unfinish(form.getTodoId(), userDetails.getUsername());
+        } catch (BusinessException e) {
+            model.addAttribute(e.getResultMessages());
+            return showListAgain(userDetails, model);
+        }
+
+        attributes.addFlashAttribute(ResultMessages.success().add("i.td.todo.0005"));
+        return "redirect:/todo/list";
+    }
+}
+```
 
 ### `src/main/resources/i18n/application-messages.properties`
 
@@ -40,7 +950,7 @@ typeMismatch.java.lang.Boolean="{0}" is not a boolean.
 typeMismatch.java.time.LocalDateTime="{0}" is not a date.
 typeMismatch.java.lang.Enum="{0}" is not a valid value.
 # ---------------------------------------------------------------------------
-# ToDoアプリのメッセージ（Day17。アカウントのものは Day19。コードの付け方は統一仕様の 5.6 を参照）
+# ToDoアプリのメッセージ（Day17。アカウントのものは発展A。コードの付け方は統一仕様の 5.6 を参照）
 # ---------------------------------------------------------------------------
 i.td.todo.0001 = ToDoを作成しました。
 i.td.todo.0002 = ToDoを完了にしました。
@@ -52,9 +962,6 @@ e.td.todo.8001 = 未完了のToDoは{0}件までです。どれかを完了に�
 e.td.todo.8002 = このToDoはすでに完了しています。
 e.td.todo.8003 = このToDoはまだ完了していません。
 e.td.todo.8004 = ほかの画面で先に更新されました。一覧からやり直してください。
-i.td.account.0001 = アカウントを登録しました。ログインしてください。
-e.td.account.8001 = このユーザー名はすでに使われています。
-e.td.account.8002 = パスワードと確認用パスワードが一致しません。
 
 # ---------------------------------------------------------------------------
 # 入力チェックのメッセージ
@@ -66,749 +973,359 @@ NotEmpty = {0}を入力してください。
 NotBlank = {0}を入力してください。
 Size.todoForm.todoTitle = {0}は{2}〜{1}文字で入力してください。
 Size.todoForm.todoDescription = {0}は{1}文字以内で入力してください。
-Size.accountCreateForm.username = {0}は{2}文字以上{1}文字以内で入力してください。
-Size.accountCreateForm.password = {0}は{2}文字以上{1}文字以内で入力してください。
-Size.accountCreateForm.firstName = {0}は{1}文字以内で入力してください。
-Size.accountCreateForm.lastName = {0}は{1}文字以内で入力してください。
-Pattern.accountCreateForm.username = {0}は半角英数字と「_」だけで入力してください。
 
 # 項目名（エラーメッセージの {0} に入る）
 todoTitle = タイトル
 todoDescription = 説明
-username = ユーザー名
-password = パスワード
-confirmPassword = 確認用パスワード
-firstName = 名
-lastName = 姓
+
+e.td.todo.8005 = 終了日は開始日以降の日付を入力してください。
+typeMismatch.todoSearchForm.createdFrom = 開始日を正しい日付で入力してください。
+typeMismatch.todoSearchForm.createdTo = 終了日を正しい日付で入力してください。
 ```
 
-## 演習2: Service
-
-### `src/main/java/com/example/todo/domain/service/account/AccountService.java`
-
-```java
-package com.example.todo.domain.service.account;
-
-import com.example.todo.domain.model.Account;
-
-/**
- * アカウントの登録（Day19）。
- */
-public interface AccountService {
-
-    /** B06：ユーザー名が使われていれば BusinessException。B07：パスワードはハッシュ化して保存する。 */
-    Account create(Account account, String rawPassword);
-}
-```
-
-### `src/main/java/com/example/todo/domain/service/account/AccountServiceImpl.java`
-
-```java
-package com.example.todo.domain.service.account;
-
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.terasoluna.gfw.common.exception.BusinessException;
-import org.terasoluna.gfw.common.message.ResultMessages;
-
-import com.example.todo.domain.model.Account;
-import com.example.todo.domain.repository.account.AccountRepository;
-
-@Service
-@Transactional
-public class AccountServiceImpl implements AccountService {
-
-    private final AccountRepository accountRepository;
-
-    private final PasswordEncoder passwordEncoder;
-
-    // PasswordEncoder は3つあるので、ログイン時（SpringSecurityConfig）と同じ passwordEncoder を名前で指定する
-    public AccountServiceImpl(AccountRepository accountRepository,
-            @Qualifier("passwordEncoder") PasswordEncoder passwordEncoder) {
-        this.accountRepository = accountRepository;
-        this.passwordEncoder = passwordEncoder;
-    }
-
-    @Override
-    public Account create(Account account, String rawPassword) {
-        // B06：ユーザー名は重複できない
-        if (accountRepository.findById(account.getUsername()).isPresent()) {
-            throw new BusinessException(ResultMessages.error().add("e.td.account.8001"));
-        }
-        // B07：パスワードはハッシュ化して保存する
-        account.setPassword(passwordEncoder.encode(rawPassword));
-        try {
-            accountRepository.create(account);
-        } catch (DuplicateKeyException e) {
-            // 存在チェックのあとに、別の人が同じユーザー名で登録した場合（主キー制約で検出）
-            throw new BusinessException(ResultMessages.error().add("e.td.account.8001"), e);
-        }
-        return account;
-    }
-}
-```
-
-### `src/test/java/com/example/todo/domain/service/account/AccountServiceImplTest.java`
-
-```java
-package com.example.todo.domain.service.account;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
-import java.util.Optional;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.terasoluna.gfw.common.exception.BusinessException;
-
-import com.example.todo.domain.model.Account;
-import com.example.todo.domain.repository.account.AccountRepository;
-
-@ExtendWith(MockitoExtension.class)
-class AccountServiceImplTest {
-
-    @Mock
-    AccountRepository accountRepository;
-
-    @Mock
-    PasswordEncoder passwordEncoder;
-
-    @InjectMocks
-    AccountServiceImpl accountService;
-
-    @Test
-    void 登録するとパスワードはハッシュ化して保存される_B07() {
-        when(accountRepository.findById("taro")).thenReturn(Optional.empty());
-        when(passwordEncoder.encode("password123")).thenReturn("{pbkdf2}hashed");
-        Account account = new Account();
-        account.setUsername("taro");
-
-        Account created = accountService.create(account, "password123");
-
-        assertEquals("{pbkdf2}hashed", created.getPassword());
-        verify(accountRepository).create(account);
-    }
-
-    @Test
-    void ユーザー名が使われていたら登録できない_B06() {
-        when(accountRepository.findById("demo")).thenReturn(Optional.of(new Account()));
-        Account account = new Account();
-        account.setUsername("demo");
-
-        BusinessException e = assertThrows(BusinessException.class,
-                () -> accountService.create(account, "password123"));
-
-        assertEquals("e.td.account.8001", e.getResultMessages().getList().get(0).getCode());
-        verify(accountRepository, never()).create(any());
-    }
-
-    @Test
-    void 同時に同じユーザー名が登録されたら登録できない_B06() {
-        // 先の確認では見つからないのに、INSERT で主キー制約のエラーになる＝その間に別の人が登録した
-        when(accountRepository.findById("taro")).thenReturn(Optional.empty());
-        doThrow(new DuplicateKeyException("account_pkey")).when(accountRepository).create(any());
-        Account account = new Account();
-        account.setUsername("taro");
-
-        BusinessException e = assertThrows(BusinessException.class,
-                () -> accountService.create(account, "password123"));
-
-        assertEquals("e.td.account.8001", e.getResultMessages().getList().get(0).getCode());
-    }
-}
-```
-
-- 「同時に同じユーザー名が登録されたら登録できない_B06」では、2人を本当に同時に動かす代わりに、そのとき Service から見えること（`findById` では見つからないのに、`create` が `DuplicateKeyException` になる）を、モックで作っています。`create` を `try` 〜 `catch` で囲んでいないと、`DuplicateKeyException` がそのまま投げられて、このテストが失敗します。
-
-## 演習3: 入力チェック
-
-`AccountController.java`・`SpringSecurityConfig.java`・`AccountControllerTest.java` は、演習4の終わりの形を、演習4の解答に載せています。演習3で書くのは、`AccountController.java` の `initBinder` と、`create` の中の入力エラーの部分、`SpringSecurityConfig.java` の `permitAll()`、`AccountControllerTest.java` の「パスワードが短すぎたり長すぎたりするとエラーになる」です。
-
-### `src/main/java/com/example/todo/app/account/AccountCreateForm.java`
-
-```java
-package com.example.todo.app.account;
-
-import java.io.Serializable;
-
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
-
-/**
- * アカウント登録画面の入力値（Day19）。
- * 入力チェックは、ハッシュ化する前の平文のパスワードに対して行う。
- */
-public class AccountCreateForm implements Serializable {
-
-    private static final long serialVersionUID = 1L;
-
-    @NotBlank
-    @Size(min = 4, max = 128)
-    @Pattern(regexp = "^[a-zA-Z0-9_]*$")
-    private String username;
-
-    /** 上限の128文字は、極端に長い入力でハッシュ化に時間がかかるのを防ぐため。 */
-    @NotBlank
-    @Size(min = 8, max = 128)
-    private String password;
-
-    @NotBlank
-    private String confirmPassword;
-
-    @NotBlank
-    @Size(max = 128)
-    private String firstName;
-
-    @NotBlank
-    @Size(max = 128)
-    private String lastName;
-
-    public String getUsername() {
-        return username;
-    }
-
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    public String getPassword() {
-        return password;
-    }
-
-    public void setPassword(String password) {
-        this.password = password;
-    }
-
-    public String getConfirmPassword() {
-        return confirmPassword;
-    }
-
-    public void setConfirmPassword(String confirmPassword) {
-        this.confirmPassword = confirmPassword;
-    }
-
-    public String getFirstName() {
-        return firstName;
-    }
-
-    public void setFirstName(String firstName) {
-        this.firstName = firstName;
-    }
-
-    public String getLastName() {
-        return lastName;
-    }
-
-    public void setLastName(String lastName) {
-        this.lastName = lastName;
-    }
-}
-```
-
-### `src/main/java/com/example/todo/app/account/AccountCreateFormValidator.java`
-
-```java
-package com.example.todo.app.account;
-
-import org.springframework.stereotype.Component;
-import org.springframework.validation.Errors;
-import org.springframework.validation.Validator;
-
-/**
- * 相関チェック（Day19）：パスワードと確認用パスワードが一致すること。
- * 1つの項目だけでは判断できないチェックなので、Bean Validation ではなく Spring の Validator で書く。
- */
-@Component
-public class AccountCreateFormValidator implements Validator {
-
-    @Override
-    public boolean supports(Class<?> clazz) {
-        return AccountCreateForm.class.isAssignableFrom(clazz);
-    }
-
-    @Override
-    public void validate(Object target, Errors errors) {
-        // 単項目チェックでエラーになっている項目は、相関チェックをしない
-        if (errors.hasFieldErrors("password") || errors.hasFieldErrors("confirmPassword")) {
-            return;
-        }
-        AccountCreateForm form = (AccountCreateForm) target;
-        if (!form.getPassword().equals(form.getConfirmPassword())) {
-            errors.rejectValue("confirmPassword", "e.td.account.8002");
-        }
-    }
-}
-```
-
-## 演習4: 登録の流れと画面
-
-### `src/main/java/com/example/todo/app/account/AccountController.java`
-
-```java
-package com.example.todo.app.account;
-
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.validation.BindingResult;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.WebDataBinder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.InitBinder;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.terasoluna.gfw.common.exception.BusinessException;
-import org.terasoluna.gfw.common.message.ResultMessages;
-
-import com.example.todo.domain.model.Account;
-import com.example.todo.domain.service.account.AccountService;
-import com.example.todo.domain.service.userdetails.AccountUserDetails;
-
-@Controller
-@RequestMapping("account")
-public class AccountController {
-
-    private final AccountService accountService;
-
-    private final AccountCreateFormValidator accountCreateFormValidator;
-
-    public AccountController(AccountService accountService,
-            AccountCreateFormValidator accountCreateFormValidator) {
-        this.accountService = accountService;
-        this.accountCreateFormValidator = accountCreateFormValidator;
-    }
-
-    /** accountCreateForm の入力チェックに、相関チェックの Validator を追加する（Day19）。 */
-    @InitBinder("accountCreateForm")
-    public void initBinder(WebDataBinder binder) {
-        binder.addValidators(accountCreateFormValidator);
-    }
-
-    /** ログイン中のアカウントの情報を表示する（セキュリティチュートリアルと同じ）。 */
-    @GetMapping
-    public String view(@AuthenticationPrincipal AccountUserDetails userDetails, Model model) {
-        Account account = userDetails.getAccount();
-        model.addAttribute(account);
-        return "account/view";
-    }
-
-    /** Day19：アカウント登録画面を表示する。 */
-    @GetMapping("createForm")
-    public String createForm(AccountCreateForm accountCreateForm) {
-        return "account/createForm";
-    }
-
-    /** Day19：アカウントを登録する。 */
-    @PostMapping("create")
-    public String create(@Validated AccountCreateForm accountCreateForm, BindingResult bindingResult,
-            Model model, RedirectAttributes attributes) {
-        if (bindingResult.hasErrors()) {
-            return "account/createForm";
-        }
-
-        Account account = new Account();
-        account.setUsername(accountCreateForm.getUsername());
-        account.setFirstName(accountCreateForm.getFirstName());
-        account.setLastName(accountCreateForm.getLastName());
-        try {
-            accountService.create(account, accountCreateForm.getPassword());
-        } catch (BusinessException e) {
-            model.addAttribute(e.getResultMessages());
-            return "account/createForm";
-        }
-
-        attributes.addFlashAttribute(ResultMessages.success().add("i.td.account.0001"));
-        return "redirect:/login/loginForm";
-    }
-}
-```
-
-### `src/main/java/com/example/todo/config/web/SpringSecurityConfig.java`
-
-```java
-package com.example.todo.config.web;
-
-import java.util.LinkedHashMap;
-
-import jakarta.servlet.DispatcherType;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.Customizer;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.access.AccessDeniedHandler;
-import org.springframework.security.web.access.AccessDeniedHandlerImpl;
-import org.springframework.security.web.access.DelegatingAccessDeniedHandler;
-import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
-import org.springframework.security.web.csrf.InvalidCsrfTokenException;
-import org.springframework.security.web.csrf.MissingCsrfTokenException;
-import org.terasoluna.gfw.security.web.logging.UserIdMDCPutFilter;
-
-/**
- * Bean definition to configure SpringSecurity.
- */
-@Configuration
-@EnableWebSecurity
-public class SpringSecurityConfig {
-
-    /**
-     * Configure ignore security pattern.
-     * @return Bean of configured {@link WebSecurityCustomizer}
-     */
-    @Bean
-    public WebSecurityCustomizer webSecurityCustomizer() {
-        return web -> web.ignoring().requestMatchers("/resources/**");
-    }
-
-    /**
-     * Configure {@link SecurityFilterChain} bean.
-     * @param http Builder class for setting up authentication and authorization
-     * @return Bean of configured {@link SecurityFilterChain}
-     * @throws Exception Exception that occurs when setting HttpSecurity
-     */
-    @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        // ログイン画面は /login/loginForm、ログイン処理は /login（セキュリティチュートリアルと同じ）
-        http.formLogin(login -> login
-                .loginPage("/login/loginForm")
-                .loginProcessingUrl("/login")
-                .failureUrl("/login/loginForm?error=true"));
-        // ログアウトしたら / に戻り、セッションIDのCookieを削除する
-        http.logout(logout -> logout
-                .logoutSuccessUrl("/")
-                .deleteCookies("JSESSIONID"));
-        http.exceptionHandling(ex -> ex.accessDeniedHandler(accessDeniedHandler()));
-        http.addFilterAfter(userIdMDCPutFilter(), AnonymousAuthenticationFilter.class);
-        http.sessionManagement(Customizer.withDefaults());
-        http.authorizeHttpRequests(authz -> authz
-                // Controller が JSP を表示するときの内部的な転送（FORWARD）と、エラー画面への転送（ERROR）は許可する。
-                // 許可しないと、ログイン前にログイン画面を表示しようとしてもログイン画面へのリダイレクトが繰り返される
-                .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
-                // ログイン画面は、ログインしなくても見られるようにする
-                .requestMatchers("/login/**").permitAll()
-                // アカウント登録も、ログインしなくても使えるようにする（Day19）
-                .requestMatchers("/account/createForm", "/account/create").permitAll()
-                // それ以外はログインが必要
-                .requestMatchers("/**").authenticated());
-
-        return http.build();
-    }
-
-    /**
-     * Configure {@link AccessDeniedHandler} bean.
-     * @return Bean of configured {@link AccessDeniedHandler}
-     */
-    @Bean("accessDeniedHandler")
-    public AccessDeniedHandler accessDeniedHandler() {
-        LinkedHashMap<Class<? extends AccessDeniedException>, AccessDeniedHandler> errorHandlers =
-                new LinkedHashMap<>();
-
-        // Invalid CSRF authenticator error handler
-        AccessDeniedHandlerImpl invalidCsrfTokenErrorHandler = new AccessDeniedHandlerImpl();
-        invalidCsrfTokenErrorHandler
-                .setErrorPage("/WEB-INF/views/common/error/invalidCsrfTokenError.jsp");
-        errorHandlers.put(InvalidCsrfTokenException.class, invalidCsrfTokenErrorHandler);
-
-        // Missing CSRF authenticator error handler
-        AccessDeniedHandlerImpl missingCsrfTokenErrorHandler = new AccessDeniedHandlerImpl();
-        missingCsrfTokenErrorHandler
-                .setErrorPage("/WEB-INF/views/common/error/missingCsrfTokenError.jsp");
-        errorHandlers.put(MissingCsrfTokenException.class, missingCsrfTokenErrorHandler);
-
-        // Default error handler
-        AccessDeniedHandlerImpl defaultErrorHandler = new AccessDeniedHandlerImpl();
-        defaultErrorHandler.setErrorPage("/WEB-INF/views/common/error/accessDeniedError.jsp");
-
-        return new DelegatingAccessDeniedHandler(errorHandlers, defaultErrorHandler);
-    }
-
-    /**
-     * Configure {@link UserIdMDCPutFilter} bean.
-     * @return Bean of configured {@link UserIdMDCPutFilter}
-     */
-    @Bean("userIdMDCPutFilter")
-    public UserIdMDCPutFilter userIdMDCPutFilter() {
-        return new UserIdMDCPutFilter();
-    }
-
-    /**
-     * ログインの照合方法を設定する（セキュリティチュートリアルと同じ）。
-     * <p>
-     * ApplicationContextConfig には PasswordEncoder が3つ（passwordEncoder、pbkdf2PasswordEncoder、
-     * bCryptPasswordEncoder）あるため、どれを使うかを Spring Security が自動では決められない。
-     * ここで passwordEncoder を使うよう、はっきり指定する。指定しないと正しいパスワードでもログインできない。
-     * </p>
-     * @param userDetailsService ユーザー名からアカウントを探す処理（AccountUserDetailsService）
-     * @param passwordEncoder パスワードの照合に使う passwordEncoder
-     * @return 認証プロバイダ
-     */
-    @Bean
-    public AuthenticationProvider authenticationProvider(UserDetailsService userDetailsService,
-            @Qualifier("passwordEncoder") PasswordEncoder passwordEncoder) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
-        provider.setPasswordEncoder(passwordEncoder);
-        return provider;
-    }
-}
-```
-
-### `src/main/webapp/WEB-INF/views/account/createForm.jsp`
+### `src/main/webapp/WEB-INF/views/todo/list.jsp`
 
 ```jsp
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8" />
-<title>Create Account</title>
+<title>Todo List</title>
 <link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
 </head>
 <body>
     <div id="wrapper">
-        <h1>Create Account</h1>
+        <h1>Todo List</h1>
 
-        <%-- 業務エラー（ユーザー名の重複）のメッセージ --%>
+        <%-- 処理結果のメッセージ（成功・業務エラー）を表示する --%>
         <t:messagesPanel />
 
-        <form:form action="${pageContext.request.contextPath}/account/create" method="post"
-            modelAttribute="accountCreateForm">
-            <table>
-                <tr>
-                    <th><form:label path="username">ユーザー名</form:label></th>
-                    <td>
-                        <form:input path="username" />
-                        <div class="note">4〜128文字。半角英数字と「_」が使えます</div>
-                        <form:errors path="username" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-                <tr>
-                    <th><form:label path="password">パスワード</form:label></th>
-                    <td>
-                        <%-- form:password は、エラーで画面に戻ったとき入力値を表示しない（安全のため） --%>
-                        <form:password path="password" />
-                        <div class="note">8〜128文字</div>
-                        <form:errors path="password" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-                <tr>
-                    <th><form:label path="confirmPassword">確認用パスワード</form:label></th>
-                    <td>
-                        <form:password path="confirmPassword" />
-                        <form:errors path="confirmPassword" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-                <tr>
-                    <th><form:label path="lastName">姓</form:label></th>
-                    <td>
-                        <form:input path="lastName" />
-                        <form:errors path="lastName" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-                <tr>
-                    <th><form:label path="firstName">名</form:label></th>
-                    <td>
-                        <form:input path="firstName" />
-                        <form:errors path="firstName" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-            </table>
-            <form:button>Create</form:button>
+        <%-- 作成フォーム（Todoチュートリアルと同じく一覧画面に置く。説明欄は Day18 で追加） --%>
+        <div id="todoForm">
+            <form:form action="${pageContext.request.contextPath}/todo/create" method="post" modelAttribute="todoForm">
+                <table>
+                    <tr>
+                        <th><form:label path="todoTitle">タイトル</form:label></th>
+                        <td>
+                            <form:input path="todoTitle" size="40" />
+                            <form:errors path="todoTitle" cssClass="text-error" element="div" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <th><form:label path="todoDescription">説明</form:label></th>
+                        <td>
+                            <form:textarea path="todoDescription" rows="2" cols="40" />
+                            <form:errors path="todoDescription" cssClass="text-error" element="div" />
+                        </td>
+                    </tr>
+                </table>
+                <form:button>Create Todo</form:button>
+            </form:form>
+        </div>
+        <hr />
+
+        <%-- 検索フォーム（Day19）。検索条件を URL に残すため GET で送る --%>
+        <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
+            modelAttribute="todoSearchForm" cssClass="search">
+            <label for="searchTitle">タイトル</label>
+            <form:input path="todoTitle" id="searchTitle" />
+            <form:label path="finished">状態</form:label>
+            <form:select path="finished">
+                <form:option value="">すべて</form:option>
+                <form:option value="false">未完了</form:option>
+                <form:option value="true">完了</form:option>
+            </form:select>
+            <form:label path="createdFrom">作成日（開始）</form:label>
+            <form:input path="createdFrom" type="date" />
+            <form:errors path="createdFrom" cssClass="text-error" />
+            <form:label path="createdTo">作成日（終了）</form:label>
+            <form:input path="createdTo" type="date" />
+            <form:errors path="createdTo" cssClass="text-error" />
+            <form:button>検索</form:button>
         </form:form>
 
-        <p><a href="${pageContext.request.contextPath}/login/loginForm">ログイン画面に戻る</a></p>
+        <div id="todoList">
+            <c:choose>
+                <c:when test="${empty page}">
+                    <p>検索条件を確かめてください。</p>
+                </c:when>
+                <c:when test="${page.totalElements == 0}">
+                    <p>ToDoはありません。</p>
+                </c:when>
+                <%-- 最後のページより後ろ（例：10件しかないのに2ページ目）を開いたとき。件数表示が「10件中 11〜10件」のように
+                     逆転しないよう、件数ではなくメッセージと1ページ目へのリンクを出す --%>
+                <c:when test="${page.numberOfElements == 0}">
+                    <p>このページにはToDoがありません（全${f:h(page.totalElements)}件）。
+                        <a href="${pageContext.request.contextPath}/todo/list?page=0&amp;size=${f:h(page.size)}&amp;${f:query(todoSearchForm)}">1ページ目に戻る</a>
+                    </p>
+                </c:when>
+                <c:otherwise>
+                    <p>${f:h(page.totalElements)}件中 ${f:h(page.number * page.size + 1)}〜${f:h(page.number * page.size + page.numberOfElements)}件</p>
+                    <table class="todo-list">
+                        <tr>
+                            <th>タイトル</th>
+                            <th>説明</th>
+                            <th>作成日時</th>
+                            <th>操作</th>
+                        </tr>
+                        <c:forEach items="${page.content}" var="todo">
+                            <tr>
+                                <%-- f:h() で HTML エスケープする（XSS対策）。画面に出す値は必ずエスケープする --%>
+                                <td class="${todo.finished ? 'strike' : ''}">${f:h(todo.todoTitle)}</td>
+                                <td>${f:h(todo.todoDescription)}</td>
+                                <%-- spring:eval は Todo の @DateTimeFormat に従って日時を整形し、HTMLエスケープもする --%>
+                                <td><spring:eval expression="todo.createdAt" /></td>
+                                <td>
+                                    <a href="${pageContext.request.contextPath}/todo/updateForm?todoId=${f:u(todo.todoId)}">Edit</a>
+                                    <c:choose>
+                                        <c:when test="${todo.finished}">
+                                            <form:form action="${pageContext.request.contextPath}/todo/unfinish" method="post"
+                                                modelAttribute="todoForm" cssClass="inline">
+                                                <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                                <form:button>Unfinish</form:button>
+                                            </form:form>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <form:form action="${pageContext.request.contextPath}/todo/finish" method="post"
+                                                modelAttribute="todoForm" cssClass="inline">
+                                                <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                                <form:button>Finish</form:button>
+                                            </form:form>
+                                        </c:otherwise>
+                                    </c:choose>
+                                    <form:form action="${pageContext.request.contextPath}/todo/delete" method="post"
+                                        modelAttribute="todoForm" cssClass="inline" onsubmit="return confirm('Delete this Todo?');">
+                                        <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                        <form:button>Delete</form:button>
+                                    </form:form>
+                                </td>
+                            </tr>
+                        </c:forEach>
+                    </table>
+
+                    <%-- ページ切り替えのリンク（Day19）。criteriaQuery で検索条件もリンクに付ける --%>
+                    <t:pagination page="${page}" outerElementClass="pagination"
+                        criteriaQuery="${f:query(todoSearchForm)}" />
+                </c:otherwise>
+            </c:choose>
+        </div>
+        <p><a href="${pageContext.request.contextPath}/">Home</a></p>
     </div>
 </body>
 </html>
 ```
 
-### `src/main/webapp/WEB-INF/views/login/loginForm.jsp`
-
-```jsp
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8" />
-<title>Login Page</title>
-<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
-</head>
-<body>
-    <div id="wrapper">
-        <h3>Login with Username and Password</h3>
-
-        <%-- ログインに失敗すると ?error=true が付いて戻ってくる。失敗の理由はセッションの
-             SPRING_SECURITY_LAST_EXCEPTION に入っているので、それを表示する --%>
-        <c:if test="${param.containsKey('error')}">
-            <t:messagesPanel messagesType="error"
-                messagesAttributeName="SPRING_SECURITY_LAST_EXCEPTION" />
-        </c:if>
-
-        <%-- アカウント登録後のメッセージ（リダイレクト前に設定したもの）を表示する（Day19） --%>
-        <t:messagesPanel />
-
-        <%-- action の /login には Spring Security が処理を用意している。項目名は username と password にする --%>
-        <form:form action="${pageContext.request.contextPath}/login" method="post">
-            <table>
-                <tr>
-                    <td><label for="username">User:</label></td>
-                    <td><input type="text" id="username" name="username" value="demo" /> (demo)</td>
-                </tr>
-                <tr>
-                    <td><label for="password">Password:</label></td>
-                    <td><input type="password" id="password" name="password" value="demo" /> (demo)</td>
-                </tr>
-                <tr>
-                    <td>&nbsp;</td>
-                    <td><input name="submit" type="submit" value="Login" /></td>
-                </tr>
-            </table>
-        </form:form>
-
-        <p><a href="${pageContext.request.contextPath}/account/createForm">アカウントを登録する</a></p>
-    </div>
-</body>
-</html>
-```
-
-### `src/test/java/com/example/todo/app/account/AccountControllerTest.java`
+### `src/test/java/com/example/todo/app/todo/TodoControllerTest.java`
 
 ```java
-package com.example.todo.app.account;
+package com.example.todo.app.todo;
 
+import static com.example.todo.domain.repository.TestData.account;
+import static com.example.todo.domain.repository.TestData.todo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import java.time.LocalDateTime;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.example.todo.app.WebTestSupport;
 import com.example.todo.domain.model.Account;
-import com.example.todo.domain.service.account.AccountSharedService;
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.account.AccountRepository;
+import com.example.todo.domain.repository.todo.TodoRepository;
 import com.example.todo.domain.service.userdetails.AccountUserDetails;
 
-class AccountControllerTest extends WebTestSupport {
+class TodoControllerTest extends WebTestSupport {
 
     @Autowired
-    AccountSharedService accountSharedService;
+    AccountRepository accountRepository;
 
-    @Test
-    void ログイン中のアカウント情報を表示できる() throws Exception {
-        AccountUserDetails demo = new AccountUserDetails(accountSharedService.findOne("demo"));
+    @Autowired
+    TodoRepository todoRepository;
 
-        MvcResult result = mockMvc.perform(get("/account").with(user(demo)))
-                .andExpect(view().name("account/view"))
-                .andReturn();
+    Account me;
 
-        Account account = (Account) result.getModelAndView().getModel().get("account");
-        assertEquals("Yamada", account.getLastName());
+    @BeforeEach
+    void setUp() {
+        me = account(accountRepository, "web_me");
+        account(accountRepository, "web_other");
+    }
+
+    /** 指定したアカウントでログインしている状態にする。 */
+    RequestPostProcessor loginAs(Account account) {
+        return user(new AccountUserDetails(account));
     }
 
     @Test
-    void 登録画面はログインしなくても表示できる() throws Exception {
-        mockMvc.perform(get("/account/createForm"))
+    void 作成すると一覧に表示される() throws Exception {
+        mockMvc.perform(post("/todo/create").with(loginAs(me)).with(csrf())
+                .param("todoTitle", "牛乳を買う").param("todoDescription", "2本"))
+                .andExpect(redirectedUrl("/todo/list"))
+                .andExpect(flash().attributeExists("resultMessages"));
+
+        MvcResult result = mockMvc.perform(get("/todo/list").with(loginAs(me)))
                 .andExpect(status().isOk())
-                .andExpect(view().name("account/createForm"));
+                .andExpect(view().name("todo/list"))
+                .andReturn();
+        Page<?> page = (Page<?>) result.getModelAndView().getModel().get("page");
+        assertEquals(1, page.getTotalElements());
+        Todo todo = (Todo) page.getContent().get(0);
+        assertEquals("牛乳を買う", todo.getTodoTitle());
+        assertEquals("web_me", todo.getUsername());
     }
 
     @Test
-    void 登録したアカウントでログインできる() throws Exception {
-        mockMvc.perform(create("new_user", "password123", "password123"))
-                .andExpect(redirectedUrl("/login/loginForm"));
-
-        mockMvc.perform(formLogin("/login").user("new_user").password("password123"))
-                .andExpect(redirectedUrl("/"));
+    void タイトルが空なら作成できない() throws Exception {
+        mockMvc.perform(post("/todo/create").with(loginAs(me)).with(csrf()))
+                .andExpect(view().name("todo/list"))
+                .andExpect(model().attributeHasFieldErrorCode("todoForm", "todoTitle", "NotNull"));
     }
 
     @Test
-    void 日本語や長いパスワードでも登録してログインできる() throws Exception {
-        for (String[] c : new String[][] { { "ja_user", "あいうえおかきくけこ" }, { "long_user", "a".repeat(128) } }) {
-            mockMvc.perform(create(c[0], c[1], c[1])).andExpect(redirectedUrl("/login/loginForm"));
-            mockMvc.perform(formLogin("/login").user(c[0]).password(c[1])).andExpect(redirectedUrl("/"));
+    void 未完了が5件あると作成できない_B01() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            todo(todoRepository, "web_me", "ToDo" + i, false, LocalDateTime.now());
         }
-    }
-
-    @Test
-    void 確認用パスワードが違うとエラーになる() throws Exception {
-        mockMvc.perform(create("new_user", "password123", "password999"))
-                .andExpect(view().name("account/createForm"))
-                .andExpect(model().attributeHasFieldErrorCode("accountCreateForm", "confirmPassword",
-                        "e.td.account.8002"));
-    }
-
-    @Test
-    void パスワードが短すぎたり長すぎたりするとエラーになる() throws Exception {
-        for (String password : new String[] { "a".repeat(7), "a".repeat(129) }) {
-            mockMvc.perform(create("new_user", password, password))
-                    .andExpect(view().name("account/createForm"))
-                    .andExpect(model().attributeHasFieldErrorCode("accountCreateForm", "password", "Size"));
-        }
-    }
-
-    @Test
-    void 使われているユーザー名は登録できない_B06() throws Exception {
-        mockMvc.perform(create("demo", "password123", "password123"))
-                .andExpect(view().name("account/createForm"))
+        mockMvc.perform(post("/todo/create").with(loginAs(me)).with(csrf()).param("todoTitle", "6件目"))
+                .andExpect(view().name("todo/list"))
                 .andExpect(model().attributeExists("resultMessages"));
     }
 
-    private MockHttpServletRequestBuilder create(String username, String password, String confirmPassword) {
-        return post("/account/create").with(csrf())
-                .param("username", username)
-                .param("password", password)
-                .param("confirmPassword", confirmPassword)
-                .param("firstName", "Hanako")
-                .param("lastName", "Sato");
+    @Test
+    void 更新できる_古いバージョンでは更新できない_B05() throws Exception {
+        Todo todo = todo(todoRepository, "web_me", "変更前", false, LocalDateTime.now());
+
+        mockMvc.perform(get("/todo/updateForm").with(loginAs(me)).param("todoId", todo.getTodoId()))
+                .andExpect(view().name("todo/updateForm"));
+
+        mockMvc.perform(post("/todo/update").with(loginAs(me)).with(csrf())
+                .param("todoId", todo.getTodoId()).param("todoTitle", "変更後").param("version", "1"))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertEquals("変更後", todoRepository.findById(todo.getTodoId()).orElseThrow().getTodoTitle());
+
+        // 同じ画面（version=1）からもう一度送ると、楽観ロックでエラーになる
+        mockMvc.perform(post("/todo/update").with(loginAs(me)).with(csrf())
+                .param("todoId", todo.getTodoId()).param("todoTitle", "古い画面から").param("version", "1"))
+                .andExpect(view().name("todo/updateForm"))
+                .andExpect(model().attributeExists("resultMessages"));
+    }
+
+    @Test
+    void 完了と未完了に戻すができる() throws Exception {
+        Todo todo = todo(todoRepository, "web_me", "ToDo", false, LocalDateTime.now());
+
+        mockMvc.perform(post("/todo/finish").with(loginAs(me)).with(csrf()).param("todoId", todo.getTodoId()))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertTrue(todoRepository.findById(todo.getTodoId()).orElseThrow().isFinished());
+
+        mockMvc.perform(post("/todo/unfinish").with(loginAs(me)).with(csrf()).param("todoId", todo.getTodoId()))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertFalse(todoRepository.findById(todo.getTodoId()).orElseThrow().isFinished());
+    }
+
+    @Test
+    void 削除できる() throws Exception {
+        Todo todo = todo(todoRepository, "web_me", "ToDo", false, LocalDateTime.now());
+
+        mockMvc.perform(post("/todo/delete").with(loginAs(me)).with(csrf()).param("todoId", todo.getTodoId()))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertFalse(todoRepository.findById(todo.getTodoId()).isPresent());
+    }
+
+    @Test
+    void 他人のToDoは表示も削除もできない_B03() throws Exception {
+        Todo others = todo(todoRepository, "web_other", "他人のToDo", false, LocalDateTime.now());
+
+        mockMvc.perform(get("/todo/updateForm").with(loginAs(me)).param("todoId", others.getTodoId()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/todo/delete").with(loginAs(me)).with(csrf()).param("todoId", others.getTodoId()))
+                .andExpect(status().isNotFound());
+        assertTrue(todoRepository.findById(others.getTodoId()).isPresent());
+    }
+
+    @Test
+    void CSRFトークンがないPOSTは受け付けない() throws Exception {
+        mockMvc.perform(post("/todo/create").with(loginAs(me)).param("todoTitle", "ToDo"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 他人のToDoは更新できない_B03() throws Exception {
+        Todo other = todo(todoRepository, "web_other", "変更前", false, LocalDateTime.now());
+
+        mockMvc.perform(post("/todo/update").with(loginAs(me)).with(csrf())
+                .param("todoId", other.getTodoId()).param("todoTitle", "変更後").param("version", "1"))
+                .andExpect(status().isNotFound());
+        assertEquals("変更前", todoRepository.findById(other.getTodoId()).orElseThrow().getTodoTitle());
+    }
+
+    @Test
+    void 開始日が終了日より後なら検索しない_B09() throws Exception {
+        mockMvc.perform(get("/todo/list").with(loginAs(me))
+                .param("createdFrom", "2026-04-02").param("createdTo", "2026-04-01"))
+                .andExpect(model().attributeHasFieldErrorCode("todoSearchForm", "createdTo", "e.td.todo.8005"))
+                .andExpect(model().attributeDoesNotExist("page"));
+    }
+
+    @Test
+    void 不正な日付なら変換エラーで検索しない() throws Exception {
+        mockMvc.perform(get("/todo/list").with(loginAs(me)).param("createdFrom", "2026-02-30"))
+                .andExpect(model().attributeHasFieldErrors("todoSearchForm", "createdFrom"))
+                .andExpect(model().attributeDoesNotExist("page"));
+    }
+
+    @Test
+    void 作成日の両端を含めて自分の分だけを検索できる_B09() throws Exception {
+        LocalDateTime start = LocalDateTime.of(2026, 4, 1, 0, 0);
+        todo(todoRepository, "web_me", "前日", false, start.minusSeconds(1));
+        todo(todoRepository, "web_me", "当日朝", false, start);
+        todo(todoRepository, "web_me", "当日夜", true, start.plusDays(1).minusSeconds(1));
+        todo(todoRepository, "web_me", "翌日", false, start.plusDays(1));
+        todo(todoRepository, "web_other", "他人", false, start);
+
+        assertEquals(2, search("2026-04-01", "2026-04-01").getTotalElements());
+        assertEquals(3, search("2026-04-01", "").getTotalElements());
+        assertEquals(3, search("", "2026-04-01").getTotalElements());
+        assertEquals(4, search("", "").getTotalElements());
+    }
+
+    private Page<?> search(String from, String to) throws Exception {
+        MvcResult result = mockMvc.perform(get("/todo/list").with(loginAs(me))
+                .param("createdFrom", from).param("createdTo", to))
+                .andExpect(model().hasNoErrors()).andReturn();
+        return (Page<?>) result.getModelAndView().getModel().get("page");
     }
 }
 ```
 
-## 演習5: ブラウザで動かす
+## 演習5：検索条件が次のページに残るか
 
-- 手順2：何も入力しないと、5つの項目すべてに「〇〇を入力してください。」が出ます。このとき、パスワードと確認用パスワードはどちらも空なので、Validator は相関チェックをせず、「一致しません」は出ません。
-- 手順5：同じパスワードで登録しても、`{pbkdf2}` のあとのハッシュ値は毎回違います。`encode` がランダムなソルトを混ぜているからです。
+### `search-test-data.sql`
 
-## 演習6: 考えてみよう
+```sql
+INSERT INTO account (username, password, first_name, last_name)
+SELECT 'hanako', password, 'Hanako', 'Sato' FROM account WHERE username = 'demo'
+ON CONFLICT (username) DO NOTHING;
 
-**1. ハッシュ化せずに保存すると**
-
-`password123` のように `{…}` の付かない値が保存されます。ログインのとき、`DelegatingPasswordEncoder` は先頭の `{…}` から方式を決めようとしますが、方式の名前がないので比べられず、例外になってログインできません（`There is no PasswordEncoder mapped for the id "null"`）。ログインできないだけでなく、データベースが漏れたときにパスワードがそのまま見えてしまいます。
-
-**2. 「すでに使われています」の危険**
-
-このメッセージを手がかりに、どのユーザー名が存在するかを調べられてしまいます（存在するユーザー名が分かれば、パスワードの総当たりの対象を絞れます）。それでも多くのサービスが出すのは、利用者が別のユーザー名を選ぶには、使えない理由を伝える必要があるからです。代わりに、同じところから短い時間に何度も登録を試せないようにする、ログインの失敗メッセージでは「ユーザー名とパスワードのどちらが違うか」を区別しない（Day16）、などで危険を小さくします。
-
-**3. 相関チェックを Service で書くと**
-
-確認用パスワードは、入力ミスを防ぐための **画面の項目** で、アカウントのデータ（`Account`）にはありません。Service で確かめるには、Service の引数に画面の都合の値を増やすことになり、ドメイン層が画面のことを知ってしまいます。また、Validator ならエラーを `confirmPassword` の項目に付けて、その入力欄の横に表示できますが、Service の業務エラー（`BusinessException`）では画面の上にまとめて出すことになります。画面の入力の正しさはアプリケーション層、データの正しさ（重複しない、ハッシュ化する）はドメイン層、と分けるのが基本です。
+INSERT INTO todo (todo_id, username, todo_title, finished, created_at)
+SELECT 'search-day19-' || n, CASE WHEN n = 13 THEN 'hanako' ELSE 'demo' END,
+       '買い物19_% ' || n, true, TIMESTAMP '2026-04-01 23:59:59' + (n - 1) * INTERVAL '1 day'
+FROM generate_series(1, 13) AS sample(n)
+ON CONFLICT (todo_id) DO NOTHING;
+```

@@ -40,6 +40,7 @@ class TodoServiceImplTest {
         when(todoRepository.countByFinished(false)).thenReturn(4L);
         Todo todo = new Todo();
         todo.setTodoTitle("新しいToDo");
+        todo.setFinished(true);     // 完了済みで渡しても、未完了で作られることを確かめるため
 
         Todo created = todoService.create(todo);
 

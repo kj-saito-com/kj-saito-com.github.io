@@ -71,7 +71,7 @@ public class TodoServiceImpl implements TodoService {
         Todo current = findOne(todo.getTodoId(), todo.getUsername());
         current.setTodoTitle(todo.getTodoTitle());
         current.setTodoDescription(todo.getTodoDescription());
-        current.setDueDate(todo.getDueDate()); // Day20 追加課題
+        current.setDueDate(todo.getDueDate()); // 発展B
         // version は画面から受け取った値を使う（画面を開いたあとに誰かが更新していたら、ここで食い違う）
         current.setVersion(todo.getVersion());
         return save(current);

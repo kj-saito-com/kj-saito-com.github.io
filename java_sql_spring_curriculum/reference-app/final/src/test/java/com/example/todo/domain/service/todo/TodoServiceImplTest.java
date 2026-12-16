@@ -79,6 +79,7 @@ class TodoServiceImplTest {
         assertNotNull(created.getCreatedAt());
         assertFalse(created.isFinished());
         assertEquals(1, created.getVersion());
+        assertEquals(ME, created.getUsername());
         // 件数を数える前にアカウント行をロックしていること（B01 を確実に守るため）
         InOrder order = inOrder(accountRepository, todoRepository);
         order.verify(accountRepository).findByIdForUpdate(ME);
@@ -178,6 +179,14 @@ class TodoServiceImplTest {
 
         assertThrows(ResourceNotFoundException.class, () -> todoService.delete("id-1", ME));
         verify(todoRepository, never()).delete(any());
+    }
+
+    @Test
+    void unfinish_他人のToDoは戻せない_B03() {
+        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", "other", true)));
+
+        assertThrows(ResourceNotFoundException.class, () -> todoService.unfinish("id-1", ME));
+        verify(todoRepository, never()).update(any());
     }
 
     private Todo todo(String todoId, String username, boolean finished) {

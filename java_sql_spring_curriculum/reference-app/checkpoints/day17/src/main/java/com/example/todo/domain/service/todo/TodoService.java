@@ -18,9 +18,6 @@ public interface TodoService {
     /** Todoチュートリアル：B01。 */
     Todo create(Todo todo);
 
-    /** Day17：B03、B05。 */
-    Todo update(Todo todo);
-
     /** Todoチュートリアル：B02（Day17 から B03 も）。 */
     Todo finish(String todoId, String username);
 

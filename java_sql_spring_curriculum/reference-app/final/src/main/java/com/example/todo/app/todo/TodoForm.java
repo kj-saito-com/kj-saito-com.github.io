@@ -24,7 +24,7 @@ public class TodoForm implements Serializable {
     public static interface TodoDelete {
     }
 
-    /** 更新のときだけチェックするグループ（Day17）。 */
+    /** 更新のときだけチェックするグループ（Day18）。 */
     public static interface TodoUpdate {
     }
 
@@ -41,11 +41,11 @@ public class TodoForm implements Serializable {
     @Size(min = 1, max = 30, groups = { TodoCreate.class, TodoUpdate.class })
     private String todoTitle;
 
-    /** 説明（Day17）。 */
+    /** 説明（Day18）。 */
     @Size(max = 1000, groups = { TodoCreate.class, TodoUpdate.class })
     private String todoDescription;
 
-    /** 更新画面を開いたときのバージョン番号。hidden で持ち回る（Day17、楽観ロック用）。 */
+    /** 更新画面を開いたときのバージョン番号。hidden で持ち回る（Day18、楽観ロック用）。 */
     @NotNull(groups = { TodoUpdate.class })
     private Integer version;
 

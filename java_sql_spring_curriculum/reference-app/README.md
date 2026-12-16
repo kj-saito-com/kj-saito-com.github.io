@@ -6,9 +6,9 @@ Java・SQL・Spring カリキュラムの Phase3 で作る ToDo アプリの完�
 | ディレクトリ | 中身 | 対応するDay |
 |---|---|---|
 | [`round1/`](round1) | 1周目の完成形。TERASOLUNA公式の「Todoアプリ チュートリアル」と「セキュリティチュートリアル」の範囲 | Day12〜16 |
-| [`final/`](final) | 2周目まで終えた完成形。ToDoの持ち主、更新、楽観ロック、検索とページ切り替え、未完了に戻す、アカウント登録を追加 | Day17〜20 |
+| [`final/`](final) | 2周目まで終えた完成形。持ち主と行ロック、更新と楽観ロック、未完了に戻す処理、検索・ページ切り替えと作成日の相関チェックを追加。Day20 は同じアプリで総合テストを行う | Day17〜20 |
 | [`day11-spring-basics/`](day11-spring-basics) | Day11 の演習（Spring の DI と AOP）の完成形。Webアプリではなく、`main` メソッドから動かす小さなプログラム。データベースは使わない | Day11 |
-| [`checkpoints/`](checkpoints) | 途中の Day の状態を組み立てるときに使う差分。Day13〜15 は `round1` から、Day17〜18 は `final` から組み立てる。`day20/` は Day20 の追加課題（期限日）の解答例。CI で各 Day の状態をビルド・テストする | Day13〜15、17〜18、20 |
+| [`checkpoints/`](checkpoints) | 途中の Day の状態を組み立てるときに使う差分。Day13〜15 は `round1` から、Day17〜18 は `final` から組み立てる。`account/` は発展A（アカウント登録）、`day20/` は発展B（期限日）の解答例。CI で各 Day の状態をビルド・テストする | Day13〜15、17〜18、発展A・B |
 
 - 仕様：[カリキュラム統一仕様](../spec.md)
 - 土台：TERASOLUNA Server Framework for Java 5.11.0 のブランクプロジェクト（`terasoluna-gfw-web-blank-jsp-mybatis3-archetype`）

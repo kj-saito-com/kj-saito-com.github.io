@@ -13,6 +13,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -59,23 +61,37 @@ public class TodoController {
         return new TodoSearchForm();
     }
 
+    @InitBinder("todoSearchForm")
+    public void initSearchBinder(WebDataBinder binder) {
+        binder.addValidators(new TodoSearchFormValidator());
+    }
+
     @GetMapping("list")
     public String list(@AuthenticationPrincipal AccountUserDetails userDetails,
-            TodoSearchForm todoSearchForm, @PageableDefault(size = PAGE_SIZE) Pageable pageable,
+            @Validated TodoSearchForm todoSearchForm, BindingResult errors,
+            @PageableDefault(size = PAGE_SIZE) Pageable pageable,
             Model model) {
+        if (errors.hasErrors()) {
+            return "todo/list";
+        }
+        return showPage(userDetails, todoSearchForm, pageable, model);
+    }
+
+    private String showPage(AccountUserDetails userDetails, TodoSearchForm todoSearchForm,
+            Pageable pageable, Model model) {
         TodoCriteria criteria = beanMapper.map(todoSearchForm);
         criteria.setUsername(userDetails.getUsername());
 
         Page<Todo> page = todoService.findPage(criteria, pageable);
         model.addAttribute("page", page);
-        // 期限切れの判定に使う今日の日付（Day20 追加課題）
+        // 期限切れの判定に使う今日の日付（発展B）
         model.addAttribute("today", LocalDate.now());
         return "todo/list";
     }
 
     /** 作成・完了・削除でエラーになったときに、検索条件なしの1ページ目で一覧を表示し直す。 */
     private String showListAgain(AccountUserDetails userDetails, Model model) {
-        return list(userDetails, new TodoSearchForm(), PageRequest.of(0, PAGE_SIZE), model);
+        return showPage(userDetails, new TodoSearchForm(), PageRequest.of(0, PAGE_SIZE), model);
     }
 
     @PostMapping("create")
@@ -132,7 +148,7 @@ public class TodoController {
         return "redirect:/todo/list";
     }
 
-    /** Day17：更新画面を表示する。 */
+    /** Day18：更新画面を表示する。 */
     @GetMapping("updateForm")
     public String updateForm(@AuthenticationPrincipal AccountUserDetails userDetails,
             @RequestParam("todoId") String todoId, Model model) {
@@ -142,13 +158,13 @@ public class TodoController {
         todoForm.setTodoId(todo.getTodoId());
         todoForm.setTodoTitle(todo.getTodoTitle());
         todoForm.setTodoDescription(todo.getTodoDescription());
-        todoForm.setDueDate(todo.getDueDate()); // Day20 追加課題
+        todoForm.setDueDate(todo.getDueDate()); // 発展B
         todoForm.setVersion(todo.getVersion());
         model.addAttribute(todoForm);
         return "todo/updateForm";
     }
 
-    /** Day17：ToDoを更新する。 */
+    /** Day18：ToDoを更新する。 */
     @PostMapping("update")
     public String update(@AuthenticationPrincipal AccountUserDetails userDetails,
             @Validated({ Default.class, TodoUpdate.class }) TodoForm todoForm,

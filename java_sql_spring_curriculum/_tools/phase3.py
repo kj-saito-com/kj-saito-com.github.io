@@ -262,7 +262,7 @@ def login():
 
 
 def update_comparison(protected):
-    """Day17：同じ ToDo を2つのタブで編集する。"""
+    """Day18：同じ ToDo を2つのタブで編集する。"""
     title = '古い画面からの保存を止める' if protected else '古いタイトルで上書きされる'
     outcome = 'タブ2は更新できず、タブ1のタイトルが残る。' if protected else 'タブ2から送られた古いタイトルで上書きされる。'
     s = Svg(720, 336, title,
