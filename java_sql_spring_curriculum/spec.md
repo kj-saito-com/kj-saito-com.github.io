@@ -73,10 +73,10 @@ Phase3 で作るToDoアプリのテーブル・クラス・URL・メッセージ
 | | 14 | Service層（業務ルール B01・B02、`BusinessException`、トランザクション、Mockitoによるテスト） |
 | | 15 | アプリケーション層（Controller、Form、入力チェック、PRGパターン、MapStruct）とView（JSP、`t:messagesPanel`）。**Todoチュートリアルのアプリが完成** |
 | | 16 | ログイン（`account` テーブル、`UserDetailsService`、`SpringSecurityConfig`、ログイン画面、ログアウト、CSRF対策）。**セキュリティチュートリアルの範囲が完成** |
-| Phase3 **2周目** | 17 | メッセージのプロパティファイル化、ToDoの持ち主（自分のToDoだけを扱う）、ToDoの更新（説明欄の追加）、楽観ロック |
-| （教材で追加する機能） | 18 | 検索とページ切り替え（動的SQL、LIKEのエスケープ、`Pageable`、`t:pagination`）、未完了に戻す（B01と行ロック） |
-| | 19 | アカウント登録（相関チェック、パスワードのハッシュ化、重複チェック） |
-| | 20 | 総合演習（仕様どおりに動くかの確認、例外処理の整理、テストとレビューの観点、追加課題：期限日、振り返り） |
+| Phase3 **2周目** | 17 | メッセージ、既存データの移行、持ち主と行ロック |
+|  | 18 | 説明と更新、楽観ロック、未完了に戻す |
+|  | 19 | 検索、ページ切り替え、作成日の相関チェック |
+|  | 20 | 仕様照合、例外とログ、自動テスト、コードレビュー、振り返り |
 
 **2周する理由**
 
@@ -111,22 +111,22 @@ Phase3 で作るToDoアプリのテーブル・クラス・URL・メッセージ
 
 ## 5. ToDoアプリの仕様（完成形）
 
-ここに書いてあるのは、Day19まで終えたときの **完成形** です。日ごとにどこまで作るかは「6. 日ごとに作るもの」を見てください。
+ここに書いてあるのは、Day19まで終えたときの **完成形** です。F09・F10 と B06〜B08 は、完成後に選べる発展課題に分けます。日ごとにどこまで作るかは「6. 日ごとに作るもの」を見てください。
 
 ### 5.1 機能一覧
 
 | No | 機能 | 作るDay | 説明 |
 |---|---|---|---|
-| F01 | ToDo一覧 | 15（18で拡張） | 自分のToDoを新しい順に10件ずつ表示する。タイトル（部分一致）と完了状態で絞り込める。最後のページより後ろを開いたときは、件数の代わりに「このページにはToDoがありません」と1ページ目へのリンクを表示する |
-| F02 | ToDo作成 | 15（17で拡張） | 一覧画面の入力欄からタイトルと説明を入力して作る |
+| F01 | ToDo一覧 | 15（19で拡張） | 自分のToDoを新しい順に10件ずつ表示する。タイトル（部分一致）、完了状態、作成日（開始日・終了日を含む）で絞り込める。最後のページより後ろを開いたときは、件数の代わりに「このページにはToDoがありません」と1ページ目へのリンクを表示する |
+| F02 | ToDo作成 | 15（18で拡張） | 一覧画面の入力欄からタイトルと説明を入力して作る |
 | F03 | ToDo完了 | 15 | ToDoを完了にする |
 | F04 | ToDo削除 | 15 | ToDoを削除する（確認ダイアログあり） |
 | F05 | ログイン・ログアウト | 16 | ユーザー名とパスワードでログインする |
 | F06 | アカウント情報 | 16 | ログイン中のアカウントの情報を表示する |
-| F07 | ToDo更新 | 17 | タイトルと説明を変更する |
+| F07 | ToDo更新 | 18 | タイトルと説明を変更する |
 | F08 | ToDoを未完了に戻す | 18 | 完了済みのToDoを未完了に戻す |
-| F09 | アカウント登録 | 19 | ユーザー名・パスワード・氏名を登録する |
-| F10 | 期限日（追加課題） | 20 | ToDoに期限日（なくてもよい）を付ける。一覧に表示し、未完了で期限日が今日より前なら「期限切れ」と表示する。**完成形（`final`）には入れない**（「7. 完成版アプリ」の `checkpoints/day20`） |
+| F09 | アカウント登録 | 発展A | ユーザー名・パスワード・氏名を登録する |
+| F10 | 期限日（追加課題） | 発展B | ToDoに期限日（なくてもよい）を付ける。一覧に表示し、未完了で期限日が今日より前なら「期限切れ」と表示する。**完成形（`final`）には入れない**（「7. 完成版アプリ」の `checkpoints/day20`） |
 
 作らないもの：Remember Me（ログイン状態の保持）、メールアドレス、管理者機能。
 
@@ -138,15 +138,16 @@ Phase3 で作るToDoアプリのテーブル・クラス・URL・メッセージ
 | B02 | 完了済みのToDoは完了にできない | 完了にできない | Todoチュートリアル |
 | B03 | 自分のToDoしか見たり変更したりできない | 「ToDoが見つかりません」（他人のToDoがあることも教えない） | 教材で追加（Day17） |
 | B04 | 未完了のToDoは「未完了に戻す」ことができない | 未完了に戻せない | 教材で追加（Day18） |
-| B05 | ほかの画面で先に更新されたToDoは更新できない（楽観ロック） | 更新できない | 教材で追加（Day17） |
-| B06 | ユーザー名は重複できない | 登録できない | 教材で追加（Day19） |
+| B05 | ほかの画面で先に更新されたToDoは更新できない（楽観ロック） | 更新できない | 教材で追加（Day18） |
+| B06 | ユーザー名は重複できない | 登録できない | 教材で追加（発展A） |
 | B07 | パスワードはハッシュ化して保存する（ブランクプロジェクトの初期設定のPBKDF2）。平文では保存しない | ― | セキュリティチュートリアル |
-| B08 | 期限日は、作成するときに過去の日付にできない（更新では、期限を過ぎたToDoの内容を直せるようにチェックしない） | 作成できない（入力チェックのエラー） | 教材で追加（Day20 追加課題） |
+| B08 | 期限日は、作成するときに過去の日付にできない（更新では、期限を過ぎたToDoの内容を直せるようにチェックしない） | 作成できない（入力チェックのエラー） | 教材で追加（発展B） |
+| B09 | 作成日の開始日と終了日が両方あるときは、開始日≦終了日。片側だけでも検索可能 | 終了日欄に「終了日は開始日以降の日付を入力してください。」を表示し、検索しない | Day19 |
 
 **B01 を確実に守るための決まり（同時に操作されたとき）**
 
 「件数を数えてから作成する」だけでは、同じ人が2つの画面で同時に作成ボタンを押したとき、どちらも「まだ4件」と数えてしまい、6件になることがあります。
-これを防ぐため、2周目（Day18）からは、ToDoの作成と未完了に戻す処理で、件数を数える前に **そのアカウントの `account` 行をロックします**（`SELECT … FOR UPDATE`）。
+これを防ぐため、2周目（Day17。未完了に戻す機能は Day18）からは、ToDoの作成と未完了に戻す処理で、件数を数える前に **そのアカウントの `account` 行をロックします**（`SELECT … FOR UPDATE`）。
 同じアカウントの処理は、先にロックを取った処理が終わる（トランザクションがコミットされる）まで待たされるので、件数の確認と更新が1件ずつ順番に行われます。Day10 で学ぶ行ロックを、アプリの中で使う例です。
 
 ### 5.3 画面とURL
@@ -157,8 +158,8 @@ Phase3 で作るToDoアプリのテーブル・クラス・URL・メッセージ
 | ログイン | `login/loginForm.jsp` | 16 |
 | アカウント情報 | `account/view.jsp` | 16 |
 | ToDo一覧 | `todo/list.jsp` | 15。作成の入力欄も、この画面にある |
-| ToDo更新 | `todo/updateForm.jsp` | 17 |
-| アカウント登録 | `account/createForm.jsp` | 19 |
+| ToDo更新 | `todo/updateForm.jsp` | 18 |
+| アカウント登録 | `account/createForm.jsp` | 発展A |
 
 | HTTPメソッド | URL | 処理 | 結果 | 作るDay |
 |---|---|---|---|---|
@@ -167,18 +168,18 @@ Phase3 で作るToDoアプリのテーブル・クラス・URL・メッセージ
 | POST | `/login` | ログイン（Spring Securityが処理） | 成功：ログイン前に開こうとした画面（なければ `/`）、失敗：`/login/loginForm?error=true` | 16 |
 | POST | `/logout` | ログアウト（Spring Securityが処理） | `/` へリダイレクト（ログインしていないのでログイン画面が出る） | 16 |
 | GET | `/account` | アカウント情報を表示 | `account/view` | 16 |
-| GET | `/todo/list` | 一覧を表示（`todoTitle`、`finished`、`page`、`size` で絞り込み） | `todo/list` | 15（18で拡張） |
+| GET | `/todo/list` | 一覧を表示（`todoTitle`、`finished`、`createdFrom`、`createdTo`、`page`、`size` で絞り込み） | `todo/list` | 15（19で拡張） |
 | POST | `/todo/create` | ToDoを作成 | `/todo/list` へリダイレクト | 15 |
 | POST | `/todo/finish` | 完了にする（`todoId` を送る） | `/todo/list` へリダイレクト | 15 |
 | POST | `/todo/delete` | 削除する（`todoId` を送る） | `/todo/list` へリダイレクト | 15 |
-| GET | `/todo/updateForm?todoId=…` | 更新画面を表示 | `todo/updateForm` | 17 |
-| POST | `/todo/update` | ToDoを更新 | `/todo/list` へリダイレクト | 17 |
+| GET | `/todo/updateForm?todoId=…` | 更新画面を表示 | `todo/updateForm` | 18 |
+| POST | `/todo/update` | ToDoを更新 | `/todo/list` へリダイレクト | 18 |
 | POST | `/todo/unfinish` | 未完了に戻す（`todoId` を送る） | `/todo/list` へリダイレクト | 18 |
-| GET | `/account/createForm` | アカウント登録画面を表示 | `account/createForm` | 19 |
-| POST | `/account/create` | アカウントを登録 | `/login/loginForm` へリダイレクト | 19 |
+| GET | `/account/createForm` | アカウント登録画面を表示 | `account/createForm` | 発展A |
+| POST | `/account/create` | アカウントを登録 | `/login/loginForm` へリダイレクト | 発展A |
 
 - データを変更する処理はすべて POST にし、処理が終わったらリダイレクトします（PRGパターン。Day15で学びます）。
-- `/login/**` と `/account/createForm`・`/account/create` 以外は、ログインしていないとログイン画面に移動します。
+- `/login/**`（発展Aではこれに加えて `/account/createForm`・`/account/create`）以外は、ログインしていないとログイン画面に移動します。
 - 入力エラーや業務エラーのときは、リダイレクトせずに元の画面を表示し、メッセージを出します（チュートリアルと同じ）。
 
 ### 5.4 データベース
@@ -351,8 +352,8 @@ MyBatis のSQLを書くXMLは、Repositoryと同じパッケージ構成で `src
 | finished | boolean | finished | チュートリアル |
 | createdAt | LocalDateTime | created_at | チュートリアル（型だけ変更） |
 | username | String | username | Day17 |
-| todoDescription | String | todo_description | Day17 |
-| version | int | version | Day17 |
+| todoDescription | String | todo_description | Day18 |
+| version | int | version | Day18 |
 
 **`domain.model.Account`**（セキュリティチュートリアルと同じ）
 
@@ -365,13 +366,14 @@ MyBatis のSQLを書くXMLは、Repositoryと同じパッケージ構成で `src
 
 ゲッター・セッターは手で書きます（またはEclipseで自動生成します）。Lombokは使いません。
 
-**`domain.repository.todo.TodoCriteria`**（一覧の検索条件。Day18）
+**`domain.repository.todo.TodoCriteria`**（一覧の検索条件。Day19）
 
 | フィールド | 型 | 説明 |
 |---|---|---|
 | username | String | 必須。自分のToDoだけを探すため |
 | todoTitle | String | 部分一致。空なら条件にしない |
 | finished | Boolean | `null` なら条件にしない |
+| createdFrom・createdTo | LocalDate | 作成日の下限と上限。指定しなかった側は制限しない |
 
 **`domain.repository.todo.TodoRepository`**（完成形）
 
@@ -379,25 +381,25 @@ MyBatis のSQLを書くXMLは、Repositoryと同じパッケージ構成で `src
 public interface TodoRepository {
     Optional<Todo> findById(String todoId);                                    // チュートリアル
     List<Todo> findPageByCriteria(@Param("criteria") TodoCriteria criteria,
-                                  @Param("pageable") Pageable pageable);      // Day18（チュートリアルの findAll を置き換え）
-    long countByCriteria(@Param("criteria") TodoCriteria criteria);           // Day18
+                                  @Param("pageable") Pageable pageable);      // Day19（チュートリアルの findAll を置き換え）
+    long countByCriteria(@Param("criteria") TodoCriteria criteria);           // Day19
     void create(Todo todo);                                                    // チュートリアル
-    boolean update(Todo todo);                                                 // チュートリアル。Day17 から version が一致したときだけ更新
+    boolean update(Todo todo);                                                 // チュートリアル。Day18 から version が一致したときだけ更新
     void delete(Todo todo);                                                    // チュートリアル
     long countByUsernameAndFinished(@Param("username") String username,
                                     @Param("finished") boolean finished);      // Day17（チュートリアルの countByFinished を置き換え）
 }
 ```
 
-Day17 の時点では、チュートリアルの `findAll` を `List<Todo> findAllByUsername(String username)`（自分のToDoを新しい順に全件）に置き換え、Day18 で `findPageByCriteria`・`countByCriteria` に置き換えます。
+Day17 の時点では、チュートリアルの `findAll` を `List<Todo> findAllByUsername(String username)`（自分のToDoを新しい順に全件）に置き換え、Day19 で `findPageByCriteria`・`countByCriteria` に置き換えます。
 
 **`domain.repository.account.AccountRepository`**（完成形）
 
 ```java
 public interface AccountRepository {
     Optional<Account> findById(String username);           // セキュリティチュートリアル
-    Optional<Account> findByIdForUpdate(String username);  // Day18：SELECT … FOR UPDATE で行をロックする（B01用）
-    void create(Account account);                          // Day17（テストで2人目のユーザーを作る）。Day19 で登録画面からも使う
+    Optional<Account> findByIdForUpdate(String username);  // Day17：SELECT … FOR UPDATE で行をロックする（B01用）
+    void create(Account account);                          // Day17（テストで2人目のユーザーを作る）。発展A で登録画面からも使う
 }
 ```
 
@@ -405,17 +407,17 @@ public interface AccountRepository {
 
 ```java
 public interface TodoService {
-    Page<Todo> findPage(TodoCriteria criteria, Pageable pageable);   // Day18（チュートリアルの findAll を置き換え）
+    Page<Todo> findPage(TodoCriteria criteria, Pageable pageable);   // Day19（チュートリアルの findAll を置き換え）
     Todo findOne(String todoId, String username);                    // Day17：自分のものでなければ ResourceNotFoundException（B03）
     Todo create(Todo todo);                                          // チュートリアル：B01
-    Todo update(Todo todo);                                          // Day17：B03、B05
+    Todo update(Todo todo);                                          // Day18：B03、B05
     Todo finish(String todoId, String username);                     // チュートリアル：B02（Day17 から B03 も）
     Todo unfinish(String todoId, String username);                   // Day18：B01、B03、B04
     void delete(String todoId, String username);                     // チュートリアル（Day17 から B03 も）
 }
 ```
 
-Day17 の時点では、`findAll()` を `List<Todo> findAll(String username)` に変え、Day18 で `findPage` に置き換えます。
+Day17 の時点では、`findAll()` を `List<Todo> findAll(String username)` に変え、Day19 で `findPage` に置き換えます。
 
 チュートリアルでは `finish(String todoId)` のようにToDoIDだけを受け取ります。Day17で「自分のToDoだけ」を扱うために、ユーザー名も受け取るように変えます。
 
@@ -426,7 +428,7 @@ public interface AccountSharedService {     // セキュリティチュートリ
     Account findOne(String username);       // 見つからなければ ResourceNotFoundException
 }
 
-public interface AccountService {           // Day19
+public interface AccountService {           // 発展A
     Account create(Account account, String rawPassword);   // B06、B07
 }
 ```
@@ -444,14 +446,14 @@ public interface AccountService {           // Day19
 |---|---|---|---|
 | todoId | 必須（`@NotEmpty`） | `TodoFinish`、`TodoDelete`、`TodoUpdate`、`TodoUnfinish` | チュートリアル（Update・Unfinishは追加） |
 | todoTitle | 必須（`@NotNull`）、1〜30文字（`@Size`） | `TodoCreate`、`TodoUpdate` | チュートリアル（Updateは追加） |
-| todoDescription | 1000文字以内 | `TodoCreate`、`TodoUpdate` | Day17 |
-| version | 必須 | `TodoUpdate` | Day17 |
+| todoDescription | 1000文字以内 | `TodoCreate`、`TodoUpdate` | Day18 |
+| version | 必須 | `TodoUpdate` | Day18 |
 
-**`TodoSearchForm`**（Day18）：`todoTitle`（部分一致）、`finished`（未選択・`true`・`false`）
+**`TodoSearchForm`**（Day19）：`todoTitle`（部分一致）、`finished`（未選択・`true`・`false`）、`createdFrom`・`createdTo`（LocalDate、yyyy-MM-dd）。`TodoSearchFormValidator` で B09 を確かめます。日時は開始日の0時以上、終了日の翌日0時未満で絞ります。
 
-**`TodoMapper`**（MapStruct）：`Todo map(TodoForm form)`（チュートリアル）。`createdAt`、`finished`、`username` は対象外（`@Mapping(ignore = true)`）。Day18 で検索条件用の `TodoCriteria map(TodoSearchForm form)` を足す。
+**`TodoMapper`**（MapStruct）：`Todo map(TodoForm form)`（チュートリアル）。`createdAt`、`finished`、`username` は対象外（`@Mapping(ignore = true)`）。Day19 で検索条件用の `TodoCriteria map(TodoSearchForm form)` を足す。
 
-**`AccountCreateForm`**（Day19）
+**`AccountCreateForm`**（発展A）
 
 | フィールド | 入力チェック |
 |---|---|
@@ -481,7 +483,7 @@ public interface AccountService {           // Day19
 ### 5.6 メッセージ
 
 1周目（Day14〜16）は、チュートリアルと同じく Service の中に文言を直接書きます（例：`[E001] The count of un-finished Todo must not be over 5.`）。
-Day17（2周目の最初）で、次のコードを使って `src/main/resources/i18n/application-messages.properties` に移します（アカウント登録のメッセージ `*.td.account.*` は Day19 で足します。未完了に戻すときのメッセージ `i.td.todo.0005`・`e.td.todo.8003` は Day18 で足します）。
+Day17（2周目の最初）で、次のコードを使って `src/main/resources/i18n/application-messages.properties` に移します（アカウント登録のメッセージ `*.td.account.*` は 発展A で足します。未完了に戻すときのメッセージ `i.td.todo.0005`・`e.td.todo.8003` は Day18 で足します）。
 コードの付け方は「種類.システム.機能.番号」です（TERASOLUNAガイドラインの考え方に合わせています）。
 
 | コード | 種類 | 文言 | チュートリアルでの番号 |
@@ -514,10 +516,10 @@ Day17（2周目の最初）で、次のコードを使って `src/main/resources
 | 14 | ― | `TodoService`（`findAll`、`create`、`finish`、`delete`）。B01・B02 | ― |
 | 15 | ― | ― | `TodoController`、`TodoForm`、`TodoMapper`、`todo/list.jsp`。**チュートリアルのアプリが完成** |
 | 16 | `account` を作り、`demo` を入れる | `Account`、`AccountRepository`、`AccountSharedService`、`AccountUserDetails`、`AccountUserDetailsService` | `SpringSecurityConfig`、`LoginController`、`AccountController`（view）、ログイン画面、ウェルカム画面、アカウント情報画面 |
-| 17 | `todo` に `username`・`todo_description`・`version` を足す（`migration-day17.sql`。既存のToDoは `demo` のものにする） | 持ち主のチェック（B03）、更新と楽観ロック（B05）、メッセージのコード化、`AccountRepository.create`（テストで2人目のユーザーを作るため）。メッセージ → 持ち主 → 説明と更新 → 楽観ロックの、4つの区切りで作る | `@AuthenticationPrincipal`、更新画面、`application-messages.properties` |
-| 18 | ― | `TodoCriteria`、ページ単位の検索、`findByIdForUpdate`、`unfinish`（B01・B04） | 検索フォーム、`t:pagination`、未完了に戻すボタン |
-| 19 | ― | `AccountService`（B06・B07） | アカウント登録画面、相関チェック |
-| 20 | 追加課題：`todo` に `due_date` を足す（`migration-day20.sql`） | 追加課題：`Todo.dueDate`・`isOverdue`、更新で期限日も変える | 追加課題：期限日の入力（B08）と表示。総合演習（動作確認、例外処理、テスト、レビュー） |
+| 17 | `todo` に `username`・`todo_description`・`version` を足す（`migration-day17.sql`。既存のToDoは `demo` のものにする） | 持ち主（B03）、メッセージ、アカウント行のロック（B01） | `@AuthenticationPrincipal`、メッセージ |
+| 18 | ― | 更新と楽観ロック（B05）、`unfinish`（B01・B03・B04） | 説明、更新画面、未完了に戻すボタン |
+| 19 | ― | `TodoCriteria`、ページ単位の検索 | 検索フォーム、相関チェック（B09）、`t:pagination` |
+| 20 | ― | テストが守る業務ルールの確認 | 総合テスト、例外とログ、レビュー、振り返り |
 
 ---
 
@@ -530,7 +532,7 @@ Day17（2周目の最初）で、次のコードを使って `src/main/resources
 | `reference-app/day11-spring-basics/` | Day11 の演習（Spring の DI と AOP）の完成形。`main` メソッドから動かす小さなプログラムで、データベースは使わない | Day11 の解答 |
 | `reference-app/round1/` | 1周目の完成形（Todoチュートリアル＋セキュリティチュートリアルの範囲） | Day12〜16 の解答 |
 | `reference-app/final/` | 2周目まで終えた完成形 | Day17〜20 の解答 |
-| `reference-app/checkpoints/` | 途中の Day の状態を組み立てるための差分。`day17-step1/`〜`day17-step3/` は、Day17 の区切り1〜3が終わった時点の差分。`day20/` は、final に Day20 の追加課題（期限日）を足した解答例 | Day13〜15、17〜18、20 の解答 |
+| `reference-app/checkpoints/` | 各段階と、発展A（登録）・発展B（期限日）の解答例を組み立てる差分 | Day13〜15、17〜18、発展課題 |
 
 - 解答例のコードは、ここから取ります。GitHub Actionsで、round1・final と、checkpoints で組み立てた途中の Day の状態を毎回ビルド・テストし、Tomcat 11 で起動して画面を通しで操作しています。
 - 受講者が自分のコードと見比べるときにも使えます。
