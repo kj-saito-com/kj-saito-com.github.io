@@ -150,7 +150,7 @@ Day14 では、A も B も「4件」と数えてから登録したので、6件�
 
 ## 実践課題（演習）
 
-> 演習2・3で Repository と Service を変えると、それを使うクラスとテストに、**演習4が終わるまで赤い印（コンパイルエラー）が残ることがあります**。テストは、演習4の「動かし方」で、最後にまとめて動かします。
+> **今日は、古いメソッドを残したまま新しいメソッドを足し、使わなくなってから消します。** 一覧を取り出す `findAllByUsername`（Repository）と `findAll`（Service）は、検索とページ切り替えのメソッドに置き換わります。先に消すと、それを使っている上の層がコンパイルエラーになり、全部の層を直すまでテストを動かせません。残しておけば、演習2・3の終わりにもテストで確かめられます。消すのは、演習4の②で Controller を直したあとです。
 
 ### 演習1: 検索条件（難易度：基本）
 
@@ -210,10 +210,10 @@ public class TodoSearchForm implements Serializable {
 
 #### 課題
 
-**① `TodoRepository.java`**：Day17 の `findAllByUsername` を消して、次の2つに置き換えます。
+**① `TodoRepository.java`**：次の2つを足します。Day17 の `findAllByUsername` は、まだ消しません。
 
 ```java
-    /** Day18：検索条件に合うToDoを1ページ分取得する（チュートリアルの findAll を置き換え）。 */
+    /** Day18：検索条件に合うToDoを1ページ分取得する。 */
     List<Todo> findPageByCriteria(@Param("criteria") TodoCriteria criteria,
             @Param("pageable") Pageable pageable);
 
@@ -221,9 +221,9 @@ public class TodoSearchForm implements Serializable {
     long countByCriteria(@Param("criteria") TodoCriteria criteria);
 ```
 
-`Pageable` は `org.springframework.data.domain.Pageable` です。
+`Pageable` は `org.springframework.data.domain.Pageable` です（`java.awt.print.Pageable` を選ばないように注意してください）。
 
-**② `TodoRepository.xml`**：`findAllByUsername` を消して、次を足します。
+**② `TodoRepository.xml`**：次を足します。`findAllByUsername` の `<select>` は、まだ消しません。
 
 ```xml
     <!-- 検索条件。件数取得と一覧取得で同じ条件を使うので、共通にしておく（Day18） -->
@@ -255,7 +255,7 @@ public class TodoSearchForm implements Serializable {
 
 **④ テスト：`TodoRepositoryTest`**
 
-Day17 の「自分のToDoだけを新しい順に取得できる」を消して、次の2つのテストを足します（雛形のままだと `fail` で失敗します）。
+Day17 の「自分のToDoだけを新しい順に取得できる」を消して、次の2つのテストを足します（雛形のままだと `fail` で失敗します）。足す import は、`org.springframework.data.domain.PageRequest` と、`static org.junit.jupiter.api.Assertions.fail` です。
 
 ```java
     @Test
@@ -292,21 +292,33 @@ Day17 の「自分のToDoだけを新しい順に取得できる」を消して�
 
 `AccountRepositoryTest` の「登録したアカウントを取得できる」にも、`findByIdForUpdate` で取得できることの確認（`assertTrue(accountRepository.findByIdForUpdate("new_user").isPresent());`）を足します。
 
+#### 動かし方
+
+PostgreSQL が動いていることを確かめて、`（リポジトリ）\todo` フォルダで次を実行します。
+
+```
+mvn test -Dtest=AccountRepositoryTest,TodoRepositoryTest
+```
+
+`Tests run: 10, Failures: 0, Errors: 0`（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7）になれば、今日の SQL は正しく動いています。続けて `mvn test` を実行すると、全部で `Tests run: 34, Failures: 0, Errors: 0` になります。Service から上は変えていないので、画面もまだ Day17 と同じように動きます。
+
+> **件数が34より多いとき**：失敗がなければ、そのまま進めて構いません。Day17 の `TodoControllerTest` に、1周目の「タイトルが31文字だと作成できない」「存在しないToDoを削除しようとすると404」を残していると、その分だけ多くなります（2つとも残していれば36件）。以前の Day17 の課題文では、この2つを消すことを書いていませんでした。このあとの件数も、同じ数だけ多くなります。
+
 ### 演習3: Service（難易度：応用）
 
 #### 課題
 
-**① `TodoService`**：`findAll(String username)` を消して、次の2つを足します。
+**① `TodoService`**：次の2つを足します。`findAll(String username)` は、まだ消しません。
 
 ```java
-    /** Day18：検索条件に合うToDoを1ページ分取得する（チュートリアルの findAll を置き換え）。 */
+    /** Day18：検索条件に合うToDoを1ページ分取得する。 */
     Page<Todo> findPage(TodoCriteria criteria, Pageable pageable);
 
     /** Day18：B01、B03、B04。 */
     Todo unfinish(String todoId, String username);
 ```
 
-**② `TodoServiceImpl`**
+**② `TodoServiceImpl`**：次のように変えます。`findAll` は、まだ消しません。
 
 ```java
     private final TodoRepository todoRepository;
@@ -346,12 +358,48 @@ Day17 の「自分のToDoだけを新しい順に取得できる」を消して�
     }
 ```
 
+①・②で新しく使う import は、次のとおりです。`PageImpl` と `AccountRepository` は、`TodoServiceImpl` だけで使います。
+
+```java
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+
+import com.example.todo.domain.repository.account.AccountRepository;
+import com.example.todo.domain.repository.todo.TodoCriteria;
+```
+
 **③ `application-messages.properties`** に、未完了に戻すときのメッセージを足します（`i.td.todo.0005`、`e.td.todo.8003`。文言は統一仕様の「5.6 メッセージ」）。
 
 **④ テスト：`TodoServiceImplTest`**
 
-- `@Mock AccountRepository accountRepository;` を足し、`findByIdForUpdate(ME)` がアカウントを返すように設定する `lockAccount()` メソッドを作って、作成・未完了に戻すのテストの最初で呼びます。
-- 作成のテストで、**件数を数える前にロックしている** ことを、Mockito の `InOrder` で確かめます。
+`TodoServiceImpl` が `AccountRepository` も使うようになったので、テストにもモックを足します。行をロックする処理が、アカウントを返すように設定するメソッドも作ります。
+
+```java
+    @Mock
+    AccountRepository accountRepository;
+
+    /** 件数を数える前の行ロックで、アカウントが見つかるようにする。 */
+    void lockAccount() {
+        Account account = new Account();
+        account.setUsername(ME);
+        when(accountRepository.findByIdForUpdate(ME)).thenReturn(Optional.of(account));
+    }
+```
+
+`lockAccount()` は、**行ロックまで進むテストだけ** で、最初に呼びます。作成の2つを直し、未完了に戻すテストを3つ足してください。
+
+| テスト | `lockAccount()` | 確かめること |
+|---|---|---|
+| `create_未完了が4件なら作成でき_アカウント行をロックしてから数える`（Day17 の `create_未完了が4件なら作成できる` を直す） | 呼ぶ | 今までの確認に加えて、件数を数える前にロックしている（下の `InOrder`） |
+| `create_未完了が5件なら作成できない_B01`（Day17 から） | 呼ぶ | 今までと同じ |
+| `unfinish_完了済みを未完了に戻せる`（足す） | 呼ぶ | 未完了が4件なら、未完了に戻る |
+| `unfinish_未完了が5件なら戻せない_B01`（足す） | 呼ぶ | コード `e.td.todo.8001`、`update` は呼ばれない |
+| `unfinish_未完了のToDoは戻せない_B04`（足す） | **呼ばない** | コード `e.td.todo.8003` |
+
+> **B04 のテストで呼ばない理由**：未完了の ToDo は、行をロックする前にエラーになるので、`findByIdForUpdate` は呼ばれません。`when` で設定したのに一度も呼ばれないと、Mockito が `UnnecessaryStubbingException` というエラーにします（Day14）。取得・更新・完了・削除のテストも、ロックしないので呼びません。
+
+作成のテストで、**件数を数える前にロックしている** ことは、Mockito の `InOrder` で確かめます。最後の `verify(todoRepository).create(todo);` を、次に置き換えます。
 
 ```java
         // 件数を数える前にアカウント行をロックしていること（B01 を確実に守るため）
@@ -361,7 +409,26 @@ Day17 の「自分のToDoだけを新しい順に取得できる」を消して�
         order.verify(todoRepository).create(todo);
 ```
 
-- 未完了に戻すテストを3つ足します：戻せる／未完了が5件なら戻せない（B01、`update` は呼ばれない）／未完了の ToDo は戻せない（B04）。
+足す import は、次のとおりです。
+
+```java
+import static org.mockito.Mockito.inOrder;
+
+import org.mockito.InOrder;
+
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.repository.account.AccountRepository;
+```
+
+#### 動かし方
+
+`（リポジトリ）\todo` フォルダで次を実行し、`Tests run: 12, Failures: 0, Errors: 0` になれば成功です。PostgreSQL は使いません。
+
+```
+mvn test -Dtest=TodoServiceImplTest
+```
+
+続けて `mvn test` を実行すると、全部で `Tests run: 37, Failures: 0, Errors: 0` になります（演習2の終わりに34件より多かった人は、その分だけ多くなります）。
 
 ### 演習4: Controller と画面（難易度：応用）
 
@@ -398,6 +465,25 @@ Day17 の「自分のToDoだけを新しい順に取得できる」を消して�
     //       Service は unfinish、成功メッセージは i.td.todo.0005）
 ```
 
+新しく使う import は、次のとおりです。
+
+```java
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+
+import com.example.todo.app.todo.TodoForm.TodoUnfinish;
+import com.example.todo.domain.repository.todo.TodoCriteria;
+```
+
+**ここで、古いメソッドを消します。** Controller が `findPage` を使うようになったので、次のメソッドは、もう要りません。使っている側の、上の層から順に消します。
+
+1. `TodoService.java` と `TodoServiceImpl.java` の `findAll(String username)`（片方だけを消した間は赤い印が出るので、続けて消す）
+2. `TodoRepository.java` の `findAllByUsername` と、`TodoRepository.xml` の `<select id="findAllByUsername" …>`
+
+消したあとに赤い印が出たら、古いメソッドをまだ使っているところが残っています。そこを新しいメソッドに変えます。使わなくなった `java.util.List` などの import も消します。`mvn test` は、④でテストを直してから実行します（今の `TodoControllerTest` は、Model の `todos` を見ているので失敗します）。
+
 **③ `todo/list.jsp`**
 
 1. 作成フォームと一覧の間に、検索フォームを置きます。
@@ -413,6 +499,17 @@ Day17 の「自分のToDoだけを新しい順に取得できる」を消して�
                <form:button>検索</form:button>
            </form:form>
    ```
+
+   `<form:select>` は、選択肢から1つを選ぶ入力欄です。`path` に Form のフィールド名を書き、選択肢を `<form:option>` で1つずつ中に並べます。`value` が送られる値、タグで囲んだ文字が画面に出る文字です。
+
+   ```jsp
+               <form:select path="finished">
+                   <form:option value="false">未完了</form:option>
+                   ...（ほかの選択肢）...
+               </form:select>
+   ```
+
+   「すべて」の `value` を空にすると、`finished` は `null` になり、完了状態では絞り込みません。
 
 2. 一覧の部分を、`todos` ではなく `page` を使う形に変えます。
 
@@ -443,11 +540,21 @@ Day17 の「自分のToDoだけを新しい順に取得できる」を消して�
 
 - 「作成すると一覧に表示される」：一覧の Model の `todos` の代わりに `page`（`Page<?>`）を取り出し、`getTotalElements()` と `getContent()` で確かめる形に変えます。
 - 「完了にできる」を「完了と未完了に戻すができる」にして、完了にしたあと `/todo/unfinish` で未完了に戻せることも確かめます。
-- Day17 の「一覧には自分のToDoだけが表示される_B03」は、Repository のテスト（検索条件で自分のToDoだけ）で確かめているので、消して構いません。
+- Day17 の「一覧には自分のToDoだけが表示される_B03」は、Repository のテスト（検索条件で自分のToDoだけ）で確かめているので、消します。
+- `todosOnList` メソッドを使っている人は、メソッドの中で `todos` を取り出しているところを、次のように変えます。変えないと、このメソッドを使うテストが `NullPointerException` で失敗します。ただし、`todosOnList` が返すのは1ページ分のToDoだけで、全件数は分かりません。「作成すると一覧に表示される」では `todosOnList` を使わず、上のとおり `page` を取り出して、`getTotalElements()` も確かめてください。
+
+  ```java
+          Page<Todo> page = (Page<Todo>) result.getModelAndView().getModel().get("page");
+          return page.getContent();
+  ```
+
+`Page` の import は `org.springframework.data.domain.Page` です。
 
 #### 動かし方
 
-`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 36, Failures: 0, Errors: 0` になれば成功です。
+`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 36, Failures: 0, Errors: 0` になれば成功です（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7・`TodoServiceImplTest` 12・`TodoControllerTest` 8・`LoginTest` 5・`AccountControllerTest` 1）。演習3の終わりより1件少ないのは、④で「一覧には自分の…」のテストを消したからです。
+
+演習2の終わりに34件より多かった人は、36件より、その分だけ多くなります。失敗がなければ、そのまま進めて構いません。1周目から残している「タイトルが31文字だと作成できない」「存在しないToDoを削除しようとすると404」を消すと、36件になります。
 
 ### 演習5: ブラウザで動かす（難易度：基本）
 
