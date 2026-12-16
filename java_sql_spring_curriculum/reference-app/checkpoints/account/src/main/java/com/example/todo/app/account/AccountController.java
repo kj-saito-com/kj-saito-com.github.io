@@ -32,7 +32,7 @@ public class AccountController {
         this.accountCreateFormValidator = accountCreateFormValidator;
     }
 
-    /** accountCreateForm の入力チェックに、相関チェックの Validator を追加する（Day19）。 */
+    /** accountCreateForm の入力チェックに、相関チェックの Validator を追加する（発展A）。 */
     @InitBinder("accountCreateForm")
     public void initBinder(WebDataBinder binder) {
         binder.addValidators(accountCreateFormValidator);
@@ -46,13 +46,13 @@ public class AccountController {
         return "account/view";
     }
 
-    /** Day19：アカウント登録画面を表示する。 */
+    /** 発展A：アカウント登録画面を表示する。 */
     @GetMapping("createForm")
     public String createForm(AccountCreateForm accountCreateForm) {
         return "account/createForm";
     }
 
-    /** Day19：アカウントを登録する。 */
+    /** 発展A：アカウントを登録する。 */
     @PostMapping("create")
     public String create(@Validated AccountCreateForm accountCreateForm, BindingResult bindingResult,
             Model model, RedirectAttributes attributes) {

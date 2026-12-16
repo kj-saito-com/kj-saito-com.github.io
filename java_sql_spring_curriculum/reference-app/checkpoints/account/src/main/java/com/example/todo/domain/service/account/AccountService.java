@@ -3,7 +3,7 @@ package com.example.todo.domain.service.account;
 import com.example.todo.domain.model.Account;
 
 /**
- * アカウントの登録（Day19）。
+ * アカウントの登録（発展A）。
  */
 public interface AccountService {
 

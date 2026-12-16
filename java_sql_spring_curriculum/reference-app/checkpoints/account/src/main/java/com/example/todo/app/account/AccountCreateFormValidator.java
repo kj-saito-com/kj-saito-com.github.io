@@ -5,7 +5,7 @@ import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 
 /**
- * 相関チェック（Day19）：パスワードと確認用パスワードが一致すること。
+ * 相関チェック（発展A）：パスワードと確認用パスワードが一致すること。
  * 1つの項目だけでは判断できないチェックなので、Bean Validation ではなく Spring の Validator で書く。
  */
 @Component

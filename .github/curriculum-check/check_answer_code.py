@@ -74,7 +74,8 @@ def build_states(tmp):
         16: os.path.join(APP, 'round1'),
         17: checkpoint(17), 18: checkpoint(18),
         19: os.path.join(APP, 'final'),
-        20: checkpoint(20),
+        20: os.path.join(APP, 'final'),
+        'account': checkpoint('account'), 'deadline': checkpoint(20),
     }, checkpoint
 
 
@@ -167,8 +168,9 @@ def main():
     checked = failed = 0
     with tempfile.TemporaryDirectory() as tmp:
         states, checkpoint = build_states(tmp)
-        for md in sorted(glob.glob(os.path.join(answers, 'day*.md'))):
-            day = int(re.search(r'day(\d+)', os.path.basename(md)).group(1))
+        for md in sorted(glob.glob(os.path.join(answers, '*.md'))):
+            key = os.path.splitext(os.path.basename(md))[0]
+            day = int(key[3:]) if key.startswith('day') else key
             for line, name, ext, lang, code, skip, state in code_blocks(md):
                 files = app_files(checkpoint(state) if state else states[day])
                 when = f'Day{state or day}'

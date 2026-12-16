@@ -16,7 +16,7 @@
                 messagesAttributeName="SPRING_SECURITY_LAST_EXCEPTION" />
         </c:if>
 
-        <%-- アカウント登録後のメッセージ（リダイレクト前に設定したもの）を表示する（Day19） --%>
+        <%-- アカウント登録後のメッセージ（リダイレクト前に設定したもの）を表示する（発展A） --%>
         <t:messagesPanel />
 
         <%-- action の /login には Spring Security が処理を用意している。項目名は username と password にする --%>

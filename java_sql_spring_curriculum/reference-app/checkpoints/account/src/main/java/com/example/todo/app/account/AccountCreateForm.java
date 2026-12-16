@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * アカウント登録画面の入力値（Day19）。
+ * アカウント登録画面の入力値（発展A）。
  * 入力チェックは、ハッシュ化する前の平文のパスワードに対して行う。
  */
 public class AccountCreateForm implements Serializable {

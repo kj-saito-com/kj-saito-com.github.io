@@ -66,7 +66,7 @@ public class SpringSecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
                 // ログイン画面は、ログインしなくても見られるようにする
                 .requestMatchers("/login/**").permitAll()
-                // アカウント登録も、ログインしなくても使えるようにする（Day19）
+                // アカウント登録も、ログインしなくても使えるようにする（発展A）
                 .requestMatchers("/account/createForm", "/account/create").permitAll()
                 // それ以外はログインが必要
                 .requestMatchers("/**").authenticated());
