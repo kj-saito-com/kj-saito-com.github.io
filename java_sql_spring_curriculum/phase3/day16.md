@@ -530,12 +530,15 @@ public class LoginController {
 
 #### 確かめ方
 
-ログインの設定とログイン画面が、ここまでで動くことを確かめます。Tomcat を再起動して、次の2つを見てください。
+ログインの設定とログイン画面が、ここまでで動くことを確かめます。
+
+**`mvn test` は、まだ実行しません。** ログインが必要になったので、Day15 の `TodoControllerTest` は失敗するのが正しい状態です。演習6で直します。war ファイルを作って Tomcat に置いている人は、ここだけ `mvn package -DskipTests`（テストをせずに war を作る）で `todo.war` を作り直し、`webapps` フォルダに置き直してください。
+
+Tomcat を再起動して、次の2つを見てください。
 
 1. `http://localhost:8080/todo/todo/list` を開くと、ログイン画面が表示される。**500 エラーになったら**、ログイン画面のフォームの中で、`form:` の付く入力欄やボタンを使っていないかを確かめる（実装ヒントの1）。
 2. `demo` / `demo` でログインすると、ToDo 一覧が表示される。`Bad credentials` と出るときは、解答ページの「よくあるエラー」の表を見る。
 
-- **`mvn test` は、まだ実行しません。** ログインが必要になったので、Day15 の `TodoControllerTest` は失敗するのが正しい状態です。演習6で直します。war ファイルを作って Tomcat に置いている人は、ここだけ `mvn package -DskipTests`（テストをせずに war を作る）で `todo.war` を作り直し、`webapps` フォルダに置き直してください。
 - ログアウトのボタンは、演習5で作ります。それまでにログインし直したいときは、ブラウザを閉じて開き直すか、シークレットウィンドウを使います。
 - 起動のログに、`WARN` で `Global AuthenticationManager configured with an AuthenticationProvider bean. UserDetailsService beans will not be used by Spring Security for automatically configuring username/password login.` と出ますが、**問題ありません**。「`AuthenticationProvider` の Bean があるので、`UserDetailsService` から自動で組み立てることはしない」という知らせです。5節「`SpringSecurityConfig` の設定」のとおり、`PasswordEncoder` を自分で指定するために、わざとそうしています。
 
