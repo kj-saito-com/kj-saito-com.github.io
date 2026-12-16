@@ -44,6 +44,12 @@ DAYS = {
         'title_names': ['State', 'ステート'],
         'reveal': 'この形の名前',
     },
+    'day4': {
+        'spoilers': ['CalendarUpdater', 'SharedCalendar', '5か所', '登録の1行', '足し忘れ', 'コンパイルエラー', '弱いところ',
+                     'KeyService', 'issueCode', '4か所', '一つのまとまり', '直す量は'],
+        'names': ['Observer', 'オブザーバー', 'リスナー'],
+        'reveal': 'この形の名前',
+    },
 }
 PAGES = ['index.html'] + [f'{d}.html' for d in DAYS]
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', 'path'}
