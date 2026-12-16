@@ -213,18 +213,54 @@ public interface TodoMapper {
 
 ### 7.1 タグライブラリ
 
-ブランクプロジェクトの JSP は、先頭で共通の設定（`WEB-INF/views/common/include.jsp`）を読み込むようになっていて、次のタグが使えます。
+JSP では、HTML のタグのほかに、`<c:forEach>` のようなタグを使えます。こうしたタグを集めたものを **タグライブラリ** といいます。`:` の前の `c` を **接頭辞** といい、どのタグライブラリのものかを表します。
+
+接頭辞は、`WEB-INF/views/common/include.jsp` で決まっています。ブランクプロジェクトでは、すべての JSP の先頭でこのファイルが読み込まれるので、自分で宣言を書かなくても使えます。たとえば `c` は、次の行で宣言されています。
+
+```jsp
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c"%>
+```
+
+`include.jsp` で宣言されている接頭辞は、次の7つです。今日使うのは、`c`・`form`・`t`・`f` の4つです。
+
+| 接頭辞 | 中身 | 使う日 |
+|---|---|---|
+| `c` | 繰り返しや条件分岐（JSTL） | 今日 |
+| `form` | フォームと入力欄（Spring） | 今日 |
+| `t` | メッセージやページ切り替えの表示（TERASOLUNA） | 今日 |
+| `f` | `f:h()` などの **関数**（TERASOLUNA） | 今日 |
+| `sec` | ログイン中の人の情報の表示など（Spring Security） | Day16 |
+| `spring` | 日時の整形など（Spring） | Day17 |
+| `fmt` | 日付や数値の整形（JSTL） | この教材では使わない |
+
+今日使う書き方は、次のとおりです（`<c:if>` は Day16 から使います）。
 
 | 書き方 | 意味 |
 |---|---|
 | `<c:forEach items="${todos}" var="todo">` | 一覧を1件ずつ繰り返す（JSTL） |
 | `<c:choose>`・`<c:when test="…">`・`<c:otherwise>` | 条件で表示を切り替える（if 〜 else） |
+| `<c:if test="…">` | 条件が正しいときだけ表示する（else はない） |
 | `<form:form action="…" method="post" modelAttribute="todoForm">` | フォーム。`modelAttribute` の Form の値を入力欄に表示する |
 | `<form:input path="todoTitle" />` | 入力欄。`path` は Form のフィールド名 |
 | `<form:errors path="todoTitle" />` | そのフィールドの入力エラーのメッセージ |
 | `<form:hidden path="todoId" value="…" />` | 画面に表示しない値（隠し項目）を送る |
 | `<t:messagesPanel />` | `ResultMessages`（成功・業務エラーのメッセージ）を表示する（TERASOLUNA） |
 | `${f:h(todo.todoTitle)}` | 値を **HTML エスケープ** して表示する（TERASOLUNA） |
+
+**`${…}`（EL 式）**
+
+`${…}` は **EL 式**（Expression Language）といい、Model に入れた値を取り出して、その場所に埋め込む書き方です。
+
+| 書き方 | 意味 |
+|---|---|
+| `${todos}` | Controller が `model.addAttribute("todos", …)` で入れた値 |
+| `${todo.todoTitle}` | `todo.getTodoTitle()` の結果。フィールドを直接読むのではなく、ゲッターが呼ばれる |
+| `${todo.finished}` | `todo.isFinished()` の結果（`boolean` のゲッターは `is` で始まる） |
+| `${!todo.finished}` | `!` は「ではない」。未完了なら true |
+| `${empty todos}` | 空か `null` なら true |
+| `${todo.finished ? '完了' : '未完了'}` | Java の `? :` と同じ。条件で値を切り替える |
+
+`<t:messagesPanel />` のような **タグ** は、それだけで書きます。`f:h()` は **関数** なので、`${f:h(todo.todoTitle)}` のように `${…}` の中で呼びます。`<f:h>` とは書けません。
 
 ### 7.2 XSS 対策：画面に出す値は必ず `f:h()` でエスケープする
 
