@@ -19,7 +19,6 @@ phases:
         url: /day2
         short: "定期予約を受け付ける"
         title: "定期予約を受け付ける"
-        ready: false
       - day: 3
         url: /day3
         short: "問い合わせを保留にする"
