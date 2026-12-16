@@ -189,7 +189,11 @@ todoTitle = タイトル
 
 完成版のコードは、[`reference-app/final`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/final)（Day19 まで終えた形）です。今日の時点の形は、解答ページに載せています。
 
-> 演習3で Repository のメソッドを変えると、それを使う Service・Controller・テストに、**演習6が終わるまで赤い印（コンパイルエラー）が残ります**。途中のテストは、演習6の「動かし方」で、最後にまとめて動かします。
+> **今日の作業の大半は、演習3〜6です。** 演習1・2はその準備、演習7・8は、できあがったアプリを動かして確かめる演習です。演習3〜6では、Repository → Service → Controller・画面の順に、コードとテストを書き換えます。中でも演習6は、直すファイルがいちばん多い演習です。
+>
+> 演習3で Repository のメソッドを変えると、それを使う Service・Controller・テストに、**演習6の③（`TodoController.java`）が終わるまで赤い印（コンパイルエラー）が残ります**。演習3〜5の終わりに赤い印が残っていても、間違えたわけではないので、そのまま次の演習へ進んでください。
+>
+> **テストを初めて動かすのは、演習6の最後です。** 演習3〜6で書いたコードを、演習6の「動かし方」でまとめて確かめます。一度で全部通らなくても、おかしくありません。どこを見直せばよいかは、そのすぐ下の「テストが通らないとき」にまとめています。
 
 ### 演習1: メッセージをファイルに移す（難易度：基本）
 
@@ -652,7 +656,9 @@ form.inline { display: inline; margin: 0; }
 
 **⑥ テスト：`TodoControllerTest`**
 
-`TestData` で `web_me` と `web_other` のアカウントを作り、`loginAs(アカウント)` でログインした状態にする形に書き換えます。1周目のテストに加えて、次を確かめます（解答ページに完成形があります）。
+`TestData` で `web_me` と `web_other` のアカウントを作り、`loginAs(アカウント)` でログインした状態にする形に書き換えます。次のように、全部で9つのテストにします（解答ページに完成形があります）。
+
+1周目の7つのうち、作成・未完了が5件・完了・削除・CSRF トークンの5つは残します。タイトルが31文字のときと、存在しない ToDo を削除するときの2つは消して、次の4つを足します。
 
 - 更新できること、同じ画面（`version` = 1）からもう一度送ると楽観ロックでエラーになること（B05）
 - 一覧に自分の ToDo だけが表示されること（B03）
@@ -661,7 +667,61 @@ form.inline { display: inline; margin: 0; }
 
 #### 動かし方
 
-`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 33, Failures: 0, Errors: 0` になれば成功です。
+`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 33, Failures: 0, Errors: 0` になれば成功です（`AccountRepositoryTest` 3・`TodoRepositoryTest` 6・`TodoServiceImplTest` 9・`TodoControllerTest` 9・`LoginTest` 5・`AccountControllerTest` 1）。
+
+#### テストが通らないとき
+
+演習1〜6のファイルを、最初から全部見直す必要はありません。次の順番で進めると、見直すファイルを絞れます。
+
+**手順1：コンパイルエラーをなくす**
+
+`mvn test` の結果に `COMPILATION ERROR` と出たら、テストはまだ1つも動いていません。`[ERROR]` の行に出ているファイル名と行番号を見て、次の順番で直します。
+
+1. Model と Repository（演習3）：`Todo.java`、`TodoRepository.java`、`AccountRepository.java`
+2. Service（演習5）：`TodoService.java`、`TodoServiceImpl.java`
+3. Controller（演習6の①〜③）：`TodoForm.java`、`TodoMapper.java`、`TodoController.java`
+4. テスト（演習3の④、演習4、演習5、演習6の⑥）：`TestData.java` と、各テスト
+
+下の層から直すのは、上の層が、下の層のメソッドを呼んでいるからです。たとえば、Repository のメソッド名を書き間違えると、正しく書いた Service の方にもエラーが出ます。
+
+> `src/main/java` にエラーが残っている間は、`mvn test` の結果に、テストのコードのエラーは出ません。`src/main/java` を直したあとに、テストのエラーが新しく出てきても、直し方を間違えたわけではありません。続けて、4 のテストを直してください。
+
+**手順2：テストクラスを、下の層から1つずつ通す**
+
+コンパイルエラーがなくなったら、テストクラスを1つずつ動かします。`-Dtest=` のあとにクラス名を書くと、そのクラスのテストだけが動きます。`（リポジトリ）\todo` フォルダで、次を上から1行ずつ実行してください。**失敗したら、そのクラスが通るまで直してから、次の行に進みます。**
+
+```
+mvn test -Dtest=AccountRepositoryTest
+mvn test -Dtest=TodoRepositoryTest
+mvn test -Dtest=TodoServiceImplTest
+mvn test -Dtest=TodoControllerTest
+```
+
+1つのクラスだけを動かすときも、コンパイルは全部のファイルに対して行われます。そのため、手順1を先に終わらせておきます。
+
+**手順3：失敗したクラスから、見直すファイルを決める**
+
+上から順に通してきたなら、見直すのは、主に次の表のファイルです。テストのコードの書き間違いでも失敗するので、そのテストクラスも見直します。
+
+| 失敗したクラス | 件数 | 見直す演習 | 見直すファイル |
+|---|---|---|---|
+| `AccountRepositoryTest` | 3 | 演習3の④ | `AccountRepository.xml` の `create` |
+| `TodoRepositoryTest` | 6 | 演習3の②・③、演習4 | `TodoRepository.xml`（SQL と、`id` がメソッド名と同じか）、`TestData.java` |
+| `TodoServiceImplTest` | 9 | 演習5、演習3の① | `TodoServiceImpl.java`、`Todo.java` の `isOwnedBy` |
+| `TodoControllerTest` | 9 | 演習6の①〜③、演習5 | `TodoForm.java`、`TodoController.java`、`TodoServiceImpl.java` の `findAll`（`TodoServiceImplTest` では確かめていないため） |
+
+次のように失敗したときは、原因がほかの場所にあります。
+
+| 失敗のしかた | 原因と、見直すところ |
+|---|---|
+| `AccountRepositoryTest` が3件とも失敗する | データベースへの接続か、アプリの設定の読み込みで止まっています。コンソールの `Caused by:` を見ます。`Connection to localhost:5432 refused` なら、PostgreSQL が動いていません。`SAXParseException` なら、XML のタグの閉じ忘れなどです。`TodoRepository.xml` の間違いでも、ここで失敗します |
+| `AccountRepositoryTest` の `初期データのdemoユーザーを取得できる` だけが失敗する | まず、`SELECT username, password, first_name, last_name FROM account WHERE username = 'demo';` で、登録されている値を確かめます。1行も出なければ、`data.sql` を実行します（Day16 の演習1）。`data.sql` と違う値があれば、その列を `UPDATE` で直します。値が正しければ、`AccountRepository.xml` の `resultMap` と `findById` を見直します |
+| `TodoRepositoryTest` が6件とも失敗し、`username` の列がないというエラーが出る | テーブルが Day16 の形のままです。演習2の `migration-day17.sql` を実行します |
+| `TodoControllerTest` で `View name expected:<…> but was:<common/error/…>` と出る | 途中で例外が起きて、エラー画面になっています。コンソールを上に戻り、`level:ERROR` の行で例外の内容を確かめます |
+
+4つとも通ったら、最後にもう一度 `mvn test` を実行し、全部で33件になることを確かめます。
+
+> **テストで分からないこと**：JSP の書き間違いと、メッセージファイルの書き忘れは、`mvn test` では見つかりません。このテストでは JSP を表示せず、メッセージの文言も比べていないからです。この2つは、演習7でブラウザから確かめます。
 
 ### 演習7: ブラウザで動かす（難易度：基本）
 
