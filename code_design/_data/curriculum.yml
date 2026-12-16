@@ -23,7 +23,6 @@ phases:
         url: /day3
         short: "問い合わせを保留にする"
         title: "社内で確認している間、問い合わせを保留にする"
-        ready: false
       - day: 4
         url: /day4
         short: "確定後の手配と通知"

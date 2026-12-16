@@ -24,7 +24,8 @@ BASE = '/code_design/'
 #   spoilers：折りたたみの中にだけ置く言葉（受講者が答えを書く前に見えると、答えになる）
 #   names・reveal：パターンの名前（呼び方がいくつかあれば、全部）と、初めて名前を出してよい見出し
 #   title_names：ページの題名と見出しに出さない言葉。書かなければ names と同じ
-#   （Day 2 は、クラス名 ReservationFactory が比べる前から本文に出るので、「Factory」は題名と見出しでだけ禁止する）
+#   （Day 2 は、クラス名 ReservationFactory が比べる前から本文に出るので、「Factory」は題名と見出しでだけ禁止する。
+#   Day 3 の InquiryState に入っている「State」も同じ）
 DAYS = {
     'day1': {
         'spoilers': ['PrepaidPayment', 'PrepaidLedger', 'PREPAID', 'InsufficientBalanceException', '6か所', '登録の1行', '全部開いて'],
@@ -35,6 +36,12 @@ DAYS = {
         'spoilers': ['expiresAt', 'plusDays', 'コンパイルエラー', '5日', '1行ずつ', 'Web 予約用のクラスに依存'],
         'names': ['単純な Factory', 'Factory Method', 'ファクトリー', '作り方を1か所に集める'],
         'title_names': ['Factory', 'ファクトリー', '作り方を1か所に集める'],
+        'reveal': 'この形の名前',
+    },
+    'day3': {
+        'spoilers': ['OnHold', 'ON_HOLD', '3か所', '登録の1行', '足し忘れ', '保留を解いた日時から', '状態の数だけ', '逆になりました'],
+        'names': ['ステート'],
+        'title_names': ['State', 'ステート'],
         'reveal': 'この形の名前',
     },
 }
