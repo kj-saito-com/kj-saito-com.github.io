@@ -216,7 +216,9 @@ class AccountServiceImplTest {
 }
 ```
 
-## 演習3: Form と Validator
+## 演習3: 入力チェック
+
+`AccountController.java`・`SpringSecurityConfig.java`・`AccountControllerTest.java` は、演習4の終わりの形を、演習4の解答に載せています。演習3で書くのは、`AccountController.java` の `initBinder` と、`create` の中の入力エラーの部分、`SpringSecurityConfig.java` の `permitAll()`、`AccountControllerTest.java` の「パスワードが短すぎたり長すぎたりするとエラーになる」です。
 
 ### `src/main/java/com/example/todo/app/account/AccountCreateForm.java`
 
@@ -335,7 +337,7 @@ public class AccountCreateFormValidator implements Validator {
 }
 ```
 
-## 演習4: Controller と画面
+## 演習4: 登録の流れと画面
 
 ### `src/main/java/com/example/todo/app/account/AccountController.java`
 
