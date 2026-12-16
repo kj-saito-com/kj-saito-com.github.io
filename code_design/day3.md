@@ -180,12 +180,28 @@ public class WaitingCustomer implements InquiryState {
 
 `implements InquiryState` の `InquiryState` は、3つの入力に答えるメソッドを決めたインターフェースです。どの状態のクラスも、この3つのメソッドを持ちます。`outbox` は、お客さんにメールを送る部品です。
 
+部品は、`AppSetup` で組み立てます。
+
+<!-- code-check: examples/day3/1-four-states/rental/state/AppSetup.java -->
+```java
+// 部品を組み立てる
+public static InquiryService create(Notifier notifier, Outbox outbox, InquiryRepository inquiries) {
+    // 状態と、その状態の動作をまとめた部品の対応
+    return new InquiryService(Map.of(
+            InquiryStatus.NOT_STARTED, new NotStarted(notifier, outbox),
+            InquiryStatus.IN_PROGRESS, new InProgress(notifier, outbox),
+            InquiryStatus.WAITING_CUSTOMER, new WaitingCustomer(notifier, outbox),
+            InquiryStatus.CLOSED, new Closed(notifier, inquiries)));
+}
+```
+
+状態と、その状態のクラスの対応は、この組み立てる場所に **一度だけ** 書きます。
+
 残りのコードは、次のとおりです。
 
 | ファイル | 中身 |
 |---|---|
 | [`NotStarted`]({{ site.examples_url }}/day3/1-four-states/rental/state/NotStarted.java)・[`InProgress`]({{ site.examples_url }}/day3/1-four-states/rental/state/InProgress.java)・[`Closed`]({{ site.examples_url }}/day3/1-four-states/rental/state/Closed.java) | 未対応・対応中・完了のときの動作。`WaitingCustomer` と同じように、3つのメソッドを持つ |
-| [`AppSetup`]({{ site.examples_url }}/day3/1-four-states/rental/state/AppSetup.java) | 部品を組み立てる場所。状態と、その状態のクラスの対応を、`Map` に **一度だけ** 書く |
 | [`InquiryService`]({{ site.examples_url }}/day3/1-four-states/rental/state/InquiryService.java) | 入力を受け取る場所。今の状態のクラスを `Map` から取り出して、処理を任せる |
 
 `InquiryService` の `customerMail` ですることは、`states.get(q.status()).customerMail(q, mail)` の1行だけです。`states` が、`AppSetup` で書いた `Map` です。Day 1 で、支払い方法から部品を選んだのと同じ書き方です。
