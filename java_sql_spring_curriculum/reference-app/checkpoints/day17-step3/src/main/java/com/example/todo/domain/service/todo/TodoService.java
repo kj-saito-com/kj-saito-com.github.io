@@ -18,7 +18,7 @@ public interface TodoService {
     /** Todoチュートリアル：B01。 */
     Todo create(Todo todo);
 
-    /** Day17：B03。 */
+    /** Day18：B03。 */
     Todo update(Todo todo);
 
     /** Todoチュートリアル：B02（Day17 から B03 も）。 */
