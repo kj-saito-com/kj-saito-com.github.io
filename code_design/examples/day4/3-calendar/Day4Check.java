@@ -51,6 +51,8 @@ public class Day4Check {
         final List<String> events = new ArrayList<>();
         final Set<String> broken = new HashSet<>();
         final Set<String> onCalendar = new HashSet<>();
+        // 保存先にある予約の状態。初めは仮予約で、保存できたときだけ変わる
+        ReservationStatus stored = ReservationStatus.TENTATIVE;
 
         void happen(String what, String detail) {
             if (broken.contains(what)) throw new IllegalArgumentException(what + "に失敗");
@@ -72,7 +74,10 @@ public class Day4Check {
         }
 
         @Override public void release(Reservation r) { happen("枠を空ける", " " + r.id()); }
-        @Override public void save(Reservation r) { happen("保存", " " + r.id() + " " + r.status()); }
+        @Override public void save(Reservation r) {
+            happen("保存", " " + r.id() + " " + r.status());
+            stored = r.status();
+        }
         @Override public void sendConfirmed(Reservation r) { happen("確定のメール", " " + r.id()); }
         @Override public void sendCancelled(Reservation r) { happen("取消のメール", " " + r.id()); }
         @Override public void arrange(Reservation r) { happen("清掃の手配", " " + r.id()); }
@@ -119,7 +124,7 @@ public class Day4Check {
         }
 
         String state() {
-            return "状態=" + r.status() + " 起きたこと=" + rec.events + " 失敗=" + failed() + " カレンダー=" + rec.onCalendar;
+            return "保存先の状態=" + rec.stored + " 起きたこと=" + rec.events + " 失敗=" + failed() + " カレンダー=" + rec.onCalendar;
         }
     }
 
@@ -158,12 +163,12 @@ public class Day4Check {
         Scene s = new Scene(form, PaymentMethod.CARD);
         s.confirm.run(s.r);
         check("確定：起きたことと順番", CONFIRMED_EVENTS, s.rec.events);
-        check("　状態", ReservationStatus.CONFIRMED, s.r.status());
+        check("　保存先の状態", ReservationStatus.CONFIRMED, s.rec.stored);
         check("　カレンダー", Set.of("R001"), s.rec.onCalendar);
         s.rec.events.clear();
         s.cancel.run(s.r, 1_000);
         check("取消：起きたことと順番", CANCELLED_EVENTS, s.rec.events);
-        check("　状態", ReservationStatus.CANCELLED, s.r.status());
+        check("　保存先の状態", ReservationStatus.CANCELLED, s.rec.stored);
         check("　カレンダー", Set.of(), s.rec.onCalendar);
         check("　失敗の記録", List.of(), s.failed());
     }
@@ -173,12 +178,12 @@ public class Day4Check {
         s.rec.broken.addAll(List.of("清掃の手配", "清掃の取消"));
         s.confirm.run(s.r);
         check("清掃の手配が失敗：ほかの処理は動く", without(CONFIRMED_EVENTS, "清掃の手配 R001"), s.rec.events);
-        check("　状態は確定のまま", ReservationStatus.CONFIRMED, s.r.status());
+        check("　保存先の状態は確定のまま", ReservationStatus.CONFIRMED, s.rec.stored);
         check("　失敗の記録は1件", List.of("R001 清掃の手配に失敗"), s.failed());
         s.rec.events.clear();
         s.cancel.run(s.r, 1_000);
         check("清掃の取消が失敗：ほかの処理は動く", without(CANCELLED_EVENTS, "清掃の取消 R001"), s.rec.events);
-        check("　状態は取消のまま", ReservationStatus.CANCELLED, s.r.status());
+        check("　保存先の状態は取消のまま", ReservationStatus.CANCELLED, s.rec.stored);
         check("　失敗の記録が1件増える", List.of("R001 清掃の手配に失敗", "R001 清掃の取消に失敗"), s.failed());
     }
 
@@ -186,6 +191,7 @@ public class Day4Check {
         Scene s = new Scene(form, PaymentMethod.CARD);
         s.rec.broken.add("保存");
         checkThrows("確定の保存が失敗：例外で止まる", "保存に失敗", () -> s.confirm.run(s.r));
+        check("　保存先の状態は仮予約のまま", ReservationStatus.TENTATIVE, s.rec.stored);
         check("　あとの処理は動かない", CONFIRMED_EVENTS.subList(0, 1), s.rec.events);
         check("　失敗の記録もない", List.of(), s.failed());
 
@@ -194,6 +200,7 @@ public class Day4Check {
         c.rec.events.clear();
         c.rec.broken.add("保存");
         checkThrows("取消の保存が失敗：例外で止まる", "保存に失敗", () -> c.cancel.run(c.r, 1_000));
+        check("　保存先の状態は確定のまま", ReservationStatus.CONFIRMED, c.rec.stored);
         check("　あとの処理は動かない", CANCELLED_EVENTS.subList(0, 2), c.rec.events);
         check("　失敗の記録もない", List.of(), c.failed());
     }
@@ -217,7 +224,8 @@ public class Day4Check {
         check("　2回目は、何も起きない", CONFIRMED_EVENTS, s.rec.events);
     }
 
-    /** broken の処理だけが失敗するときに、確定して取り消す。操作のたびに、結果を書き出す。 */
+    /** broken の処理だけが失敗するときに、確定して取り消す。操作のたびに、結果を書き出す。
+     * 例外で止まったら、その予約は使わず、そこで終わる（次の操作は、保存先から読み出し直して始めるため）。 */
     static List<String> history(String form, PaymentMethod method, String broken) {
         Scene s = new Scene(form, method);
         s.rec.broken.add(broken);
@@ -230,6 +238,7 @@ public class Day4Check {
                 thrown = e.getMessage();
             }
             states.add(s.state() + " 例外=" + thrown);
+            if (!thrown.equals("なし")) break;
         }
         return states;
     }
