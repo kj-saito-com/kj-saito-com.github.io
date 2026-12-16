@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase3 の解答ページ（answers/dayN.md）のコードが、完成版アプリ（reference-app）と同じであることを確かめる。
+"""Phase3 の解答ページ（answers/*.md）のコードが、完成版アプリ（reference-app）と同じであることを確かめる。
 
 使い方: python3 check_answer_code.py <phase3/answers ディレクトリ>
 
@@ -16,7 +16,7 @@
   ファイル名だけのときは、同じ名前のファイルを探す
 - 比べる相手は、その Day の時点のアプリ。.github/reference-app-e2e/checkpoint.py で組み立てる
   （Day12〜13 は checkpoint 13、Day14・15 はそれぞれの checkpoint、Day16 は round1、
-    Day17・18 はそれぞれの checkpoint、Day19 は final、Day20 は checkpoint 20）
+    Day17・18 はそれぞれの checkpoint、Day19 は final、発展A・B はそれぞれ checkpoint account・20）
 - ページの途中に <!-- answer-state: 17-1 --> と書くと、そこから下は、checkpoint.py のその状態と比べる
   （Day17 は、4つの区切りのそれぞれが終わった時点のコードを載せているため）
 
@@ -168,6 +168,23 @@ def main():
     checked = failed = 0
     with tempfile.TemporaryDirectory() as tmp:
         states, checkpoint = build_states(tmp)
+        # 問題ページからそのまま使う同時実行テストと検索用のSQLも、各日の実行対象と照合する。
+        for day, name in [(17, 'CreateRaceTest.java'), (18, 'UnfinishRaceTest.java'),
+                          (19, 'search-test-data.sql')]:
+            md = os.path.join(os.path.dirname(os.path.abspath(answers)), f'day{day}.md')
+            paths = candidates(app_files(states[day]), name)
+            checked += 1
+            if len(paths) != 1:
+                failed += 1
+                print(f'NG  {md}: {name} の比較対象を1つに特定できません')
+                continue
+            with open(paths[0], encoding='utf-8') as src:
+                expected = src.read().strip()
+            if any(block[4].strip() == expected for block in code_blocks(md)):
+                print(f'OK  {md}: {name}')
+            else:
+                failed += 1
+                print(f'NG  {md}: 貼り付け用の {name} が実行したファイルと異なります')
         for md in sorted(glob.glob(os.path.join(answers, '*.md'))):
             key = os.path.splitext(os.path.basename(md))[0]
             day = int(key[3:]) if key.startswith('day') else key

@@ -30,7 +30,7 @@
                             <form:errors path="todoDescription" cssClass="text-error" element="div" />
                         </td>
                     </tr>
-                    <%-- 期限日（Day20 追加課題）。type="date" でブラウザのカレンダーから選べる --%>
+                    <%-- 期限日（発展B）。type="date" でブラウザのカレンダーから選べる --%>
                     <tr>
                         <th><form:label path="dueDate">期限日</form:label></th>
                         <td>
@@ -95,7 +95,7 @@
                                 <td class="${todo.finished ? 'strike' : ''}">${f:h(todo.todoTitle)}</td>
                                 <td>${f:h(todo.todoDescription)}</td>
                                 <%-- spring:eval は Todo の @DateTimeFormat に従って日時を整形し、HTMLエスケープもする --%>
-                                <%-- 期限日（Day20 追加課題）。期限切れ（未完了で今日より前）なら目立たせる --%>
+                                <%-- 期限日（発展B）。期限切れ（未完了で今日より前）なら目立たせる --%>
                                 <td>
                                     <spring:eval expression="todo.dueDate" />
                                     <c:if test="${todo.isOverdue(today)}"><span class="overdue">期限切れ</span></c:if>

@@ -26,7 +26,7 @@ title: "発展B：期限日を設計して追加する - 解答例"
 ### `src/main/resources/database/migration-day20.sql`
 
 ```sql
--- Day20 追加課題：todo テーブルに期限日の列を足す。今までのToDoは消さずに残す。
+-- 発展B：todo テーブルに期限日の列を足す。今までのToDoは消さずに残す。
 -- 期限日は空でもよい列なので、既存の行は NULL（期限なし）になり、そのまま足せる。
 ALTER TABLE todo ADD COLUMN due_date DATE;
 ```
@@ -34,7 +34,7 @@ ALTER TABLE todo ADD COLUMN due_date DATE;
 ### `src/main/resources/database/schema.sql`
 
 ```sql
--- 完成形（Day19まで）に、Day20 の追加課題（期限日）を足したテーブル。何度実行しても同じ状態になる。
+-- 完成形（Day19まで）に、発展B（期限日）を足したテーブル。何度実行しても同じ状態になる。
 DROP TABLE IF EXISTS todo;
 DROP TABLE IF EXISTS account;
 
@@ -94,7 +94,7 @@ public class Todo implements Serializable {
     /** 説明（Day18）。 */
     private String todoDescription;
 
-    /** 期限日（Day20 追加課題）。なくてもよい。画面では <spring:eval> で表示すると、この形式になる。 */
+    /** 期限日（発展B）。なくてもよい。画面では <spring:eval> で表示すると、この形式になる。 */
     @DateTimeFormat(pattern = "yyyy/MM/dd")
     private LocalDate dueDate;
 
@@ -175,7 +175,7 @@ public class Todo implements Serializable {
     }
 
     /**
-     * 期限切れかどうかを返す（Day20 追加課題）。未完了で、期限日が today より前なら期限切れ。
+     * 期限切れかどうかを返す（発展B）。未完了で、期限日が today より前なら期限切れ。
      * 今日の日付を引数で受け取るのは、テストで日付を決めて確かめられるようにするため。
      * @param today 今日の日付
      * @return 期限切れなら true
@@ -402,7 +402,7 @@ public class TodoServiceImpl implements TodoService {
         Todo current = findOne(todo.getTodoId(), todo.getUsername());
         current.setTodoTitle(todo.getTodoTitle());
         current.setTodoDescription(todo.getTodoDescription());
-        current.setDueDate(todo.getDueDate()); // Day20 追加課題
+        current.setDueDate(todo.getDueDate()); // 発展B
         // version は画面から受け取った値を使う（画面を開いたあとに誰かが更新していたら、ここで食い違う）
         current.setVersion(todo.getVersion());
         return save(current);
@@ -517,7 +517,7 @@ public class TodoForm implements Serializable {
     private String todoDescription;
 
     /**
-     * 期限日（Day20 追加課題）。なくてもよい。
+     * 期限日（発展B）。なくてもよい。
      * 画面の <input type="date"> は「2026-12-24」の形で送るので、ISO 形式（yyyy-MM-dd）で受け取る。
      * B08：作成するときは、過去の日付にできない（更新では、期限を過ぎたToDoの内容を直せるようにチェックしない）。
      */
@@ -660,7 +660,7 @@ public class TodoController {
 
         Page<Todo> page = todoService.findPage(criteria, pageable);
         model.addAttribute("page", page);
-        // 期限切れの判定に使う今日の日付（Day20 追加課題）
+        // 期限切れの判定に使う今日の日付（発展B）
         model.addAttribute("today", LocalDate.now());
         return "todo/list";
     }
@@ -734,7 +734,7 @@ public class TodoController {
         todoForm.setTodoId(todo.getTodoId());
         todoForm.setTodoTitle(todo.getTodoTitle());
         todoForm.setTodoDescription(todo.getTodoDescription());
-        todoForm.setDueDate(todo.getDueDate()); // Day20 追加課題
+        todoForm.setDueDate(todo.getDueDate()); // 発展B
         todoForm.setVersion(todo.getVersion());
         model.addAttribute(todoForm);
         return "todo/updateForm";
@@ -819,7 +819,7 @@ public class TodoController {
                             <form:errors path="todoDescription" cssClass="text-error" element="div" />
                         </td>
                     </tr>
-                    <%-- 期限日（Day20 追加課題）。type="date" でブラウザのカレンダーから選べる --%>
+                    <%-- 期限日（発展B）。type="date" でブラウザのカレンダーから選べる --%>
                     <tr>
                         <th><form:label path="dueDate">期限日</form:label></th>
                         <td>
@@ -884,7 +884,7 @@ public class TodoController {
                                 <td class="${todo.finished ? 'strike' : ''}">${f:h(todo.todoTitle)}</td>
                                 <td>${f:h(todo.todoDescription)}</td>
                                 <%-- spring:eval は Todo の @DateTimeFormat に従って日時を整形し、HTMLエスケープもする --%>
-                                <%-- 期限日（Day20 追加課題）。期限切れ（未完了で今日より前）なら目立たせる --%>
+                                <%-- 期限日（発展B）。期限切れ（未完了で今日より前）なら目立たせる --%>
                                 <td>
                                     <spring:eval expression="todo.dueDate" />
                                     <c:if test="${todo.isOverdue(today)}"><span class="overdue">期限切れ</span></c:if>
@@ -963,7 +963,7 @@ public class TodoController {
                         <form:errors path="todoDescription" cssClass="text-error" element="div" />
                     </td>
                 </tr>
-                <%-- 期限日（Day20 追加課題） --%>
+                <%-- 期限日（発展B） --%>
                 <tr>
                     <th><form:label path="dueDate">期限日</form:label></th>
                     <td>
@@ -1066,7 +1066,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
 /**
- * Todo の期限切れの判定（Day20 追加課題）のテスト。データベースも Spring も使わない。
+ * Todo の期限切れの判定（発展B）のテスト。データベースも Spring も使わない。
  */
 class TodoTest {
 
@@ -1121,7 +1121,7 @@ import com.example.todo.domain.model.Todo;
 import com.example.todo.domain.repository.account.AccountRepository;
 
 /**
- * 期限日（Day20 追加課題）の登録・更新のテスト。
+ * 期限日（発展B）の登録・更新のテスト。
  */
 @SpringJUnitConfig(ApplicationContextConfig.class)
 @Transactional
@@ -1191,7 +1191,7 @@ import com.example.todo.domain.repository.account.AccountRepository;
 import com.example.todo.domain.service.userdetails.AccountUserDetails;
 
 /**
- * 期限日（Day20 追加課題）の画面のテスト。
+ * 期限日（発展B）の画面のテスト。
  */
 class TodoDueDateControllerTest extends WebTestSupport {
 

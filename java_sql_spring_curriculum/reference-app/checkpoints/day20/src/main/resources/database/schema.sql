@@ -1,4 +1,4 @@
--- 完成形（Day19まで）に、Day20 の追加課題（期限日）を足したテーブル。何度実行しても同じ状態になる。
+-- 完成形（Day19まで）に、発展B（期限日）を足したテーブル。何度実行しても同じ状態になる。
 DROP TABLE IF EXISTS todo;
 DROP TABLE IF EXISTS account;
 

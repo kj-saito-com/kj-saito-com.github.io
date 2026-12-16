@@ -26,7 +26,7 @@ import com.example.todo.domain.repository.account.AccountRepository;
 import com.example.todo.domain.service.userdetails.AccountUserDetails;
 
 /**
- * 期限日（Day20 追加課題）の画面のテスト。
+ * 期限日（発展B）の画面のテスト。
  */
 class TodoDueDateControllerTest extends WebTestSupport {
 

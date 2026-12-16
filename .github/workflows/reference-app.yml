@@ -125,7 +125,7 @@ jobs:
           echo "$out" | grep -q 'TaskService\$\$SpringCGLIB\$\$0$'
 
   # 途中の Day の時点の状態（round1・final から後の Day のファイルを除いたもの）でも、ビルドとテストが通ることを確かめる。
-  # Day15・17・18・発展A・B は Tomcat で起動し、画面から操作して確かめる。Day20 は final に追加課題（期限日）の解答例を足した状態
+  # Day15・17・18・発展A・B は Tomcat で起動し、画面から操作して確かめる。引数 20 は final に発展B（期限日）の解答例を足した状態
   checkpoints:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
@@ -180,7 +180,7 @@ jobs:
           psql -At -c "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'" | tee /tmp/tables.txt
           test "$(cat /tmp/tables.txt)" = "$expected"
 
-      - name: Day20 の移行（migration-day20.sql）で final のテーブルが Day20 の schema.sql と同じ形になる
+      - name: 発展Bの移行（migration-day20.sql）で final のテーブルが 発展Bの schema.sql と同じ形になる
         if: matrix.day == 20
         run: .github/reference-app-e2e/check_migration_day20.sh "$APP_DIR" java_sql_spring_curriculum/reference-app/final
 
@@ -275,7 +275,7 @@ jobs:
           mvn -B verify | tee /tmp/mvn.log
           grep -q 'Tests run: ${{ matrix.tests }}, Failures: 0, Errors: 0, Skipped: 0$' /tmp/mvn.log
 
-      - name: 組み込み Tomcat 11 で起動する（区切り3）
+      - name: 組み込み Tomcat 11 で起動する（Day18 区切り1）
         if: matrix.step == '18-1'
         working-directory: .github/reference-app-e2e
         run: |
@@ -288,7 +288,7 @@ jobs:
           cat tomcat.log
           exit 1
 
-      - name: 画面から操作して、古い画面の保存でタイトルが戻ることを確かめる（区切り3）
+      - name: 画面から操作して、古い画面の保存でタイトルが戻ることを確かめる（Day18 区切り1）
         if: matrix.step == '18-1'
         working-directory: .github/reference-app-e2e
         run: |

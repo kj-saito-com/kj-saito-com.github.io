@@ -84,7 +84,7 @@ public class TodoController {
 
         Page<Todo> page = todoService.findPage(criteria, pageable);
         model.addAttribute("page", page);
-        // 期限切れの判定に使う今日の日付（Day20 追加課題）
+        // 期限切れの判定に使う今日の日付（発展B）
         model.addAttribute("today", LocalDate.now());
         return "todo/list";
     }
@@ -158,7 +158,7 @@ public class TodoController {
         todoForm.setTodoId(todo.getTodoId());
         todoForm.setTodoTitle(todo.getTodoTitle());
         todoForm.setTodoDescription(todo.getTodoDescription());
-        todoForm.setDueDate(todo.getDueDate()); // Day20 追加課題
+        todoForm.setDueDate(todo.getDueDate()); // 発展B
         todoForm.setVersion(todo.getVersion());
         model.addAttribute(todoForm);
         return "todo/updateForm";

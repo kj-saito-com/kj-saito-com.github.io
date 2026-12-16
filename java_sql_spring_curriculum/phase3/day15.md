@@ -230,7 +230,7 @@ JSP では、HTML のタグのほかに、`<c:forEach>` のようなタグを使
 | `t` | メッセージやページ切り替えの表示（TERASOLUNA） | 今日 |
 | `f` | `f:h()` などの **関数**（TERASOLUNA） | 今日 |
 | `sec` | ログイン中の人の情報の表示など（Spring Security） | Day16 |
-| `spring` | 日時の整形など（Spring） | Day17 |
+| `spring` | 日時の整形など（Spring） | Day18 |
 | `fmt` | 日付や数値の整形（JSTL） | この教材では使わない |
 
 今日使う書き方は、次のとおりです（`<c:if>` は Day16 から使います）。

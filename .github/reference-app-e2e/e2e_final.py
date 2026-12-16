@@ -188,7 +188,7 @@ if DAY >= 19:
     check('11件中' in r.text and re.search(r'href="[^"]*page=1[^"]*createdFrom=2020-01-01', r.text)
           and re.search(r'href="[^"]*page=1[^"]*createdTo=2099-12-31', r.text), '作成日をページリンクに引き継ぐ')
 
-# 期限日（Day20 の追加課題。checkpoints/day20 で組み立てたアプリだけ）
+# 期限日（発展B。checkpoints/day20 で組み立てたアプリだけ）
 if DAY >= 20:
     import datetime
     # 実行端末と Tomcat の日付が時差で異なる場合も、確実に過去と未来を指定する。

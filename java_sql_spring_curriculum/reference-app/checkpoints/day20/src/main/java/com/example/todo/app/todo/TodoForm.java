@@ -50,7 +50,7 @@ public class TodoForm implements Serializable {
     private String todoDescription;
 
     /**
-     * 期限日（Day20 追加課題）。なくてもよい。
+     * 期限日（発展B）。なくてもよい。
      * 画面の <input type="date"> は「2026-12-24」の形で送るので、ISO 形式（yyyy-MM-dd）で受け取る。
      * B08：作成するときは、過去の日付にできない（更新では、期限を過ぎたToDoの内容を直せるようにチェックしない）。
      */

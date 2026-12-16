@@ -28,7 +28,7 @@
                         <form:errors path="todoDescription" cssClass="text-error" element="div" />
                     </td>
                 </tr>
-                <%-- 期限日（Day20 追加課題） --%>
+                <%-- 期限日（発展B） --%>
                 <tr>
                     <th><form:label path="dueDate">期限日</form:label></th>
                     <td>

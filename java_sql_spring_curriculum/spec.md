@@ -81,7 +81,7 @@ Phase3 で作るToDoアプリのテーブル・クラス・URL・メッセージ
 **2周する理由**
 
 - 1周目（Day12〜16）は、TERASOLUNA公式の「Todoアプリ チュートリアル」と「セキュリティチュートリアル」と同じ範囲を、下の層から順に作ります。Day15で画面が動き、Day16でログインできるようになります。
-- 2周目（Day17〜19）は、機能を1つ足すたびに Domain → Repository → Service → Controller → View の全部の層を直します。同じ層を2回触ることで、各層の役割と、層どうしのつながりが身につきます。
+- 2周目（Day17〜19）は、機能を1つ足すたびに Domain → Repository → Service → Controller → View のうち、必要な層を直します。同じ層を繰り返し触ることで、各層の役割と、層どうしのつながりが身につきます。
 
 ---
 
@@ -483,7 +483,7 @@ public interface AccountService {           // 発展A
 ### 5.6 メッセージ
 
 1周目（Day14〜16）は、チュートリアルと同じく Service の中に文言を直接書きます（例：`[E001] The count of un-finished Todo must not be over 5.`）。
-Day17（2周目の最初）で、次のコードを使って `src/main/resources/i18n/application-messages.properties` に移します（アカウント登録のメッセージ `*.td.account.*` は 発展A で足します。未完了に戻すときのメッセージ `i.td.todo.0005`・`e.td.todo.8003` は Day18 で足します）。
+Day17（2周目の最初）で、次のコードを使って `src/main/resources/i18n/application-messages.properties` に移します（アカウント登録のメッセージ `*.td.account.*` は 発展A で足します。未完了に戻すときのメッセージ `i.td.todo.0005`・`e.td.todo.8003` は Day18、作成日の相関チェックの `e.td.todo.8005` は Day19 で足します）。
 コードの付け方は「種類.システム.機能.番号」です（TERASOLUNAガイドラインの考え方に合わせています）。
 
 | コード | 種類 | 文言 | チュートリアルでの番号 |
@@ -498,7 +498,7 @@ Day17（2周目の最初）で、次のコードを使って `src/main/resources
 | `e.td.todo.8002` | エラー | このToDoはすでに完了しています。 | E002 |
 | `e.td.todo.8003` | エラー | このToDoはまだ完了していません。 | |
 | `e.td.todo.8004` | エラー | ほかの画面で先に更新されました。一覧からやり直してください。 | |
-| `e.td.todo.8005` | エラー | 終了日は開始日以降の日付を入力してください。 | Day19 |
+| `e.td.todo.8005` | エラー | 終了日は開始日以降の日付を入力してください。 | |
 | `i.td.account.0001` | 情報 | アカウントを登録しました。ログインしてください。 | |
 | `e.td.account.8001` | エラー | このユーザー名はすでに使われています。 | |
 | `e.td.account.8002` | エラー | パスワードと確認用パスワードが一致しません。 | |

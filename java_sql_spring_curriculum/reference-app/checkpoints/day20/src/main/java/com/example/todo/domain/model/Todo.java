@@ -30,7 +30,7 @@ public class Todo implements Serializable {
     /** 説明（Day18）。 */
     private String todoDescription;
 
-    /** 期限日（Day20 追加課題）。なくてもよい。画面では <spring:eval> で表示すると、この形式になる。 */
+    /** 期限日（発展B）。なくてもよい。画面では <spring:eval> で表示すると、この形式になる。 */
     @DateTimeFormat(pattern = "yyyy/MM/dd")
     private LocalDate dueDate;
 
@@ -111,7 +111,7 @@ public class Todo implements Serializable {
     }
 
     /**
-     * 期限切れかどうかを返す（Day20 追加課題）。未完了で、期限日が today より前なら期限切れ。
+     * 期限切れかどうかを返す（発展B）。未完了で、期限日が today より前なら期限切れ。
      * 今日の日付を引数で受け取るのは、テストで日付を決めて確かめられるようにするため。
      * @param today 今日の日付
      * @return 期限切れなら true
