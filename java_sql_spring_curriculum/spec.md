@@ -527,6 +527,7 @@ Day17（2周目の最初）で、次のコードを使って `src/main/resources
 
 | ディレクトリ | 中身 | 対応するDay |
 |---|---|---|
+| `reference-app/day11-spring-basics/` | Day11 の演習（Spring の DI と AOP）の完成形。`main` メソッドから動かす小さなプログラムで、データベースは使わない | Day11 の解答 |
 | `reference-app/round1/` | 1周目の完成形（Todoチュートリアル＋セキュリティチュートリアルの範囲） | Day12〜16 の解答 |
 | `reference-app/final/` | 2周目まで終えた完成形 | Day17〜20 の解答 |
 | `reference-app/checkpoints/` | 途中の Day の状態を組み立てるための差分。`day17-step1/`〜`day17-step3/` は、Day17 の区切り1〜3が終わった時点の差分。`day20/` は、final に Day20 の追加課題（期限日）を足した解答例 | Day13〜15、17〜18、20 の解答 |

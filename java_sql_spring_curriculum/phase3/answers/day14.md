@@ -128,7 +128,7 @@ public class TodoServiceImpl implements TodoService {
 
 1. **`@Service` と `@Transactional`**：`@Service` で Bean になり、Controller（Day15）にコンストラクタで渡せるようになります。クラスに付けた `@Transactional` は、すべての public メソッドに効きます。`findAll` には `@Transactional(readOnly = true)` を付けて、読むだけのメソッドであることを示しています（メソッドに付けた指定が、クラスの指定より優先されます）。
 2. **B01 の判定は `>=`**：上限が5件なので、「今の未完了が5件以上なら、6件目は作れない」という判定になります。`>` と書くと、5件あるときに6件目が作れてしまいます。境目の値（4件と5件）をテストで確かめるのはこのためです。
-3. **ID・作成日時・完了状態を Service で設定する**：画面から送られた `Todo` に何が入っていても、ここで上書きします。`finished` も `false` にしておくと、「作ったときから完了済み」という ToDo は作れません。
+3. **ID・作成日時・完了状態を Service で設定する**：画面から送られた `Todo` に何が入っていても、ここで上書きします。`finished` も `false` にしておくと、「作ったときから完了済み」という ToDo は作れません。演習3のテストで、`setFinished(true)` にした `Todo` を渡しているのは、この行の書き忘れに気付くためです（`boolean` の初期値は `false` なので、何も入れずに渡すと、書き忘れていてもテストが成功します）。
 4. **`finish` と `delete` で `findOne` を使う**：ID の ToDo がなければ `ResourceNotFoundException` を投げる処理を、1か所にまとめています。
 
 ## 演習3: Service をテストする
@@ -178,6 +178,7 @@ class TodoServiceImplTest {
         when(todoRepository.countByFinished(false)).thenReturn(4L);
         Todo todo = new Todo();
         todo.setTodoTitle("新しいToDo");
+        todo.setFinished(true);     // 完了済みで渡しても、未完了で作られることを確かめるため
 
         Todo created = todoService.create(todo);
 

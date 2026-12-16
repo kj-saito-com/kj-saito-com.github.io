@@ -426,7 +426,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 public class LoginController {
 
     @GetMapping("/loginForm")
-    public String view() {
+    public String loginForm() {
         return "login/loginForm";
     }
 }
@@ -806,6 +806,7 @@ class AccountControllerTest extends WebTestSupport {
 
 | 起きたこと | 原因と対処 |
 |---|---|
+| ログイン画面やウェルカム画面が 500 エラーになり、ログに `Neither BindingResult nor plain target object for bean name 'command' available as request attribute` と出る | `modelAttribute` のない `<form:form>` の中で、`<form:button>` や `<form:input>` を使っている。`form:` の付かない `<button type="submit">`・`<input>` にする（問題ページの6節「ログイン画面と CSRF」）。`mvn test` では見つからない |
 | ブラウザに「リダイレクトが多すぎます」と出る | `dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()` が抜けている |
 | `demo` / `demo` でログインできない（`Bad credentials`） | ① `data.sql` を実行していない、② `authenticationProvider` の Bean がない（PasswordEncoder が3つあって照合できない）、③ `account.password` の列が短くてハッシュ値が切れている（`VARCHAR(124)` にする） |
 | ログイン画面にエラーメッセージが出ない | `include.jsp` が `session="false"` のまま |
@@ -818,7 +819,7 @@ class AccountControllerTest extends WebTestSupport {
 
 1. ログインしていない状態で `http://localhost:8080/todo/todo/list` を開くと、`http://localhost:8080/todo/login/loginForm` に移動します。
 2. `demo` / `demo` でログインすると、ToDo 一覧に移ります。アドレス欄は `http://localhost:8080/todo/todo/list?continue` になります。`?continue` は、Spring Security が「ログイン前に開こうとしていた画面に戻した」ことを示すために付けている印で、気にしなくて構いません。
-3. 違うパスワードでは、`http://localhost:8080/todo/login/loginForm?error=true` に戻り、`Bad credentials` と表示されます。ユーザー名が存在しないときも同じメッセージです（どちらが違ったのかを教えないため）。
+3. 違うパスワードでは、`http://localhost:8080/todo/login/loginForm?error=true` に戻り、`Bad credentials` と表示されます。ユーザー名が存在しないときも同じメッセージです（どちらが違ったのかを教えないため）。`AccountUserDetailsService` が `ResourceNotFoundException` をそのまま投げると、`The given account is not found! username=…` と表示され、「そのユーザー名は登録されていない」ことが分かってしまいます。
 4. ウェルカム画面に `Hello Taro Yamada!`、アカウント情報の画面に `demo`・`Taro`・`Yamada` が表示されます。
 5. 「Logout」を押すと `/` に移りますが、ログアウトしているので、さらにログイン画面に移動します。
 6. `JSESSIONID` の値は、**ログインの前と後で変わります**。Spring Security が、ログインに成功したときにセッションIDを新しくしているからです（セッション固定攻撃の対策）。ログイン前のセッションIDを攻撃者が知っていた（例えば、攻撃者が用意したセッションIDを使わされていた）としても、ログインした後のセッションIDは別のものになるので、なりすましできません。

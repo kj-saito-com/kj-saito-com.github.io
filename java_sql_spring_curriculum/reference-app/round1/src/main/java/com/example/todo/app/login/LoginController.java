@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 public class LoginController {
 
     @GetMapping("/loginForm")
-    public String view() {
+    public String loginForm() {
         return "login/loginForm";
     }
 }

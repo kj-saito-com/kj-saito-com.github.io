@@ -280,22 +280,35 @@ class TodoRepositoryTest {
     @Test
     void 更新できる() {
         Todo todo = newTodo("ToDo", false, LocalDateTime.now());
+        Todo other = newTodo("ほかのToDo", false, LocalDateTime.now());
         todoRepository.create(todo);
+        todoRepository.create(other);
 
+        todo.setTodoTitle("変更後");
         todo.setFinished(true);
         assertTrue(todoRepository.update(todo));
 
-        assertTrue(todoRepository.findById(todo.getTodoId()).orElseThrow().isFinished());
+        Todo updated = todoRepository.findById(todo.getTodoId()).orElseThrow();
+        assertEquals("変更後", updated.getTodoTitle());
+        assertTrue(updated.isFinished());
+
+        // 更新していない ToDo は、変わらずに残っていること
+        Todo notUpdated = todoRepository.findById(other.getTodoId()).orElseThrow();
+        assertEquals("ほかのToDo", notUpdated.getTodoTitle());
+        assertFalse(notUpdated.isFinished());
     }
 
     @Test
     void 削除できる() {
         Todo todo = newTodo("ToDo", false, LocalDateTime.now());
+        Todo other = newTodo("ほかのToDo", false, LocalDateTime.now());
         todoRepository.create(todo);
+        todoRepository.create(other);
 
         todoRepository.delete(todo);
 
         assertFalse(todoRepository.findById(todo.getTodoId()).isPresent());
+        assertTrue(todoRepository.findById(other.getTodoId()).isPresent(), "削除していない ToDo は残る");
     }
 
     private Todo newTodo(String title, boolean finished, LocalDateTime createdAt) {
@@ -319,7 +332,8 @@ class TodoRepositoryTest {
 
 1. **`findAll` のテスト**：`findAll` の戻り値は `Collection<Todo>` で、「何番目」を指定して取り出せません。`new ArrayList<>(…)` で `List` に入れると、`get(0)` で1件目を取り出せます。わざと古い方を先に登録しているので、並べ替えが正しくなければ1件目が「古い」になり、テストが失敗します。
 2. **件数のテスト**：完了と未完了の件数を変えておく（2件と1件）と、条件を逆に書いてしまった間違い（`finished` の条件の書き忘れなど）にも気付けます。
-3. **`@BeforeEach` で `DELETE FROM todo` している理由**：テストは、自分のパソコンの `todo` データベースで動きます。Day15 以降に画面から ToDo を登録すると、そのデータが残っています。`findAll` や件数のテストが、残っているデータに左右されないよう、テストの最初に空にしています。`@Transactional` があるので、この `DELETE` もテストの最後に取り消され、画面から登録したデータは消えません。
+3. **更新と削除のテスト**：対象の ToDo が変わったことだけでなく、**もう1件が変わっていない** ことも確かめています。`WHERE` を書き忘れた `UPDATE`・`DELETE` は、エラーにならずに全部の行を変えてしまうので、ほかのデータを1件置いておかないと、間違いが見つかりません。「更新できる」では、`SET` の書き忘れに気付けるように、タイトルと完了状態の両方を変えています。
+4. **`@BeforeEach` で `DELETE FROM todo` している理由**：テストは、自分のパソコンの `todo` データベースで動きます。Day15 以降に画面から ToDo を登録すると、そのデータが残っています。`findAll` や件数のテストが、残っているデータに左右されないよう、テストの最初に空にしています。`@Transactional` があるので、この `DELETE` もテストの最後に取り消され、画面から登録したデータは消えません。
 
 ### よくあるエラー
 
