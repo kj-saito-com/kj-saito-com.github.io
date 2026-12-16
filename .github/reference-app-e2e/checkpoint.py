@@ -29,7 +29,8 @@ CREATED_ON = {
 
 # 完成形から一段階ずつ戻す。各組の後半はその時点に存在しないファイル。
 STAGES = {
-    '18': ('day18', [J + 'domain/repository/todo/TodoCriteria.java',
+    '18': ('day18', ['src/main/resources/database/search-test-data.sql',
+                     J + 'domain/repository/todo/TodoCriteria.java',
                      J + 'app/todo/TodoSearchForm.java', J + 'app/todo/TodoSearchFormValidator.java']),
     '18-2': ('day18-step2', [T + 'domain/service/todo/UnfinishRaceTest.java']),
     '18-1': ('day18-step1', []),

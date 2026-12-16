@@ -191,21 +191,22 @@ if DAY >= 19:
 # 期限日（Day20 の追加課題。checkpoints/day20 で組み立てたアプリだけ）
 if DAY >= 20:
     import datetime
+    # 実行端末と Tomcat の日付が時差で異なる場合も、確実に過去と未来を指定する。
     today = datetime.date.today()
     lst = get('/todo/list')
     lst = post('/todo/finish', {'todoId': todo_ids(lst.text)[0]}, lst.text)  # 未完了を4件にして作成できるようにする
-    check('type="date"' in lst.text, '作成フォームに期限日（type="date"）がある')
-    r = post('/todo/create', {'todoTitle': '過去の期限', 'dueDate': str(today - datetime.timedelta(days=1))}, lst.text)
+    check(re.search(r'<input(?=[^>]*name="dueDate")(?=[^>]*type="date")[^>]*>', lst.text), '作成フォームに期限日（type="date"）がある')
+    r = post('/todo/create', {'todoTitle': '過去の期限', 'dueDate': str(today - datetime.timedelta(days=2))}, lst.text)
     check('期限日には今日以降の日付を入力してください' in r.text, '過去の期限日では作成できない(B08)')
-    tomorrow = today + datetime.timedelta(days=1)
-    lst = post('/todo/create', {'todoTitle': '期限あり', 'dueDate': str(tomorrow)}, lst.text)
-    check(tomorrow.strftime('%Y/%m/%d') in lst.text and '期限切れ' not in lst.text, '期限日を付けて作成し、yyyy/MM/dd で表示')
+    future = today + datetime.timedelta(days=2)
+    lst = post('/todo/create', {'todoTitle': '期限あり', 'dueDate': str(future)}, lst.text)
+    check(future.strftime('%Y/%m/%d') in lst.text and '期限切れ' not in lst.text, '期限日を付けて作成し、yyyy/MM/dd で表示')
     tid = todo_ids(lst.text)[0]
     f = get(f'/todo/updateForm?todoId={tid}')
-    check(f'value="{tomorrow}"' in f.text, '更新画面に期限日（yyyy-MM-dd）が入っている')
+    check(f'value="{future}"' in f.text, '更新画面に期限日（yyyy-MM-dd）が入っている')
     version = re.search(r'name="version"[^>]*value="(\d+)"', f.text).group(1)
     r = post('/todo/update', {'todoId': tid, 'todoTitle': '期限あり', 'version': version,
-                              'dueDate': str(today - datetime.timedelta(days=1))}, f.text)
+                              'dueDate': str(today - datetime.timedelta(days=2))}, f.text)
     check('ToDoを更新しました' in r.text and '期限切れ' in r.text, '更新で期限日を過去にすると「期限切れ」と表示')
 
 print('\nFAILS:', len(fails))
