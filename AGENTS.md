@@ -15,7 +15,7 @@
 | `engineering_work_basics/` | ITエンジニアの仕事の基礎 全9 Day | https://kj-saito-com.github.io/engineering_work_basics/ |
 | `app_runtime/` | Webアプリが動くしくみと調べ方 5日間 | https://kj-saito-com.github.io/app_runtime/ |
 | `ai_secretary/` | AI秘書を動かして、仕組みを調べる 導入・全4回・MCP | https://kj-saito-com.github.io/ai_secretary/ |
-| `code_design/` | コードの設計とデザインパターン 本編6 Day（TOP と Day 1・2 まで作成） | 公開停止中 |
+| `code_design/` | コードの設計とデザインパターン 本編6 Day（TOP と Day 1〜3 まで作成） | 公開停止中 |
 
 設計メモは `docs/` にあります（サイトには公開しません）。作業の前に、関係するものを読んでください。
 

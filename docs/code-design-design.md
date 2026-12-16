@@ -1,8 +1,8 @@
 # コードの設計とデザインパターン カリキュラム 設計メモ（題材から作り直し）
 
-最終更新: 2026-12-16（Day 2 の本文を作り、入口の数・失効の日時の決め方・データで済ませる例を直した。公開の条件を決めた。候補（Day 5 の発展・Day 7・Facade）は未検証）
+最終更新: 2026-12-16（Day 3 の本文を作り、時間の経過の決まり・問い合わせが持つ項目・部品の選び方・2つの問いを決めた。候補（Day 5 の発展・Day 7・Facade）は未検証）
 
-`code_design/` には、このメモに沿って作った TOP と Day 1（[Issue #274](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/274)）、Day 2（[Issue #276](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/276)）がある。Day 3〜6 の本文は、まだない。公開は停止のまま。旧版（備品申請の Day 1〜6・最終課題、送料の Strategy・Factory の試作）は消した（git の履歴には残る）。旧版の全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。
+`code_design/` には、このメモに沿って作った TOP と Day 1（[Issue #274](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/274)）、Day 2（[Issue #276](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/276)）、Day 3（[Issue #287](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/287)）がある。Day 4〜6 の本文は、まだない。公開は停止のまま。旧版（備品申請の Day 1〜6・最終課題、送料の Strategy・Factory の試作）は消した（git の履歴には残る）。旧版の全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。
 
 ## 目指す形（決定）
 - 一つの業務システムが小さく始まって運用され、自然な変更依頼が来るたびに、その箇所をリファクタリングする
@@ -62,7 +62,7 @@
 |---|---|---|---|
 | Day 1 Strategy | 月次請求にカードを追加し、さらに前払い（先に入金した残高から払う）を足す | 確定・取消・延長に散らばる処理を、支払い方法ごとにまとめると何が変わるか | コードで確認済み |
 | Day 2 予約を組み立てる | Web 予約に加え、定期予約を受け付ける | 料金・取消期限・初期状態の決め方を共有しながら、空き枠の判断やメールの送り方を入口ごとに保てるか。次の依頼（仮予約に失効の日時を持たせる）で、どこを開くか | 本文を作成済み |
-| Day 3 State | 問い合わせ対応で、「社内で確認している間は保留にしたい」という依頼が来る | 入力ごとのメソッドで状態を調べる形と、状態ごとに動作をまとめる形を比べる。保留中に何が起きるかを、どこで読むか | コードで確認済み |
+| Day 3 State | 問い合わせ対応で、「社内で確認している間は保留にしたい」という依頼が来る | 入力ごとのメソッドで状態を調べる形と、状態ごとに動作をまとめる形を比べる。保留中に何が起きるかを、どこで読むか | 本文を作成済み |
 | Day 4 Observer | 予約の確定後に、清掃の手配と受付スタッフへの通知が加わる。取り消されたら、それも取り消す | 確定・取消の処理から順に呼ぶ形と、確定・取消を知らせて受け手がそれぞれ動く形を比べる。受け手を足すときに、どこを開くか | コードで確認済み |
 | Day 5 Adapter | 2号店で、ビル指定の B社製の鍵を使う。確定メールで暗証番号を案内し、キャンセルされたら使えなくする | 外部の部品が返したもの（お客さんに渡す暗証番号、取消に要る発行の番号、失敗の知らせ方）を、予約のどこまで持ち込むか | コードで確認済み |
 | Day 6 Decorator | 形は Java の入出力で読み、HTTP の Interceptor で現場での出会い方を知る。最後に、「鍵は発行されたのに、予約の側には失敗に見える」障害を再現するテストで判断する | 前後に処理を足すとき、どこに書くか。元の部品と同じ呼び方を保って、使う場所ごとに、振る舞いを足したり外したりしたいか | コードで確認済み。依頼から比べる回ではなく、読む・出会う・判断する回 |
@@ -351,76 +351,78 @@ class RecurringReservationService {
 
 ## Day 3：State（問い合わせ対応）
 
+本文は `code_design/day3.md`、比較のコードは `code_design/examples/day3/`（[Issue #287](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/287)）。下のコードは、そこからの抜粋。
+
 ### 最初にあるもの
 予約についての問い合わせを、メールで受けている。問い合わせには状態があり、入力は3つ。どの入力も、問い合わせがどの状態のときにも届く。
 
-| 入力 | 未対応 | 対応中 | お客さんの返信待ち | 完了 |
-|---|---|---|---|---|
-| お客さんのメールが届く | 追記するだけ | 追記して、担当に知らせる | 追記して対応中に戻し、担当に知らせる | 7日以内なら再開。過ぎていたら新しい問い合わせを起こす |
-| スタッフが返信する | 担当を自分にして送り、返信待ちへ | 送って、返信待ちへ | 送る（追伸） | できない |
-| 時間がたつ | 1日で責任者に知らせる | 2日動きがなければ担当に催促 | 7日返信がなければ完了にする | 何もしない |
+| 状態 | お客さんのメールが届く | スタッフが返信する | 時間がたつ |
+|---|---|---|---|
+| 未対応 | 追記するだけ | 担当を自分にして送り、返信待ちへ | 1日で、責任者に一度だけ知らせる |
+| 対応中 | 追記して、担当に知らせる | 送って、返信待ちへ | 2日で、担当に一度だけ催促する |
+| お客さんの返信待ち | 追記して対応中に戻し、担当に知らせる | 送る（追伸。返信待ちのまま） | 7日で、完了にする |
+| 完了 | 完了になって7日たつ前なら、追記して再開（対応中へ）し、担当に知らせる。7日ちょうどからは、新しい問い合わせを起こす | できない（例外） | 何もしない |
 
-日数などの数字は仮のもの。
+時間の経過は、どの状態も同じ数え方にする（決定）：**その状態になってから N 日（ちょうどを含む）たったら、その状態にいる間に一度だけ**。メールが届いたり追伸を送ったりしても、状態が変わらなければ、数え直さない。完了した問い合わせにメールが届いたときも、同じ数え方にする。日数は、架空の業務ルール。
+
+問い合わせが持つのは、「今の状態になった日時」（`statusSince`）と「この状態で知らせたか」（`notified`）。状態を変えるメソッド `changeStatus` が、日時を覚え直し、「知らせたか」を戻す。保留専用の項目は作らない。
 
 ### 変更の依頼（本編で置くのは、この一つ）
-「社内で確認している間は、問い合わせを保留にしたい。保留中にもお客さんのメールは届く。そのとき、追記・通知・再開のどれをするか決めたい」
+「社内で確認している間は、問い合わせを保留にしたい。保留中にも、お客さんのメールは届く」
 
 入力の種類はそのままで、状態が一つ増える。増えた状態は、3つの入力すべてに答えを持つ必要がある。
 
-保留中の動作（決定。両方の形で同じものを見せる）：
+| 状態 | お客さんのメールが届く | スタッフが返信する | 時間がたつ |
+|---|---|---|---|
+| 保留 | 追記して、担当に知らせる。保留のまま | 送って、返信待ちへ | 3日で、担当に一度だけ知らせる |
 
-| 入力 | 保留中の動作 |
-|---|---|
-| お客さんのメールが届く | 追記して、担当に知らせる。保留は続ける |
-| スタッフが返信する | 送って、保留を解き、お客さんの返信待ちにする |
-| 時間がたつ | 保留にしてから3日が経過した時点（3日ちょうどを含む）から、同じ保留につき一度だけ、担当に知らせる。最後のやり取りからではなく、保留に入った日時から数える |
-
-保留に入った日時は、保留にする操作のときに問い合わせに記録する。知らせたかどうか（`holdReminderSent`）も問い合わせに持ち、保留にするたびに「まだ知らせていない」に戻す。時間の経過は何度も呼ばれる（定期的な見回り）ので、知らせたあとは、同じ保留では知らせない。
+- 保留にできるのは、対応中のときだけ。保留を解くと、対応中に戻る
+- 保留を解いたあと、対応中の2日は、保留を解いた日時から数え直す（「その状態になってから」の決まりを、そのまま当てはめる）。保留にし直すと、また一度知らせる
 
 ### 変更前の素直な形（入力ごとのメソッドに `switch`）
-保留を足すには、メールの受信・スタッフの返信・時間の経過の3つのメソッドを開き、それぞれに `case` を足す。下は、保留を足したあとの形。保留の `case` は3つとも載せ、ほかの状態の `case` は一部を省いている。
+保留を足すには、`InquiryService` の3つのメソッドに、`case` を1つずつ足す。下は、保留を足したあとの形。保留の `case` は3つとも載せ、ほかの状態の `case` は一部を省いている。
 
 ```java
-class InquiryService {
-    void customerMail(Inquiry q, Mail mail) {
+public class InquiryService {
+    public void customerMail(Inquiry q, Mail mail) {
         switch (q.status()) {
-            case NEW -> q.append(mail.body(), mail.receivedAt());
+            case NOT_STARTED -> q.append(mail.body(), mail.receivedAt());
             case IN_PROGRESS -> {
                 q.append(mail.body(), mail.receivedAt());
                 notifier.toAssignee(q, "お客さんから追加の連絡");
             }
             case WAITING_CUSTOMER -> {
                 q.append(mail.body(), mail.receivedAt());
-                q.setStatus(Status.IN_PROGRESS);
+                q.changeStatus(InquiryStatus.IN_PROGRESS, mail.receivedAt());
                 notifier.toAssignee(q, "お客さんから返信");
             }
             case ON_HOLD -> {                                             // ← 保留で足す（1か所目）
                 q.append(mail.body(), mail.receivedAt());
                 notifier.toAssignee(q, "保留中にお客さんから連絡");
             }
-            case CLOSED -> { /* 7日以内なら再開、過ぎていたら新しい問い合わせ */ }
+            case CLOSED -> { /* 7日たつ前なら再開、7日ちょうどからは新しい問い合わせ */ }
         }
     }
 
-    void staffReply(Inquiry q, Staff staff, String text, LocalDateTime now) {
+    public void staffReply(Inquiry q, Staff staff, String text, LocalDateTime now) {
         switch (q.status()) {
             // 未対応・対応中・お客さんの返信待ちの case は省略
             case ON_HOLD -> {                                             // ← 保留で足す（2か所目）
                 outbox.send(q, text);
                 q.append(text, now);
-                q.setStatus(Status.WAITING_CUSTOMER);
+                q.changeStatus(InquiryStatus.WAITING_CUSTOMER, now);
             }
             case CLOSED -> throw new IllegalStateException("完了した問い合わせには返信できません");
         }
     }
 
-    void timePassed(Inquiry q, LocalDateTime now) {
+    public void timePassed(Inquiry q, LocalDateTime now) {
         switch (q.status()) {
             // 未対応・対応中・お客さんの返信待ちの case は省略
             case ON_HOLD -> {                                             // ← 保留で足す（3か所目）
-                if (!q.holdReminderSent() && !now.isBefore(q.heldAt().plusDays(3))) {
+                if (!q.notified() && q.hasPassed(3, now)) {
                     notifier.toAssignee(q, "保留にしてから3日たった");
-                    q.markHoldReminderSent();
+                    q.markNotified();
                 }
             }
             case CLOSED -> { }
@@ -430,77 +432,100 @@ class InquiryService {
 ```
 
 ### 変更後の形（状態ごとにまとめる）
+状態と部品の対応は、組み立てる場所（`AppSetup`）の `Map` に一度だけ書く（Day 1 と同じ形）。状態の部品は、通知やメール送信の部品を、コンストラクタで受け取る。
+
 ```java
-interface InquiryState {
-    void customerMail(Inquiry q, Mail mail, Tools t);
-    void staffReply(Inquiry q, Staff staff, String text, LocalDateTime now, Tools t);
-    void timePassed(Inquiry q, LocalDateTime now, Tools t);
+public interface InquiryState {
+    void customerMail(Inquiry q, Mail mail);
+    void staffReply(Inquiry q, Staff staff, String text, LocalDateTime now);
+    void timePassed(Inquiry q, LocalDateTime now);
 }
 
-class OnHold implements InquiryState {                  // 保留（社内で確認中）。足すのはこのクラスと、下の対応づけの1行。3つの動作は、上の3つの case と同じ
-    public void customerMail(Inquiry q, Mail mail, Tools t) {
+// 足すのはこのクラスと、AppSetup の1行。3つの動作は、上の3つの case と同じ
+public class OnHold implements InquiryState {
+    private final Notifier notifier;
+    private final Outbox outbox;
+    // コンストラクタは省略
+
+    public void customerMail(Inquiry q, Mail mail) {
         q.append(mail.body(), mail.receivedAt());
-        t.notifier().toAssignee(q, "保留中にお客さんから連絡");
+        notifier.toAssignee(q, "保留中にお客さんから連絡");
     }
-    public void staffReply(Inquiry q, Staff staff, String text, LocalDateTime now, Tools t) {
-        t.outbox().send(q, text);
+    public void staffReply(Inquiry q, Staff staff, String text, LocalDateTime now) {
+        outbox.send(q, text);
         q.append(text, now);
-        q.setStatus(Status.WAITING_CUSTOMER);
+        q.changeStatus(InquiryStatus.WAITING_CUSTOMER, now);
     }
-    public void timePassed(Inquiry q, LocalDateTime now, Tools t) {
-        if (!q.holdReminderSent() && !now.isBefore(q.heldAt().plusDays(3))) {
-            t.notifier().toAssignee(q, "保留にしてから3日たった");
-            q.markHoldReminderSent();
+    public void timePassed(Inquiry q, LocalDateTime now) {
+        if (!q.notified() && q.hasPassed(3, now)) {
+            notifier.toAssignee(q, "保留にしてから3日たった");
+            q.markNotified();
         }
     }
 }
 
-class InquiryService {
-    private InquiryState stateOf(Inquiry q) {
-        return switch (q.status()) {
-            case NEW -> new NewInquiry();
-            case IN_PROGRESS -> new InProgress();
-            case WAITING_CUSTOMER -> new WaitingCustomer();
-            case ON_HOLD -> new OnHold();
-            case CLOSED -> new Closed();
-        };
-    }
-    void customerMail(Inquiry q, Mail mail) { stateOf(q).customerMail(q, mail, tools); }
+public class InquiryService {
+    private final Map<InquiryStatus, InquiryState> states;
+
+    public void customerMail(Inquiry q, Mail mail) { states.get(q.status()).customerMail(q, mail); }
     // staffReply・timePassed も同じ形
 }
+
+// AppSetup
+return new InquiryService(Map.of(
+        InquiryStatus.NOT_STARTED, new NotStarted(notifier, outbox),
+        InquiryStatus.IN_PROGRESS, new InProgress(notifier, outbox),
+        InquiryStatus.WAITING_CUSTOMER, new WaitingCustomer(notifier, outbox),
+        InquiryStatus.ON_HOLD, new OnHold(notifier, outbox),          // ← 保留で足す
+        InquiryStatus.CLOSED, new Closed(notifier, inquiries)));
 ```
 
-保留にする・保留を解く操作は、この例では状態の部品に入れず、サービスのメソッドに置く（どちらの形でも同じ書き方）。理由は、この二つが「許される状態かを確かめて、決まった状態に切り替える」だけだから（保留にするときは、保留に入った日時も記録する）。これはこの例での判断で、決まりではない。特定の状態でしか起きない操作でも、その状態に固有の仕事があるなら、状態のクラスに置いてよい。
+保留にする・保留を解く操作は、この例では状態の部品に入れず、サービスのメソッドに置く（どちらの形でも同じ書き方）。理由は、この二つが「許される状態かを確かめて、決まった状態に切り替える」だけだから。これはこの例での判断で、決まりではない。特定の状態でしか起きない操作でも、その状態に固有の仕事があるなら、状態のクラスに置いてよい。
 
 ### 変更後に減る手間（コードで確認済み）
+状態の列挙値と、保留にする・解く操作は、どちらの形でも要る。
 
 | 読みたいこと・やりたいこと | 入力ごとの形 | 状態ごとの形 |
 |---|---|---|
-| 保留を足す | メールの受信・スタッフの返信・時間の経過の3か所を開く | `OnHold` に3つの動作をまとめ、対応づけに1行足す |
+| 保留を足す | `InquiryService` の3つのメソッドに、`case` を1つずつ（3か所） | `OnHold` を新しく作り、`AppSetup` に登録を1行足す |
 | 保留中に何が起きるか | 3つのメソッドから拾う | `OnHold` を読めば分かる |
 | メールを受信したら、状態ごとにどうなるか | `customerMail` を読めば分かる | 状態の数だけクラスを見る |
 
 3行目は、入力ごとの形のほうが読みやすい。どちらの読み方が多いかで選ぶ。
 
-### コンパイルでの検出（今回のコードの書き方で得られた利点）
-- 状態ごとの形で、状態を足して対応づけを忘れるとコンパイルエラーになり、`OnHold` で入力の一つを書き忘れてもコンパイルエラーになる。これは、状態と部品の対応を、全ケースを扱う必要がある `switch` 式にし、インターフェースの各入力に既定の実装を置いていないから
-- 入力ごとの形は、上のコード（値を返さない `switch` 文）だと、状態だけ足して `case` を書かなくてもコンパイルが通り、保留中に届いたメールが追記されずに消える
-- ただし、入力ごとの形でも、各入力を全ケースを扱う必要がある `switch` 式（たとえば次の状態を返す式）で書けば、分岐の漏れはコンパイルで検出できる（確かめた）
-- つまり、検出は形そのものの利点ではなく、書き方で得られる利点。書き方をそろえても残る差は、「保留中の動作をどこで読むか」
+### 受講者への問い（Day 3 の演習。決定）
+1. 「保留」を足すとき、どのファイルを開いて、どこを直すか（2つの形それぞれについて）
+2. 「お客さんのメールが届いたら、状態ごとにどうなるか」を調べたい。2つの形で、それぞれどこを読むか。このシステムを受け持つとしたら、自分ならどちらの形を選ぶか
+
+### 本文には入れなかったこと：コンパイルでの検出
+Day 1 と同じ判断で、Java の `switch` 文と `switch` 式の違いの話は、本文に入れない。本文には、足し忘れたときに実際に起きることだけを、2つの形とも一文ずつ書く（どちらも CI で確かめる）。
+
+- 入力ごとの形（`switch` 文）：`customerMail` の `case` を足し忘れると、コンパイルも実行も通り、保留中に届いたメールが追記されずに消える
+- 状態ごとの形（`Map`）：登録を忘れると、コンパイルは通り、保留中の問い合わせに最初の入力が来たところで例外になる
+- どちらの形でも、全ケースを扱う必要がある `switch` 式で書けば、漏れはコンパイルで検出できる。検出できるかは、形ではなく、書き方で決まる
 
 ### 元の形で十分な条件
-- 表のマスの多くが「できない」になる（操作のほとんどが、特定の状態でしか起きない）なら、状態の列と、操作ごとの確認で足りる
-- 状態ごとの違いが、一つの決まりにまとめられるなら、共通のメソッド一つで足りる（清掃の手配がこの例。Day 4 の最後で振り返る）
+- 表のマスの多くが「できない」になる（操作のほとんどが、特定の状態でしか起きない）なら、状態の列と、操作ごとの確認で足りる。予約の状態（仮予約・確定・取消）が、この例
+- 状態ごとの違いが、一つの決まりにまとめられるなら、共通のメソッド一つで足りる（清掃の手配がこの例。Day 4 の最後で振り返る。Day 3 の本文には書かない）
 - 入力の種類が増えていく見込みなら、入力ごとの形のほうが足しやすい（Day 1 の「操作が増えるとき」と同じ）
 
 ### 対比は Day 3 に置かない
 Day 3 は、問い合わせ対応だけで比較が成り立つ。清掃の手配との対比は、清掃の仕事を知ったあとの Day 4 の最後で、短く振り返る（Day 4 の「最後に短く振り返る」を参照）。
 
+### 本文を作るときに変えたこと
+- **時間の経過の決まりを、一つにそろえた**。前は、未対応と対応中の知らせの境界と回数が決まっておらず、「2日動きがなければ」「7日返信がなければ」と、数え始めも状態ごとに違って読めた
+- **問い合わせが持つ項目**：`heldAt`・`holdReminderSent` を、`statusSince`・`notified` に置き換えた。数え方が同じなので、保留専用の項目は要らない
+- **状態から部品を選ぶところは、`Map`**（前は `switch` 式）。部品は、`Tools` をメソッドの引数で渡すのをやめ、コンストラクタで受け取る。Day 1 と同じ形にして、新しく覚えることを増やさないため
+- **保留にできるのは対応中のときだけ**で、解くと対応中に戻る、と決めた
+- **問い2は、読む向きの問い**にした。Day 1 の「操作が増えるとき」と同じ形の問いを、繰り返さないため
+- **未対応の名前**は、`NEW`・`NewInquiry` から `NOT_STARTED`・`NotStarted` に変えた。`NewInquiry` だと、「新しい問い合わせを起こす」処理のクラスに見えるため。状態の型は、`ReservationStatus` に合わせて `InquiryStatus` にした
+
 ### 本文にするときの注意
 - データで済ませる例（問い合わせの一覧の並べ替え）を、比較のあとに短く置く（「データの変更で済ませる依頼」を参照）
-- 日数（1日・2日・3日・7日）は、架空の業務ルールとして置く
-- 未対応（1日で責任者に知らせる）と対応中（2日動きがなければ担当に催促）の知らせも、保留と同じ問題がある。本文にするときに、境界（ちょうどを含むか）と回数（一度だけか、動きがあるたびに数え直すか）を決め、両方の形で同じ書き方にそろえる。上の表とコードの省略した部分は、まだ `isAfter` で毎回知らせる形のまま
-- 時間の経過は、今の日時を引数で受け取っている。本文では「時刻を固定して試せる」と説明するところまでにする。これは処理に使う値を渡しているだけなので、「依存を外から渡す」の例としては出さない
+- 時間の経過は、今の日時を引数で受け取る。Day 2 は部品の中で `LocalDateTime.now()` を呼んだが、Day 3 は「3日たったか」を確かめる回なので、決まった日時で試せるようにする。これは処理に使う値を渡しているだけなので、「依存を外から渡す」の例としては出さない
+- 折りたたみの外に載せるコードの量を、2つの形でそろえる。`switch` の形は `customerMail` の全文、状態ごとの形は `WaitingCustomer` の全文と、`AppSetup` の組み立てにし、残りは短い説明と `examples` へのリンクで済ませる。`AppSetup` は、問い1で開く場所なので、答える前に見せておく
+- 読む場所の違いの表は、問い2の答えになるので、折りたたみの外に置かない
+- クラス名の `InquiryState` は、比べる前から本文に出る。「State」は題名と見出しに出さず、「ステート」は名前の節で初めて出す
 
 ### State の題材を選ぶまでに比べたもの（どれもコードで確認）
 
@@ -1059,7 +1084,8 @@ class LoseResponseAfterIssue implements RoomKey {
 ### 比較を進めながら決める
 1. **言葉とクラス名**：`reserve`（予約の受付）・`confirm`（確定）・`cancel`（取消）・`extend`（延長）と、状態の名前。回をまたいで食い違わないように、比較を作りながらこのメモに足す
    - Day 1 で決めた名前：呼び出し側は `ReservationService`（`confirm`・`cancel`・`extend`）、部品を組み立てる場所は `AppSetup`、予約の状態は `ReservationStatus`（`TENTATIVE`・`CONFIRMED`・`CANCELLED`）。Day 4・Day 5 の比較のコードにある `Status` は、本文にするときに `ReservationStatus` にそろえる。Day 4 の `payments.forMethod(…)` も、Day 1 の `payments.get(…)` にそろえる
-   - Day 3・Day 4・Day 5 にある、コンパイルでの検出の話は、その回を作るときに、本文に入れるかを見直す
+   - Day 3 で決めた名前：受け持つのは `InquiryService`（`customerMail`・`staffReply`・`timePassed`・`hold`・`release`）、問い合わせの状態は `InquiryStatus`（`NOT_STARTED`・`IN_PROGRESS`・`WAITING_CUSTOMER`・`ON_HOLD`・`CLOSED`）
+   - Day 4・Day 5 にある、コンパイルでの検出の話は、その回を作るときに、本文に入れるかを見直す（Day 3 は、入れなかった）
    - Day 5 の `RoomKeys.forSite` は、Day 5 を作るときに見直す（Day 1 では、選ぶためだけのクラスをやめた）
 
 ### 本文に着手する前に決める
@@ -1100,6 +1126,8 @@ class LoseResponseAfterIssue implements RoomKey {
 
 Day 2 の本文も作った（[Issue #276](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/276)）。公開を再開する条件は、「全部の Day がそろってから」に決まった。
 
+Day 3 の本文も作った（[Issue #287](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/287)）。
+
 1. 受講者の目線で読み、直すところと、受講者向けの穴埋めや自動採点が要るかを決める（まだ決めていない）
-2. 残りの回（Day 3〜6）の本文に展開する
+2. 残りの回（Day 4〜6）の本文に展開する
 3. Day 5 の発展（Null Object、発行できたか分からない結果）、Day 7（Template Method）、Facade（月次請求の Excel 出力）を同じやり方で比べ、入れるか外すかを決める（1・2 と並行でよい）
