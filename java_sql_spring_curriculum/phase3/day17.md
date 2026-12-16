@@ -597,9 +597,11 @@ public class TodoServiceImpl implements TodoService {
     }
 ```
 
-新しく使う import は、次の4つです。
+新しく使う import は、次の5つです。`findAll` の戻り値が `Collection` から `List` に変わったので、`java.util.Collection` の代わりに `java.util.List` を使います。
 
 ```java
+import java.util.List;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.RequestParam;
 
