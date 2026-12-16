@@ -541,7 +541,7 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
 - 「作成すると一覧に表示される」：一覧の Model の `todos` の代わりに `page`（`Page<?>`）を取り出し、`getTotalElements()` と `getContent()` で確かめる形に変えます。
 - 「完了にできる」を「完了と未完了に戻すができる」にして、完了にしたあと `/todo/unfinish` で未完了に戻せることも確かめます。
 - Day17 の「一覧には自分のToDoだけが表示される_B03」は、Repository のテスト（検索条件で自分のToDoだけ）で確かめているので、消します。
-- `todosOnList` メソッドを使っている人は、メソッドの中で `todos` を取り出しているところを、次のように変えます。変えないと、このメソッドを使うテストが `NullPointerException` で失敗します。この場合、「作成すると一覧に表示される」は `todosOnList` を使ったままで構いません。
+- `todosOnList` メソッドを使っている人は、メソッドの中で `todos` を取り出しているところを、次のように変えます。変えないと、このメソッドを使うテストが `NullPointerException` で失敗します。ただし、`todosOnList` が返すのは1ページ分のToDoだけで、全件数は分かりません。「作成すると一覧に表示される」では `todosOnList` を使わず、上のとおり `page` を取り出して、`getTotalElements()` も確かめてください。
 
   ```java
           Page<Todo> page = (Page<Todo>) result.getModelAndView().getModel().get("page");
