@@ -7,9 +7,9 @@ import java.util.List;
 public class ReservationRepository {
     private final List<Reservation> saved = new ArrayList<>();
 
-    // 同じ部屋で、時間の重なる予約があるか
+    // 同じ部屋（名前で見分ける）で、時間の重なる予約があるか
     public boolean existsOverlap(Room room, TimeSlot slot) {
-        return saved.stream().anyMatch(r -> r.room().equals(room) && r.slot().overlaps(slot));
+        return saved.stream().anyMatch(r -> r.room().name().equals(room.name()) && r.slot().overlaps(slot));
     }
 
     public void save(Reservation reservation) {

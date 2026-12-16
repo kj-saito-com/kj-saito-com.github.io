@@ -113,6 +113,8 @@ public class Day2Check {
             actual = e.getClass();
         }
         check("Web から、埋まっている枠を予約：例外になる", SlotTakenException.class, actual);
+        check("　無料取消の日数の設定が変わっても、同じ部屋とみなす", true,
+                s.reservations.existsOverlap(new Room(ROOM.name(), 5), WEEKS.get(0)));
         check("　保存した予約は、増えない", List.of(first), s.reservations.all());
         check("　メールは、増えない", 1, s.mailer.sent().size());
     }
