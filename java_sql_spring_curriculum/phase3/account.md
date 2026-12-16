@@ -8,6 +8,8 @@ title: "発展A：アカウント登録とパスワードのハッシュ化"
 
 Day19 の完成形（43件成功）から独立して進めます。開始前に変更をコミットし、Day19 の最終コミットを起点に `git switch -c extra-account 起点のコミットID` で新しいブランチを作ります。`起点のコミットID` は `git log --oneline` で調べた値に置き換えます。ブランチを切り替えてもデータベースは切り替わりません。両方試す場合は、先に発展A、次に列を増やす発展Bの順がおすすめです。
 
+切り替えたら、`todo` フォルダで `mvn clean test` を実行します。別のブランチでコンパイルしたクラスを消してから、Day19 の43件が成功することを確かめます。
+
 ## 学習の目的
 
 これまでは、初期データや SQL で利用者を用意しました。今度はログイン画面から利用者自身が登録できるようにします（F09）。Day19 の日付と違い、ここでは2項目が等しいかを調べます。
@@ -202,7 +204,7 @@ Size.accountCreateForm.lastName = {0}は{1}文字以内で入力してくださ�
 Pattern.accountCreateForm.username = {0}は半角英数字と「_」だけで入力してください。
 ```
 
-**③ ファイルの最後（`todoDescription = 説明` の下）**：②の文言の `{0}` に入る、項目名です。
+**③ ファイルの最後**：②の文言の `{0}` に入る、項目名です。
 
 ```properties
 username = ユーザー名
@@ -648,7 +650,7 @@ mvn test -Dtest=AccountControllerTest
 
 #### 課題
 
-**① `AccountController.java`**：`create` の `TODO（演習4）` の2か所を埋めます。流れは「4. 画面の流れ」のとおりで、Day17 で作った ToDo の更新と同じ形です。Form のパスワードは `Account` に入れず、`AccountService` の `create` に別の引数で渡します。
+**① `AccountController.java`**：`create` の `TODO（演習4）` の2か所を埋めます。流れは「4. 画面の流れ」のとおりで、Day18 で作った ToDo の更新と同じ形です。Form のパスワードは `Account` に入れず、`AccountService` の `create` に別の引数で渡します。
 
 **② `account/createForm.jsp`（新しく作る）**：次のコードを貼り付けて、`TODO` の2か所に、パスワードの入力欄を置きます。ほかの部分は、Day18 の更新画面と同じ形です。
 
@@ -791,11 +793,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
    - パスワードを8文字以上にして、確認用パスワードを違う値にする
    - ユーザー名に「demo」（使われている）
 3. エラーで画面に戻ったとき、パスワードの欄が空になっていることを確かめる。`<form:input>` で書いていても `mvn test` は成功するので、ここで必ず確かめる。
-4. 正しく入力して登録し、ログイン画面に「アカウントを登録しました。ログインしてください。」と表示されることを確かめる。そのユーザーでログインし、ToDo が1件もないこと（`demo` の ToDo が見えないこと）を確かめる。
+4. ユーザー名に `manual_a` を使って正しく入力して登録し、ログイン画面に「アカウントを登録しました。ログインしてください。」と表示されることを確かめる。そのユーザーでログインし、ToDo が1件もないこと（`demo` の ToDo が見えないこと）を確かめる。
 5. Home（`http://localhost:8080/todo/`）を開き、`Hello 名 姓!` の順に、登録した氏名が表示されることを確かめる。姓と名が逆なら、`AccountController` の `create` で、Form から `Account` に入れるところを見直す。
 6. ログアウトしてから、`http://localhost:8080/todo/account` を開き、ログイン画面に移ることを確かめる。`System Error!` の画面になったら、`SpringSecurityConfig` で、ログインしなくても使える URL を広げすぎている。登録画面の2つの URL だけを許可する。
-7. A5:SQL Mk-2 で `SELECT username, password FROM account;` を実行し、登録したユーザーのパスワードが `{pbkdf2}…` の形で保存されていて、入力したパスワードがどこにも見えないことを確かめる。同じパスワードでもう1人登録し、ハッシュ値が違うことも確かめる。
+7. A5:SQL Mk-2 で `SELECT username, password FROM account;` を実行し、登録したユーザーのパスワードが `{pbkdf2}…` の形で保存されていて、入力したパスワードがどこにも見えないことを確かめる。同じパスワードで `manual_b` を登録し、ハッシュ値が違うことも確かめる。
 
+> 再度試す場合は `manual_a2`、`manual_b2` のように未使用の名前を使います。テストで使う `new_user` は登録しないでください。
+>
 > 手順2の「文字数のメッセージが1つだけ」と、手順5・6は、間違えていても `mvn test` は全部成功します。ブラウザで確かめてください。
 
 ### 演習6: 考えてみよう（難易度：発展）
