@@ -15,6 +15,8 @@ import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.terasoluna.gfw.common.exception.BusinessException;
 
@@ -33,6 +35,7 @@ class CreateRaceTest extends RaceFixture {
 abstract class RaceFixture {
     @Autowired DataSource source;
     @Autowired TodoService service;
+    @Autowired PlatformTransactionManager manager;
     final String user = "race_" + UUID.randomUUID();
     final String finishedId = UUID.randomUUID().toString();
 
@@ -45,15 +48,18 @@ abstract class RaceFixture {
 
     void race(Runnable second) throws Exception {
         var db = new JdbcTemplate(source);
-        db.update("INSERT INTO account VALUES (?, 'dummy', 'Test', 'Race')", user);
-        var pool = Executors.newFixedThreadPool(2);
-        try {
+        var tx = new TransactionTemplate(manager);
+        tx.executeWithoutResult(status -> {
+            db.update("INSERT INTO account (username, password, first_name, last_name) VALUES (?, 'dummy', 'Test', 'Race')", user);
             for (int i = 0; i < 5; i++) {
                 db.update("""
                         INSERT INTO todo (todo_id, username, todo_title, finished, created_at)
                         VALUES (?, ?, '準備', ?, CURRENT_TIMESTAMP)
                         """, i == 4 ? finishedId : UUID.randomUUID().toString(), user, i == 4);
             }
+        });
+        var pool = Executors.newFixedThreadPool(2);
+        try {
             // 別接続で先にロックし、両方の処理が同じ行を待ってから解放する。
             try (Connection gate = source.getConnection()) {
                 gate.setAutoCommit(false);
@@ -91,8 +97,10 @@ abstract class RaceFixture {
         } finally {
             pool.shutdownNow();
             assertTrue(pool.awaitTermination(15, TimeUnit.SECONDS), "処理が終了しません");
-            db.update("DELETE FROM todo WHERE username=?", user);
-            db.update("DELETE FROM account WHERE username=?", user);
+            tx.executeWithoutResult(status -> {
+                db.update("DELETE FROM todo WHERE username=?", user);
+                db.update("DELETE FROM account WHERE username=?", user);
+            });
         }
     }
 

@@ -42,7 +42,7 @@ CREATED_ON_ROUND2 = {
     19: [J + 'app/account/AccountCreateForm.java', J + 'app/account/AccountCreateFormValidator.java',
          J + 'domain/service/account/AccountService.java', J + 'domain/service/account/AccountServiceImpl.java',
          V + 'account/createForm.jsp', T + 'domain/service/account'],
-    18: [J + 'domain/repository/todo/TodoCriteria.java', J + 'app/todo/TodoSearchForm.java'],
+    18: [T + 'domain/service/todo/UnfinishRaceTest.java', J + 'domain/repository/todo/TodoCriteria.java', J + 'app/todo/TodoSearchForm.java'],
 }
 
 
@@ -78,6 +78,7 @@ def build_round2(day, dest):
             remove_paths(dest, paths)
     copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day18'), dest)
     if day == 17:
+        remove_paths(dest, [T + 'domain/service/todo/CreateRaceTest.java'])
         copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day17'), dest)
 
 
