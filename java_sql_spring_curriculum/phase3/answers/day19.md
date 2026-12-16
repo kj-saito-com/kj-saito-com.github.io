@@ -159,6 +159,7 @@ package com.example.todo.domain.service.account;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -170,6 +171,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.terasoluna.gfw.common.exception.BusinessException;
 
@@ -213,8 +215,24 @@ class AccountServiceImplTest {
         assertEquals("e.td.account.8001", e.getResultMessages().getList().get(0).getCode());
         verify(accountRepository, never()).create(any());
     }
+
+    @Test
+    void 同時に同じユーザー名が登録されたら登録できない_B06() {
+        // 先の確認では見つからないのに、INSERT で主キー制約のエラーになる＝その間に別の人が登録した
+        when(accountRepository.findById("taro")).thenReturn(Optional.empty());
+        doThrow(new DuplicateKeyException("account_pkey")).when(accountRepository).create(any());
+        Account account = new Account();
+        account.setUsername("taro");
+
+        BusinessException e = assertThrows(BusinessException.class,
+                () -> accountService.create(account, "password123"));
+
+        assertEquals("e.td.account.8001", e.getResultMessages().getList().get(0).getCode());
+    }
 }
 ```
+
+- 「同時に同じユーザー名が登録されたら登録できない_B06」では、2人を本当に同時に動かす代わりに、そのとき Service から見えること（`findById` では見つからないのに、`create` が `DuplicateKeyException` になる）を、モックで作っています。`create` を `try` 〜 `catch` で囲んでいないと、`DuplicateKeyException` がそのまま投げられて、このテストが失敗します。
 
 ## 演習3: 入力チェック
 

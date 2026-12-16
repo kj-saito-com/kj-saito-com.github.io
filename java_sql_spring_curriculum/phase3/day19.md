@@ -279,7 +279,7 @@ public class AccountServiceImpl implements AccountService {
 }
 ```
 
-**③ テスト：`AccountServiceImplTest.java`**（`src/test/java` の同じパッケージに作る）：2つのテストの `TODO` を埋めます。`fail` は、書き終えたら消します。
+**③ テスト：`AccountServiceImplTest.java`**（`src/test/java` の同じパッケージに作る）：3つのテストの `TODO` を埋めます。`fail` は、書き終えたら消します。
 
 ```java
 package com.example.todo.domain.service.account;
@@ -288,6 +288,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -299,6 +300,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.terasoluna.gfw.common.exception.BusinessException;
 
@@ -328,22 +330,39 @@ class AccountServiceImplTest {
         // TODO: すでに使われているユーザー名で登録すると、業務エラー（e.td.account.8001）になり、登録されないことを確かめる
         fail("未実装：テストを書いたら、この行を消す");
     }
+
+    @Test
+    void 同時に同じユーザー名が登録されたら登録できない_B06() {
+        // TODO: 先の確認では見つからなかったのに、登録するときに主キー制約のエラーになった場面を作り、
+        //       B06 と同じ業務エラーになることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
 }
 ```
+
+3つ目のテストでは、2人を本当に同時に動かす必要はありません。「3. 重複のチェック（B06）」で説明した場面が、Service からどう見えるかを、モックで作ります。
+
+**書き方の例**：`create` のように **戻り値のないメソッド** に例外を投げさせるときは、`when(…).thenReturn(…)` ではなく、`doThrow(投げる例外).when(モック).メソッド(引数)` の形で書きます。次の例は、「3. 重複のチェック（B06）」の例の `departmentRepository` をモックにして、部門の削除を失敗させています。
+
+```java
+doThrow(new DataIntegrityViolationException("社員がいる")).when(departmentRepository).delete(1);
+```
+
+`when(…)` のかっこに入れるのは **モックだけ** で、`.delete(1)` はその外に書きます。
 
 > `PasswordEncoder` もモックにします。本物のハッシュ化は時間がかかり、毎回ちがう値になるので、テストでは「`encode` が返した値が、そのまま保存される」ことを確かめれば十分です。本物の `PasswordEncoder` で正しくログインできることは、演習4の Controller のテストで確かめます。
 
 #### 動かし方
 
-`（リポジトリ）\todo` フォルダで次を実行し、`Tests run: 2, Failures: 0, Errors: 0` になれば成功です。PostgreSQL は使いません。
+`（リポジトリ）\todo` フォルダで次を実行し、`Tests run: 3, Failures: 0, Errors: 0` になれば成功です。PostgreSQL は使いません。
 
 ```
 mvn test -Dtest=AccountServiceImplTest
 ```
 
-続けて `mvn test` を実行すると、全部で `Tests run: 38, Failures: 0, Errors: 0` になります（Day18 の終わりの36件に、今日の2件が加わります）。
+続けて `mvn test` を実行すると、全部で `Tests run: 39, Failures: 0, Errors: 0` になります（Day18 の終わりの36件に、今日の3件が加わります）。
 
-> **`DuplicateKeyException` の処理を書き忘れても、今日のテストは失敗しません。** 2人が同時に登録する場面は、テストで作っていないからです。「3. 重複のチェック（B06）」を見ながら、自分のコードを読み直してください。
+> **「同時に同じユーザー名が登録されたら登録できない_B06」だけが失敗するとき**：`DuplicateKeyException` が投げられたと出ていれば、`AccountServiceImpl` の `create` で、登録するときの例外を業務エラーに変えていません。「3. 重複のチェック（B06）」を見直してください。
 
 ### 演習3: 入力チェック（難易度：応用）
 
@@ -617,7 +636,7 @@ PostgreSQL が動いていることを確かめて、`（リポジトリ）\todo
 mvn test -Dtest=AccountControllerTest
 ```
 
-続けて `mvn test` を実行すると、全部で `Tests run: 41, Failures: 0, Errors: 0` になります。
+続けて `mvn test` を実行すると、全部で `Tests run: 42, Failures: 0, Errors: 0` になります。
 
 - 「登録画面はログインしなくても表示できる」が失敗したら、④の設定の場所と URL を見直します。
 - 「確認用パスワードが違うとエラーになる」が失敗したら、②の Validator と、③の `TODO（演習3）` の2か所を見直します。
@@ -754,7 +773,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 #### 動かし方
 
-`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 44, Failures: 0, Errors: 0` になれば成功です（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7・`AccountServiceImplTest` 2・`TodoServiceImplTest` 12・`AccountControllerTest` 7・`TodoControllerTest` 8・`LoginTest` 5）。
+`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 45, Failures: 0, Errors: 0` になれば成功です（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7・`AccountServiceImplTest` 3・`TodoServiceImplTest` 12・`AccountControllerTest` 7・`TodoControllerTest` 8・`LoginTest` 5）。
 
 > **Day18 の終わりが36件でなかった人**：演習2〜4の件数も、同じ数だけ違います。多くても、失敗がなければ、そのまま進めて構いません。
 

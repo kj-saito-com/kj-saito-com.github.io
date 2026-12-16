@@ -6,7 +6,7 @@ title: "Day 20: 総合演習（動作確認、例外処理、テストとレビ�
 
 演習1〜4の解答は、[`reference-app/final`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/final)（Day19 の完成形）で確かめた結果です。
 演習5（追加課題）のコードは、final に [`reference-app/checkpoints/day20`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/checkpoints/day20) を重ねたものです。
-GitHub Actions で、このアプリのビルド・テスト（52件）、移行の SQL、Tomcat で起動して画面から期限日を操作できることを毎回確かめています。
+GitHub Actions で、このアプリのビルド・テスト（53件）、移行の SQL、Tomcat で起動して画面から期限日を操作できることを毎回確かめています。
 
 ## 演習1: 仕様と動きを照合する
 
@@ -53,7 +53,7 @@ GitHub Actions で、このアプリのビルド・テスト（52件）、移行
 | B03 | `TodoServiceImplTest.findOne_他人のToDoは見つからない扱いになる_B03`、`delete_他人のToDoは削除できない_B03`、`TodoControllerTest.他人のToDoは表示も削除もできない_B03`、`TodoRepositoryTest.検索条件で自分のToDoだけを絞り込める` |
 | B04 | `TodoServiceImplTest.unfinish_未完了のToDoは戻せない_B04` |
 | B05 | `TodoRepositoryTest.バージョンが古ければ更新されない_楽観ロック`、`TodoServiceImplTest.update_バージョンが合わなければ業務エラー_B05`、`TodoControllerTest.更新できる_古いバージョンでは更新できない_B05` |
-| B06 | `AccountServiceImplTest.ユーザー名が使われていたら登録できない_B06`、`AccountControllerTest.使われているユーザー名は登録できない_B06`、`AccountRepositoryTest.同じユーザー名は登録できない` |
+| B06 | `AccountServiceImplTest.ユーザー名が使われていたら登録できない_B06`、`AccountServiceImplTest.同時に同じユーザー名が登録されたら登録できない_B06`、`AccountControllerTest.使われているユーザー名は登録できない_B06`、`AccountRepositoryTest.同じユーザー名は登録できない` |
 | B07 | `AccountServiceImplTest.登録するとパスワードはハッシュ化して保存される_B07`、`AccountControllerTest.登録したアカウントでログインできる` |
 
 **3. 壊したときに失敗するテスト**（final で確かめた結果）
