@@ -102,6 +102,8 @@ if DAY >= 18:
 
 if DAY >= 19:
     # 検索
+    check('<label for="searchTitle">' in lst.text and lst.text.count('id="searchTitle"') == 1
+          and lst.text.count('id="todoTitle"') == 1, 'タイトルの検索欄と作成欄に別のIDがある')
     r = get('/todo/list?todoTitle=100%25&finished=false')
     check(len(todo_ids(r.text)) == 4, '検索（タイトルに % を含む・未完了）')
     r = get('/todo/list?finished=true')

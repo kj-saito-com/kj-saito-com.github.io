@@ -236,14 +236,18 @@ todoDescription = 説明
 
 貼り付けたら、統一仕様の「5.6 メッセージ」の表と見比べて、`e.td.todo.8001` の `{0}` に何が入るかを確かめてください。
 
-**③ `TodoServiceImpl.java`**：`findOne` と `create` を、次に置き換えます。今日の変更は、`ResultMessage.fromText(…)` の英語の文言を、メッセージコードに変えたことだけです。ID と上限の件数は、文言の `{0}` に入れる値として渡します。
+**③ `TodoServiceImpl.java`**：`findOne` と `create` を1つずつ置き換えます。2つの間にある `findAll` は残してください。今日の変更は、`ResultMessage.fromText(…)` の英語の文言を、メッセージコードに変えたことだけです。ID と上限の件数は、文言の `{0}` に入れる値として渡します。
 
 ```java
     private Todo findOne(String todoId) {
         return todoRepository.findById(todoId).orElseThrow(() -> new ResourceNotFoundException(
                 ResultMessages.error().add("e.td.todo.5001", todoId)));
     }
+```
 
+次は `create` です。直前の `@Override` も含めて置き換えます。
+
+```java
     @Override
     public Todo create(Todo todo) {
         // B01：未完了のToDoは5件まで

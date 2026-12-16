@@ -8,7 +8,7 @@ title: "発展B：期限日を設計して追加する - 解答例"
 
 本編43件に8件を追加した51件が基準です。ファイル名と組み立て用の番号は旧版との対応のため `migration-day20.sql` と `checkpoints/day20` を使います。この課題は修了後に選んでください。
 
-### 設計
+## 設計
 
 | 層 | ファイル | 変えること |
 |---|---|---|
@@ -22,6 +22,8 @@ title: "発展B：期限日を設計して追加する - 解答例"
 | テスト | `TodoTest`、`TodoRepositoryDueDateTest`、`TodoDueDateControllerTest` | 期限切れの判定、期限日の登録・更新、B08、型変換のエラー |
 
 `TodoMapper` は変えません。`TodoForm` と `Todo` の `dueDate` は名前も型（`LocalDate`）も同じなので、MapStruct が自動で詰め替えます。
+
+## テーブルの変更
 
 ### `src/main/resources/database/migration-day20.sql`
 
@@ -58,6 +60,8 @@ CREATE TABLE todo (
 
 CREATE INDEX idx_todo_username_finished ON todo (username, finished);
 ```
+
+## 期限日の判定と保存
 
 ### `src/main/java/com/example/todo/domain/model/Todo.java`
 
@@ -462,6 +466,8 @@ public class TodoServiceImpl implements TodoService {
 }
 ```
 
+## 入力チェックと画面
+
 ### `src/main/java/com/example/todo/app/todo/TodoForm.java`
 
 ```java
@@ -836,8 +842,8 @@ public class TodoController {
         <%-- 検索フォーム（Day19）。検索条件を URL に残すため GET で送る --%>
         <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
             modelAttribute="todoSearchForm" cssClass="search">
-            <form:label path="todoTitle">タイトル</form:label>
-            <form:input path="todoTitle" />
+            <label for="searchTitle">タイトル</label>
+            <form:input path="todoTitle" id="searchTitle" />
             <form:label path="finished">状態</form:label>
             <form:select path="finished">
                 <form:option value="">すべて</form:option>
@@ -1052,6 +1058,8 @@ e.td.todo.8005 = 終了日は開始日以降の日付を入力してください
 typeMismatch.todoSearchForm.createdFrom = 開始日を正しい日付で入力してください。
 typeMismatch.todoSearchForm.createdTo = 終了日を正しい日付で入力してください。
 ```
+
+## 期限日のテスト
 
 ### `src/test/java/com/example/todo/domain/model/TodoTest.java`
 

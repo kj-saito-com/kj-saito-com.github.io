@@ -8,6 +8,8 @@ title: "Day 19: 検索、ページ切り替え、作成日の相関チェック 
 
 一覧と件数の SQL は `whereByCriteria` を共有します。終端を翌日の0時未満にすると、終了日当日の深夜も取りこぼしません。逆順は空の一覧とは区別し、`page` を作らずにフォームへ戻します。
 
+## 演習1：検索条件
+
 ### `src/main/java/com/example/todo/domain/repository/todo/TodoCriteria.java`
 
 ```java
@@ -169,6 +171,8 @@ public interface TodoMapper {
     TodoCriteria map(TodoSearchForm form);
 }
 ```
+
+## 演習2：Repository
 
 ### `src/main/java/com/example/todo/domain/repository/todo/TodoRepository.java`
 
@@ -499,6 +503,8 @@ class TodoRepositoryTest {
 }
 ```
 
+## 演習3：1ページ分をまとめる
+
 ### `src/main/java/com/example/todo/domain/service/todo/TodoService.java`
 
 ```java
@@ -672,6 +678,8 @@ public class TodoServiceImpl implements TodoService {
     }
 }
 ```
+
+## 演習4：入力チェックと画面
 
 ### `src/main/java/com/example/todo/app/todo/TodoSearchFormValidator.java`
 
@@ -1019,8 +1027,8 @@ typeMismatch.todoSearchForm.createdTo = 終了日を正しい日付で入力し�
         <%-- 検索フォーム（Day19）。検索条件を URL に残すため GET で送る --%>
         <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
             modelAttribute="todoSearchForm" cssClass="search">
-            <form:label path="todoTitle">タイトル</form:label>
-            <form:input path="todoTitle" />
+            <label for="searchTitle">タイトル</label>
+            <form:input path="todoTitle" id="searchTitle" />
             <form:label path="finished">状態</form:label>
             <form:select path="finished">
                 <form:option value="">すべて</form:option>
@@ -1305,6 +1313,8 @@ class TodoControllerTest extends WebTestSupport {
     }
 }
 ```
+
+## 演習5：検索条件が次のページに残るか
 
 ### `search-test-data.sql`
 

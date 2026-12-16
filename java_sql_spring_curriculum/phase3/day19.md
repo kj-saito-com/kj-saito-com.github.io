@@ -601,8 +601,8 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
         <%-- 検索フォーム（Day19）。検索条件を URL に残すため GET で送る --%>
         <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
             modelAttribute="todoSearchForm" cssClass="search">
-            <form:label path="todoTitle">タイトル</form:label>
-            <form:input path="todoTitle" />
+            <label for="searchTitle">タイトル</label>
+            <form:input path="todoTitle" id="searchTitle" />
             <form:label path="finished">状態</form:label>
             <form:select path="finished">
                 <form:option value="">すべて</form:option>
