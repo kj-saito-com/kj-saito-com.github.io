@@ -318,8 +318,8 @@ com.example.todo
 ├── app                                   ← 画面に関係するもの（アプリケーション層）
 │   ├── welcome/HelloController           ← ブランクプロジェクトにあるもの
 │   ├── login/LoginController
-│   ├── account/AccountController, AccountCreateForm, AccountCreateFormValidator
-│   └── todo/TodoController, TodoForm, TodoSearchForm, TodoMapper
+│   ├── account/AccountController（発展Aで AccountCreateForm, AccountCreateFormValidator を追加）
+│   └── todo/TodoController, TodoForm, TodoSearchForm, TodoSearchFormValidator, TodoMapper
 ├── domain                                ← 業務のルールとデータ（ドメイン層）
 │   ├── model/Todo, Account
 │   ├── repository
@@ -327,7 +327,7 @@ com.example.todo
 │   │   └── account/AccountRepository
 │   └── service
 │       ├── todo/TodoService, TodoServiceImpl
-│       ├── account/AccountSharedService, AccountSharedServiceImpl, AccountService, AccountServiceImpl
+│       ├── account/AccountSharedService, AccountSharedServiceImpl（発展Aで AccountService, AccountServiceImpl を追加）
 │       └── userdetails/AccountUserDetails, AccountUserDetailsService
 └── config                                ← 設定クラス（ブランクプロジェクトにあるものを編集して使う）
 ```
@@ -472,10 +472,10 @@ public interface AccountService {           // 発展A
 | `HelloController` | `home(...)` | GET `/` | 16（ブランクプロジェクトのもの） |
 | `LoginController` | `loginForm()` | GET `/login/loginForm` | 16 |
 | `AccountController` | `view(...)` | GET `/account` | 16 |
-| | `createForm(...)` / `create(...)` | GET `/account/createForm`、POST `/account/create` | 19 |
+| | `createForm(...)` / `create(...)` | GET `/account/createForm`、POST `/account/create` | 発展A |
 | `TodoController` | `setUpForm()`、`list(...)` | GET `/todo/list` | 15 |
 | | `create(...)` / `finish(...)` / `delete(...)` | POST `/todo/create` など | 15 |
-| | `updateForm(...)` / `update(...)` | GET `/todo/updateForm`、POST `/todo/update` | 17 |
+| | `updateForm(...)` / `update(...)` | GET `/todo/updateForm`、POST `/todo/update` | 18 |
 | | `unfinish(...)` | POST `/todo/unfinish` | 18 |
 
 ログイン中のユーザーは、Controllerのメソッドの引数に `@AuthenticationPrincipal AccountUserDetails userDetails` と書いて受け取ります。
@@ -498,6 +498,7 @@ Day17（2周目の最初）で、次のコードを使って `src/main/resources
 | `e.td.todo.8002` | エラー | このToDoはすでに完了しています。 | E002 |
 | `e.td.todo.8003` | エラー | このToDoはまだ完了していません。 | |
 | `e.td.todo.8004` | エラー | ほかの画面で先に更新されました。一覧からやり直してください。 | |
+| `e.td.todo.8005` | エラー | 終了日は開始日以降の日付を入力してください。 | Day19 |
 | `i.td.account.0001` | 情報 | アカウントを登録しました。ログインしてください。 | |
 | `e.td.account.8001` | エラー | このユーザー名はすでに使われています。 | |
 | `e.td.account.8002` | エラー | パスワードと確認用パスワードが一致しません。 | |
