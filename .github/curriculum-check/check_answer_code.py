@@ -17,6 +17,8 @@
 - 比べる相手は、その Day の時点のアプリ。.github/reference-app-e2e/checkpoint.py で組み立てる
   （Day12〜13 は checkpoint 13、Day14・15 はそれぞれの checkpoint、Day16 は round1、
     Day17・18 はそれぞれの checkpoint、Day19 は final、Day20 は checkpoint 20）
+- ページの途中に <!-- answer-state: 17-1 --> と書くと、そこから下は、checkpoint.py のその状態と比べる
+  （Day17 は、4つの区切りのそれぞれが終わった時点のコードを載せているため）
 
 一致の決まり
 - ファイル全体と同じか、ファイルの一部（連続した行）と同じなら OK。行末の空白と空行は無視する
@@ -50,16 +52,19 @@ AT_START = re.compile(r'^#{2,6}\s+(?:[①-⑳]\s*)?([\w./-]+\.(' + EXTS + r'))(?
 LANG_OF = {'java': {'java'}, 'xml': {'xml'}, 'jsp': {'jsp', 'html'}, 'sql': {'sql'}, 'properties': {'properties'}}
 APP_LANGS = {'java', 'xml', 'jsp', 'sql', 'properties'}
 ELLIPSIS = {'...', '// ...', '<!-- ... -->', '<%-- ... --%>', '-- ...', '# ...'}
+STATE_MARK = re.compile(r'<!--\s*answer-state:\s*([\d-]+)\s*-->')
 SKIP_MARK = re.compile(r'<!--\s*answer-check:\s*skip\b')
 
 
 def build_states(tmp):
+    """Day の番号 → その Day の時点のアプリの場所、と、checkpoint.py の状態の名前 → 場所を返す関数。"""
     built = {}
 
     def checkpoint(day):
+        day = str(day)
         if day not in built:
             out = os.path.join(tmp, f'day{day}')
-            subprocess.run([sys.executable, CHECKPOINT, str(day), out], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run([sys.executable, CHECKPOINT, day, out], check=True, stdout=subprocess.DEVNULL)
             built[day] = out
         return built[day]
 
@@ -70,7 +75,7 @@ def build_states(tmp):
         17: checkpoint(17), 18: checkpoint(18),
         19: os.path.join(APP, 'final'),
         20: checkpoint(20),
-    }
+    }, checkpoint
 
 
 def app_files(root):
@@ -86,14 +91,17 @@ def file_in_heading(line):
 
 
 def code_blocks(md):
-    """(行番号, 見出しのファイル名か None, 拡張子, 言語, コード, skip の印があるか) を返す。"""
+    """(行番号, 見出しのファイル名か None, 拡張子, 言語, コード, skip の印があるか, answer-state の値か None) を返す。"""
     lines = open(md, encoding='utf-8').read().split('\n')
     current = None
+    state = None
     i = 0
     while i < len(lines):
         line = lines[i]
         if line.startswith('#'):
             current = file_in_heading(line)
+        elif STATE_MARK.search(line):
+            state = STATE_MARK.search(line).group(1)
         elif line.startswith('```') and len(line.strip()) > 3:
             lang = line.strip()[3:].strip()
             j = i + 1
@@ -104,7 +112,7 @@ def code_blocks(md):
                 k -= 1
             skip = k >= 0 and bool(SKIP_MARK.search(lines[k]))
             name, ext = current if current else (None, None)
-            yield i + 1, name, ext, lang, '\n'.join(lines[i + 1:j]), skip
+            yield i + 1, name, ext, lang, '\n'.join(lines[i + 1:j]), skip, state
             i = j
         i += 1
 
@@ -158,11 +166,12 @@ def main():
     answers = sys.argv[1]
     checked = failed = 0
     with tempfile.TemporaryDirectory() as tmp:
-        states = build_states(tmp)
+        states, checkpoint = build_states(tmp)
         for md in sorted(glob.glob(os.path.join(answers, 'day*.md'))):
             day = int(re.search(r'day(\d+)', os.path.basename(md)).group(1))
-            files = app_files(states[day])
-            for line, name, ext, lang, code, skip in code_blocks(md):
+            for line, name, ext, lang, code, skip, state in code_blocks(md):
+                files = app_files(checkpoint(state) if state else states[day])
+                when = f'Day{state or day}'
                 where = f'{md}:{line}'
                 if skip:
                     print(f'--  {where} 比べない（answer-check: skip）')
@@ -180,12 +189,12 @@ def main():
                 cands = candidates(files, name)
                 if not cands:
                     failed += 1
-                    print(f'NG  {where}: Day{day} の時点のアプリに、このファイルがありません')
+                    print(f'NG  {where}: {when} の時点のアプリに、このファイルがありません')
                 elif any(matches(code, c) for c in cands):
                     print(f'OK  {where}')
                 else:
                     failed += 1
-                    print(f'NG  {where}: Day{day} の時点のアプリのファイルと中身が違います')
+                    print(f'NG  {where}: {when} の時点のアプリのファイルと中身が違います')
     if checked == 0:
         print(f'NG  {answers}: 比べるコードが1つもありません')
         failed += 1

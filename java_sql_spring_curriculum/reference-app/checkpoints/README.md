@@ -23,6 +23,18 @@ CI（`.github/reference-app-e2e/checkpoint.py`）で各 Day の状態を組み�
   - 未完了に戻す、`AccountRepository.findByIdForUpdate`（行ロック）がない
   - Day17 の解答例は、このフォルダのファイルと、`day18/`・`final` の残りのファイルから取る
 
+## Day17 の区切り1〜3
+
+Day17 は4つの区切りで進め、解答ページに、区切りごとのコードを載せています。区切り4の終わりは、上の Day17 の状態と同じです。
+`checkpoint.py` には `17-1`・`17-2`・`17-3` を渡します。
+
+- `day17-step1/`（区切り1：メッセージ）：`round1` に上書きする。`application-messages.properties` は `day17/` のものを使う
+- `day17-step3/`（区切り3：説明と更新）：Day17 の状態に上書きする。`version` が出てこない版
+- `day17-step2/`（区切り2：持ち主）：区切り3の状態から `updateForm.jsp` を消して、上書きする。説明が出てこない版（`TodoForm.java` と `list.jsp` は `round1` と同じ）
+- テーブルは、区切り2の最初に完成形に変えるので、`schema.sql` は区切り2・3とも Day17 と同じ
+
+Day17 の完成形を変えるときは、この3つも合わせて直します。
+
 ## Day20（`final` から組み立てる）
 
 - 組み立て方：`final` をコピーし、`day20/` のファイルで上書きする
