@@ -72,7 +72,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 /**
  * ToDo（todo テーブルの1行）。
- * todoId〜createdAt は Todoチュートリアルと同じ。username・todoDescription・version は Day18、dueDate は Day20（追加課題）で追加。
+ * todoId〜createdAt は Todoチュートリアルと同じ。username は Day17、todoDescription・version は Day18、dueDate は発展Bで追加。
  */
 public class Todo implements Serializable {
 

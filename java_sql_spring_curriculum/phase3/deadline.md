@@ -120,7 +120,7 @@ class TodoTest {
 - 入力欄は `<form:input path="dueDate" type="date" />` にします。ブラウザがカレンダーを表示し、`2026-12-24` の形（ISO 形式）で送ってきます。
 - Form の `dueDate` は `LocalDate` にし、`@DateTimeFormat(iso = DateTimeFormat.ISO.DATE)` を付けて、その形で受け取ります。
 - B08 は、Bean Validation の `@FutureOrPresent`（今日か、それより後）を、**作成のときだけ** チェックするグループに付けます。
-- 一覧では、期限日を `yyyy/MM/dd` の形で表示します（`Todo` の `dueDate` に `@DateTimeFormat(pattern = "yyyy/MM/dd")` を付けて `<spring:eval>` で表示する。Day17 の作成日時と同じ方法）。
+- 一覧では、期限日を `yyyy/MM/dd` の形で表示します（`Todo` の `dueDate` に `@DateTimeFormat(pattern = "yyyy/MM/dd")` を付けて `<spring:eval>` で表示する。Day18 の作成日時と同じ方法）。
 - 期限切れの判定には今日の日付が必要です。Controller の `showPage` で `model.addAttribute("today", LocalDate.now());` を入れておくと、JSP で `${todo.isOverdue(today)}` と書けます（EL では、引数のあるメソッドも呼べます）。
 
 **⑤ テスト**
@@ -136,7 +136,7 @@ class TodoTest {
 2. 更新で期限日も変えられるように、`TodoServiceImpl.update` で画面の期限日を `current` に写すのを忘れないでください。`updateForm` でも、今の期限日を Form に入れます。
 3. 新しいテストクラスを作らず、今までのテストクラスにメソッドを足してもかまいません。
 4. 完成したときのテストの件数は、解答例では **51件** です（Day19 の43件に、`TodoTest` 3・Repository 2・Controller 3 の8件を足したもの）。メソッドの分け方や、自分で足したテストの数で変わるので、同じでなくても、失敗が0件ならかまいません。
-5. 完成したら、`mvn test` が全部成功することと、ブラウザで、期限日を付けた作成・過去の日付のエラー・更新で期限日を昨日にしたときの「期限切れ」の表示を確かめてください。ブラウザで確かめる前に、未完了の ToDo を **4件以下** にしておきます（Day20 の演習2で5件にしたままだと、期限日を付けて作成するときに B01 のエラーになります）。
+5. 完成したら、`mvn test` が全部成功することと、ブラウザで、期限日を付けた作成・過去の日付のエラー・更新で期限日を昨日にしたときの「期限切れ」の表示を確かめてください。ブラウザで確かめる前に、変更を反映します。Eclipse の人は Tomcat を再起動します。war ファイルの人は Tomcat を止め、`todo` フォルダで `mvn package` を実行し、`webapps` の `todo.war` を `target/todo.war` で置き換えてから起動します。未完了の ToDo を **4件以下** にしておきます（Day20 の演習2で5件にしたままだと、期限日を付けて作成するときに B01 のエラーになります）。
 
 
 [解答例で照合する](answers/deadline)
