@@ -244,8 +244,11 @@ JSP では、HTML のタグのほかに、`<c:forEach>` のようなタグを使
 | `<form:input path="todoTitle" />` | 入力欄。`path` は Form のフィールド名 |
 | `<form:errors path="todoTitle" />` | そのフィールドの入力エラーのメッセージ |
 | `<form:hidden path="todoId" value="…" />` | 画面に表示しない値（隠し項目）を送る |
+| `<form:button>Create Todo</form:button>` | 送信ボタン。HTML の `<button type="submit">` になる |
 | `<t:messagesPanel />` | `ResultMessages`（成功・業務エラーのメッセージ）を表示する（TERASOLUNA） |
 | `${f:h(todo.todoTitle)}` | 値を **HTML エスケープ** して表示する（TERASOLUNA） |
+
+`form:` の付く入力欄やボタンは、**`modelAttribute` を書いた `<form:form>` の中で使います。** どれも、`modelAttribute` で指定した Form を Model から探して動くためです。ボタンの `<form:button>` も同じです。`modelAttribute` のない `<form:form>` の中で使うと、Form が見つからず、画面を開いたときに 500 エラーになります。今日のフォームは、3つとも `modelAttribute="todoForm"` を書きます。
 
 **`${…}`（EL 式）**
 
@@ -319,6 +322,10 @@ public class TodoForm implements Serializable {
 }
 ```
 
+#### 確かめ方
+
+`（リポジトリ）\todo` フォルダで `mvn compile` を実行し、`BUILD SUCCESS` になれば、次の演習に進みます。`ERROR` が出たら、表示されたファイル名と行番号を見て直します。動きは、演習5のテストと演習6のブラウザで確かめます。
+
 ### 演習2: Mapper を作る（難易度：基本）
 
 #### 雛形コード：`TodoMapper.java`
@@ -346,6 +353,10 @@ public interface TodoMapper {
 
 1. `Todo` にあって `TodoForm` にない項目を指定し忘れると、コンパイルのときに `Unmapped target properties: "createdAt, finished"` という **警告** が出ます。エラーではありませんが、「わざと詰め替えていない」ことをはっきりさせるため、`ignore = true` を書きます。
 2. `TodoMapper` を作ったら、プロジェクトを右クリック →「Maven」→「プロジェクトの更新」を実行すると、Eclipse が自動で作られたクラスを認識します。そのあと、6節「MapStruct で Form を Todo に詰め替える」の「Eclipse でも作られているか確かめる」のとおりに、`TodoMapperImpl.java` ができていることを確かめます。
+
+#### 確かめ方
+
+`（リポジトリ）\todo` フォルダで `mvn compile` を実行し、`BUILD SUCCESS` になれば、次の演習に進みます。MapStruct が、このときに `TodoMapperImpl` も作ります。`Unmapped target` で始まる警告が出たら、`ignore = true` を書き忘れた項目があります。
 
 ### 演習3: Controller を作る（難易度：応用）
 
@@ -439,6 +450,10 @@ public class TodoController {
 1. `@ModelAttribute` を付けた `setUpForm` は、このクラスのどのメソッドが呼ばれる前にも実行され、戻り値が `todoForm` という名前で Model に入ります。JSP の `<form:form modelAttribute="todoForm">` は、これを使います。
 2. `finish` と `delete` の引数の Form は、変数名を `form` にしても構いません。Model に入る名前はクラス名から決まる（`todoForm`）ので、変数名には影響されません。
 
+#### 確かめ方
+
+`（リポジトリ）\todo` フォルダで `mvn compile` を実行し、`BUILD SUCCESS` になれば、次の演習に進みます。
+
 ### 演習4: 一覧画面の JSP を作る（難易度：応用）
 
 #### 課題
@@ -494,7 +509,8 @@ public class TodoController {
 
 1. JSP の先頭に `include.jsp` を読み込む指示を書く必要はありません。ブランクプロジェクトの `web.xml` で、すべての JSP の先頭に自動で読み込むよう設定されています。
 2. `<c:when test="${todo.finished}">` のように書くと、`todo.isFinished()` の結果で切り替わります。
-3. 完了・削除のフォームでも `modelAttribute="todoForm"` を指定し、`<form:hidden path="todoId" value="${f:h(todo.todoId)}" />` で ID を送ります。
+3. JSP は、`mvn compile` でも `mvn test` でも確かめられません。JSP が Java に変換されて動くのは、Tomcat で画面を開いたときだからです。この演習の間違いは、演習6のブラウザの確認で見つけます。
+4. 完了・削除のフォームでも `modelAttribute="todoForm"` を指定し、`<form:hidden path="todoId" value="${f:h(todo.todoId)}" />` で ID を送ります。
 
 ### 演習5: Controller をテストする（難易度：応用）
 
@@ -704,14 +720,22 @@ class TodoControllerTest extends WebTestSupport {
 
 Day12 と同じ方法で Tomcat を起動し（すでに起動しているときは再起動し）、`http://localhost:8080/todo/todo/list` を開いて、次を確かめてください。
 
-上から順に進めてください。2〜5 では ToDo を作成するので、未完了の ToDo が4件以下（作成できる状態）であることを確かめてから進めます。
+上から順に進めてください。2〜8 では ToDo を作成するので、未完了の ToDo が4件以下（作成できる状態）であることを確かめてから進めます。
 
-1. ToDo を作成・完了・削除できる。削除のときに確認ダイアログが出る。
+1. ToDo を作成・完了・削除できる。削除のときに確認ダイアログが出る。メッセージは、作成が `Created successfully!`、完了が `Finished successfully!`、削除が `Deleted successfully!` になる（3つは似たコードなので、写すときに取り違えやすいところです）。
 2. 空のタイトル、31文字のタイトルで作成すると、入力欄の横にエラーメッセージが出る。
 3. 開発者ツールの「ネットワーク」で「ログを保持」（Preserve log）にチェックを入れてから ToDo を作成し、`POST /todo/create`（302）→ `GET /todo/list`（200）の順にリクエストが送られていることを確かめる。
 4. 作成した直後に F5 で再読み込みしても、ToDo が二重に作成されないことを確かめる。
-5. タイトルに `<b>太字</b>` と入力して作成すると、一覧にどう表示されるか確かめる。ページのソース（右クリック →「ページのソースを表示」）で、その部分がどう書かれているかも見る。
-6. 最後に、未完了の ToDo が5件になるまで作成し、もう1件作成すると `[E001] …` のメッセージが出ることを確かめる。確かめたら、完了か削除で未完了を減らしておく（このままだと、次に作成しようとしたときもエラーになる）。
+5. タイトルに `<b>太字</b>` と入力して作成すると、一覧にどう表示されるか確かめる。ページのソース（右クリック →「ページのソースを表示」）で、その部分がどう書かれているかも見る。続けて「Finish」を押し、**完了済みになったあと** の表示も同じか確かめる（未完了と完了済みでは、JSP の別の行でタイトルを出しているため）。
+6. ToDo の ID が空のまま送られたとき、入力エラーとして扱われることを確かめる。未完了の ToDo を1件用意し、「Finish」ボタンを右クリック →「検証」で、ボタンのすぐ上にある `<input id="todoId" name="todoId" value="…" type="hidden">` の `value` の値をダブルクリックして空にし、「Finish」を押す。一覧の画面がもう一度表示され、ToDo が未完了のままなら正しい。同じことを「Delete」でも行い、ToDo が残っていることを確かめる。「Resource Not Found Error!」の画面になったら、その操作の `@Validated` のグループか、`bindingResult.hasErrors()` の確認が間違っている。
+7. `TodoServiceImpl` の `@Transactional` が効いていることを、ログで確かめる。ToDo を1件作成して、コンソールから次の行を探す（前後の部分は省いています。`Ctrl + F`（Mac は `Command + F`）で `TodoServiceImpl.create` を検索すると早く見つかります）。
+
+   ```
+   Creating new transaction with name [com.example.todo.domain.service.todo.TodoServiceImpl.create]: PROPAGATION_REQUIRED,ISOLATION_DEFAULT
+   ```
+
+   「`TodoServiceImpl.create` のために、新しいトランザクションを始めた」という意味です。この行がないときは、`TodoServiceImpl` の **クラス** に `@Transactional` を付け忘れています（Day14 の3節「トランザクション」）。画面は同じように動き、`mvn test` も全部成功するので、ここで必ず確かめてください。
+8. 最後に、未完了の ToDo が5件になるまで作成し、もう1件作成すると `[E001] …` のメッセージが出ることを確かめる。確かめたら、完了か削除で未完了を減らしておく（このままだと、次に作成しようとしたときもエラーになる）。
 
 ---
 

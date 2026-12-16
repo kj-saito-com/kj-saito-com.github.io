@@ -25,10 +25,10 @@ void createしたToDoをfindByIdで取得できる() {
 }
 ```
 
-動かすと、コンソールに次のようなログが出ます（日時などは省いています。ID は毎回変わります）。
+動かすと、コンソールに次のようなログが出ます（日時などは省いています。`INSERT` の中身は、演習3で自分で書くので `…` にしています。ID は毎回変わります）。
 
 ```
-==>  Preparing: INSERT INTO todo ( todo_id, todo_title, finished, created_at ) VALUES ( ?, ?, ?, ? )
+==>  Preparing: INSERT INTO todo ( … ) VALUES ( … )
 ==> Parameters: e81c5525-6b59-4eca-a81c-74e45949a439(String), 牛乳を買う(String), false(Boolean), 2026-04-01T09:00(LocalDateTime)
 <==    Updates: 1
 ==>  Preparing: SELECT todo_id, todo_title, finished, created_at FROM todo WHERE todo_id = ?
@@ -427,17 +427,28 @@ class TodoRepositoryTest {
     @Test
     void 更新できる() {
         Todo todo = newTodo("ToDo", false, LocalDateTime.now());
+        Todo other = newTodo("ほかのToDo", false, LocalDateTime.now());
         todoRepository.create(todo);
+        todoRepository.create(other);
 
+        todo.setTodoTitle("変更後");
         todo.setFinished(true);
         assertTrue(todoRepository.update(todo));
 
-        assertTrue(todoRepository.findById(todo.getTodoId()).orElseThrow().isFinished());
+        Todo updated = todoRepository.findById(todo.getTodoId()).orElseThrow();
+        assertEquals("変更後", updated.getTodoTitle());
+        assertTrue(updated.isFinished());
+
+        // 更新していない ToDo は、変わらずに残っていること
+        Todo notUpdated = todoRepository.findById(other.getTodoId()).orElseThrow();
+        assertEquals("ほかのToDo", notUpdated.getTodoTitle());
+        assertFalse(notUpdated.isFinished());
     }
 
     @Test
     void 削除できる() {
-        // TODO: 1件 create してから delete し、findById で見つからなくなったことを確かめる
+        // TODO: 2件 create してから、そのうちの1件だけを delete する
+        // TODO: 消した方は findById で見つからなくなり、もう1件は残っていることを確かめる
         fail("未実装：テストを書いたら、この行を消す");
     }
 
@@ -472,6 +483,7 @@ class TodoRepositoryTest {
    ```
 
    `#{todoId}` の部分が `?` になり、値が別に渡されていることが分かります。SQL が思ったとおりに組み立てられているかを確かめるのに使ってください。
+3. 「更新できる」「削除できる」のテストでは、対象の ToDo のほかに、もう1件作っています。`UPDATE` や `DELETE` に `WHERE` を書き忘れると、**全部の行** が変わったり消えたりします。ToDo が1件しかないと、それに気付けません。
 
 ### 演習5: `#{…}` と `${…}` の違いを考える（難易度：応用）
 
