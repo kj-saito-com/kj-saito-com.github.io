@@ -49,39 +49,32 @@ ToDo が増えてくると、一覧が長くなり、目的の ToDo を探しに
 
 「タイトルが入力されていればタイトルで絞り込む」「完了状態が選ばれていれば完了状態で絞り込む」のように、条件によって SQL を変えることを **動的 SQL** といいます。MyBatis では、XML のタグで書きます。
 
-```xml
-<sql id="whereByCriteria">
-    <where>
-        username = #{criteria.username}
-        <if test="criteria.todoTitle != null and criteria.todoTitle != ''">
-            AND todo_title LIKE #{todoTitleContaining} ESCAPE '~'
-        </if>
-        <if test="criteria.finished != null">
-            AND finished = #{criteria.finished}
-        </if>
-    </where>
-</sql>
-```
-
 | タグ | 意味 |
 |---|---|
-| `<if test="条件">` | 条件が正しいときだけ、中の SQL を入れる |
+| `<if test="条件">` | 条件が正しいときだけ、中の SQL を入れる。条件には `!=`・`and` と、空文字の `''`、`null` が使える（XML なので `&&` はそのまま書けない） |
 | `<where>` | 中に条件があれば `WHERE` を付ける。先頭の余分な `AND`・`OR` は取り除く |
-| `<sql id="…">` と `<include refid="…" />` | SQL の一部に名前を付けて、何か所かで使い回す。件数を数える SQL と、1ページ分を取り出す SQL で、**同じ条件** を使うために使う |
+| `<sql id="…">` と `<include refid="…" />` | SQL の一部に名前を付けて、何か所かで使い回す |
+
+今日の検索条件は、次の3つです。
+
+- **持ち主**：必ず絞り込む。他人の ToDo を見せないため（B03）
+- **タイトル**：入力されているとき（`null` でも空文字でもないとき）だけ、部分一致で絞り込む
+- **完了状態**：選ばれているとき（`null` でないとき）だけ絞り込む
+
+この条件は、件数を数える SQL と、1ページ分を取り出す SQL の両方で使います。`<sql>` に1つだけ書いて使い回すと、片方だけを直し忘れて、件数と一覧が食い違うことを防げます。
 
 ### 1.3 LIKE のエスケープ
 
 部分一致は `todo_title LIKE '%牛乳%'` のように書きますが、`%` と `_` は `LIKE` の特別な文字です（`%` は「何文字でも」、`_` は「どれか1文字」）。利用者が「100%」と入力したときに、`%` をそのまま `LIKE` に入れると、「100 で始まるすべて」に一致してしまいます。
 
-TERASOLUNA の `QueryEscapeUtils.toContainingCondition(値)` は、値の中の `%`・`_` の前にエスケープ文字 `~` を付け、前後に `%` を付けてくれます（`100%` → `%100~%%`）。SQL には `ESCAPE '~'` を付けて、「`~` の次の文字は普通の文字」と指定します。
+そこで、入力された値の中の `%` と `_` の前に **エスケープ文字** を付けて、「次の文字は普通の文字」と伝えます。次の2つを組み合わせます。
 
-```xml
-<bind name="todoTitleContaining"
-    value="@org.terasoluna.gfw.common.query.QueryEscapeUtils@toContainingCondition(criteria.todoTitle)" />
-AND todo_title LIKE #{todoTitleContaining} ESCAPE '~'
-```
+| 書くもの | 役割 |
+|---|---|
+| `QueryEscapeUtils.toContainingCondition(値)`（TERASOLUNA の部品） | 値の中の `%`・`_` の前に `~` を付け、前後に部分一致の `%` を付ける（`100%` → `%100~%%`） |
+| SQL の `ESCAPE '~'`（`LIKE` の条件のすぐ後ろに書く） | エスケープ文字が `~` であることを、データベースに伝える |
 
-`<bind>` は、式の結果に名前を付けて、SQL の中で `#{名前}` として使えるようにするタグです。値は `#{…}` で渡すので、SQL インジェクションの心配はありません。
+SQL の中で Java の部品を呼ぶには、MyBatis の `<bind name="名前" value="式" />` を使います。式の結果に名前を付けて、そのあとの SQL で `#{名前}` として使えるようにするタグです。式の中では、`static` メソッドを `@クラスの完全修飾名@メソッド名(引数)` の形で呼びます。`QueryEscapeUtils` の完全修飾名は `org.terasoluna.gfw.common.query.QueryEscapeUtils` です。値は `#{…}` で渡すので、SQL インジェクションの心配はありません。
 
 ## 2. ページ切り替え
 
@@ -93,22 +86,17 @@ Spring Data の部品（TERASOLUNA に入っています）を使います。
 |---|---|
 | `Pageable` | 「何ページ目（0から数える）を、何件ずつ」という指定。`getPageSize()`・`getOffset()`（何件飛ばすか） |
 | `Page<T>` | 1ページ分のデータと、全体の件数などを持つ。`getContent()`（そのページのデータ）、`getTotalElements()`（全件数）、`getNumber()`（ページ番号） |
+| `PageRequest` | `Pageable` の実装。`PageRequest.of(ページ番号, 件数)` で作る |
 | `PageImpl` | `Page` の実装。`new PageImpl<>(1ページ分のリスト, pageable, 全件数)` で作る |
 
 Controller の引数に `Pageable` を書くと、リクエストの `page`（ページ番号）と `size`（1ページの件数）から作って渡してくれます（ブランクプロジェクトの `SpringMvcConfig` に設定があります）。`@PageableDefault(size = 10)` で、指定がないときの件数を決めます。
 
 ### 2.2 SQL
 
-1ページ分を取り出す SQL と、全件数を数える SQL の **2つ** を実行します。
+1ページ分を取り出す SQL と、全件数を数える SQL の **2つ** を実行します。全件数は、ページ切り替えのリンクと「N件中」の表示に使います。
 
-```sql
--- 1ページ分（例：2ページ目 = 10件飛ばして10件）
-SELECT … FROM todo WHERE … ORDER BY created_at DESC, todo_id LIMIT 10 OFFSET 10;
--- 全件数（ページ切り替えのリンクと「N件中」の表示に使う）
-SELECT COUNT(*) FROM todo WHERE …;
-```
-
-- `ORDER BY` を必ず付けます。並び順が決まっていないと、ページごとに同じ行が出たり、出ない行があったりします。`created_at` が同じ行のために、2番目の条件に `todo_id` を入れます（Day13 と同じ理由）。
+- 1ページ分だけを取り出すには、`LIMIT` に取り出す件数、`OFFSET` に先頭から飛ばす件数を書きます。10件ずつの2ページ目なら、10件を飛ばして10件を取り出します。
+- 並び順を必ず決めます。決まっていないと、ページごとに同じ行が出たり、出ない行があったりします。今日も Day13 と同じく、作成日時の新しい順で、作成日時が同じなら ID の順です。
 - Repository のメソッドの引数が2つ（検索条件と `Pageable`）あるので、`@Param("criteria")`・`@Param("pageable")` で名前を付け、XML では `#{criteria.username}`・`#{pageable.pageSize}`・`#{pageable.offset}` と書きます。
 
 ### 2.3 画面：`t:pagination`
@@ -123,16 +111,7 @@ TERASOLUNA の `<t:pagination>` タグに `Page` を渡すと、ページ切り�
 
 Day14 では、A も B も「4件」と数えてから登録したので、6件になりました。B が数えるのを、**A の登録が確定するまで待たせる** ことができれば、B は「5件」と数えて、作成をやめられます。
 
-そこで、未完了の件数を数える **前に**、自分の `account` の行を `SELECT … FOR UPDATE` でロックします（**悲観ロック**、Day10）。
-
-```xml
-<select id="findByIdForUpdate" parameterType="String" resultMap="accountResultMap">
-    SELECT username, password, first_name, last_name
-    FROM account
-    WHERE username = #{username}
-    FOR UPDATE
-</select>
-```
+そこで、未完了の件数を数える **前に**、自分の `account` の行をロックします。Day10 で使った、読む行をロックする `SELECT` です（**悲観ロック**）。
 
 {% include figure.html src="phase3/count-lock.svg" alt="未完了が4件ある。Aがaccountのdemoの行をロックし、4件と数える。Bも同じ行をロックしようとして待つ。Aが登録して確定し、5件になる。ロックが外れてBが進み、5件と数えるので、作成しない。" caption="数える前に同じ行をロックすると、あとの処理は、先の登録を数えられる" %}
 
@@ -150,15 +129,23 @@ Day14 では、A も B も「4件」と数えてから登録したので、6件�
 
 ## 実践課題（演習）
 
+> **自分で書くのは `TODO` の部分です。** 今日の狙いは、検索条件とページの SQL、未完了に戻す処理、行ロックと、それを確かめるテストです。それ以外の部分は、「貼り付け用」として完成したコードを渡します。貼り付ける前に、「どこが今日の変更で、何のためか」を読んでください。
+>
 > **今日は、古いメソッドを残したまま新しいメソッドを足し、使わなくなってから消します。** 一覧を取り出す `findAllByUsername`（Repository）と `findAll`（Service）は、検索とページ切り替えのメソッドに置き換わります。先に消すと、それを使っている上の層がコンパイルエラーになり、全部の層を直すまでテストを動かせません。残しておけば、演習2・3の終わりにもテストで確かめられます。消すのは、演習4の②で Controller を直したあとです。
 
 ### 演習1: 検索条件（難易度：基本）
 
 #### 課題
 
-次の2つのクラスを作ってください。どちらも、フィールドとゲッター・セッターだけのクラスです。
+検索条件を受け取る Form と、Repository に渡す検索条件のクラスを作ります。どちらも、フィールドとゲッター・セッターだけのクラスなので、貼り付けて構いません。
 
-**`com.example.todo.domain.repository.todo.TodoCriteria`**
+**① `TodoCriteria.java`（新しく作る。`com.example.todo.domain.repository.todo` パッケージ）**
+
+Repository に渡す検索条件です。`finished` を `boolean` ではなく `Boolean` にしているのは、`null` で「指定なし」を表すためです。
+
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：TodoCriteria.java</summary>
 
 ```java
 package com.example.todo.domain.repository.todo;
@@ -172,14 +159,51 @@ public class TodoCriteria implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    // TODO: 次の3つのフィールドと、ゲッター・セッターを作る
-    //   username  （String）必須。自分のToDoだけを探すため
-    //   todoTitle （String）部分一致。空なら条件にしない
-    //   finished  （Boolean）null なら条件にしない（boolean ではなく Boolean にするのは、null＝「指定なし」を表すため）
+    /** 必須。自分のToDoだけを探すため。 */
+    private String username;
+
+    /** 部分一致。空なら条件にしない。 */
+    private String todoTitle;
+
+    /** null なら条件にしない。 */
+    private Boolean finished;
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getTodoTitle() {
+        return todoTitle;
+    }
+
+    public void setTodoTitle(String todoTitle) {
+        this.todoTitle = todoTitle;
+    }
+
+    public Boolean getFinished() {
+        return finished;
+    }
+
+    public void setFinished(Boolean finished) {
+        this.finished = finished;
+    }
 }
 ```
 
-**`com.example.todo.app.todo.TodoSearchForm`**
+</details>
+</div>
+
+**② `TodoSearchForm.java`（新しく作る。`com.example.todo.app.todo` パッケージ）**
+
+画面から送られてくる検索条件です。検索は GET で送られ、URL の `todoTitle`・`finished` の値が入ります。
+
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：TodoSearchForm.java</summary>
 
 ```java
 package com.example.todo.app.todo;
@@ -187,24 +211,52 @@ package com.example.todo.app.todo;
 import java.io.Serializable;
 
 /**
- * ToDo一覧の検索フォーム（Day18）。GET で送られてくる。
+ * ToDo一覧の検索条件の入力値（Day18）。
  */
 public class TodoSearchForm implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    // TODO: todoTitle（String、タイトルの部分一致）と finished（Boolean、未選択なら null）のフィールドと、
-    //       ゲッター・セッターを作る（持ち主は画面から受け取らないので、ここには作らない）
+    /** タイトル（部分一致）。 */
+    private String todoTitle;
+
+    /** 完了状態。未選択なら null。 */
+    private Boolean finished;
+
+    public String getTodoTitle() {
+        return todoTitle;
+    }
+
+    public void setTodoTitle(String todoTitle) {
+        this.todoTitle = todoTitle;
+    }
+
+    public Boolean getFinished() {
+        return finished;
+    }
+
+    public void setFinished(Boolean finished) {
+        this.finished = finished;
+    }
 }
 ```
 
-**`TodoMapper.java`** に、`TodoSearchForm` を `TodoCriteria` に詰め替えるメソッドを足します。
+</details>
+</div>
+
+**③ `TodoMapper.java`**
+
+`TodoSearchForm` を `TodoCriteria` に詰め替えるメソッドを、今あるメソッドの下に足します。`username` は Form にないので、詰め替えない（`ignore`）と指定します。`com.example.todo.domain.repository.todo.TodoCriteria` の import も足します。
 
 ```java
     /** 検索条件の詰め替え（Day18）。持ち主は Controller でログイン中のユーザーを入れる。 */
-    // TODO: TodoCriteria にあって TodoSearchForm にない username は、詰め替えない（ignore）と指定する
+    @Mapping(target = "username", ignore = true)
     TodoCriteria map(TodoSearchForm form);
 ```
+
+**④ 見比べる**
+
+`TodoCriteria` と `TodoSearchForm` を見比べて、`TodoSearchForm` にないフィールドはどれか、それを画面から受け取ると何が困るかを、メモに1〜2行で書いてください。
 
 ### 演習2: Repository（難易度：応用）
 
@@ -223,16 +275,15 @@ public class TodoSearchForm implements Serializable {
 
 `Pageable` は `org.springframework.data.domain.Pageable` です（`java.awt.print.Pageable` を選ばないように注意してください）。
 
-**② `TodoRepository.xml`**：次を足します。`findAllByUsername` の `<select>` は、まだ消しません。
+`TodoCriteria` は同じパッケージにあるので、import は要りません。
+
+**② `TodoRepository.xml`**：次を足して、`TODO` を埋めます。`findAllByUsername` の `<select>` は、まだ消しません。
 
 ```xml
     <!-- 検索条件。件数取得と一覧取得で同じ条件を使うので、共通にしておく（Day18） -->
     <sql id="whereByCriteria">
         <where>
-            username = #{criteria.username}
-            <!-- TODO: タイトルが null でも空文字でもなければ、QueryEscapeUtils.toContainingCondition でエスケープした値で
-                       部分一致の条件を足す（「1.3 LIKE のエスケープ」） -->
-            <!-- TODO: 完了状態が null でなければ、完了状態の条件を足す -->
+            <!-- TODO: 「1.2 動的 SQL」の3つの条件を書く。タイトルの % と _ は、文字として検索できるようにする（1.3） -->
         </where>
     </sql>
 
@@ -242,20 +293,40 @@ public class TodoSearchForm implements Serializable {
         FROM
             todo
         <include refid="whereByCriteria" />
-        <!-- TODO: 新しい順（同じ作成日時なら todo_id 順）に並べ、pageable の件数（pageSize）だけ、
-                   pageable の offset 件を飛ばして取り出す -->
+        <!-- TODO: 並び順を決めて、pageable で指定された1ページ分だけを取り出す（2.2） -->
     </select>
 
     <select id="countByCriteria" resultType="_long">
-        <!-- TODO: whereByCriteria の条件に合う件数を数える -->
+        SELECT
+            COUNT(*)
+        FROM
+            todo
+        <include refid="whereByCriteria" />
     </select>
 ```
 
-**③ `AccountRepository.java` と XML**：`findByIdForUpdate(String username)`（`Optional<Account>` を返す）を足し、XML に「3.1 Day14 の6件を、5件で止める：行ロック（B01）」の SQL を書きます。
+**③ `AccountRepository.java` と `AccountRepository.xml`**
+
+`AccountRepository.java` に、次を足します。
+
+```java
+    /** Day18：SELECT … FOR UPDATE でアカウント行をロックする（業務ルール B01 用）。 */
+    Optional<Account> findByIdForUpdate(String username);
+```
+
+`AccountRepository.xml` に、次を足して、`TODO` を埋めます。
+
+```xml
+    <select id="findByIdForUpdate" parameterType="String" resultMap="accountResultMap">
+        <!-- TODO: 「3.1 Day14 の6件を、5件で止める」のとおり、username の行をロックして取り出す -->
+    </select>
+```
+
+> **ロックを書き忘れても、今日のテストは失敗しません。** テストは1つの接続だけで動くので、「ほかの処理を待たせているか」は分からないからです。演習6で、2つの接続から確かめます。
 
 **④ テスト：`TodoRepositoryTest`**
 
-Day17 の「自分のToDoだけを新しい順に取得できる」を消して、次の2つのテストを足します（雛形のままだと `fail` で失敗します）。足す import は、`org.springframework.data.domain.PageRequest` と、`static org.junit.jupiter.api.Assertions.fail` です。
+Day17 の「自分のToDoだけを新しい順に取得できる」を消して、次の2つのテストを足し、`TODO` を埋めます（雛形のままだと `fail` で失敗します）。
 
 ```java
     @Test
@@ -265,14 +336,10 @@ Day17 の「自分のToDoだけを新しい順に取得できる」を消して�
         todo(todoRepository, "repo_me", "100%の確認", false, NOW);
         todo(todoRepository, "repo_other", "牛乳を買う（他人）", false, NOW);
 
-        TodoCriteria criteria = new TodoCriteria();
-        criteria.setUsername("repo_me");
-        assertEquals(3, todoRepository.countByCriteria(criteria));
-
-        // TODO: タイトルを「牛乳」にすると 1件（他人の「牛乳を買う（他人）」は数えない）
-        // TODO: タイトルを「%」にすると 1件（% を文字として検索できている。エスケープしていなければ3件になる）
-        // TODO: タイトルを null、完了状態を true にして findPageByCriteria で1ページ目（PageRequest.of(0, 10)）を取り出すと、
-        //       「報告書を書く」の1件だけ
+        // TODO: 持ち主だけを指定すると、自分の ToDo を全部数えられることを確かめる
+        // TODO: タイトル「牛乳」で、他人の ToDo を数えないことを確かめる
+        // TODO: タイトル「%」で、% を文字として検索できていることを確かめる
+        // TODO: 完了状態だけで絞り込んで1ページ目を取り出し、完了済みの ToDo だけが出ることを確かめる
         fail("未実装：テストを書いたら、この行を消す");
     }
 
@@ -281,14 +348,21 @@ Day17 の「自分のToDoだけを新しい順に取得できる」を消して�
         for (int i = 1; i <= 12; i++) {
             todo(todoRepository, "repo_me", "ToDo" + i, false, NOW.plusMinutes(i));
         }
-        TodoCriteria criteria = new TodoCriteria();
-        criteria.setUsername("repo_me");
 
-        // TODO: 1ページ目（10件ずつ）は10件で、先頭が「ToDo12」（いちばん新しい）
-        // TODO: 2ページ目は2件で、2件目（最後）が「ToDo1」（いちばん古い）
+        // TODO: 10件ずつのとき、1ページ目と2ページ目の、件数と並び順が正しいことを確かめる
         fail("未実装：テストを書いたら、この行を消す");
     }
 ```
+
+足す import は、次の2つです。`fail` は、2つとも書き終えたら消します。
+
+```java
+import static org.junit.jupiter.api.Assertions.fail;
+
+import org.springframework.data.domain.PageRequest;
+```
+
+`NOW` は、テストで使う日時の定数です。クラスの中になければ、`static final LocalDateTime NOW = LocalDateTime.of(2026, 4, 1, 9, 0);` を足します。
 
 `AccountRepositoryTest` の「登録したアカウントを取得できる」にも、`findByIdForUpdate` で取得できることの確認（`assertTrue(accountRepository.findByIdForUpdate("new_user").isPresent());`）を足します。
 
@@ -302,7 +376,7 @@ mvn test -Dtest=AccountRepositoryTest,TodoRepositoryTest
 
 `Tests run: 10, Failures: 0, Errors: 0`（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7）になれば、今日の SQL は正しく動いています。続けて `mvn test` を実行すると、全部で `Tests run: 34, Failures: 0, Errors: 0` になります。Service から上は変えていないので、画面もまだ Day17 と同じように動きます。
 
-> **件数が34より多いとき**：失敗がなければ、そのまま進めて構いません。Day17 の `TodoControllerTest` に、1周目の「タイトルが31文字だと作成できない」「存在しないToDoを削除しようとすると404」を残していると、その分だけ多くなります（2つとも残していれば36件）。以前の Day17 の課題文では、この2つを消すことを書いていませんでした。このあとの件数も、同じ数だけ多くなります。
+> **件数が34より多いとき**：失敗がなければ、そのまま進めて構いません。Day17 の `TodoControllerTest` に、1周目の「タイトルが31文字だと作成できない」「存在しないToDoを削除しようとすると404」を残していると、その分だけ多くなります（2つとも残していれば36件）。以前の Day17 の課題文では、この2つを消すことを書いていませんでした。演習3の終わりの件数も、同じ数だけ多くなります。演習4の④でテストを貼り替えると、違いはなくなります。
 
 ### 演習3: Service（難易度：応用）
 
@@ -318,38 +392,50 @@ mvn test -Dtest=AccountRepositoryTest,TodoRepositoryTest
     Todo unfinish(String todoId, String username);
 ```
 
-**② `TodoServiceImpl`**：次のように変えます。`findAll` は、まだ消しません。
+**② `TodoServiceImpl`**：次のように変えて、`TODO` を埋めます。`findAll` は、まだ消しません。
+
+行ロックに使う `AccountRepository` も、コンストラクタで受け取るようにします。フィールドとコンストラクタを、次に置き換えます。
 
 ```java
     private final TodoRepository todoRepository;
 
-    // TODO: AccountRepository もコンストラクタで受け取る（行ロックに使う）
     private final AccountRepository accountRepository;
 
+    public TodoServiceImpl(TodoRepository todoRepository, AccountRepository accountRepository) {
+        this.todoRepository = todoRepository;
+        this.accountRepository = accountRepository;
+    }
+```
+
+次の2つのメソッドを足します。
+
+```java
     @Override
     @Transactional(readOnly = true)
     public Page<Todo> findPage(TodoCriteria criteria, Pageable pageable) {
-        // TODO: 件数を数え、0件なら空のリスト、そうでなければ1ページ分を取り出して、PageImpl にして返す
-        //       （0件のときに一覧の SQL を実行しないのは、むだな SQL を減らすため）
+        // TODO: 検索条件に合う全件数と、1ページ分の ToDo を、Page にまとめて返す。
+        //       全件数が0なら、一覧の SQL は実行しない（むだな SQL を減らすため）
         return null;
     }
 
     @Override
     public Todo unfinish(String todoId, String username) {
-        // TODO: findOne で取り出す（B03）
-        // TODO: B04：未完了なら BusinessException（e.td.todo.8003）
-        // TODO: B01：checkUnfinishedCount で未完了の件数を確かめる
-        // TODO: 未完了にして save で更新し、返す
+        // TODO: 自分の ToDo だけを（B03）、未完了に戻して更新する。
+        //       業務ルールは B04 → B01 の順に確かめる（「3.2 未完了に戻す（F08）」）
         return null;
     }
+```
 
+`checkUnfinishedCount` を、次に置き換えます。
+
+```java
     /**
      * 業務ルール B01 のチェック。
      * 件数を数える前にアカウント行をロックして、同じアカウントの処理が同時に進まないようにする。
      */
     private void checkUnfinishedCount(String username) {
-        // TODO: accountRepository.findByIdForUpdate(username) でアカウント行をロックする
-        //       （見つからないのはプログラムの誤りなので、IllegalStateException を投げる）
+        // TODO: username のアカウント行をロックする。
+        //       行が見つからないのはプログラムの誤りなので、IllegalStateException を投げる
         long unfinishedCount = todoRepository.countByUsernameAndFinished(username, false);
         if (unfinishedCount >= MAX_UNFINISHED_COUNT) {
             throw new BusinessException(
@@ -369,11 +455,16 @@ import com.example.todo.domain.repository.account.AccountRepository;
 import com.example.todo.domain.repository.todo.TodoCriteria;
 ```
 
-**③ `application-messages.properties`** に、未完了に戻すときのメッセージを足します（`i.td.todo.0005`、`e.td.todo.8003`。文言は統一仕様の「5.6 メッセージ」）。
+**③ `application-messages.properties`**：未完了に戻したときの成功と、B04 の業務エラーのメッセージを、Day17 で足した ToDo のメッセージの下に足します。
+
+```properties
+i.td.todo.0005 = ToDoを未完了に戻しました。
+e.td.todo.8003 = このToDoはまだ完了していません。
+```
 
 **④ テスト：`TodoServiceImplTest`**
 
-`TodoServiceImpl` が `AccountRepository` も使うようになったので、テストにもモックを足します。行をロックする処理が、アカウントを返すように設定するメソッドも作ります。
+`TodoServiceImpl` が `AccountRepository` も使うようになったので、テストにもモックを足します。モックの Repository は何もしないと「見つからない」を返すので、行ロックでアカウントが見つかるように設定するメソッド `lockAccount()` も足します。次を、`todoRepository` のモックの下に貼り付けてください。
 
 ```java
     @Mock
@@ -387,7 +478,9 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
     }
 ```
 
-`lockAccount()` は、**行ロックまで進むテストだけ** で、最初に呼びます。作成の2つを直し、未完了に戻すテストを3つ足してください。
+`ME` は、テストで使う自分のユーザー名の定数です。クラスの中になければ、`static final String ME = "me";` を足します。
+
+`lockAccount()` は、**行ロックまで進むテストだけ** で、最初に呼びます。作成の2つを直し、未完了に戻すテストを3つ足します。
 
 | テスト | `lockAccount()` | 確かめること |
 |---|---|---|
@@ -399,20 +492,74 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
 
 > **B04 のテストで呼ばない理由**：未完了の ToDo は、行をロックする前にエラーになるので、`findByIdForUpdate` は呼ばれません。`when` で設定したのに一度も呼ばれないと、Mockito が `UnnecessaryStubbingException` というエラーにします（Day14）。取得・更新・完了・削除のテストも、ロックしないので呼びません。
 
-作成のテストで、**件数を数える前にロックしている** ことは、Mockito の `InOrder` で確かめます。最後の `verify(todoRepository).create(todo);` を、次に置き換えます。
+**作成の2つ**：Day17 の `create_…` の2つのテストを消して、次の2つに置き換えます。今日の変更は、`lockAccount()` を呼ぶことと、1つ目のテストの最後で **呼ばれた順番** を確かめることです。1つ目の `TODO` を埋めてください。
 
 ```java
-        // 件数を数える前にアカウント行をロックしていること（B01 を確実に守るため）
-        InOrder order = inOrder(accountRepository, todoRepository);
-        order.verify(accountRepository).findByIdForUpdate(ME);
-        order.verify(todoRepository).countByUsernameAndFinished(ME, false);
-        order.verify(todoRepository).create(todo);
+    @Test
+    void create_未完了が4件なら作成でき_アカウント行をロックしてから数える() {
+        lockAccount();
+        when(todoRepository.countByUsernameAndFinished(ME, false)).thenReturn(4L);
+        Todo todo = new Todo();
+        todo.setUsername(ME);
+        todo.setTodoTitle("新しいToDo");
+
+        Todo created = todoService.create(todo);
+
+        assertNotNull(created.getTodoId());
+        assertNotNull(created.getCreatedAt());
+        assertFalse(created.isFinished());
+        assertEquals(1, created.getVersion());
+        // TODO: 行ロック → 件数を数える → 登録 の順番で呼ばれたことを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void create_未完了が5件なら作成できない_B01() {
+        lockAccount();
+        when(todoRepository.countByUsernameAndFinished(ME, false)).thenReturn(5L);
+        Todo todo = new Todo();
+        todo.setUsername(ME);
+
+        BusinessException e = assertThrows(BusinessException.class, () -> todoService.create(todo));
+
+        assertEquals("e.td.todo.8001", e.getResultMessages().getList().get(0).getCode());
+        verify(todoRepository, never()).create(any());
+    }
 ```
 
-足す import は、次のとおりです。
+呼ばれた順番は、Mockito の `InOrder` で確かめます。`InOrder order = inOrder(モック1, モック2);` で作り、`order.verify(モック).メソッド(引数);` を、呼ばれるはずの順番に書きます。順番が違うと、テストは失敗します。
+
+**未完了に戻す3つ**：次の3つを足して、`TODO` を埋めます。
 
 ```java
+    @Test
+    void unfinish_完了済みを未完了に戻せる() {
+        // TODO: 完了済みの ToDo があり、未完了が4件のとき、未完了に戻せることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void unfinish_未完了が5件なら戻せない_B01() {
+        // TODO: 完了済みの ToDo があり、未完了が5件のとき、業務エラーになり、更新されないことを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void unfinish_未完了のToDoは戻せない_B04() {
+        // TODO: 未完了の ToDo を戻そうとすると、業務エラーになることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+```
+
+足す import は、次のとおりです。Day17 までに書いてあるものは、足さなくて構いません。`fail` は、全部書き終えたら消します。
+
+```java
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 
 import org.mockito.InOrder;
 
@@ -428,15 +575,33 @@ import com.example.todo.domain.repository.account.AccountRepository;
 mvn test -Dtest=TodoServiceImplTest
 ```
 
+`create_未完了が5件なら作成できない_B01` が `UnnecessaryStubbingException` で失敗するときは、`checkUnfinishedCount` で行をロックしていません。`lockAccount()` で設定した `findByIdForUpdate` が、一度も呼ばれていないためです。
+
 続けて `mvn test` を実行すると、全部で `Tests run: 37, Failures: 0, Errors: 0` になります（演習2の終わりに34件より多かった人は、その分だけ多くなります）。
 
 ### 演習4: Controller と画面（難易度：応用）
 
 #### 課題
 
-**① `TodoForm.java`**：未完了に戻すときだけチェックするグループ `TodoUnfinish` を足し、`todoId` の `@NotEmpty` のグループに加えます。
+**① `TodoForm.java`**：未完了に戻すときは `todoId` だけを確かめるので、入力チェックのグループ `TodoUnfinish` を足します。`TodoUpdate` の下に、次を足してください。
 
-**② `TodoController.java`**
+```java
+    /** 未完了に戻すときだけチェックするグループ（Day18）。 */
+    public static interface TodoUnfinish {
+    }
+```
+
+`todoId` の `@NotEmpty` に、`TodoUnfinish.class` を加えます。
+
+```java
+    @NotEmpty(groups = { TodoFinish.class, TodoDelete.class, TodoUpdate.class, TodoUnfinish.class })
+    private String todoId;
+```
+
+**② `TodoController.java`**：`list` と `showListAgain` を次に置き換え、ほかのメソッドは足して、`TODO` を埋めます。
+
+- 一覧は、検索フォーム（`TodoSearchForm`）とページの指定（`Pageable`）を受け取り、1ページ分を `page` という名前で画面に渡します。
+- エラーで一覧を表示し直すとき（`showListAgain`）は、検索条件なしの1ページ目を表示します。
 
 ```java
     /** 一覧の1ページの件数。 */
@@ -451,8 +616,11 @@ mvn test -Dtest=TodoServiceImplTest
     public String list(@AuthenticationPrincipal AccountUserDetails userDetails,
             TodoSearchForm todoSearchForm, @PageableDefault(size = PAGE_SIZE) Pageable pageable,
             Model model) {
-        // TODO: 検索フォームを TodoCriteria に詰め替え、持ち主にログイン中のユーザー名を入れる
-        // TODO: todoService.findPage で1ページ分を取り出し、Model に "page" で入れる
+        TodoCriteria criteria = beanMapper.map(todoSearchForm);
+        // TODO: ログイン中のユーザーの ToDo だけを探すようにする
+
+        Page<Todo> page = todoService.findPage(criteria, pageable);
+        model.addAttribute("page", page);
         return "todo/list";
     }
 
@@ -461,8 +629,25 @@ mvn test -Dtest=TodoServiceImplTest
         return list(userDetails, new TodoSearchForm(), PageRequest.of(0, PAGE_SIZE), model);
     }
 
-    // TODO: POST /todo/unfinish を受け付ける unfinish メソッドを作る（finish と同じ形。グループは TodoUnfinish、
-    //       Service は unfinish、成功メッセージは i.td.todo.0005）
+    /** Day18：未完了に戻す。 */
+    @PostMapping("unfinish")
+    public String unfinish(@AuthenticationPrincipal AccountUserDetails userDetails,
+            @Validated({ Default.class, TodoUnfinish.class }) TodoForm form,
+            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
+        if (bindingResult.hasErrors()) {
+            return showListAgain(userDetails, model);
+        }
+
+        try {
+            // TODO: ログイン中のユーザーの ToDo として、未完了に戻す
+        } catch (BusinessException e) {
+            model.addAttribute(e.getResultMessages());
+            return showListAgain(userDetails, model);
+        }
+
+        attributes.addFlashAttribute(ResultMessages.success().add("i.td.todo.0005"));
+        return "redirect:/todo/list";
+    }
 ```
 
 新しく使う import は、次のとおりです。
@@ -484,77 +669,314 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
 
 消したあとに赤い印が出たら、古いメソッドをまだ使っているところが残っています。そこを新しいメソッドに変えます。使わなくなった `java.util.List` などの import も消します。`mvn test` は、④でテストを直してから実行します（今の `TodoControllerTest` は、Model の `todos` を見ているので失敗します）。
 
-**③ `todo/list.jsp`**
+**③ `todo/list.jsp`**：ファイルの中身を全部、次に置き換えます。画面の部品は今日の狙いではないので、完成したコードを渡します。Day17 で自分の書いた形と違っていても、`TodoForm` と `Todo` の項目名が同じなら、そのまま動きます。
 
-1. 作成フォームと一覧の間に、検索フォームを置きます。
+| 今日の変更 | 何のためか |
+|---|---|
+| 検索フォーム（`<form:form … method="get">`） | 検索条件を URL に残すため、GET で送る。「状態」の「すべて」は値が空なので、`finished` が `null` になり、絞り込まない |
+| `todos` の代わりに `page` を使う（`page.totalElements`・`page.content`） | 1ページ分だけを表示し、全件数も出すため |
+| `page.numberOfElements == 0` のときの表示 | 最後のページより後ろを開いたときに、「10件中 11〜10件」のような逆転した表示を出さないため（2.3） |
+| `<t:pagination … criteriaQuery="…" />` | ページを切り替えても、検索条件が消えないようにするため |
+| 「Finish」と「Unfinish」の切り替え（`<c:choose>`） | 完了済みの ToDo を、未完了に戻せるようにするため |
 
-   ```jsp
-           <%-- 検索フォーム（Day18）。検索条件を URL に残すため GET で送る --%>
-           <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
-               modelAttribute="todoSearchForm" cssClass="search">
-               <form:label path="todoTitle">タイトル</form:label>
-               <form:input path="todoTitle" />
-               <form:label path="finished">状態</form:label>
-               <%-- TODO: finished を選ぶ <form:select>。「すべて」（value=""）・「未完了」（false）・「完了」（true）の3つ --%>
-               <form:button>検索</form:button>
-           </form:form>
-   ```
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：list.jsp</summary>
 
-   `<form:select>` は、選択肢から1つを選ぶ入力欄です。`path` に Form のフィールド名を書き、選択肢を `<form:option>` で1つずつ中に並べます。`value` が送られる値、タグで囲んだ文字が画面に出る文字です。
+```jsp
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Todo List</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
+</head>
+<body>
+    <div id="wrapper">
+        <h1>Todo List</h1>
 
-   ```jsp
-               <form:select path="finished">
-                   <form:option value="false">未完了</form:option>
-                   ...（ほかの選択肢）...
-               </form:select>
-   ```
+        <%-- 処理結果のメッセージ（成功・業務エラー）を表示する --%>
+        <t:messagesPanel />
 
-   「すべて」の `value` を空にすると、`finished` は `null` になり、完了状態では絞り込みません。
+        <%-- 作成フォーム（Todoチュートリアルと同じく一覧画面に置く。説明欄は Day17 で追加） --%>
+        <div id="todoForm">
+            <form:form action="${pageContext.request.contextPath}/todo/create" method="post" modelAttribute="todoForm">
+                <table>
+                    <tr>
+                        <th><form:label path="todoTitle">タイトル</form:label></th>
+                        <td>
+                            <form:input path="todoTitle" size="40" />
+                            <form:errors path="todoTitle" cssClass="text-error" element="div" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <th><form:label path="todoDescription">説明</form:label></th>
+                        <td>
+                            <form:textarea path="todoDescription" rows="2" cols="40" />
+                            <form:errors path="todoDescription" cssClass="text-error" element="div" />
+                        </td>
+                    </tr>
+                </table>
+                <form:button>Create Todo</form:button>
+            </form:form>
+        </div>
+        <hr />
 
-2. 一覧の部分を、`todos` ではなく `page` を使う形に変えます。
+        <%-- 検索フォーム（Day18）。検索条件を URL に残すため GET で送る --%>
+        <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
+            modelAttribute="todoSearchForm" cssClass="search">
+            <form:label path="todoTitle">タイトル</form:label>
+            <form:input path="todoTitle" />
+            <form:label path="finished">状態</form:label>
+            <form:select path="finished">
+                <form:option value="">すべて</form:option>
+                <form:option value="false">未完了</form:option>
+                <form:option value="true">完了</form:option>
+            </form:select>
+            <form:button>検索</form:button>
+        </form:form>
 
-   ```jsp
-               <c:choose>
-                   <c:when test="${page.totalElements == 0}">
-                       <p>ToDoはありません。</p>
-                   </c:when>
-                   <%-- TODO: 最後のページより後ろ（page.numberOfElements が 0）を開いたときは、
-                        「このページにはToDoがありません（全N件）。」と、1ページ目に戻るリンクを表示する。
-                        リンクの URL：${pageContext.request.contextPath}/todo/list?page=0&amp;size=${f:h(page.size)}&amp;${f:query(todoSearchForm)} --%>
-                   <c:otherwise>
-                       <%-- TODO: 「N件中 A〜B件」を表示する（A = page.number * page.size + 1、B = page.number * page.size + page.numberOfElements） --%>
-                       <table class="todo-list">
-                           ...（Day17 と同じ。c:forEach の items を ${page.content} にする）...
-                       </table>
+        <div id="todoList">
+            <c:choose>
+                <c:when test="${page.totalElements == 0}">
+                    <p>ToDoはありません。</p>
+                </c:when>
+                <%-- 最後のページより後ろ（例：10件しかないのに2ページ目）を開いたとき。件数表示が「10件中 11〜10件」のように
+                     逆転しないよう、件数ではなくメッセージと1ページ目へのリンクを出す --%>
+                <c:when test="${page.numberOfElements == 0}">
+                    <p>このページにはToDoがありません（全${f:h(page.totalElements)}件）。
+                        <a href="${pageContext.request.contextPath}/todo/list?page=0&amp;size=${f:h(page.size)}&amp;${f:query(todoSearchForm)}">1ページ目に戻る</a>
+                    </p>
+                </c:when>
+                <c:otherwise>
+                    <p>${f:h(page.totalElements)}件中 ${f:h(page.number * page.size + 1)}〜${f:h(page.number * page.size + page.numberOfElements)}件</p>
+                    <table class="todo-list">
+                        <tr>
+                            <th>タイトル</th>
+                            <th>説明</th>
+                            <th>作成日時</th>
+                            <th>操作</th>
+                        </tr>
+                        <c:forEach items="${page.content}" var="todo">
+                            <tr>
+                                <%-- f:h() で HTML エスケープする（XSS対策）。画面に出す値は必ずエスケープする --%>
+                                <td class="${todo.finished ? 'strike' : ''}">${f:h(todo.todoTitle)}</td>
+                                <td>${f:h(todo.todoDescription)}</td>
+                                <%-- spring:eval は Todo の @DateTimeFormat に従って日時を整形し、HTMLエスケープもする --%>
+                                <td><spring:eval expression="todo.createdAt" /></td>
+                                <td>
+                                    <a href="${pageContext.request.contextPath}/todo/updateForm?todoId=${f:u(todo.todoId)}">Edit</a>
+                                    <c:choose>
+                                        <c:when test="${todo.finished}">
+                                            <form:form action="${pageContext.request.contextPath}/todo/unfinish" method="post"
+                                                modelAttribute="todoForm" cssClass="inline">
+                                                <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                                <form:button>Unfinish</form:button>
+                                            </form:form>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <form:form action="${pageContext.request.contextPath}/todo/finish" method="post"
+                                                modelAttribute="todoForm" cssClass="inline">
+                                                <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                                <form:button>Finish</form:button>
+                                            </form:form>
+                                        </c:otherwise>
+                                    </c:choose>
+                                    <form:form action="${pageContext.request.contextPath}/todo/delete" method="post"
+                                        modelAttribute="todoForm" cssClass="inline" onsubmit="return confirm('Delete this Todo?');">
+                                        <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
+                                        <form:button>Delete</form:button>
+                                    </form:form>
+                                </td>
+                            </tr>
+                        </c:forEach>
+                    </table>
 
-                       <%-- ページ切り替えのリンク（Day18）。criteriaQuery で検索条件もリンクに付ける --%>
-                       <t:pagination page="${page}" outerElementClass="pagination"
-                           criteriaQuery="${f:query(todoSearchForm)}" />
-                   </c:otherwise>
-               </c:choose>
-   ```
+                    <%-- ページ切り替えのリンク（Day18）。criteriaQuery で検索条件もリンクに付ける --%>
+                    <t:pagination page="${page}" outerElementClass="pagination"
+                        criteriaQuery="${f:query(todoSearchForm)}" />
+                </c:otherwise>
+            </c:choose>
+        </div>
+        <p><a href="${pageContext.request.contextPath}/">Home</a></p>
+    </div>
+</body>
+</html>
+```
 
-3. 完了済みの ToDo には、「Finish」の代わりに「Unfinish」ボタン（`/todo/unfinish` に `todoId` を送るフォーム）を表示します（`<c:choose>` で切り替える）。
+</details>
+</div>
 
-**④ テスト：`TodoControllerTest`**
+**④ テスト：`TodoControllerTest`**：ファイルの中身を全部、次に置き換えます。Controller の動きを画面の外から確かめるテストで、今日の変更は次の3つです。
 
-- 「作成すると一覧に表示される」：一覧の Model の `todos` の代わりに `page`（`Page<?>`）を取り出し、`getTotalElements()` と `getContent()` で確かめる形に変えます。
-- 「完了にできる」を「完了と未完了に戻すができる」にして、完了にしたあと `/todo/unfinish` で未完了に戻せることも確かめます。
-- Day17 の「一覧には自分のToDoだけが表示される_B03」は、Repository のテスト（検索条件で自分のToDoだけ）で確かめているので、消します。
-- `todosOnList` メソッドを使っている人は、メソッドの中で `todos` を取り出しているところを、次のように変えます。変えないと、このメソッドを使うテストが `NullPointerException` で失敗します。ただし、`todosOnList` が返すのは1ページ分のToDoだけで、全件数は分かりません。「作成すると一覧に表示される」では `todosOnList` を使わず、上のとおり `page` を取り出して、`getTotalElements()` も確かめてください。
+| テスト | 今日の変更 |
+|---|---|
+| `作成すると一覧に表示される` | Model の `todos` の代わりに `page` を取り出し、全件数と中身を確かめる。持ち主を入れ忘れると、一覧が0件になって失敗する |
+| `完了と未完了に戻すができる`（Day17 の `完了にできる` から） | 完了にしたあと、`/todo/unfinish` で未完了に戻せることも確かめる |
+| `一覧には自分のToDoだけが表示される_B03`（消す） | 演習2の Repository のテストで、自分の ToDo だけを取り出せることを確かめたため |
 
-  ```java
-          Page<Todo> page = (Page<Todo>) result.getModelAndView().getModel().get("page");
-          return page.getContent();
-  ```
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：TodoControllerTest.java</summary>
 
-`Page` の import は `org.springframework.data.domain.Page` です。
+```java
+package com.example.todo.app.todo;
+
+import static com.example.todo.domain.repository.TestData.account;
+import static com.example.todo.domain.repository.TestData.todo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import java.time.LocalDateTime;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import com.example.todo.app.WebTestSupport;
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.account.AccountRepository;
+import com.example.todo.domain.repository.todo.TodoRepository;
+import com.example.todo.domain.service.userdetails.AccountUserDetails;
+
+class TodoControllerTest extends WebTestSupport {
+
+    @Autowired
+    AccountRepository accountRepository;
+
+    @Autowired
+    TodoRepository todoRepository;
+
+    Account me;
+
+    @BeforeEach
+    void setUp() {
+        me = account(accountRepository, "web_me");
+        account(accountRepository, "web_other");
+    }
+
+    /** 指定したアカウントでログインしている状態にする。 */
+    RequestPostProcessor loginAs(Account account) {
+        return user(new AccountUserDetails(account));
+    }
+
+    @Test
+    void 作成すると一覧に表示される() throws Exception {
+        mockMvc.perform(post("/todo/create").with(loginAs(me)).with(csrf())
+                .param("todoTitle", "牛乳を買う").param("todoDescription", "2本"))
+                .andExpect(redirectedUrl("/todo/list"))
+                .andExpect(flash().attributeExists("resultMessages"));
+
+        MvcResult result = mockMvc.perform(get("/todo/list").with(loginAs(me)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("todo/list"))
+                .andReturn();
+        Page<?> page = (Page<?>) result.getModelAndView().getModel().get("page");
+        assertEquals(1, page.getTotalElements());
+        Todo todo = (Todo) page.getContent().get(0);
+        assertEquals("牛乳を買う", todo.getTodoTitle());
+        assertEquals("web_me", todo.getUsername());
+    }
+
+    @Test
+    void タイトルが空なら作成できない() throws Exception {
+        mockMvc.perform(post("/todo/create").with(loginAs(me)).with(csrf()))
+                .andExpect(view().name("todo/list"))
+                .andExpect(model().attributeHasFieldErrorCode("todoForm", "todoTitle", "NotNull"));
+    }
+
+    @Test
+    void 未完了が5件あると作成できない_B01() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            todo(todoRepository, "web_me", "ToDo" + i, false, LocalDateTime.now());
+        }
+        mockMvc.perform(post("/todo/create").with(loginAs(me)).with(csrf()).param("todoTitle", "6件目"))
+                .andExpect(view().name("todo/list"))
+                .andExpect(model().attributeExists("resultMessages"));
+    }
+
+    @Test
+    void 更新できる_古いバージョンでは更新できない_B05() throws Exception {
+        Todo todo = todo(todoRepository, "web_me", "変更前", false, LocalDateTime.now());
+
+        mockMvc.perform(get("/todo/updateForm").with(loginAs(me)).param("todoId", todo.getTodoId()))
+                .andExpect(view().name("todo/updateForm"));
+
+        mockMvc.perform(post("/todo/update").with(loginAs(me)).with(csrf())
+                .param("todoId", todo.getTodoId()).param("todoTitle", "変更後").param("version", "1"))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertEquals("変更後", todoRepository.findById(todo.getTodoId()).orElseThrow().getTodoTitle());
+
+        // 同じ画面（version=1）からもう一度送ると、楽観ロックでエラーになる
+        mockMvc.perform(post("/todo/update").with(loginAs(me)).with(csrf())
+                .param("todoId", todo.getTodoId()).param("todoTitle", "古い画面から").param("version", "1"))
+                .andExpect(view().name("todo/updateForm"))
+                .andExpect(model().attributeExists("resultMessages"));
+    }
+
+    @Test
+    void 完了と未完了に戻すができる() throws Exception {
+        Todo todo = todo(todoRepository, "web_me", "ToDo", false, LocalDateTime.now());
+
+        mockMvc.perform(post("/todo/finish").with(loginAs(me)).with(csrf()).param("todoId", todo.getTodoId()))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertTrue(todoRepository.findById(todo.getTodoId()).orElseThrow().isFinished());
+
+        mockMvc.perform(post("/todo/unfinish").with(loginAs(me)).with(csrf()).param("todoId", todo.getTodoId()))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertFalse(todoRepository.findById(todo.getTodoId()).orElseThrow().isFinished());
+    }
+
+    @Test
+    void 削除できる() throws Exception {
+        Todo todo = todo(todoRepository, "web_me", "ToDo", false, LocalDateTime.now());
+
+        mockMvc.perform(post("/todo/delete").with(loginAs(me)).with(csrf()).param("todoId", todo.getTodoId()))
+                .andExpect(redirectedUrl("/todo/list"));
+        assertFalse(todoRepository.findById(todo.getTodoId()).isPresent());
+    }
+
+    @Test
+    void 他人のToDoは表示も削除もできない_B03() throws Exception {
+        Todo others = todo(todoRepository, "web_other", "他人のToDo", false, LocalDateTime.now());
+
+        mockMvc.perform(get("/todo/updateForm").with(loginAs(me)).param("todoId", others.getTodoId()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/todo/delete").with(loginAs(me)).with(csrf()).param("todoId", others.getTodoId()))
+                .andExpect(status().isNotFound());
+        assertTrue(todoRepository.findById(others.getTodoId()).isPresent());
+    }
+
+    @Test
+    void CSRFトークンがないPOSTは受け付けない() throws Exception {
+        mockMvc.perform(post("/todo/create").with(loginAs(me)).param("todoTitle", "ToDo"))
+                .andExpect(status().isForbidden());
+    }
+}
+```
+
+</details>
+</div>
 
 #### 動かし方
 
-`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 36, Failures: 0, Errors: 0` になれば成功です（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7・`TodoServiceImplTest` 12・`TodoControllerTest` 8・`LoginTest` 5・`AccountControllerTest` 1）。演習3の終わりより1件少ないのは、④で「一覧には自分の…」のテストを消したからです。
+`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 36, Failures: 0, Errors: 0` になれば成功です（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7・`TodoServiceImplTest` 12・`TodoControllerTest` 8・`LoginTest` 5・`AccountControllerTest` 1）。演習3の終わりより少ないのは、④で `TodoControllerTest` を貼り替えて、「一覧には自分の…」のテストがなくなったからです。演習2・3の終わりに件数が多かった人も、ここで36件にそろいます。
 
-演習2の終わりに34件より多かった人は、36件より、その分だけ多くなります。失敗がなければ、そのまま進めて構いません。1周目から残している「タイトルが31文字だと作成できない」「存在しないToDoを削除しようとすると404」を消すと、36件になります。
+> **貼り付けたテストが失敗したとき**：`TodoControllerTest` は完成したテストなので、見直すのは自分で書いた方です。「作成すると一覧に表示される」なら `TodoController.java` の `list`、「完了と未完了に戻すができる」なら `unfinish` を、先に見直します。一覧の画面の崩れや、ボタンの動きは、このテストでは分かりません。演習5でブラウザから確かめます。
 
 ### 演習5: ブラウザで動かす（難易度：基本）
 
