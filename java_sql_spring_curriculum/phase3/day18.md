@@ -509,6 +509,7 @@ e.td.todo.8003 = このToDoはまだ完了していません。
         assertNotNull(created.getCreatedAt());
         assertFalse(created.isFinished());
         assertEquals(1, created.getVersion());
+        assertEquals(ME, created.getUsername());
         // TODO: 行ロック → 件数を数える → 登録 の順番で呼ばれたことを確かめる
         fail("未実装：テストを書いたら、この行を消す");
     }
