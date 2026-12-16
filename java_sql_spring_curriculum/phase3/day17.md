@@ -393,35 +393,8 @@ todoDescription = 説明
    psql -h localhost -U todo -d todo -f src/main/resources/database/migration-day17.sql
    ```
 
-4. `schema.sql` も、今日の形にします。`todo` の部分だけでなく、**ファイル全体** を、統一仕様の「5.4 データベース」にある「DDL（完成形）」に置き換えてください。`todo` の `username` は、`account` を指す外部キーです。相手のテーブルが先にないと作れないので、Day16 までと順番が変わり、**`account` を先に作ります**。
-
-   これからテーブルを作り直すときは、`schema.sql` → `data.sql` を実行すれば、今日の形になります。
-
-5. 書き換えた `schema.sql` を、**空のデータベース** で試します。`todo` データベースで試すと、今までの ToDo が消えてしまうからです。
-   1. 管理者で `psql` を開き（「開発環境の準備」の4節「PostgreSQLを入れる」と同じ開き方です）、試すためのデータベースを作ります。
-
-      ```sql
-      CREATE DATABASE todo_check OWNER todo;
-      ```
-
-      `CREATE DATABASE` と出たら、次へ進みます。`already exists` のエラーが出たときは、同じ名前のデータベースがもうあります。中身を消してしまわないように、`todo_check2` のような使っていない名前で作り直し、このあとの `todo_check` も、その名前に読み替えてください。
-
-   2. `（リポジトリ）\todo` フォルダで、次を上から順に実行します。接続先が `todo_check` になっていることを確かめてください。1行目と2行目が同じなのは、テーブルがないときも、あるときも作れることを確かめるためです。
-
-      ```
-      psql -h localhost -U todo -d todo_check -f src/main/resources/database/schema.sql
-      psql -h localhost -U todo -d todo_check -f src/main/resources/database/schema.sql
-      psql -h localhost -U todo -d todo_check -f src/main/resources/database/data.sql
-      ```
-
-      `ERROR` が1つも出ず、最後に `INSERT 0 1` と出れば成功です（1回目に出る `does not exist, skipping` は、消すテーブルがまだないという知らせで、問題ありません）。`relation "account" does not exist` と出たら、`account` より先に `todo` を作ろうとしています。ファイル全体を置き換えたかを見直します。
-   3. 管理者の `psql` で、今作った、試すためのデータベースを消します。名前を打ち間違えないように、実行する前に確かめてください（`todo` を消すと、今までの ToDo がなくなります）。
-
-      ```sql
-      DROP DATABASE todo_check;
-      ```
-
-6. `todo` データベースで次の SQL を実行し、手順1で作った「移行前のToDo」が残っていて、`username` が `demo`、`version` が 1、`todo_description` が空（`NULL`）になっていることを確かめます。
+4. `schema.sql` も、今日の形にします。`todo` の部分だけでなく、**ファイル全体** を、統一仕様の「5.4 データベース」にある「DDL（完成形）」に置き換えてください。`todo` が `account` を指す外部キーを持つので、**`account` を先に** 作ります。これからテーブルを作り直すときは、`schema.sql` → `data.sql` を実行すれば、今日の形になります。
+5. 次の SQL で、手順1で作った「移行前のToDo」が残っていて、`username` が `demo`、`version` が 1、`todo_description` が空（`NULL`）になっていることを確かめます。
 
 ```sql
 SELECT todo_title, username, version, todo_description FROM todo WHERE todo_title = '移行前のToDo';
