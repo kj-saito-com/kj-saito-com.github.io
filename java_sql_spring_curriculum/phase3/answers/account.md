@@ -4,8 +4,6 @@ title: "発展A：アカウント登録とパスワードのハッシュ化 - �
 ---
 # 発展A：アカウント登録とパスワードのハッシュ化 - 解答例
 
-[問題に戻る](../account) ・ [Day20](../day20)
-
 本編の43件に、Service 3件と Controller 6件が加わって52件になります。`reference-app/final` に `checkpoints/account` の差分を反映した状態です。
 
 ## 演習1: メッセージを足す
