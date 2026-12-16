@@ -1,8 +1,8 @@
 # コードの設計とデザインパターン カリキュラム 設計メモ（題材から作り直し）
 
-最終更新: 2026-12-16（Day 3 の本文を作り、時間の経過の決まり・問い合わせが持つ項目・部品の選び方・2つの問いを決めた。候補（Day 5 の発展・Day 7・Facade）は未検証）
+最終更新: 2026-12-17（Day 4 の本文を作り、次の依頼（共有カレンダー）・2つの問い・取消料の受け取り方を決めた。候補（Day 5 の発展・Day 7・Facade）は未検証）
 
-`code_design/` には、このメモに沿って作った TOP と Day 1（[Issue #274](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/274)）、Day 2（[Issue #276](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/276)）、Day 3（[Issue #287](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/287)）がある。Day 4〜6 の本文は、まだない。公開は停止のまま。旧版（備品申請の Day 1〜6・最終課題、送料の Strategy・Factory の試作）は消した（git の履歴には残る）。旧版の全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。
+`code_design/` には、このメモに沿って作った TOP と Day 1（[Issue #274](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/274)）、Day 2（[Issue #276](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/276)）、Day 3（[Issue #287](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/287)）、Day 4（[Issue #293](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/293)）がある。Day 5・6 の本文は、まだない。公開は停止のまま。旧版（備品申請の Day 1〜6・最終課題、送料の Strategy・Factory の試作）は消した（git の履歴には残る）。旧版の全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。
 
 ## 目指す形（決定）
 - 一つの業務システムが小さく始まって運用され、自然な変更依頼が来るたびに、その箇所をリファクタリングする
@@ -63,7 +63,7 @@
 | Day 1 Strategy | 月次請求にカードを追加し、さらに前払い（先に入金した残高から払う）を足す | 確定・取消・延長に散らばる処理を、支払い方法ごとにまとめると何が変わるか | コードで確認済み |
 | Day 2 予約を組み立てる | Web 予約に加え、定期予約を受け付ける | 料金・取消期限・初期状態の決め方を共有しながら、空き枠の判断やメールの送り方を入口ごとに保てるか。次の依頼（仮予約に失効の日時を持たせる）で、どこを開くか | 本文を作成済み |
 | Day 3 State | 問い合わせ対応で、「社内で確認している間は保留にしたい」という依頼が来る | 入力ごとのメソッドで状態を調べる形と、状態ごとに動作をまとめる形を比べる。保留中に何が起きるかを、どこで読むか | 本文を作成済み |
-| Day 4 Observer | 予約の確定後に、清掃の手配と受付スタッフへの通知が加わる。取り消されたら、それも取り消す | 確定・取消の処理から順に呼ぶ形と、確定・取消を知らせて受け手がそれぞれ動く形を比べる。受け手を足すときに、どこを開くか | コードで確認済み |
+| Day 4 Observer | 予約の確定後に、清掃の手配と受付スタッフへの通知が加わる。取り消されたら、それも取り消す | 確定・取消の処理から順に呼ぶ形と、確定・取消を知らせて受け手がそれぞれ動く形を比べる。次の依頼（共有カレンダーに載せる）で、どこを開くか。順番や受け渡しがある処理（暗証番号の発行とメール）では、どうなるか | 本文を作成済み |
 | Day 5 Adapter | 2号店で、ビル指定の B社製の鍵を使う。確定メールで暗証番号を案内し、キャンセルされたら使えなくする | 外部の部品が返したもの（お客さんに渡す暗証番号、取消に要る発行の番号、失敗の知らせ方）を、予約のどこまで持ち込むか | コードで確認済み |
 | Day 6 Decorator | 形は Java の入出力で読み、HTTP の Interceptor で現場での出会い方を知る。最後に、「鍵は発行されたのに、予約の側には失敗に見える」障害を再現するテストで判断する | 前後に処理を足すとき、どこに書くか。元の部品と同じ呼び方を保って、使う場所ごとに、振る舞いを足したり外したりしたいか | コードで確認済み。依頼から比べる回ではなく、読む・出会う・判断する回 |
 | Day 7 Template Method（候補） | 月次の処理が、請求書に加えて清掃業者への支払明細などに増える。全部に「失敗した相手は飛ばして、最後に一覧で知らせる」を入れる | 共通の流れに、処理ごとの手順（対象を集める・1件処理する・結果をまとめる）を渡す形と、親クラスが流れを持ち、サブクラスが手順を埋める形を、同じ依頼で比べる | 未検証。差が出なければ外す |
@@ -550,32 +550,36 @@ Day 3 は、問い合わせ対応だけで比較が成り立つ。清掃の手�
 ### 確定・取消と、そのあとの処理の境目（両方の形で同じ）
 - 予約の変更を保存する（`reservations.save(r)`）ところまでが、確定・取消そのもの。保存に失敗したら例外で止まり、そのあとの処理（メール・清掃・受付スタッフへの通知）は一つも動かない
 - そのあとの処理は、保存できてから動かす。そのあとの処理だけが失敗しても、予約の確定・取消はそのままにし、失敗を記録して次の処理に進む
-- 支払いの処理が済んだあとで保存に失敗したときに、支払いをどう戻すかは、この教材では扱わない（データベースのトランザクションと、外部サービスとのずれの話になるため）
+- 支払いや、枠を空ける処理が済んだあとで保存に失敗したときに、支払いや枠をどう戻すかは、この教材では扱わない（データベースのトランザクションと、外部サービスとのずれの話になるため）
 
 ### 変更前の素直な形（確定・取消の処理から、順に呼ぶ）
+コードの全体は `code_design/examples/day4/` にある（`1-mail` → `2-cleaning` → `3-calendar` → `4-entry-code`）。下は、共有カレンダーを足したあとの形。
+
 ```java
 class ReservationService {
-    // フィールド：payments, cancelFees, slots, reservations, mailer, cleaning, frontDesk, failures（コンストラクタで8つ受け取る）
+    // フィールド：payments, slots, reservations, mailer, cleaning, frontDesk, calendar, failures（コンストラクタで8つ受け取る）
 
     void confirm(Reservation r) {
-        if (r.status() != Status.TENTATIVE) throw new IllegalStateException("仮予約だけ確定できます");
-        payments.forMethod(r.paymentMethod()).onConfirm(r);
-        r.setStatus(Status.CONFIRMED);
+        requireStatus(r, ReservationStatus.TENTATIVE);
+        payments.get(r.paymentMethod()).onConfirm(r);
+        r.setStatus(ReservationStatus.CONFIRMED);
         reservations.save(r);                                                    // ここまでが確定。保存できてから、あとの処理に進む
         afterwards("確定のメール", r, () -> mailer.sendConfirmed(r));
-        afterwards("清掃の手配", r, () -> cleaning.arrange(r));                  // ← 足す
-        afterwards("受付スタッフへの通知", r, () -> frontDesk.notifyConfirmed(r));   // ← 足す
+        afterwards("清掃の手配", r, () -> cleaning.arrange(r));
+        afterwards("受付スタッフへの通知", r, () -> frontDesk.notifyConfirmed(r));
+        afterwards("カレンダーに載せる", r, () -> calendar.add(r));              // ← 次の依頼で足す
     }
 
-    void cancel(Reservation r, LocalDate today) {
-        if (r.status() != Status.CONFIRMED) throw new IllegalStateException("確定した予約だけ、ここで取り消せます");
-        payments.forMethod(r.paymentMethod()).onCancel(r, cancelFees.feeFor(r, today));
-        r.setStatus(Status.CANCELLED);
+    void cancel(Reservation r, int cancelFee) {
+        requireStatus(r, ReservationStatus.CONFIRMED);
+        payments.get(r.paymentMethod()).onCancel(r, cancelFee);
+        r.setStatus(ReservationStatus.CANCELLED);
         slots.release(r);
         reservations.save(r);                                                    // ここまでが取消
         afterwards("取消のメール", r, () -> mailer.sendCancelled(r));
-        afterwards("清掃の取消", r, () -> cleaning.cancelFor(r));                 // ← 足す
-        afterwards("受付スタッフへの通知", r, () -> frontDesk.notifyCancelled(r));   // ← 足す
+        afterwards("清掃の取消", r, () -> cleaning.cancelFor(r));
+        afterwards("受付スタッフへの通知", r, () -> frontDesk.notifyCancelled(r));
+        afterwards("カレンダーから消す", r, () -> calendar.remove(r));           // ← 次の依頼で足す
     }
 
     // 確定・取消は保存まで済んでいるので、あとの処理が失敗しても止めず、記録だけ残す
@@ -593,67 +597,88 @@ interface ReservationListener {
 }
 
 class ReservationService {
-    // フィールド：payments, cancelFees, slots, reservations, listeners, failures
+    // フィールド：payments, slots, reservations, listeners, failures
 
     void confirm(Reservation r) {
-        if (r.status() != Status.TENTATIVE) throw new IllegalStateException("仮予約だけ確定できます");
-        payments.forMethod(r.paymentMethod()).onConfirm(r);
-        r.setStatus(Status.CONFIRMED);
-        reservations.save(r);                                                    // ここまでが確定。保存できてから知らせる
-        for (ReservationListener l : listeners) afterwards(l, r, () -> l.confirmed(r));
+        // …保存までは、順に呼ぶ形と同じ…
+        for (ReservationListener listener : listeners) {
+            afterwards(listener.getClass().getSimpleName(), r, () -> listener.confirmed(r));
+        }
     }
 
-    void cancel(Reservation r, LocalDate today) {
-        if (r.status() != Status.CONFIRMED) throw new IllegalStateException("確定した予約だけ、ここで取り消せます");
-        payments.forMethod(r.paymentMethod()).onCancel(r, cancelFees.feeFor(r, today));
-        r.setStatus(Status.CANCELLED);
-        slots.release(r);
-        reservations.save(r);                                                    // ここまでが取消。保存できてから知らせる
-        for (ReservationListener l : listeners) afterwards(l, r, () -> l.cancelled(r));
+    void cancel(Reservation r, int cancelFee) {
+        // …保存までは、順に呼ぶ形と同じ…
+        for (ReservationListener listener : listeners) {
+            afterwards(listener.getClass().getSimpleName(), r, () -> listener.cancelled(r));
+        }
     }
 
-    // 順に呼ぶ形と同じ。受け手の一つが失敗しても止めず、記録して次の受け手に進む
-    private void afterwards(ReservationListener l, Reservation r, Runnable task) {
-        try { task.run(); } catch (RuntimeException e) { failures.record(l.getClass().getSimpleName(), r, e); }
-    }
+    // afterwards は、順に呼ぶ形と同じ
 }
 
-class CleaningArranger implements ReservationListener {          // ← 足す
+class CleaningArranger implements ReservationListener {
     public void confirmed(Reservation r) { cleaning.arrange(r); }
     public void cancelled(Reservation r) { cleaning.cancelFor(r); }
 }
+// MailSender・FrontDeskNotifier も同じ作り
 
-class FrontDeskNotifier implements ReservationListener {         // ← 足す
-    public void confirmed(Reservation r) { frontDesk.notifyConfirmed(r); }
-    public void cancelled(Reservation r) { frontDesk.notifyCancelled(r); }
+class CalendarUpdater implements ReservationListener {           // ← 次の依頼で足す
+    public void confirmed(Reservation r) { calendar.add(r); }
+    public void cancelled(Reservation r) { calendar.remove(r); }
 }
 
-// 組み立てる場所（受け手の一覧は、ここで分かる）
-new ReservationService(payments, cancelFees, slots, reservations,
-        List.of(new MailSender(mailer), new CleaningArranger(cleaning), new FrontDeskNotifier(frontDesk)), failures);
+// 組み立てる場所（AppSetup。受け手の一覧は、ここで分かる）
+new ReservationService(payments, slots, reservations,
+        List.of(new MailSender(mailer), new CleaningArranger(cleaning), new FrontDeskNotifier(frontDesk),
+                new CalendarUpdater(calendar)), failures);       // ← 次の依頼で足す
 ```
 
 支払いの処理は、受け手にしない。失敗したら確定そのものをやめるべき処理なので、確定の中で直接呼ぶ。受け手にするのは、失敗しても確定を取り消さない処理だけ。
+
+### 次の依頼：共有カレンダー
+「社内の共有カレンダーに、確定した予約を載せたい。取り消されたら、消してほしい」。受け手を一つ足す。カレンダーにつなぐ部品を作ることと、組み立てる場所で渡すことは、どちらの形でも要る。
+
+| | 順に呼ぶ形 | 知らせる形 |
+|---|---|---|
+| 受け手の処理 | `ReservationService` の5か所（フィールド、コンストラクタの引数と代入、確定の1行、取消の1行） | `CalendarUpdater` を新しく作る |
+| 登録 | なし | 組み立てる場所に1行 |
+| `ReservationService` | 開く | 開かない |
 
 ### 変更後に減る手間（コードで確認済み）
 
 | 読みたいこと・やりたいこと | 順に呼ぶ形 | 知らせる形 |
 |---|---|---|
-| 受け手を一つ足す | `ReservationService` を開き、フィールドとコンストラクタ、確定と取消の2か所に足す | 受け手のクラスを一つ作り、組み立てる場所に足す。`ReservationService` は開かない |
-| 清掃について、確定と取消で何をするか | 確定と取消の2つのメソッドから拾う | `CleaningArranger` を読めば、対で分かる |
-| 確定の処理だけを試す | メール・清掃・受付の代わりを全部用意する | 受け手なしで試せる |
+| 受け手を一つ足す | `ReservationService` を開き、5か所に足す | 受け手のクラスを一つ作り、組み立てる場所に1行足す。`ReservationService` は開かない |
+| 共有カレンダーについて、確定と取消で何をするか | 確定と取消の2つのメソッドから拾う | `CalendarUpdater` を読めば、対で分かる |
+| 確定の処理だけを試す | メール・清掃・受付の代わりを全部用意する | 受け手なしで試せる（本文には入れていない） |
 | 確定したら、何がどの順で起きるか | `confirm` を読めば、順番も含めて分かる | `confirm` には「知らせる」としか書かれていない。組み立てる場所と、受け手のクラスを見る |
 
-4行目は、順に呼ぶ形のほうが読みやすい。行数は、順に呼ぶ形が30行、知らせる形が56行（受け手のクラスと組み立てを含む）。
+4行目は、順に呼ぶ形のほうが読みやすい。知らせる形の弱いところとして、本文にはっきり書く。書く行数も、クラスを作る分、知らせる形のほうが多い。
 
-### コンパイルでの検出（今回のコードの書き方で得られた利点）
-- 順に呼ぶ形で、確定に清掃の手配を足し、取消に清掃の取消を足し忘れても、コンパイルは通る（取り消した予約の清掃が手配されたまま残る）
-- 知らせる形は、受け手のインターフェースに確定と取消の両方があり、既定の実装を置いていないので、取消の側を書き忘れるとコンパイルエラーになる（確かめた）
-- これは書き方で得られる利点。出来事（確定・取消）の種類が増えると、すべての受け手に足すことになる。既定の実装（何もしない）を置けば足さずに済むが、書き忘れは検出されなくなる
+### 受講者への問い（Day 4 の演習。決定）
+1. 共有カレンダーを足すとき、どのファイルを開いて、どこを直すか（2つの形それぞれについて）
+2. 確定のメールに、入室用の暗証番号を載せたい。暗証番号は鍵のサービスで発行し、発行はメールより先でなければならない。2つの形で、それぞれどう足すか。問い1で見た、知らせる形の利点は、ここでも効くか。自分ならどちらを選ぶか
+
+### 問い2：暗証番号の発行とメール（2つの形の差は小さい。コードで確認済み）
+- **どちらの形でも、発行とメールを一つのまとまりにし、その中で順に呼ぶ**。順に呼ぶ形でも、発行とメールを別々の `afterwards` に分けると、暗証番号をメールの処理に渡せない。「順に呼ぶ形は、発行の1行をメールの前に足すだけ」ではなかった
+- 直す量は同じくらい。順に呼ぶ形は `ReservationService`、知らせる形は `MailSender` の、どちらも4か所（フィールド、コンストラクタの引数と代入、確定のメール）。鍵の部品を作る・組み立てる場所で渡す・`Mailer` に引数を足すことは、どちらの形でも要る
+- 発行に失敗すると、同じまとまりの中のメールも送られない。予約は確定のままで、清掃の手配からあとは動く
+- 順に呼ぶ形のほうが素直、という結論の理由は2つ。順番が `confirm` にそのまま見える。知らせる形の「今ある処理を開かずに足せる」利点が、ここでは効かない（今ある `MailSender` を開く）
+- 知らせる形では、`MailSender` がメールだけの受け手ではなくなる。本文では、名前は変えずに、そのことに触れる
+- 取り消されたときに暗証番号を使えなくする処理は、Day 5 で扱うと断る
+
+### 本文には入れなかったこと：コンパイルでの検出
+Day 1・3 と同じ判断で、既定の実装と検出の関係の話は、本文に入れない。本文には、足し忘れたときに実際に起きることだけを書く（どれも CI で確かめる）。
+
+- 順に呼ぶ形：確定の1行だけを足し、取消の1行を忘れると、コンパイルも実行も通り、取り消した予約がカレンダーに残る
+- 知らせる形：受け手のインターフェースに確定と取消の両方があるので、片方を書かないとコンパイルエラーになる
+- 知らせる形：組み立てる場所の登録を忘れると、コンパイルも実行も通り、カレンダーには何も載らない。Day 1・3 の `Map` と違って例外も起きない（取消の書き忘れだけを書くと、知らせる形に有利に見えるので、並べて書く）
+
+本文に入れなかったこと：片方の書き忘れが見つかるのは、既定の実装を置いていないから。既定の実装（何もしない）を置けば、出来事の種類が増えたときに受け手を全部開かずに済むが、書き忘れは検出されなくなる。
 
 ### 元の形で十分な条件・判断が逆になる変更
 - 受け手が2〜3個で、増える見込みがなければ、順に呼ぶ形で十分。確定したら何が起きるかを、1つのメソッドで読める
-- 受け手の間で順番に意味があるとき（たとえば、鍵の暗証番号を発行してから、それを確定のメールに載せる）は、順に呼ぶ形のほうが素直。知らせる形は、受け手どうしが互いの結果を使う処理に向かない
+- 受け手の間で順番に意味があるとき（問い2）は、順に呼ぶ形のほうが素直。知らせる形は、受け手どうしが互いの結果を使う処理に向かない
 - 失敗したら確定をやめるべき処理は、どちらの形でも直接呼ぶ
 - 受け手ではなく、出来事の種類が増えていく（日時の変更、延長など）なら、知らせる形はインターフェースとすべての受け手を開く。Day 1 の「操作が増えるとき」と同じ
 
@@ -663,8 +688,13 @@ new ReservationService(payments, cancelFees, slots, reservations,
 ### 最後に短く振り返る（Day 3 との対比。コードで確認済み）
 清掃を外部の業者に頼むようになると、「業者の返答待ち」「受諾済み」という状態が増える。取消・日時の変更・再手配は、どれも状態で中身が変わるが、違いは「今の依頼をどう止めるか」（返答待ちは取り下げる、受諾済みは取消を連絡する）の一点だった。この決まりを一つのメソッドにまとめれば足り、状態ごとのクラスは要らなかった。状態が増えたことは、状態ごとにまとめる理由にならない。
 
+### 本文を作るときに変えたこと
+- **取消料の受け取り方**を、Day 1 に合わせて `cancel(r, cancelFee)` にした（前は `cancel(r, today)` で、中で料率の表を引いていた）。この回の比較に関係のない部品が1つ減る
+- **最初のコードでは、保存のあとにメールを直接呼ぶ**。失敗を記録して進む `afterwards` は、処理が増えて境目を決めるところで、両方の形に入れる
+- 延長は、この回では変わらないので、比較のコードに置いていない
+
 ### 本文にするときの注意
-- 今の例では、メール・清掃・受付スタッフへの通知の3つが受け手になっている。さらに「鍵の暗証番号の発行」を足すなら4つ目になり、Day 5 の入口に使える。ただし、確定のメールに暗証番号を載せるなら、発行がメールより先である必要があり、順番に意味が出る。Day 5 では、「発行 → 無効にするときに要るものの記録 → メール」を一つの処理にまとめ、その中で順に実行する形にした（Day 5 の「確定・取消の流れ」を参照）。このまとまりは、順に呼ぶ形にも、知らせる形の受け手の一つにも置ける
+- 鍵の暗証番号の発行は、4つ目の受け手としては足さず、問い2に使った。確定のメールに暗証番号を載せるなら、発行がメールより先である必要があり、順番と受け渡しに意味が出るため。Day 5 の入口にもなる。Day 5 では、「発行 → 無効にするときに要るものの記録 → メール」を一つの処理にまとめ、その中で順に実行する（Day 5 の「確定・取消の流れ」を参照）。このまとまりは、順に呼ぶ形にも、知らせる形の受け手の一つにも置ける
 - 受け手の一覧が `confirm` から見えなくなることは、欠点として本文にも書く
 - 本文では、`reservations.save(r)` が、この例では保存の確定まで（失敗したら例外で止まり、戻ってきたら保存できている）を表す、と一言添える。通知を始める境目が伝わるようにするため
 
@@ -1083,9 +1113,10 @@ class LoseResponseAfterIssue implements RoomKey {
 
 ### 比較を進めながら決める
 1. **言葉とクラス名**：`reserve`（予約の受付）・`confirm`（確定）・`cancel`（取消）・`extend`（延長）と、状態の名前。回をまたいで食い違わないように、比較を作りながらこのメモに足す
-   - Day 1 で決めた名前：呼び出し側は `ReservationService`（`confirm`・`cancel`・`extend`）、部品を組み立てる場所は `AppSetup`、予約の状態は `ReservationStatus`（`TENTATIVE`・`CONFIRMED`・`CANCELLED`）。Day 4・Day 5 の比較のコードにある `Status` は、本文にするときに `ReservationStatus` にそろえる。Day 4 の `payments.forMethod(…)` も、Day 1 の `payments.get(…)` にそろえる
+   - Day 1 で決めた名前：呼び出し側は `ReservationService`（`confirm`・`cancel`・`extend`）、部品を組み立てる場所は `AppSetup`、予約の状態は `ReservationStatus`（`TENTATIVE`・`CONFIRMED`・`CANCELLED`）。Day 4 も、この名前にそろえた。Day 5 の比較のコードにある `Status` は、本文にするときに `ReservationStatus` にそろえる
    - Day 3 で決めた名前：受け持つのは `InquiryService`（`customerMail`・`staffReply`・`timePassed`・`hold`・`release`）、問い合わせの状態は `InquiryStatus`（`NOT_STARTED`・`IN_PROGRESS`・`WAITING_CUSTOMER`・`ON_HOLD`・`CLOSED`）
-   - Day 4・Day 5 にある、コンパイルでの検出の話は、その回を作るときに、本文に入れるかを見直す（Day 3 は、入れなかった）
+   - Day 4 で決めた名前：受け手の決まりは `ReservationListener`（`confirmed`・`cancelled`）、受け手は `MailSender`・`CleaningArranger`・`FrontDeskNotifier`・`CalendarUpdater`、保存のあとの処理を動かすのは `afterwards`
+   - Day 5 にある、コンパイルでの検出の話は、その回を作るときに、本文に入れるかを見直す（Day 3・Day 4 は、足し忘れたときに起きることだけを書いた）
    - Day 5 の `RoomKeys.forSite` は、Day 5 を作るときに見直す（Day 1 では、選ぶためだけのクラスをやめた）
 
 ### 本文に着手する前に決める
@@ -1128,6 +1159,8 @@ Day 2 の本文も作った（[Issue #276](https://github.com/kj-saito-com/kj-sa
 
 Day 3 の本文も作った（[Issue #287](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/287)）。
 
+Day 4 の本文も作った（[Issue #293](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/293)）。
+
 1. 受講者の目線で読み、直すところと、受講者向けの穴埋めや自動採点が要るかを決める（まだ決めていない）
-2. 残りの回（Day 4〜6）の本文に展開する
+2. 残りの回（Day 5・6）の本文に展開する
 3. Day 5 の発展（Null Object、発行できたか分からない結果）、Day 7（Template Method）、Facade（月次請求の Excel 出力）を同じやり方で比べ、入れるか外すかを決める（1・2 と並行でよい）
