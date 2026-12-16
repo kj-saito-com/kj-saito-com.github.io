@@ -715,7 +715,7 @@ mvn test -Dtest=TodoControllerTest
 | 失敗のしかた | 原因と、見直すところ |
 |---|---|
 | `AccountRepositoryTest` が3件とも失敗する | データベースへの接続か、アプリの設定の読み込みで止まっています。コンソールの `Caused by:` を見ます。`Connection to localhost:5432 refused` なら、PostgreSQL が動いていません。`SAXParseException` なら、XML のタグの閉じ忘れなどです。`TodoRepository.xml` の間違いでも、ここで失敗します |
-| `AccountRepositoryTest` の `初期データのdemoユーザーを取得できる` だけが失敗する | 初期データの問題です。`No value present` と出たら、`demo` のアカウントが入っていないので、`data.sql` を実行します（Day16 の演習1）。ほかの表示なら、`demo` はありますが、登録した値が違います。`data.sql` を直してから、`schema.sql` → `data.sql` の順に実行し直します（作った ToDo は消えます） |
+| `AccountRepositoryTest` の `初期データのdemoユーザーを取得できる` だけが失敗する | まず、`SELECT username, password, first_name, last_name FROM account WHERE username = 'demo';` で、登録されている値を確かめます。1行も出なければ、`data.sql` を実行します（Day16 の演習1）。`data.sql` と違う値があれば、その列を `UPDATE` で直します。値が正しければ、`AccountRepository.xml` の `resultMap` と `findById` を見直します |
 | `TodoRepositoryTest` が6件とも失敗し、`username` の列がないというエラーが出る | テーブルが Day16 の形のままです。演習2の `migration-day17.sql` を実行します |
 | `TodoControllerTest` で `View name expected:<…> but was:<common/error/…>` と出る | 途中で例外が起きて、エラー画面になっています。コンソールを上に戻り、`level:ERROR` の行で例外の内容を確かめます |
 
