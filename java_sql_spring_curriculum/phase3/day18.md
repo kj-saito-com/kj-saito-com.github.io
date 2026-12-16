@@ -283,7 +283,7 @@ public class TodoSearchForm implements Serializable {
     <!-- 検索条件。件数取得と一覧取得で同じ条件を使うので、共通にしておく（Day18） -->
     <sql id="whereByCriteria">
         <where>
-            <!-- TODO: 「1.2 動的 SQL」の3つの条件を書く。タイトルの % と _ は、文字として検索できるようにする（1.3） -->
+            <!-- TODO: 「1.2 動的 SQL」の3つの条件を書く。タイトルの % と _ は、文字として検索できるようにする（「1.3 LIKE のエスケープ」） -->
         </where>
     </sql>
 
@@ -293,7 +293,7 @@ public class TodoSearchForm implements Serializable {
         FROM
             todo
         <include refid="whereByCriteria" />
-        <!-- TODO: 並び順を決めて、pageable で指定された1ページ分だけを取り出す（2.2） -->
+        <!-- TODO: 並び順を決めて、pageable で指定された1ページ分だけを取り出す（「2.2 SQL」） -->
     </select>
 
     <select id="countByCriteria" resultType="_long">
@@ -394,7 +394,7 @@ mvn test -Dtest=AccountRepositoryTest,TodoRepositoryTest
 
 **② `TodoServiceImpl`**：次のように変えて、`TODO` を埋めます。`findAll` は、まだ消しません。
 
-行ロックに使う `AccountRepository` も、コンストラクタで受け取るようにします。フィールドとコンストラクタを、次に置き換えます。
+行ロックに使う `AccountRepository` も、コンストラクタで受け取るようにします。`todoRepository` のフィールドとコンストラクタを、次に置き換えます（すぐ上にある上限の定数 `MAX_UNFINISHED_COUNT` は、消さずに残します）。
 
 ```java
     private final TodoRepository todoRepository;
@@ -675,7 +675,7 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
 |---|---|
 | 検索フォーム（`<form:form … method="get">`） | 検索条件を URL に残すため、GET で送る。「状態」の「すべて」は値が空なので、`finished` が `null` になり、絞り込まない |
 | `todos` の代わりに `page` を使う（`page.totalElements`・`page.content`） | 1ページ分だけを表示し、全件数も出すため |
-| `page.numberOfElements == 0` のときの表示 | 最後のページより後ろを開いたときに、「10件中 11〜10件」のような逆転した表示を出さないため（2.3） |
+| `page.numberOfElements == 0` のときの表示 | 最後のページより後ろを開いたときに、「10件中 11〜10件」のような逆転した表示を出さないため（「2.3 画面：`t:pagination`」） |
 | `<t:pagination … criteriaQuery="…" />` | ページを切り替えても、検索条件が消えないようにするため |
 | 「Finish」と「Unfinish」の切り替え（`<c:choose>`） | 完了済みの ToDo を、未完了に戻せるようにするため |
 
