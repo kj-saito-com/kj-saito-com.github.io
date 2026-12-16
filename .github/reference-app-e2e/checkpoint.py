@@ -100,6 +100,16 @@ def build_day17_step(step, dest):
 
 def main():
     dest = sys.argv[2]
+    if sys.argv[1] in ('18-1', '18-2', '18-3'):
+        if sys.argv[1] == '18-1':
+            build_day17_step(3, dest)
+            copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day18-update'), dest)
+        else:
+            build_round2(17, dest)
+            copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day18-version'), dest)
+            if sys.argv[1] == '18-3':
+                copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day18-return'), dest)
+        return
     if sys.argv[1] in ('17-1', '17-2', '17-3', '17-4'):
         if os.path.exists(dest):
             sys.exit(f'出力先 {dest} は既にあります。まだ存在しないパスを指定してください')
