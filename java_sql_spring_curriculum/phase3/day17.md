@@ -571,6 +571,7 @@ public class TodoServiceImpl implements TodoService {
   - `create`：`beanMapper.map(todoForm)` で作った `Todo` に、`todo.setUsername(userDetails.getUsername())` で持ち主を入れる
   - `finish`・`delete`：Service に `userDetails.getUsername()` も渡す
   - エラーのときは `return showListAgain(userDetails, model);`
+  - `delete` の `try` 〜 `catch (BusinessException e)` は消して、`todoService.delete` の呼び出しだけを残す。Service の `delete` が投げるのは `ResourceNotFoundException` だけで、これは Controller で `catch` せず、共通の設定が 404 の画面にする（Day15）。残しても動きは変わらない
   - 成功メッセージは `ResultMessages.success().add("i.td.todo.0001")` のように **コード** に変える
 - 更新画面を表示する `updateForm` と、更新する `update` を足します。`updateForm` の `@RequestParam("todoId") String todoId` は、URL の `?todoId=…` の値を、引数で受け取る書き方です。
 
@@ -760,7 +761,7 @@ form.inline { display: inline; margin: 0; }
 
 - `.with(demo())` を、すべて `.with(loginAs(me))` に変えます。`todosOnList` メソッドの中も同じです。
 - 未完了が5件・完了・削除の3つは、`/todo/create` へ POST して ToDo を作っていたところを、`TestData` の `todo` で登録する形に変えます（書き方は、下の雛形の「更新できる」のテストと同じ）。ID は、一覧から取り出さずに、戻り値の `getTodoId()` を使います。未完了が5件のテストの最後にある `assertEquals(5, todosOnList().size());` は消します。
-- `todosOnList` を使うのは、「作成すると」と「一覧には自分の」の2つのテストだけになります。Day18 で一覧の Model の中身を変えるときに、直すテストが少なくて済みます。
+- `todosOnList` を使うのは、「作成すると」と「一覧には自分の」の2つのテストだけになります。Day18 で一覧の Model の中身を変えるときに、直すテストが少なくて済みます。解答例では、このメソッドを使わず、同じ処理を2つのテストの中に直接書いています。確かめることは同じなので、どちらの形でも構いません。
 - `demo()`、`accountSharedService`、`jdbcTemplate` は消します。`DELETE FROM todo` が要らなくなった理由は、演習4の `TodoRepositoryTest` と同じです。
 
 **クラスの先頭と、足す4つの雛形**
