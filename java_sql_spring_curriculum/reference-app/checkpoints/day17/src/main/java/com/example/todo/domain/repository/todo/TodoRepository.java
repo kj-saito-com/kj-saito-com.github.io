@@ -17,7 +17,7 @@ public interface TodoRepository {
     /** Todoチュートリアルと同じ。 */
     Optional<Todo> findById(String todoId);
 
-    /** Day17：自分のToDoを新しい順に全件取得する（チュートリアルの findAll を置き換え。Day18 でページ単位の検索に置き換える）。 */
+    /** Day17：自分のToDoを新しい順に全件取得する（チュートリアルの findAll を置き換え。Day19 でページ単位の検索に置き換える）。 */
     List<Todo> findAllByUsername(String username);
 
     /** Todoチュートリアルと同じ。version は 1 で登録する。 */

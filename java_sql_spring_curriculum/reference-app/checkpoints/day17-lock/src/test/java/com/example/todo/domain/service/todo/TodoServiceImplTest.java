@@ -78,6 +78,7 @@ class TodoServiceImplTest {
         assertNotNull(created.getTodoId());
         assertNotNull(created.getCreatedAt());
         assertFalse(created.isFinished());
+        assertEquals(ME, created.getUsername());
         // 件数を数える前にアカウント行をロックしていること（B01 を確実に守るため）
         InOrder order = inOrder(accountRepository, todoRepository);
         order.verify(accountRepository).findByIdForUpdate(ME);

@@ -83,7 +83,7 @@ public class TodoServiceImpl implements TodoService {
 
     /**
      * 業務ルール B01 のチェック。Day17 から、ユーザーごとに数える。
-     * （同時に作成されたときに破れることがある。Day18 で、数える前にアカウント行をロックする）
+     * （同時に作成されたときに破れることがある。区切り3で、数える前にアカウント行をロックする）
      */
     private void checkUnfinishedCount(String username) {
         long unfinishedCount = todoRepository.countByUsernameAndFinished(username, false);

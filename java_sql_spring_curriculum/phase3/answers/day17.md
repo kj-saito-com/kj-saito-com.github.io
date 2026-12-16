@@ -63,7 +63,7 @@ typeMismatch.java.lang.Boolean="{0}" is not a boolean.
 typeMismatch.java.time.LocalDateTime="{0}" is not a date.
 typeMismatch.java.lang.Enum="{0}" is not a valid value.
 # ---------------------------------------------------------------------------
-# ToDoアプリのメッセージ（Day17。アカウントのものは Day19。コードの付け方は統一仕様の 5.6 を参照）
+# ToDoアプリのメッセージ（Day17。アカウントのものは発展A。コードの付け方は統一仕様の 5.6 を参照）
 # ---------------------------------------------------------------------------
 i.td.todo.0001 = ToDoを作成しました。
 i.td.todo.0002 = ToDoを完了にしました。
@@ -434,7 +434,7 @@ public interface TodoRepository {
     /** Todoチュートリアルと同じ。 */
     Optional<Todo> findById(String todoId);
 
-    /** Day17：自分のToDoを新しい順に全件取得する（チュートリアルの findAll を置き換え。Day18 でページ単位の検索に置き換える）。 */
+    /** Day17：自分のToDoを新しい順に全件取得する（チュートリアルの findAll を置き換え。Day19 でページ単位の検索に置き換える）。 */
     List<Todo> findAllByUsername(String username);
 
     /** Todoチュートリアルと同じ。 */
@@ -487,7 +487,7 @@ public interface TodoRepository {
             todo_id = #{todoId}
     </select>
 
-    <!-- 自分のToDoを新しい順に全件取得する（Day17。Day18 でページ単位の検索に置き換える） -->
+    <!-- 自分のToDoを新しい順に全件取得する（Day17。Day19 でページ単位の検索に置き換える） -->
     <select id="findAllByUsername" parameterType="String" resultMap="todoResultMap">
         SELECT
             <include refid="selectColumns" />
@@ -561,7 +561,7 @@ public interface AccountRepository {
     /** セキュリティチュートリアルと同じ。 */
     Optional<Account> findById(String username);
 
-    /** Day17：アカウントを登録する（テストで別のユーザーを作るのに使う。Day19 でアカウント登録画面からも使う）。 */
+    /** Day17：アカウントを登録する（テストで別のユーザーを作るのに使う。発展A でアカウント登録画面からも使う）。 */
     void create(Account account);
 }
 ```
@@ -918,7 +918,7 @@ public class TodoServiceImpl implements TodoService {
 
     /**
      * 業務ルール B01 のチェック。Day17 から、ユーザーごとに数える。
-     * （同時に作成されたときに破れることがある。Day18 で、数える前にアカウント行をロックする）
+     * （同時に作成されたときに破れることがある。区切り3で、数える前にアカウント行をロックする）
      */
     private void checkUnfinishedCount(String username) {
         long unfinishedCount = todoRepository.countByUsernameAndFinished(username, false);
@@ -1073,7 +1073,7 @@ public class TodoController {
 }
 ```
 
-`create` で持ち主に入れるのは、画面から送られた値ではなく、ログイン中のユーザー名です。区切り3の `update` でも同じです。
+`create` で持ち主に入れるのは、画面から送られた値ではなく、ログイン中のユーザー名です。Day18の `update` でも同じです。
 
 ### `src/test/java/com/example/todo/domain/service/todo/TodoServiceImplTest.java`
 
@@ -1360,7 +1360,7 @@ public interface AccountRepository {
     /** Day17：SELECT … FOR UPDATE でアカウント行をロックする（業務ルール B01 用）。 */
     Optional<Account> findByIdForUpdate(String username);
 
-    /** Day17：アカウントを登録する（テストで別のユーザーを作るのに使う。Day19 でアカウント登録画面からも使う）。 */
+    /** Day17：アカウントを登録する（テストで別のユーザーを作るのに使う。発展A でアカウント登録画面からも使う）。 */
     void create(Account account);
 }
 ```
@@ -1655,6 +1655,7 @@ class TodoServiceImplTest {
         assertNotNull(created.getTodoId());
         assertNotNull(created.getCreatedAt());
         assertFalse(created.isFinished());
+        assertEquals(ME, created.getUsername());
         // 件数を数える前にアカウント行をロックしていること（B01 を確実に守るため）
         InOrder order = inOrder(accountRepository, todoRepository);
         order.verify(accountRepository).findByIdForUpdate(ME);

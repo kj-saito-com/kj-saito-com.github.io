@@ -32,7 +32,7 @@
             todo_id = #{todoId}
     </select>
 
-    <!-- 自分のToDoを新しい順に全件取得する（Day17。Day18 でページ単位の検索に置き換える） -->
+    <!-- 自分のToDoを新しい順に全件取得する（Day17。Day19 でページ単位の検索に置き換える） -->
     <select id="findAllByUsername" parameterType="String" resultMap="todoResultMap">
         SELECT
             <include refid="selectColumns" />
