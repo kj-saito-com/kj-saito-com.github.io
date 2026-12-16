@@ -80,47 +80,58 @@ Spring Security の `PasswordEncoder` が、ハッシュ化と比較をしてく
 
 ### 2.2 Validator
 
+`Validator` には、2つのメソッドを書きます。
+
+| メソッド | 書くこと |
+|---|---|
+| `supports(Class<?> clazz)` | どの Form をチェックするか |
+| `validate(Object target, Errors errors)` | チェックの中身。`target` が Form、`errors` がエラーの入れ物 |
+
+**書き方の例**：Day18 の「1.2 動的 SQL」で見た、社員を給与の範囲で探す画面を考えます。下限と上限を両方入力したときは、下限が上限以下かどうかを確かめます。
+
 ```java
 @Component
-public class AccountCreateFormValidator implements Validator {
+public class SalarySearchFormValidator implements Validator {
 
     @Override
     public boolean supports(Class<?> clazz) {
-        return AccountCreateForm.class.isAssignableFrom(clazz);   // どの Form をチェックするか
+        return SalarySearchForm.class.isAssignableFrom(clazz);
     }
 
     @Override
     public void validate(Object target, Errors errors) {
-        AccountCreateForm form = (AccountCreateForm) target;
-        if (!form.getPassword().equals(form.getConfirmPassword())) {
-            errors.rejectValue("confirmPassword", "e.td.account.8002");   // 項目名、メッセージコード
+        SalarySearchForm form = (SalarySearchForm) target;
+        // どちらかが空なら、比べない
+        if (form.getMinSalary() == null || form.getMaxSalary() == null) {
+            return;
+        }
+        if (form.getMinSalary() > form.getMaxSalary()) {
+            errors.rejectValue("maxSalary", "e.td.employee.8001");
         }
     }
 }
 ```
 
-- `errors.rejectValue(項目名, メッセージコード)` で、その項目のエラーにします。画面では `<form:errors path="confirmPassword" />` に表示されます。
-- **単項目チェックでエラーになっている項目は、相関チェックをしない** ようにします。たとえばパスワードが空のときに「一致しません」まで表示されると、利用者はどちらを直せばよいか迷います。また、空（`null`）のまま `equals` を呼ぶと `NullPointerException` になります。
-
-```java
-        if (errors.hasFieldErrors("password") || errors.hasFieldErrors("confirmPassword")) {
-            return;
-        }
-```
+- `errors.rejectValue(項目名, メッセージコード)` で、その項目のエラーにします。画面では `<form:errors path="maxSalary" />` に表示されます。
+- **単項目チェックでエラーになっている項目は、相関チェックをしない** ようにします。たとえばパスワードが空のときに「一致しません」まで表示されると、利用者はどちらを直せばよいか迷います。また、値が `null` のまま比べると、`NullPointerException` になることがあります。
+- ある項目が、すでに単項目チェックでエラーになっているかは、`errors.hasFieldErrors(項目名)` で分かります。
 
 ### 2.3 Controller に Validator を登録する
 
 Controller に `@InitBinder` を付けたメソッドを作り、Validator を足します。
 
+**書き方の例**：社員を探す画面で、給与の範囲と、入社日の範囲の2つを確かめます。
+
 ```java
-    @InitBinder("accountCreateForm")
-    public void initBinder(WebDataBinder binder) {
-        binder.addValidators(accountCreateFormValidator);
+    @InitBinder("employeeSearchForm")
+    public void initSearchBinder(WebDataBinder binder) {
+        binder.addValidators(salaryRangeValidator, hireDateRangeValidator);
     }
 ```
 
-- `@InitBinder("accountCreateForm")` の名前は、Model に入る Form の名前（クラス名の先頭を小文字にしたもの）です。名前を書かないと、この Controller のすべての Form（ログイン中のアカウントの表示など）にも Validator が使われ、`supports` で対象外の Form にも呼ばれてエラーになることがあります。
-- こうしておくと、`@Validated AccountCreateForm accountCreateForm` の入力チェックで、Bean Validation（単項目チェック）のあとに、Validator（相関チェック）も実行されます。結果はどちらも `BindingResult` に入ります。
+- `@InitBinder` のかっこの中は、Model に入る Form の名前（クラス名の先頭を小文字にしたもの）です。名前を書かないと、この Controller のすべての Form にも Validator が使われ、`supports` で対象外の Form にも呼ばれてエラーになることがあります。
+- `addValidators` には、Controller がコンストラクタで受け取った Validator を渡します。1つだけでも構いません。
+- こうしておくと、Controller の引数で `@Validated` を付けた Form の入力チェックで、Bean Validation（単項目チェック）のあとに、Validator（相関チェック）も実行されます。結果はどちらも `BindingResult` に入ります。
 
 ## 3. 重複のチェック（B06）
 
@@ -130,14 +141,18 @@ Service で、登録する前にユーザー名が使われていないかを `f
 
 このときは、`account` テーブルの **主キー制約** が、あとの `INSERT` をエラーにします。MyBatis と Spring は、このエラーを `DuplicateKeyException` という例外にして投げるので、Service でこれを受け取り、同じ業務エラーにします。
 
+**書き方の例**：データベースの制約のエラーを、業務エラーに変える形です。Day6 の6節「データベース設計の基本」の `departments`（部門）を削除します。その部門の社員（`employees`）がまだいると、**外部キー制約** のエラーになり、`DataIntegrityViolationException` が投げられます。
+
 ```java
         try {
-            accountRepository.create(account);
-        } catch (DuplicateKeyException e) {
-            // 存在チェックのあとに、別の人が同じユーザー名で登録した場合（主キー制約で検出）
-            throw new BusinessException(ResultMessages.error().add("e.td.account.8001"), e);
+            departmentRepository.delete(departmentId);
+        } catch (DataIntegrityViolationException e) {
+            // まだ社員がいる部門は、削除できない（外部キー制約で検出）
+            throw new BusinessException(ResultMessages.error().add("e.td.department.8001", departmentId), e);
         }
 ```
+
+`BusinessException` の2つ目の引数に、元の例外 `e` を渡しておくと、ログで本当の原因を調べられます。
 
 > 「先に確かめる」のは、ほとんどの場合に分かりやすいメッセージを出すため、「主キー制約」は、同時に登録されたときにも **データを確実に正しく保つため** です。データベースの制約は最後の守りです。
 
@@ -158,31 +173,42 @@ Service で、登録する前にユーザー名が使われていないかを `f
 
 完成版のコードは、[`reference-app/final`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/final) です。今日の演習が終わると、同じ形になります。
 
+> **自分で書くのは `TODO` の部分です。** 今日の狙いは、アカウントを登録する処理（B06・B07）、相関チェック、登録の流れと、それを確かめるテストです。それ以外の部分は、完成したコードを渡します。貼り付ける前に、「どこが今日の変更で、何のためか」を読んでください。
+>
+> **演習ごとに `mvn test` で確かめます。** Controller は、演習3で入力チェックまで、演習4で登録の処理まで、と2回に分けて書きます。
+
 ### 演習1: メッセージを足す（難易度：基本）
 
 #### 課題
 
-`application-messages.properties` に、アカウント登録のメッセージを足します。
+`application-messages.properties` に、アカウント登録のメッセージを足します。文言は、統一仕様の「5.6 メッセージ」と同じです。
 
-1. ToDo のメッセージの下に、次の3つを足します（文言は統一仕様の「5.6 メッセージ」）。
+**① ToDo のメッセージの下**：登録できたときと、業務エラー（B06）、相関チェックのメッセージです。
 
-   ```properties
-   i.td.account.0001 = アカウントを登録しました。ログインしてください。
-   e.td.account.8001 = このユーザー名はすでに使われています。
-   e.td.account.8002 = パスワードと確認用パスワードが一致しません。
-   ```
+```properties
+i.td.account.0001 = アカウントを登録しました。ログインしてください。
+e.td.account.8001 = このユーザー名はすでに使われています。
+e.td.account.8002 = パスワードと確認用パスワードが一致しません。
+```
 
-2. 入力チェックのメッセージに、次を足します。`// TODO:` の部分を埋めてください。
+**② `Size.todoForm.todoDescription` の下**：アカウント登録の Form だけで使う、入力チェックの文言です。
 
 ```properties
 Size.accountCreateForm.username = {0}は{2}文字以上{1}文字以内で入力してください。
-# TODO: Size.accountCreateForm.password（ユーザー名と同じ文言）
-# TODO: Size.accountCreateForm.firstName と lastName（「{0}は{1}文字以内で入力してください。」）
+Size.accountCreateForm.password = {0}は{2}文字以上{1}文字以内で入力してください。
+Size.accountCreateForm.firstName = {0}は{1}文字以内で入力してください。
+Size.accountCreateForm.lastName = {0}は{1}文字以内で入力してください。
 Pattern.accountCreateForm.username = {0}は半角英数字と「_」だけで入力してください。
+```
 
-# 項目名
+**③ ファイルの最後（`todoDescription = 説明` の下）**：②の文言の `{0}` に入る、項目名です。
+
+```properties
 username = ユーザー名
-# TODO: password（パスワード）、confirmPassword（確認用パスワード）、firstName（名）、lastName（姓）
+password = パスワード
+confirmPassword = 確認用パスワード
+firstName = 名
+lastName = 姓
 ```
 
 > `@Pattern` のメッセージは、正規表現をそのまま見せても利用者には分からないので、何を入力すればよいかを日本語で書きます。
@@ -191,7 +217,11 @@ username = ユーザー名
 
 #### 課題
 
-`com.example.todo.domain.service.account` パッケージに、次の2つを作ってください。
+`com.example.todo.domain.service.account` パッケージに、次の2つを作ります。
+
+**① `AccountService.java`**
+
+平文のパスワードは、`Account` に入れずに、別の引数（`rawPassword`）で受け取ります。`Account` の `password` には、ハッシュ値だけを入れるためです。
 
 ```java
 package com.example.todo.domain.service.account;
@@ -207,6 +237,8 @@ public interface AccountService {
     Account create(Account account, String rawPassword);
 }
 ```
+
+**② `AccountServiceImpl.java`**：`create` の `TODO` を埋めます。
 
 ```java
 package com.example.todo.domain.service.account;
@@ -239,18 +271,40 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     public Account create(Account account, String rawPassword) {
-        // TODO: B06：findById でユーザー名が使われていれば BusinessException（e.td.account.8001）
-        // TODO: B07：passwordEncoder でハッシュ化したパスワードを account に入れる
-        // TODO: accountRepository.create で登録する。DuplicateKeyException になったら、
-        //       同じ業務エラー（e.td.account.8001）にする（「3. 重複のチェック」）
+        // TODO: B06：ユーザー名が、すでに使われていれば登録しない
+        // TODO: B07：パスワードを、平文のまま保存しないようにする
+        // TODO: アカウントを登録する。同時に同じユーザー名で登録された場合も、B06 と同じ業務エラーにする（「3. 重複のチェック（B06）」）
         return account;
     }
 }
 ```
 
-**テスト：`AccountServiceImplTest`**（`src/test/java` の同じパッケージ）
+**③ テスト：`AccountServiceImplTest.java`**（`src/test/java` の同じパッケージに作る）：2つのテストの `TODO` を埋めます。`fail` は、書き終えたら消します。
 
 ```java
+package com.example.todo.domain.service.account;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.terasoluna.gfw.common.exception.BusinessException;
+
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.repository.account.AccountRepository;
+
 @ExtendWith(MockitoExtension.class)
 class AccountServiceImplTest {
 
@@ -265,41 +319,55 @@ class AccountServiceImplTest {
 
     @Test
     void 登録するとパスワードはハッシュ化して保存される_B07() {
-        when(accountRepository.findById("taro")).thenReturn(Optional.empty());
-        when(passwordEncoder.encode("password123")).thenReturn("{pbkdf2}hashed");
-        Account account = new Account();
-        account.setUsername("taro");
-
-        Account created = accountService.create(account, "password123");
-
-        // TODO: 戻り値のパスワードが "{pbkdf2}hashed"（ハッシュ化した値）であることと、
-        //       accountRepository.create が呼ばれたことを確かめる
+        // TODO: まだ使われていないユーザー名で登録すると、ハッシュ化した値が保存されることを確かめる
         fail("未実装：テストを書いたら、この行を消す");
     }
 
     @Test
     void ユーザー名が使われていたら登録できない_B06() {
-        // TODO: findById("demo") がアカウントを返すようにし、create で BusinessException になること、
-        //       メッセージのコードが e.td.account.8001 であること、accountRepository.create が呼ばれないことを確かめる
+        // TODO: すでに使われているユーザー名で登録すると、業務エラー（e.td.account.8001）になり、登録されないことを確かめる
         fail("未実装：テストを書いたら、この行を消す");
     }
 }
 ```
 
-#### 実装ヒント
+> `PasswordEncoder` もモックにします。本物のハッシュ化は時間がかかり、毎回ちがう値になるので、テストでは「`encode` が返した値が、そのまま保存される」ことを確かめれば十分です。本物の `PasswordEncoder` で正しくログインできることは、演習4の Controller のテストで確かめます。
 
-1. テストでは、`PasswordEncoder` もモックにします。本物のハッシュ化は時間がかかり、毎回ちがう値になるので、「`encode` の戻り値がそのまま保存される」ことを確かめれば十分です。本物の `PasswordEncoder` で正しくログインできることは、演習4の Controller のテストで確かめます。
-2. 必要な `import static` は、`org.junit.jupiter.api.Assertions.*`（`assertEquals`、`assertThrows`、`fail`）と `org.mockito.Mockito.*`（`when`、`verify`、`never`）、`org.mockito.ArgumentMatchers.any` です。
+#### 動かし方
 
-### 演習3: Form と Validator（難易度：基本）
+`（リポジトリ）\todo` フォルダで次を実行し、`Tests run: 2, Failures: 0, Errors: 0` になれば成功です。PostgreSQL は使いません。
+
+```
+mvn test -Dtest=AccountServiceImplTest
+```
+
+続けて `mvn test` を実行すると、全部で `Tests run: 38, Failures: 0, Errors: 0` になります（Day18 の終わりの36件に、今日の2件が加わります）。
+
+> **`DuplicateKeyException` の処理を書き忘れても、今日のテストは失敗しません。** 2人が同時に登録する場面は、テストで作っていないからです。「3. 重複のチェック（B06）」を見ながら、自分のコードを読み直してください。
+
+### 演習3: 入力チェック（難易度：応用）
 
 #### 課題
 
-`com.example.todo.app.account` パッケージに、次の2つを作ってください。
+登録画面を開いて、入力チェックをするところまでを作ります。登録の処理は、演習4で足します。
 
-**① `AccountCreateForm`**：統一仕様の「5.5」の `AccountCreateForm` の表のとおりに、5つの項目と入力チェックを書きます。
+**① `AccountCreateForm.java`（新しく作る。`com.example.todo.app.account` パッケージ）**
+
+統一仕様の「5.5 パッケージとクラス」の `AccountCreateForm` の表のとおりに、`TODO` の4つの項目に入力チェックを付けます。`username` は、見本として付けてあります。
 
 ```java
+package com.example.todo.app.account;
+
+import java.io.Serializable;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/**
+ * アカウント登録画面の入力値（Day19）。
+ * 入力チェックは、ハッシュ化する前の平文のパスワードに対して行う。
+ */
 public class AccountCreateForm implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -310,27 +378,133 @@ public class AccountCreateForm implements Serializable {
     private String username;
 
     /** 上限の128文字は、極端に長い入力でハッシュ化に時間がかかるのを防ぐため。 */
-    // TODO: password（必須、8〜128文字）
+    // TODO: password の入力チェックを付ける
+    private String password;
 
-    // TODO: confirmPassword（必須）
+    // TODO: confirmPassword の入力チェックを付ける
+    private String confirmPassword;
 
-    // TODO: firstName、lastName（どちらも必須、128文字以内）
+    // TODO: firstName の入力チェックを付ける
+    private String firstName;
 
-    // TODO: ゲッターとセッター
+    // TODO: lastName の入力チェックを付ける
+    private String lastName;
+
+    // （ここに、下のゲッターとセッターを貼り付ける）
 }
 ```
 
-> 入力チェックは、ハッシュ化する **前の** 平文のパスワードに対して行います。`Account` の `password`（ハッシュ値が入る）とは、意味がちがう値です。そのため、Form を `Account` に詰め替えるとき、パスワードは詰め替えずに、Service に別の引数で渡します。
-
-**② `AccountCreateFormValidator`**：「2.2 Validator」のコードに、「単項目チェックでエラーになっている項目は、相関チェックをしない」処理を入れて作ります。`@Component` を付けて、Controller に注入できるようにします。
-
-### 演習4: Controller と画面（難易度：応用）
-
-#### 課題
-
-**① `AccountController`**
+<div class="paste-code" markdown="1">
+<details markdown="1">
+<summary>貼り付け用：AccountCreateForm.java のゲッターとセッター</summary>
 
 ```java
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public String getConfirmPassword() {
+        return confirmPassword;
+    }
+
+    public void setConfirmPassword(String confirmPassword) {
+        this.confirmPassword = confirmPassword;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public void setLastName(String lastName) {
+        this.lastName = lastName;
+    }
+```
+
+</details>
+</div>
+
+> 入力チェックは、ハッシュ化する **前の** 平文のパスワードに対して行います。`Account` の `password`（ハッシュ値が入る）とは、意味がちがう値です。
+
+**② `AccountCreateFormValidator.java`（新しく作る。同じパッケージ）**
+
+相関チェックの `TODO` を埋めます。メッセージコードは `e.td.account.8002` です。
+
+```java
+package com.example.todo.app.account;
+
+import org.springframework.stereotype.Component;
+import org.springframework.validation.Errors;
+import org.springframework.validation.Validator;
+
+/**
+ * 相関チェック（Day19）：パスワードと確認用パスワードが一致すること。
+ * 1つの項目だけでは判断できないチェックなので、Bean Validation ではなく Spring の Validator で書く。
+ */
+@Component
+public class AccountCreateFormValidator implements Validator {
+
+    @Override
+    public boolean supports(Class<?> clazz) {
+        return AccountCreateForm.class.isAssignableFrom(clazz);
+    }
+
+    @Override
+    public void validate(Object target, Errors errors) {
+        // TODO: パスワードと確認用パスワードが違うときに、confirmPassword のエラーにする。
+        //       どちらかが単項目チェックでエラーになっていれば、何もしない
+    }
+}
+```
+
+**③ `AccountController.java`**：ファイルの中身を、次に置き換えます。1周目の `view` は、そのまま残っています。**`TODO（演習3）` の2か所を埋めます。** `TODO（演習4）` は、まだ書きません。
+
+| 今日の変更 | 何のためか |
+|---|---|
+| コンストラクタで `AccountService` と `AccountCreateFormValidator` を受け取る | 登録の処理と、相関チェックに使う |
+| `createForm` の引数の `AccountCreateForm` | 空の Form を Model に入れる。画面の `<form:form modelAttribute="accountCreateForm">` が、この Form を使う |
+| `create` の引数の `@Validated` と `BindingResult` | 入力チェックを行い、結果を受け取る |
+
+```java
+package com.example.todo.app.account;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.message.ResultMessages;
+
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.service.account.AccountService;
+import com.example.todo.domain.service.userdetails.AccountUserDetails;
+
 @Controller
 @RequestMapping("account")
 public class AccountController {
@@ -345,12 +519,14 @@ public class AccountController {
         this.accountCreateFormValidator = accountCreateFormValidator;
     }
 
-    // TODO: accountCreateForm の入力チェックに、相関チェックの Validator を追加する（@InitBinder）
+    // TODO（演習3）: accountCreateForm の入力チェックに、相関チェックの Validator を加える
 
     /** ログイン中のアカウントの情報を表示する（セキュリティチュートリアルと同じ）。 */
     @GetMapping
     public String view(@AuthenticationPrincipal AccountUserDetails userDetails, Model model) {
-        ...（1周目のまま）...
+        Account account = userDetails.getAccount();
+        model.addAttribute(account);
+        return "account/view";
     }
 
     /** Day19：アカウント登録画面を表示する。 */
@@ -363,51 +539,31 @@ public class AccountController {
     @PostMapping("create")
     public String create(@Validated AccountCreateForm accountCreateForm, BindingResult bindingResult,
             Model model, RedirectAttributes attributes) {
-        // TODO: 入力エラーなら登録画面をもう一度表示する
-        // TODO: Form のユーザー名・名・姓を新しい Account に入れ、accountService.create(account, 平文のパスワード) を呼ぶ。
-        //       業務エラー（B06）なら、メッセージを Model に入れて登録画面を表示する
-        // TODO: 成功したら i.td.account.0001 をフラッシュ属性に入れて、ログイン画面（/login/loginForm）へリダイレクトする
+        // TODO（演習3）: 入力エラーがあれば、登録画面をもう一度表示する
+
+        // TODO（演習4）: Form の値で、アカウントを登録する。業務エラー（B06）なら、メッセージを出して登録画面を表示する
+        // TODO（演習4）: 登録できたら、成功のメッセージ（i.td.account.0001）を、リダイレクト先の画面で表示できるように渡す
         return "redirect:/login/loginForm";
     }
 }
 ```
 
-> `createForm` の引数に `AccountCreateForm accountCreateForm` と書くと、空の Form が Model に入ります。画面の `<form:form modelAttribute="accountCreateForm">` が、この Form を使います。
-
-**② `SpringSecurityConfig`**：`authorizeHttpRequests` に、`/account/createForm` と `/account/create` をログインしなくても使えるようにする設定を足します。
+**④ `SpringSecurityConfig.java`**：登録画面は、まだログインしていない人が使います。`authorizeHttpRequests` に、設定を1つ足します。
 
 ```java
-        http.authorizeHttpRequests(authz -> authz
-                .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
                 // ログイン画面は、ログインしなくても見られるようにする
                 .requestMatchers("/login/**").permitAll()
-                // アカウント登録も、ログインしなくても使えるようにする（Day19）
-                // TODO: ここに .requestMatchers(…).permitAll() を足す
+                // TODO: アカウント登録の2つの URL（「4. 画面の流れ」）も、ログインしなくても使えるようにする
+
                 // それ以外はログインが必要
                 .requestMatchers("/**").authenticated());
 ```
 
-> Day16 から引き継いだ最後の行 `.requestMatchers("/**").authenticated()` より **前** に書いてください。設定は上から順に見て、最初に当てはまったものが使われます。後ろに足すと、`/account/createForm` が先に `/**`（すべての URL）に当てはまり、ログインしていないとログイン画面へリダイレクトされてしまいます。
+> 最後の行 `.requestMatchers("/**").authenticated()` より **前** に書いてください。設定は上から順に見て、最初に当てはまったものが使われます。後ろに足すと、先に `/**`（すべての URL）に当てはまり、ログイン画面へリダイレクトされてしまいます。
 
-**③ `account/createForm.jsp`（新しく作る）**
+**⑤ テスト：`AccountControllerTest.java`**
 
-ToDo の更新画面（Day17）と同じ形で、次を作ります。
-
-- タイトル「Create Account」、`<t:messagesPanel />`（業務エラーのメッセージ）
-- `/account/create` に POST する `<form:form modelAttribute="accountCreateForm">`
-- ユーザー名・パスワード・確認用パスワード・姓・名の入力欄と、それぞれの `<form:errors>`
-  - パスワードの2つは `<form:password>` にします。`<form:password>` は、エラーで画面に戻ったとき、入力したパスワードを表示しません（ページの HTML にパスワードが残らないようにするため）。
-  - ユーザー名の下に「4〜128文字。半角英数字と「_」が使えます」、パスワードの下に「8〜128文字」と説明を書きます。
-- 「Create」ボタンと、ログイン画面に戻るリンク
-
-**④ `login/loginForm.jsp`**
-
-- 登録が終わったあとのメッセージを表示するため、`<t:messagesPanel />` を足します（ログインに失敗したときのメッセージとは別のものです）。
-- 「アカウントを登録する」リンク（`${pageContext.request.contextPath}/account/createForm`）を足します。
-
-**⑤ テスト：`AccountControllerTest`**
-
-1周目のテスト（ログイン中のアカウント情報を表示できる）に、次のテストを足します（雛形のままだと `fail` で失敗します）。
+1周目の「ログイン中のアカウント情報を表示できる」の下に、次を足します。3つ目のテストの `TODO` を埋めてください。最後の `create` は、登録画面から送るのと同じリクエストを作るメソッドで、演習4のテストでも使います。
 
 ```java
     @Test
@@ -415,22 +571,6 @@ ToDo の更新画面（Day17）と同じ形で、次を作ります。
         mockMvc.perform(get("/account/createForm"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("account/createForm"));
-    }
-
-    @Test
-    void 登録したアカウントでログインできる() throws Exception {
-        mockMvc.perform(create("new_user", "password123", "password123"))
-                .andExpect(redirectedUrl("/login/loginForm"));
-
-        // 本物の PasswordEncoder でハッシュ化して保存し、ログインのときに同じパスワードと判定できること
-        mockMvc.perform(formLogin("/login").user("new_user").password("password123"))
-                .andExpect(redirectedUrl("/"));
-    }
-
-    @Test
-    void 日本語や長いパスワードでも登録してログインできる() throws Exception {
-        // TODO: 「あいうえおかきくけこ」と、128文字の「a」のパスワードで、それぞれ別のユーザーを登録し、ログインできることを確かめる
-        fail("未実装：テストを書いたら、この行を消す");
     }
 
     @Test
@@ -443,15 +583,8 @@ ToDo の更新画面（Day17）と同じ形で、次を作ります。
 
     @Test
     void パスワードが短すぎたり長すぎたりするとエラーになる() throws Exception {
-        // TODO: 7文字と129文字のパスワードで、password 項目に Size のエラーになることを確かめる
+        // TODO: 下限より1文字短いパスワードと、上限より1文字長いパスワードが、どちらも password の入力エラーになることを確かめる
         fail("未実装：テストを書いたら、この行を消す");
-    }
-
-    @Test
-    void 使われているユーザー名は登録できない_B06() throws Exception {
-        mockMvc.perform(create("demo", "password123", "password123"))
-                .andExpect(view().name("account/createForm"))
-                .andExpect(model().attributeExists("resultMessages"));
     }
 
     private MockHttpServletRequestBuilder create(String username, String password, String confirmPassword) {
@@ -464,12 +597,166 @@ ToDo の更新画面（Day17）と同じ形で、次を作ります。
     }
 ```
 
-- `formLogin` は `org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin` です。ログイン画面からユーザー名とパスワードを送るのと同じリクエストを作ります。
-- テストは `@Transactional` でロールバックされるので、登録したアカウントはデータベースに残りません。
+足す import は、次のとおりです。すでに書いてあるものは、足さなくて構いません。`fail` は、書き終えたら消します。
+
+```java
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+```
 
 #### 動かし方
 
-`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 44, Failures: 0, Errors: 0` になれば成功です。
+PostgreSQL が動いていることを確かめて、`（リポジトリ）\todo` フォルダで次を実行します。`Tests run: 4, Failures: 0, Errors: 0` になれば成功です。
+
+```
+mvn test -Dtest=AccountControllerTest
+```
+
+続けて `mvn test` を実行すると、全部で `Tests run: 41, Failures: 0, Errors: 0` になります。
+
+- 「登録画面はログインしなくても表示できる」が失敗したら、④の設定の場所と URL を見直します。
+- 「確認用パスワードが違うとエラーになる」が失敗したら、②の Validator と、③の `TODO（演習3）` の2か所を見直します。
+
+> 登録画面の JSP は、まだ作っていません。このテストは JSP を表示しないので、成功します。ブラウザで開くのは、演習4のあとです。
+
+### 演習4: 登録の流れと画面（難易度：応用）
+
+#### 課題
+
+**① `AccountController.java`**：`create` の `TODO（演習4）` の2か所を埋めます。流れは「4. 画面の流れ」のとおりで、Day17 で作った ToDo の更新と同じ形です。Form のパスワードは `Account` に入れず、`AccountService` の `create` に別の引数で渡します。
+
+**② `account/createForm.jsp`（新しく作る）**：次のコードを貼り付けて、`TODO` の2か所に、パスワードの入力欄を置きます。ほかの部分は、Day17 の更新画面と同じ形です。
+
+- パスワードの入力欄には、`<form:input>` ではなく `<form:password>` を使います。書き方は `<form:input>` と同じで、`path` に項目名を書きます。入力した文字が画面に見えません。
+- `<form:password>` は、エラーで画面に戻ったときに、入力したパスワードを表示しません。ページの HTML にパスワードが残らないようにするためです。
+
+```jsp
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Create Account</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
+</head>
+<body>
+    <div id="wrapper">
+        <h1>Create Account</h1>
+
+        <%-- 業務エラー（ユーザー名の重複）のメッセージ --%>
+        <t:messagesPanel />
+
+        <form:form action="${pageContext.request.contextPath}/account/create" method="post"
+            modelAttribute="accountCreateForm">
+            <table>
+                <tr>
+                    <th><form:label path="username">ユーザー名</form:label></th>
+                    <td>
+                        <form:input path="username" />
+                        <div class="note">4〜128文字。半角英数字と「_」が使えます</div>
+                        <form:errors path="username" cssClass="text-error" element="div" />
+                    </td>
+                </tr>
+                <tr>
+                    <th><form:label path="password">パスワード</form:label></th>
+                    <td>
+                        <%-- TODO: password の入力欄を置く --%>
+                        <div class="note">8〜128文字</div>
+                        <form:errors path="password" cssClass="text-error" element="div" />
+                    </td>
+                </tr>
+                <tr>
+                    <th><form:label path="confirmPassword">確認用パスワード</form:label></th>
+                    <td>
+                        <%-- TODO: confirmPassword の入力欄を置く --%>
+                        <form:errors path="confirmPassword" cssClass="text-error" element="div" />
+                    </td>
+                </tr>
+                <tr>
+                    <th><form:label path="lastName">姓</form:label></th>
+                    <td>
+                        <form:input path="lastName" />
+                        <form:errors path="lastName" cssClass="text-error" element="div" />
+                    </td>
+                </tr>
+                <tr>
+                    <th><form:label path="firstName">名</form:label></th>
+                    <td>
+                        <form:input path="firstName" />
+                        <form:errors path="firstName" cssClass="text-error" element="div" />
+                    </td>
+                </tr>
+            </table>
+            <form:button>Create</form:button>
+        </form:form>
+
+        <p><a href="${pageContext.request.contextPath}/login/loginForm">ログイン画面に戻る</a></p>
+    </div>
+</body>
+</html>
+```
+
+**③ `login/loginForm.jsp`**：次の2か所に足します。
+
+ログインのフォーム（`<form:form action="…/login" method="post">`）のすぐ上に足します。登録が終わってログイン画面へ移ったときに、「アカウントを登録しました。…」を表示するためです。ログインに失敗したときのメッセージとは、別のものです。
+
+```jsp
+        <%-- アカウント登録後のメッセージ（リダイレクト前に設定したもの）を表示する（Day19） --%>
+        <t:messagesPanel />
+```
+
+ログインのフォーム（`</form:form>`）のすぐ下に足します。登録画面への入口です。
+
+```jsp
+        <p><a href="${pageContext.request.contextPath}/account/createForm">アカウントを登録する</a></p>
+```
+
+**④ テスト：`AccountControllerTest.java`**：次の3つを、`create` メソッドの上に足します。2つ目のテストの `TODO` を埋めてください。
+
+```java
+    @Test
+    void 登録したアカウントでログインできる() throws Exception {
+        mockMvc.perform(create("new_user", "password123", "password123"))
+                .andExpect(redirectedUrl("/login/loginForm"));
+
+        // 本物の PasswordEncoder でハッシュ化して保存し、ログインのときに同じパスワードと判定できること
+        mockMvc.perform(formLogin("/login").user("new_user").password("password123"))
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void 日本語や長いパスワードでも登録してログインできる() throws Exception {
+        // TODO: 日本語10文字のパスワードと、上限と同じ長さのパスワードで、それぞれ登録してログインできることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void 使われているユーザー名は登録できない_B06() throws Exception {
+        mockMvc.perform(create("demo", "password123", "password123"))
+                .andExpect(view().name("account/createForm"))
+                .andExpect(model().attributeExists("resultMessages"));
+    }
+```
+
+`formLogin` は、ログイン画面からユーザー名とパスワードを送るのと同じリクエストを作ります。足す import は、次のとおりです。`fail` は、書き終えたら消します。
+
+```java
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+```
+
+テストは `@Transactional` でロールバックされるので、登録したアカウントはデータベースに残りません。
+
+#### 動かし方
+
+`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 44, Failures: 0, Errors: 0` になれば成功です（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7・`AccountServiceImplTest` 2・`TodoServiceImplTest` 12・`AccountControllerTest` 7・`TodoControllerTest` 8・`LoginTest` 5）。
+
+> **Day18 の終わりが36件でなかった人**：演習2〜4の件数も、同じ数だけ違います。多くても、失敗がなければ、そのまま進めて構いません。
 
 ### 演習5: ブラウザで動かす（難易度：基本）
 
@@ -482,7 +769,7 @@ ToDo の更新画面（Day17）と同じ形で、次を作ります。
    - パスワードに7文字
    - パスワードと確認用パスワードを違う値にする
    - ユーザー名に「demo」（使われている）
-3. エラーで画面に戻ったとき、パスワードの欄が空になっていることを確かめる。
+3. エラーで画面に戻ったとき、パスワードの欄が空になっていることを確かめる。`<form:input>` で書いていても `mvn test` は成功するので、ここで必ず確かめる。
 4. 正しく入力して登録し、ログイン画面に「アカウントを登録しました。ログインしてください。」と表示されることを確かめる。そのユーザーでログインし、ToDo が1件もないこと（`demo` の ToDo が見えないこと）を確かめる。
 5. A5:SQL Mk-2 で `SELECT username, password FROM account;` を実行し、登録したユーザーのパスワードが `{pbkdf2}…` の形で保存されていて、入力したパスワードがどこにも見えないことを確かめる。同じパスワードでもう1人登録し、ハッシュ値が違うことも確かめる。
 
