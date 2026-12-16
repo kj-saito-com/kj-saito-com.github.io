@@ -40,4 +40,4 @@ Day17 の完成形を変えるときは、この3つも合わせて直します�
 - 組み立て方：`final` をコピーし、`day20/` のファイルで上書きする
 - `day20/`：Day20 の追加課題（期限日。統一仕様の F10・B08）の解答例。`final` に期限日を足したもの
   - `database/migration-day20.sql`：`final` のテーブルに `due_date` を足す。CI（`check_migration_day20.sh`）で、移行後のテーブルが `schema.sql` で作ったものと同じになることを確かめる
-  - テストは、`final` のテストに `TodoTest`・`TodoRepositoryDueDateTest`・`TodoDueDateControllerTest` を足したもの（合計52件）
+  - テストは、`final` のテストに `TodoTest`・`TodoRepositoryDueDateTest`・`TodoDueDateControllerTest` を足したもの（合計53件）
