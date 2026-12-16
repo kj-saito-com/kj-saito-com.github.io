@@ -325,8 +325,6 @@ SELECT todo_title, username, version, todo_description FROM todo WHERE todo_titl
 
 **④ `AccountRepository.java` と XML**：アカウントを登録する `create(Account account)` を足します（`INSERT INTO account …`）。今日はテストで「2人目のユーザー」を作るのに使い、Day19 ではアカウント登録画面から使います。
 
-`src/test/java` の `com.example.todo.domain.repository.account` パッケージに、`AccountRepositoryTest`（初期データの `demo` を取得できる、登録したアカウントを取得できる、同じユーザー名は登録できない＝`DuplicateKeyException`、の3つ）も作ります（解答ページに完成形があります）。
-
 ### 演習4: テスト用のデータを作る部品（難易度：基本）
 
 #### 課題
@@ -396,6 +394,14 @@ public final class TestData {
 | `削除できる` | 削除後は見つからない |
 
 > 1周目の `@BeforeEach` の `DELETE FROM todo` は要らなくなります。テストのデータは、テストの中で作ったユーザー（`repo_me`）のものだけを見るからです。
+
+続けて、演習3の④で足した `AccountRepository` の `create` のテストも作ります。`src/test/java` に `com.example.todo.domain.repository.account` パッケージを作り、その中に `AccountRepositoryTest` を作ってください。クラスに付けるアノテーションは `TodoRepositoryTest` と同じです。アカウントを登録するときは、`TestData` の `account` を使います（解答ページに完成形があります）。
+
+| テスト | 確かめること |
+|---|---|
+| `初期データのdemoユーザーを取得できる` | `demo` の名前が `Taro` で、パスワードが `{pbkdf2}` で始まる |
+| `登録したアカウントを取得できる` | 登録する前は見つからず、登録したあとは見つかる |
+| `同じユーザー名は登録できない` | 同じユーザー名で2回登録すると、2回目が `DuplicateKeyException`（`org.springframework.dao` パッケージ）になる |
 
 ### 演習5: Service（難易度：応用）
 
@@ -565,8 +571,9 @@ public class TodoServiceImpl implements TodoService {
   - `create`：`beanMapper.map(todoForm)` で作った `Todo` に、`todo.setUsername(userDetails.getUsername())` で持ち主を入れる
   - `finish`・`delete`：Service に `userDetails.getUsername()` も渡す
   - エラーのときは `return showListAgain(userDetails, model);`
+  - `delete` の `try` 〜 `catch (BusinessException e)` は消して、`todoService.delete` の呼び出しだけを残す。Service の `delete` が投げるのは `ResourceNotFoundException` だけで、これは Controller で `catch` せず、共通の設定が 404 の画面にする（Day15）。残しても動きは変わらない
   - 成功メッセージは `ResultMessages.success().add("i.td.todo.0001")` のように **コード** に変える
-- 更新画面を表示する `updateForm` と、更新する `update` を足します。
+- 更新画面を表示する `updateForm` と、更新する `update` を足します。`updateForm` の `@RequestParam("todoId") String todoId` は、URL の `?todoId=…` の値を、引数で受け取る書き方です。
 
 ```java
     /** Day17：更新画面を表示する。 */
@@ -589,6 +596,18 @@ public class TodoServiceImpl implements TodoService {
         // TODO: 成功したら i.td.todo.0004 をフラッシュ属性に入れて、一覧へリダイレクトする
         return "redirect:/todo/list";
     }
+```
+
+新しく使う import は、次の5つです。`findAll` の戻り値が `Collection` から `List` に変わったので、`java.util.Collection` の代わりに `java.util.List` を使います。
+
+```java
+import java.util.List;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import com.example.todo.app.todo.TodoForm.TodoUpdate;
+import com.example.todo.domain.service.userdetails.AccountUserDetails;
 ```
 
 **④ `styles.css` と `todo/list.jsp`**
@@ -618,11 +637,77 @@ form.inline { display: inline; margin: 0; }
 </details>
 </div>
 
-- 作成フォームを `<table>` にして、タイトルの下に説明の入力欄（`<form:textarea path="todoDescription" rows="2" cols="40" />`）とエラーメッセージを置く
-- 一覧を `<table class="todo-list">` にして、タイトル・説明・作成日時・操作（Edit のリンク、Finish、Delete）の列を表示する
-  - 作成日時は `<spring:eval expression="todo.createdAt" />` で表示する（`Todo` の `@DateTimeFormat` の形式で表示され、HTML エスケープもされる）
-  - Edit のリンクは `${pageContext.request.contextPath}/todo/updateForm?todoId=${f:u(todo.todoId)}`（`f:u()` は URL に入れる値をエンコードする）
-- ToDo が1件もないときは「ToDoはありません。」と表示する（`<c:when test="${empty todos}">`）
+- `list.jsp` の `<body>` から `</body>` までを、次の雛形に置き換えて、`TODO` を埋める。1周目の `list.jsp` にある作成・Finish・Delete のフォームは、書き写して使えるので、置き換える前の内容を別のファイルに控えておく
+
+```jsp
+<body>
+    <div id="wrapper">
+        <h1>Todo List</h1>
+
+        <%-- 処理結果のメッセージ（成功・業務エラー）を表示する --%>
+        <t:messagesPanel />
+
+        <%-- 作成フォーム --%>
+        <div id="todoForm">
+            <form:form action="${pageContext.request.contextPath}/todo/create" method="post" modelAttribute="todoForm">
+                <table>
+                    <tr>
+                        <th><form:label path="todoTitle">タイトル</form:label></th>
+                        <td>
+                            <%-- TODO: todoTitle の入力欄（size="40"）と、入力エラーのメッセージ（cssClass="text-error" element="div"）を置く --%>
+                        </td>
+                    </tr>
+                    <%-- TODO: 上と同じ形で、説明（todoDescription）の行を足す。入力欄は form:textarea を使う --%>
+                </table>
+                <form:button>Create Todo</form:button>
+            </form:form>
+        </div>
+        <hr />
+
+        <div id="todoList">
+            <c:choose>
+                <%-- TODO: todos が空のときは「ToDoはありません。」と表示する（c:when） --%>
+                <c:otherwise>
+                    <table class="todo-list">
+                        <tr>
+                            <th>タイトル</th>
+                            <th>説明</th>
+                            <th>作成日時</th>
+                            <th>操作</th>
+                        </tr>
+                        <c:forEach items="${todos}" var="todo">
+                            <tr>
+                                <%-- TODO: タイトルの列。完了済みなら、td の class を strike にする（取り消し線） --%>
+                                <%-- TODO: 説明の列 --%>
+                                <%-- TODO: 作成日時の列 --%>
+                                <td>
+                                    <%-- TODO: 更新画面を開く「Edit」のリンク --%>
+                                    <%-- TODO: 未完了のときだけ、1周目と同じ「Finish」のフォームを表示する（c:if） --%>
+                                    <%-- TODO: 1周目と同じ「Delete」のフォーム --%>
+                                </td>
+                            </tr>
+                        </c:forEach>
+                    </table>
+                </c:otherwise>
+            </c:choose>
+        </div>
+        <p><a href="${pageContext.request.contextPath}/">Home</a></p>
+    </div>
+</body>
+```
+
+雛形を埋めるときに使う書き方は、次のとおりです。
+
+| 書くもの | 書き方 |
+|---|---|
+| 入力欄の名前 | `<form:label path="todoTitle">タイトル</form:label>`。HTML の `<label>` になり、文字をクリックすると、同じ `path` の入力欄にカーソルが移る |
+| 説明の入力欄 | `<form:textarea path="todoDescription" rows="2" cols="40" />`。複数行を入力できる |
+| ToDo が1件もないときの条件 | `<c:when test="${empty todos}">`。`empty` は、一覧が空なら true になる |
+| 完了済みのときだけ付ける class | `class="${todo.finished ? 'strike' : ''}"` |
+| 未完了のときだけ表示する | `<c:if test="${!todo.finished}">` 〜 `</c:if>` |
+| タイトルと説明 | 1周目のタイトルと同じく、`f:h()` でエスケープする。説明も利用者が入力した値なので、忘れずに囲む |
+| 作成日時 | `<spring:eval expression="todo.createdAt" />`。`Todo` の `@DateTimeFormat` の形式で表示され、HTML エスケープもされる |
+| Edit のリンク先 | `${pageContext.request.contextPath}/todo/updateForm?todoId=${f:u(todo.todoId)}`。`f:u()` は URL に入れる値をエンコードする |
 
 **⑤ `todo/updateForm.jsp`（新しく作る）**
 
@@ -642,7 +727,7 @@ form.inline { display: inline; margin: 0; }
         <t:messagesPanel />
 
         <form:form action="${pageContext.request.contextPath}/todo/update" method="post" modelAttribute="todoForm">
-            <%-- TODO: タイトルの入力欄と説明の入力欄（textarea）、それぞれのエラーメッセージを置く --%>
+            <%-- TODO: list.jsp の作成フォームと同じ形の table で、タイトルの入力欄と説明の入力欄（textarea。rows は 5）、それぞれのエラーメッセージを置く --%>
 
             <%-- TODO: どのToDoを更新するか（todoId）と、楽観ロック用のバージョン番号（version）を hidden で送り返す --%>
             <form:button>Update</form:button>
@@ -656,14 +741,107 @@ form.inline { display: inline; margin: 0; }
 
 **⑥ テスト：`TodoControllerTest`**
 
-`TestData` で `web_me` と `web_other` のアカウントを作り、`loginAs(アカウント)` でログインした状態にする形に書き換えます。次のように、全部で9つのテストにします（解答ページに完成形があります）。
+`TestData` で `web_me` と `web_other` のアカウントを作り、`loginAs(アカウント)` でログインした状態にする形に書き換えます。次の9つのテストにします（解答ページに完成形があります）。
 
-1周目の7つのうち、作成・未完了が5件・完了・削除・CSRF トークンの5つは残します。タイトルが31文字のときと、存在しない ToDo を削除するときの2つは消して、次の4つを足します。
+| テスト | 1周目から | 確かめること |
+|---|---|---|
+| `作成すると一覧に表示される` | 残す（持ち主の確認を足す） | 一覧に1件表示され、持ち主（`getUsername()`）が `web_me` になっている |
+| `未完了が5件あると作成できない_B01` | 残す | 6件目で業務エラーになる |
+| `完了にできる` | 残す（名前を変える） | 完了になる。完了済みのときの確認（B02）は、`TodoServiceImplTest` にあるので消してよい |
+| `削除できる` | 残す | 削除後は見つからない |
+| `CSRFトークンがないPOSTは受け付けない` | 残す | 403 になる |
+| `タイトルが空なら作成できない` | 足す | `todoTitle` を送らない（`null` になる）と、`NotNull` の入力エラーになる |
+| `更新できる_古いバージョンでは更新できない_B05` | 足す | 更新できる。同じ画面（`version` = 1）からもう一度送ると、楽観ロックでエラーになる |
+| `一覧には自分のToDoだけが表示される_B03` | 足す | 他人の ToDo が一覧に入らない |
+| `他人のToDoは表示も削除もできない_B03` | 足す | 他人の ToDo の更新画面と削除が、どちらも 404 になる |
 
-- 更新できること、同じ画面（`version` = 1）からもう一度送ると楽観ロックでエラーになること（B05）
-- 一覧に自分の ToDo だけが表示されること（B03）
-- 他人の ToDo の更新画面・削除が 404 になること（B03）
-- タイトルが送られてこなければ（`null` なら）、`NotNull` の入力エラーになること
+1周目の `タイトルが31文字だと作成できない` と `存在しないToDoを削除しようとすると404` は消します。
+
+**1周目から残す5つの直し方**
+
+- `.with(demo())` を、すべて `.with(loginAs(me))` に変えます。`todosOnList` メソッドの中も同じです。
+- 未完了が5件・完了・削除の3つは、`/todo/create` へ POST して ToDo を作っていたところを、`TestData` の `todo` で登録する形に変えます（書き方は、下の雛形の「更新できる」のテストと同じ）。ID は、一覧から取り出さずに、戻り値の `getTodoId()` を使います。未完了が5件のテストの最後にある `assertEquals(5, todosOnList().size());` は消します。
+- `todosOnList` を使うのは、「作成すると」と「一覧には自分の」の2つのテストだけになります。Day18 で一覧の Model の中身を変えるときに、直すテストが少なくて済みます。解答例では、このメソッドを使わず、同じ処理を2つのテストの中に直接書いています。確かめることは同じなので、どちらの形でも構いません。
+- `demo()`、`accountSharedService`、`jdbcTemplate` は消します。`DELETE FROM todo` が要らなくなった理由は、演習4の `TodoRepositoryTest` と同じです。
+
+**クラスの先頭と、足す4つの雛形**
+
+```java
+class TodoControllerTest extends WebTestSupport {
+
+    @Autowired
+    AccountRepository accountRepository;
+
+    @Autowired
+    TodoRepository todoRepository;
+
+    /** ログインするアカウント（web_me）。 */
+    Account me;
+
+    @BeforeEach
+    void setUp() {
+        // TODO: TestData の account で web_me と web_other を作り、web_me の戻り値を me に入れる
+    }
+
+    /** 指定したアカウントでログインしている状態にする。 */
+    RequestPostProcessor loginAs(Account account) {
+        return user(new AccountUserDetails(account));
+    }
+
+    // （ここに、1周目から残す5つのテストと todosOnList を置く）
+
+    @Test
+    void タイトルが空なら作成できない() throws Exception {
+        // TODO: todoTitle を付けずに /todo/create へ POST する。
+        //       todo/list が表示され、todoTitle の入力エラーのコードが NotNull になることを確かめる
+        //       （1周目の「タイトルが31文字だと作成できない」と同じ attributeHasFieldErrorCode を使う）
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void 更新できる_古いバージョンでは更新できない_B05() throws Exception {
+        // TestData の todo で、ToDo を直接データベースに登録する（version は 1）
+        Todo todo = todo(todoRepository, "web_me", "変更前", false, LocalDateTime.now());
+
+        // TODO: /todo/updateForm に todoId を付けて GET すると、todo/updateForm が表示される
+        // TODO: /todo/update に todoId・todoTitle・version（"1"）を POST すると、/todo/list へリダイレクトし、
+        //       findById で取り出したタイトルが変わっている
+        // TODO: もう一度 version に "1" を付けて POST すると、todo/updateForm が表示され、
+        //       Model に resultMessages（業務エラーのメッセージ）がある
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void 一覧には自分のToDoだけが表示される_B03() throws Exception {
+        // TODO: web_me と web_other の ToDo を1件ずつ登録する
+        // TODO: 一覧の todos が1件だけで、web_me の ToDo であることを確かめる（todosOnList を使う）
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+
+    @Test
+    void 他人のToDoは表示も削除もできない_B03() throws Exception {
+        // TODO: web_other の ToDo を1件登録する
+        // TODO: me でログインし、その ToDo の /todo/updateForm（GET）と /todo/delete（POST）が、どちらも 404 になることを確かめる
+        // TODO: その ToDo が、データベースに残っていることを確かめる
+        fail("未実装：テストを書いたら、この行を消す");
+    }
+}
+```
+
+足す import は、次のとおりです。`fail` は、4つとも書き終えたら消します。
+
+```java
+import static com.example.todo.domain.repository.TestData.account;
+import static com.example.todo.domain.repository.TestData.todo;
+import static org.junit.jupiter.api.Assertions.fail;
+
+import java.time.LocalDateTime;
+
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.repository.account.AccountRepository;
+```
+
+> `todo(todoRepository, …)` は `TestData` の `todo` メソッドです。`import static` で取り込んだので、`TestData.` を付けずに呼べます。変数の名前も `todo` ですが、`(` が続くかどうかで区別されるので、同時に使えます。
 
 #### 動かし方
 
@@ -680,7 +858,7 @@ form.inline { display: inline; margin: 0; }
 1. Model と Repository（演習3）：`Todo.java`、`TodoRepository.java`、`AccountRepository.java`
 2. Service（演習5）：`TodoService.java`、`TodoServiceImpl.java`
 3. Controller（演習6の①〜③）：`TodoForm.java`、`TodoMapper.java`、`TodoController.java`
-4. テスト（演習3の④、演習4、演習5、演習6の⑥）：`TestData.java` と、各テスト
+4. テスト（演習4、演習5、演習6の⑥）：`TestData.java` と、各テスト
 
 下の層から直すのは、上の層が、下の層のメソッドを呼んでいるからです。たとえば、Repository のメソッド名を書き間違えると、正しく書いた Service の方にもエラーが出ます。
 
