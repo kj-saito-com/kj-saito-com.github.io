@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """CI 用：起動した reference-app/final に HTTP でアクセスし、JSP の表示まで含めて各画面の動きを確認する。
 
-引数に Day（17・18）を渡すと、その Day の時点のアプリ（checkpoint.py で組み立てたもの）として確認する。
-- Day17：未完了に戻す・検索・ページ切り替え・アカウント登録はまだない
-- Day18：アカウント登録はまだない
-- Day20：final に追加課題（期限日）を足したアプリ（checkpoints/day20）。期限日も確かめる
-Day19 より前は画面からアカウントを登録できないので、B03 の確認に使う2人目のアカウントは psql で入れる。
+Day17 は認可、18 は更新と未完了への変更、19 は検索まで。
+account は登録、20 は期限日の発展課題。登録画面がない段階では2人目を SQL で作る。
 """
 import os
 import re
@@ -15,7 +12,8 @@ import sys
 import requests
 
 BASE = 'http://localhost:8080/todo'
-DAY = int(sys.argv[1]) if len(sys.argv) > 1 else 19
+ACCOUNT = sys.argv[1:] == ['account']
+DAY = int(sys.argv[1]) if len(sys.argv) > 1 and not ACCOUNT else 19
 s = requests.Session()
 s.trust_env = False
 fails = []
@@ -43,6 +41,8 @@ def post(path, data, page_html):
 
 
 def todo_ids(html):
+    if DAY == 17:
+        return list(dict.fromkeys(re.findall(r'name="todoId"[^>]*value="([0-9a-f-]{36})"', html)))
     return list(dict.fromkeys(re.findall(r'updateForm\?todoId=([0-9a-f-]{36})', html)))
 
 
@@ -65,7 +65,8 @@ for i in range(1, 6):
     lst = post('/todo/create', {'todoTitle': f'<b>ToDo{i}</b> 100%', 'todoDescription': f'説明{i}'}, lst.text)
 check('ToDoを作成しました' in lst.text, '作成メッセージ（プロパティファイル）')
 check('&lt;b&gt;ToDo5&lt;/b&gt;' in lst.text and '<b>ToDo5</b>' not in lst.text, 'タイトルはHTMLエスケープされる')
-check(re.search(r'\d{4}/\d{2}/\d{2} \d{2}:\d{2}', lst.text) is not None, '作成日時が yyyy/MM/dd HH:mm 形式')
+if DAY >= 18:
+    check(re.search(r'\d{4}/\d{2}/\d{2} \d{2}:\d{2}', lst.text) is not None, '作成日時が yyyy/MM/dd HH:mm 形式')
 r = post('/todo/create', {'todoTitle': '6件目'}, lst.text)
 check('未完了のToDoは5件までです' in r.text, '6件目は作成できない(B01)')
 r = post('/todo/create', {'todoTitle': 'a' * 31}, lst.text)
@@ -76,14 +77,15 @@ ids = todo_ids(lst.text)
 check(len(ids) == 5, '一覧に5件')
 tid = ids[0]
 
-# 更新（B05）
-f = get(f'/todo/updateForm?todoId={tid}')
-check('Update Todo' in f.text, '更新画面')
-ver = re.search(r'name="version"[^>]*value="(\d+)"', f.text).group(1)
-r = post('/todo/update', {'todoId': tid, 'todoTitle': '更新後', 'todoDescription': '説明を変更', 'version': ver}, f.text)
-check('ToDoを更新しました' in r.text and '説明を変更' in r.text, '更新できる')
-r = post('/todo/update', {'todoId': tid, 'todoTitle': '古い画面', 'version': ver}, f.text)
-check('ほかの画面で先に更新されました' in r.text, '古い version は楽観ロックエラー(B05)')
+if DAY >= 18:
+    # 更新（B05）
+    f = get(f'/todo/updateForm?todoId={tid}')
+    check('Update Todo' in f.text, '更新画面')
+    ver = re.search(r'name="version"[^>]*value="(\d+)"', f.text).group(1)
+    r = post('/todo/update', {'todoId': tid, 'todoTitle': '更新後', 'todoDescription': '説明を変更', 'version': ver}, f.text)
+    check('ToDoを更新しました' in r.text and '説明を変更' in r.text, '更新できる')
+    r = post('/todo/update', {'todoId': tid, 'todoTitle': '古い画面', 'version': ver}, f.text)
+    check('ほかの画面で先に更新されました' in r.text, '古い version は楽観ロックエラー(B05)')
 
 # 完了・未完了に戻す（B01・B02・B04）
 lst = get('/todo/list')
@@ -98,6 +100,7 @@ if DAY >= 18:
     r = post('/todo/unfinish', {'todoId': todo_ids(lst.text)[0]}, lst.text)
     check('まだ完了していません' in r.text, '未完了のToDoは未完了に戻せない(B04)')
 
+if DAY >= 19:
     # 検索
     r = get('/todo/list?todoTitle=100%25&finished=false')
     check(len(todo_ids(r.text)) == 4, '検索（タイトルに % を含む・未完了）')
@@ -105,33 +108,37 @@ if DAY >= 18:
     check(len(todo_ids(r.text)) == 1, '完了で絞り込み')
 else:
     r = get('/todo/list?finished=true')
-    check(len(todo_ids(r.text)) == 6 and 'Unfinish' not in r.text and 'pagination' not in r.text,
-          'Day17：検索条件は無視され、自分のToDoを全件表示する（検索・未完了に戻すは Day18）')
+    check(len(todo_ids(r.text)) == 6 and 'pagination' not in r.text,
+          'Day17・18：検索条件は無視され、自分のToDoを全件表示する')
 
 # 削除
 lst = get('/todo/list')
 r = post('/todo/delete', {'todoId': tid}, lst.text)
 check('ToDoを削除しました' in r.text, '削除できる')
-r = get(f'/todo/updateForm?todoId={tid}')
-check(r.status_code == 404, '削除済みのToDoは404')
+if DAY >= 18:
+    r = get(f'/todo/updateForm?todoId={tid}')
+    check(r.status_code == 404, '削除済みのToDoは404')
 
 home = get('/')
 r = post('/logout', {}, home.text)
 check('/login/loginForm' in r.url, 'ログアウトするとログイン画面に戻る')
 
-if DAY < 19:
-    # Day19 より前は画面から登録できないので、2人目のアカウントを psql で入れる（パスワードは demo と同じ「demo」）
+if not ACCOUNT:
+    # 本編では画面から登録できないので、2人目のアカウントを psql で入れる（パスワードは demo と同じ「demo」）
     subprocess.run(['psql', '-v', 'ON_ERROR_STOP=1', '-c',
                     "INSERT INTO account SELECT 'e2e_user', password, 'Hanako', 'Sato' FROM account WHERE username = 'demo'"],
                    check=True, env=dict(os.environ))
     r = get('/account/createForm')
-    check(r.url.endswith('/login/loginForm'), 'Day19 より前はアカウント登録画面がない（ログイン画面へ）')
+    check(r.url.endswith('/login/loginForm'), '本編ではアカウント登録画面がない（ログイン画面へ）')
     r = login('e2e_user', 'demo')
     check('Hello Hanako Sato!' in get('/').text, '2人目のアカウントでログインできる')
     r = get('/todo/list')
-    check('ToDoはありません' in r.text, '他人（demo）のToDoは見えない(B03)')
-    r = get(f'/todo/updateForm?todoId={ids[1]}')
-    check(r.status_code == 404, '他人のToDoの更新画面は404(B03)')
+    check(not todo_ids(r.text) and 'ToDo2' not in r.text, '他人（demo）のToDoは見えない(B03)')
+    if DAY == 17:
+        r = post('/todo/delete', {'todoId': ids[1]}, r.text)
+    else:
+        r = get(f'/todo/updateForm?todoId={ids[1]}')
+    check(r.status_code == 404, '他人のToDoの操作は404(B03)')
 else:
     # アカウント登録（B06）
     f = get('/account/createForm')
@@ -148,12 +155,15 @@ else:
     r = login('e2e_user', 'password123')
     check('Hello Hanako Sato!' in r.text, '登録したユーザーでログインできる')
     r = get('/todo/list')
-    check('ToDoはありません' in r.text, '他人（demo）のToDoは見えない(B03)')
-    r = get(f'/todo/updateForm?todoId={ids[1]}')
-    check(r.status_code == 404, '他人のToDoの更新画面は404(B03)')
+    check(not todo_ids(r.text) and 'ToDo2' not in r.text, '他人（demo）のToDoは見えない(B03)')
+    if DAY == 17:
+        r = post('/todo/delete', {'todoId': ids[1]}, r.text)
+    else:
+        r = get(f'/todo/updateForm?todoId={ids[1]}')
+    check(r.status_code == 404, '他人のToDoの操作は404(B03)')
 
-# ページ切り替え（Day18）
-if DAY >= 18:
+# ページ切り替え（Day19）
+if DAY >= 19:
     lst = get('/todo/list')
     for i in range(5):
         lst = post('/todo/create', {'todoTitle': f'p{i}'}, lst.text)
@@ -171,6 +181,12 @@ if DAY >= 18:
     check('このページにはToDoがありません（全5件）' in r.text and '11〜' not in r.text, '最後のページより後ろは件数を逆転させずにメッセージを出す')
     r = get('/todo/list?page=5&size=10')
     check('1ページ目に戻る' in r.text, '1ページ目に戻るリンク')
+
+    r = get('/todo/list?createdFrom=2026-05-02&createdTo=2026-05-01')
+    check('終了日は開始日以降' in r.text and not todo_ids(r.text), '開始日と終了日の相関チェック')
+    r = get('/todo/list?createdFrom=2020-01-01&createdTo=2099-12-31')
+    check('11件中' in r.text and re.search(r'href="[^"]*page=1[^"]*createdFrom=2020-01-01', r.text)
+          and re.search(r'href="[^"]*page=1[^"]*createdTo=2099-12-31', r.text), '作成日をページリンクに引き継ぐ')
 
 # 期限日（Day20 の追加課題。checkpoints/day20 で組み立てたアプリだけ）
 if DAY >= 20:

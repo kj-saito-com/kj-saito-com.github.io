@@ -1,9 +1,10 @@
 package com.example.todo.domain.repository.todo;
 
 import java.io.Serializable;
+import java.time.LocalDate;
 
 /**
- * ToDo一覧の検索条件（Day18）。
+ * ToDo一覧の検索条件（Day19）。
  */
 public class TodoCriteria implements Serializable {
 
@@ -17,6 +18,10 @@ public class TodoCriteria implements Serializable {
 
     /** null なら条件にしない。 */
     private Boolean finished;
+
+    private LocalDate createdFrom;
+
+    private LocalDate createdTo;
 
     public String getUsername() {
         return username;
@@ -40,5 +45,21 @@ public class TodoCriteria implements Serializable {
 
     public void setFinished(Boolean finished) {
         this.finished = finished;
+    }
+
+    public LocalDate getCreatedFrom() {
+        return createdFrom;
+    }
+
+    public void setCreatedFrom(LocalDate createdFrom) {
+        this.createdFrom = createdFrom;
+    }
+
+    public LocalDate getCreatedTo() {
+        return createdTo;
+    }
+
+    public void setCreatedTo(LocalDate createdTo) {
+        this.createdTo = createdTo;
     }
 }

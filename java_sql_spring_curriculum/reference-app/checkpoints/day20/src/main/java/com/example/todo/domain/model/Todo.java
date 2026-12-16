@@ -8,7 +8,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 /**
  * ToDo（todo テーブルの1行）。
- * todoId〜createdAt は Todoチュートリアルと同じ。username・todoDescription・version は Day17、dueDate は Day20（追加課題）で追加。
+ * todoId〜createdAt は Todoチュートリアルと同じ。username・todoDescription・version は Day18、dueDate は Day20（追加課題）で追加。
  */
 public class Todo implements Serializable {
 
@@ -27,14 +27,14 @@ public class Todo implements Serializable {
     /** 持ち主のユーザー名（Day17）。 */
     private String username;
 
-    /** 説明（Day17）。 */
+    /** 説明（Day18）。 */
     private String todoDescription;
 
     /** 期限日（Day20 追加課題）。なくてもよい。画面では <spring:eval> で表示すると、この形式になる。 */
     @DateTimeFormat(pattern = "yyyy/MM/dd")
     private LocalDate dueDate;
 
-    /** 楽観ロック用のバージョン番号（Day17）。 */
+    /** 楽観ロック用のバージョン番号（Day18）。 */
     private int version;
 
     public String getTodoId() {

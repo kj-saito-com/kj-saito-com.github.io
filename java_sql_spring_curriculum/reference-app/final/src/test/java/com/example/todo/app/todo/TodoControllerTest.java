@@ -144,4 +144,51 @@ class TodoControllerTest extends WebTestSupport {
         mockMvc.perform(post("/todo/create").with(loginAs(me)).param("todoTitle", "ToDo"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void 他人のToDoは更新できない_B03() throws Exception {
+        Todo other = todo(todoRepository, "web_other", "変更前", false, LocalDateTime.now());
+
+        mockMvc.perform(post("/todo/update").with(loginAs(me)).with(csrf())
+                .param("todoId", other.getTodoId()).param("todoTitle", "変更後").param("version", "1"))
+                .andExpect(status().isNotFound());
+        assertEquals("変更前", todoRepository.findById(other.getTodoId()).orElseThrow().getTodoTitle());
+    }
+
+    @Test
+    void 開始日が終了日より後なら検索しない_B09() throws Exception {
+        mockMvc.perform(get("/todo/list").with(loginAs(me))
+                .param("createdFrom", "2026-04-02").param("createdTo", "2026-04-01"))
+                .andExpect(model().attributeHasFieldErrorCode("todoSearchForm", "createdTo", "e.td.todo.8005"))
+                .andExpect(model().attributeDoesNotExist("page"));
+    }
+
+    @Test
+    void 不正な日付なら変換エラーで検索しない() throws Exception {
+        mockMvc.perform(get("/todo/list").with(loginAs(me)).param("createdFrom", "2026-02-30"))
+                .andExpect(model().attributeHasFieldErrors("todoSearchForm", "createdFrom"))
+                .andExpect(model().attributeDoesNotExist("page"));
+    }
+
+    @Test
+    void 作成日の両端を含めて自分の分だけを検索できる_B09() throws Exception {
+        LocalDateTime start = LocalDateTime.of(2026, 4, 1, 0, 0);
+        todo(todoRepository, "web_me", "前日", false, start.minusSeconds(1));
+        todo(todoRepository, "web_me", "当日朝", false, start);
+        todo(todoRepository, "web_me", "当日夜", true, start.plusDays(1).minusSeconds(1));
+        todo(todoRepository, "web_me", "翌日", false, start.plusDays(1));
+        todo(todoRepository, "web_other", "他人", false, start);
+
+        assertEquals(2, search("2026-04-01", "2026-04-01").getTotalElements());
+        assertEquals(3, search("2026-04-01", "").getTotalElements());
+        assertEquals(3, search("", "2026-04-01").getTotalElements());
+        assertEquals(4, search("", "").getTotalElements());
+    }
+
+    private Page<?> search(String from, String to) throws Exception {
+        MvcResult result = mockMvc.perform(get("/todo/list").with(loginAs(me))
+                .param("createdFrom", from).param("createdTo", to))
+                .andExpect(model().hasNoErrors()).andReturn();
+        return (Page<?>) result.getModelAndView().getModel().get("page");
+    }
 }

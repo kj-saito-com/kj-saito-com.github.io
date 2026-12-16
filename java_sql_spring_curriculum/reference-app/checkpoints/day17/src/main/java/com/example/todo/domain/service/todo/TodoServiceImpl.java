@@ -11,6 +11,7 @@ import org.terasoluna.gfw.common.exception.ResourceNotFoundException;
 import org.terasoluna.gfw.common.message.ResultMessages;
 
 import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.account.AccountRepository;
 import com.example.todo.domain.repository.todo.TodoRepository;
 
 @Service
@@ -22,8 +23,11 @@ public class TodoServiceImpl implements TodoService {
 
     private final TodoRepository todoRepository;
 
-    public TodoServiceImpl(TodoRepository todoRepository) {
+    private final AccountRepository accountRepository;
+
+    public TodoServiceImpl(TodoRepository todoRepository, AccountRepository accountRepository) {
         this.todoRepository = todoRepository;
+        this.accountRepository = accountRepository;
     }
 
     @Override
@@ -50,19 +54,8 @@ public class TodoServiceImpl implements TodoService {
         todo.setTodoId(UUID.randomUUID().toString());
         todo.setCreatedAt(LocalDateTime.now());
         todo.setFinished(false);
-        todo.setVersion(1);
         todoRepository.create(todo);
         return todo;
-    }
-
-    @Override
-    public Todo update(Todo todo) {
-        Todo current = findOne(todo.getTodoId(), todo.getUsername());
-        current.setTodoTitle(todo.getTodoTitle());
-        current.setTodoDescription(todo.getTodoDescription());
-        // version は画面から受け取った値を使う（画面を開いたあとに誰かが更新していたら、ここで食い違う）
-        current.setVersion(todo.getVersion());
-        return save(current);
     }
 
     @Override
@@ -73,7 +66,8 @@ public class TodoServiceImpl implements TodoService {
             throw new BusinessException(ResultMessages.error().add("e.td.todo.8002"));
         }
         todo.setFinished(true);
-        return save(todo);
+        todoRepository.update(todo);
+        return todo;
     }
 
     @Override
@@ -83,23 +77,16 @@ public class TodoServiceImpl implements TodoService {
     }
 
     /**
-     * 業務ルール B01 のチェック。Day17 から、ユーザーごとに数える。
-     * （同時に作成されたときに破れることがある。区切り3で、数える前にアカウント行をロックする）
+     * 業務ルール B01 のチェック。
+     * 件数を数える前にアカウント行をロックして、同じアカウントの処理が同時に進まないようにする。
      */
     private void checkUnfinishedCount(String username) {
+        accountRepository.findByIdForUpdate(username)
+                .orElseThrow(() -> new IllegalStateException("account not found: " + username));
         long unfinishedCount = todoRepository.countByUsernameAndFinished(username, false);
         if (unfinishedCount >= MAX_UNFINISHED_COUNT) {
             throw new BusinessException(
                     ResultMessages.error().add("e.td.todo.8001", MAX_UNFINISHED_COUNT));
         }
-    }
-
-    /** 更新して、楽観ロックに失敗したら業務エラーにする（B05）。 */
-    private Todo save(Todo todo) {
-        if (!todoRepository.update(todo)) {
-            throw new BusinessException(ResultMessages.error().add("e.td.todo.8004"));
-        }
-        todo.setVersion(todo.getVersion() + 1);
-        return todo;
     }
 }

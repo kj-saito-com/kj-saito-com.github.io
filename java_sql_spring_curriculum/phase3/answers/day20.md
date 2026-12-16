@@ -165,9 +165,6 @@ GitHub Actions で、このアプリのビルド・テスト（53件）、移行
 
 `TodoMapper` は変えません。`TodoForm` と `Todo` の `dueDate` は名前も型（`LocalDate`）も同じなので、MapStruct が自動で詰め替えます。
 
-
-### テーブル
-
 ### `src/main/resources/database/migration-day20.sql`
 
 ```sql
@@ -204,8 +201,6 @@ CREATE TABLE todo (
 CREATE INDEX idx_todo_username_finished ON todo (username, finished);
 ```
 
-### Model と Repository
-
 ### `src/main/java/com/example/todo/domain/model/Todo.java`
 
 ```java
@@ -219,7 +214,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 /**
  * ToDo（todo テーブルの1行）。
- * todoId〜createdAt は Todoチュートリアルと同じ。username・todoDescription・version は Day17、dueDate は Day20（追加課題）で追加。
+ * todoId〜createdAt は Todoチュートリアルと同じ。username・todoDescription・version は Day18、dueDate は Day20（追加課題）で追加。
  */
 public class Todo implements Serializable {
 
@@ -238,14 +233,14 @@ public class Todo implements Serializable {
     /** 持ち主のユーザー名（Day17）。 */
     private String username;
 
-    /** 説明（Day17）。 */
+    /** 説明（Day18）。 */
     private String todoDescription;
 
     /** 期限日（Day20 追加課題）。なくてもよい。画面では <spring:eval> で表示すると、この形式になる。 */
     @DateTimeFormat(pattern = "yyyy/MM/dd")
     private LocalDate dueDate;
 
-    /** 楽観ロック用のバージョン番号（Day17）。 */
+    /** 楽観ロック用のバージョン番号（Day18）。 */
     private int version;
 
     public String getTodoId() {
@@ -365,7 +360,7 @@ public class Todo implements Serializable {
         due_date
     </sql>
 
-    <!-- 検索条件。件数取得と一覧取得で同じ条件を使うので、共通にしておく（Day18） -->
+    <!-- 検索条件。件数取得と一覧取得で同じ条件を使うので、共通にしておく（Day19） -->
     <sql id="whereByCriteria">
         <where>
             username = #{criteria.username}
@@ -374,6 +369,12 @@ public class Todo implements Serializable {
                 <bind name="todoTitleContaining"
                     value="@org.terasoluna.gfw.common.query.QueryEscapeUtils@toContainingCondition(criteria.todoTitle)" />
                 AND todo_title LIKE #{todoTitleContaining} ESCAPE '~'
+            </if>
+            <if test="criteria.createdFrom != null">
+                AND created_at >= #{criteria.createdFrom}
+            </if>
+            <if test="criteria.createdTo != null">
+                AND created_at &lt; (CAST(#{criteria.createdTo} AS date) + 1)
             </if>
             <if test="criteria.finished != null">
                 AND finished = #{criteria.finished}
@@ -432,7 +433,7 @@ public class Todo implements Serializable {
         )
     </insert>
 
-    <!-- 楽観ロック（Day17）：画面を開いたときの version と一致したときだけ更新し、version を1増やす。
+    <!-- 楽観ロック（Day18）：画面を開いたときの version と一致したときだけ更新し、version を1増やす。
          ほかの画面で先に更新されていると、0件更新になる（戻り値は false） -->
     <update id="update" parameterType="Todo">
         UPDATE
@@ -467,9 +468,77 @@ public class Todo implements Serializable {
 </mapper>
 ```
 
-### Service（`TodoServiceImpl.java` の `update` メソッド）
+### `src/main/java/com/example/todo/domain/service/todo/TodoServiceImpl.java`
 
 ```java
+package com.example.todo.domain.service.todo;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.terasoluna.gfw.common.exception.BusinessException;
+import org.terasoluna.gfw.common.exception.ResourceNotFoundException;
+import org.terasoluna.gfw.common.message.ResultMessages;
+
+import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.account.AccountRepository;
+import com.example.todo.domain.repository.todo.TodoCriteria;
+import com.example.todo.domain.repository.todo.TodoRepository;
+
+@Service
+@Transactional
+public class TodoServiceImpl implements TodoService {
+
+    /** 業務ルール B01：未完了のToDoの上限。 */
+    static final long MAX_UNFINISHED_COUNT = 5;
+
+    private final TodoRepository todoRepository;
+
+    private final AccountRepository accountRepository;
+
+    public TodoServiceImpl(TodoRepository todoRepository, AccountRepository accountRepository) {
+        this.todoRepository = todoRepository;
+        this.accountRepository = accountRepository;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Todo> findPage(TodoCriteria criteria, Pageable pageable) {
+        long total = todoRepository.countByCriteria(criteria);
+        List<Todo> todos = total == 0 ? List.of()
+                : todoRepository.findPageByCriteria(criteria, pageable);
+        return new PageImpl<>(todos, pageable, total);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Todo findOne(String todoId, String username) {
+        // B03：他人のToDoのときも「見つからない」と同じ扱いにする（他人のToDoがあることを教えない）
+        return todoRepository.findById(todoId)
+                .filter(todo -> todo.isOwnedBy(username))
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ResultMessages.error().add("e.td.todo.5001", todoId)));
+    }
+
+    @Override
+    public Todo create(Todo todo) {
+        checkUnfinishedCount(todo.getUsername());
+
+        // IDと作成日時は、画面から受け取らずにここで決める
+        todo.setTodoId(UUID.randomUUID().toString());
+        todo.setCreatedAt(LocalDateTime.now());
+        todo.setFinished(false);
+        todo.setVersion(1);
+        todoRepository.create(todo);
+        return todo;
+    }
+
     @Override
     public Todo update(Todo todo) {
         Todo current = findOne(todo.getTodoId(), todo.getUsername());
@@ -480,9 +549,60 @@ public class Todo implements Serializable {
         current.setVersion(todo.getVersion());
         return save(current);
     }
-```
 
-### Form と Controller
+    @Override
+    public Todo finish(String todoId, String username) {
+        Todo todo = findOne(todoId, username);
+        // B02：完了済みのToDoは完了にできない
+        if (todo.isFinished()) {
+            throw new BusinessException(ResultMessages.error().add("e.td.todo.8002"));
+        }
+        todo.setFinished(true);
+        return save(todo);
+    }
+
+    @Override
+    public Todo unfinish(String todoId, String username) {
+        Todo todo = findOne(todoId, username);
+        // B04：未完了のToDoは未完了に戻せない
+        if (!todo.isFinished()) {
+            throw new BusinessException(ResultMessages.error().add("e.td.todo.8003"));
+        }
+        checkUnfinishedCount(username);
+        todo.setFinished(false);
+        return save(todo);
+    }
+
+    @Override
+    public void delete(String todoId, String username) {
+        Todo todo = findOne(todoId, username);
+        todoRepository.delete(todo);
+    }
+
+    /**
+     * 業務ルール B01 のチェック。
+     * 件数を数える前にアカウント行をロックして、同じアカウントの処理が同時に進まないようにする。
+     */
+    private void checkUnfinishedCount(String username) {
+        accountRepository.findByIdForUpdate(username)
+                .orElseThrow(() -> new IllegalStateException("account not found: " + username));
+        long unfinishedCount = todoRepository.countByUsernameAndFinished(username, false);
+        if (unfinishedCount >= MAX_UNFINISHED_COUNT) {
+            throw new BusinessException(
+                    ResultMessages.error().add("e.td.todo.8001", MAX_UNFINISHED_COUNT));
+        }
+    }
+
+    /** 更新して、楽観ロックに失敗したら業務エラーにする（B05）。 */
+    private Todo save(Todo todo) {
+        if (!todoRepository.update(todo)) {
+            throw new BusinessException(ResultMessages.error().add("e.td.todo.8004"));
+        }
+        todo.setVersion(todo.getVersion() + 1);
+        return todo;
+    }
+}
+```
 
 ### `src/main/java/com/example/todo/app/todo/TodoForm.java`
 
@@ -517,7 +637,7 @@ public class TodoForm implements Serializable {
     public static interface TodoDelete {
     }
 
-    /** 更新のときだけチェックするグループ（Day17）。 */
+    /** 更新のときだけチェックするグループ（Day18）。 */
     public static interface TodoUpdate {
     }
 
@@ -534,7 +654,7 @@ public class TodoForm implements Serializable {
     @Size(min = 1, max = 30, groups = { TodoCreate.class, TodoUpdate.class })
     private String todoTitle;
 
-    /** 説明（Day17）。 */
+    /** 説明（Day18）。 */
     @Size(max = 1000, groups = { TodoCreate.class, TodoUpdate.class })
     private String todoDescription;
 
@@ -547,7 +667,7 @@ public class TodoForm implements Serializable {
     @FutureOrPresent(groups = { TodoCreate.class })
     private LocalDate dueDate;
 
-    /** 更新画面を開いたときのバージョン番号。hidden で持ち回る（Day17、楽観ロック用）。 */
+    /** 更新画面を開いたときのバージョン番号。hidden で持ち回る（Day18、楽観ロック用）。 */
     @NotNull(groups = { TodoUpdate.class })
     private Integer version;
 
@@ -611,6 +731,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -657,10 +779,24 @@ public class TodoController {
         return new TodoSearchForm();
     }
 
+    @InitBinder("todoSearchForm")
+    public void initSearchBinder(WebDataBinder binder) {
+        binder.addValidators(new TodoSearchFormValidator());
+    }
+
     @GetMapping("list")
     public String list(@AuthenticationPrincipal AccountUserDetails userDetails,
-            TodoSearchForm todoSearchForm, @PageableDefault(size = PAGE_SIZE) Pageable pageable,
+            @Validated TodoSearchForm todoSearchForm, BindingResult errors,
+            @PageableDefault(size = PAGE_SIZE) Pageable pageable,
             Model model) {
+        if (errors.hasErrors()) {
+            return "todo/list";
+        }
+        return showPage(userDetails, todoSearchForm, pageable, model);
+    }
+
+    private String showPage(AccountUserDetails userDetails, TodoSearchForm todoSearchForm,
+            Pageable pageable, Model model) {
         TodoCriteria criteria = beanMapper.map(todoSearchForm);
         criteria.setUsername(userDetails.getUsername());
 
@@ -673,7 +809,7 @@ public class TodoController {
 
     /** 作成・完了・削除でエラーになったときに、検索条件なしの1ページ目で一覧を表示し直す。 */
     private String showListAgain(AccountUserDetails userDetails, Model model) {
-        return list(userDetails, new TodoSearchForm(), PageRequest.of(0, PAGE_SIZE), model);
+        return showPage(userDetails, new TodoSearchForm(), PageRequest.of(0, PAGE_SIZE), model);
     }
 
     @PostMapping("create")
@@ -730,7 +866,7 @@ public class TodoController {
         return "redirect:/todo/list";
     }
 
-    /** Day17：更新画面を表示する。 */
+    /** Day18：更新画面を表示する。 */
     @GetMapping("updateForm")
     public String updateForm(@AuthenticationPrincipal AccountUserDetails userDetails,
             @RequestParam("todoId") String todoId, Model model) {
@@ -746,7 +882,7 @@ public class TodoController {
         return "todo/updateForm";
     }
 
-    /** Day17：ToDoを更新する。 */
+    /** Day18：ToDoを更新する。 */
     @PostMapping("update")
     public String update(@AuthenticationPrincipal AccountUserDetails userDetails,
             @Validated({ Default.class, TodoUpdate.class }) TodoForm todoForm,
@@ -790,8 +926,6 @@ public class TodoController {
 }
 ```
 
-### 画面とメッセージ
-
 ### `src/main/webapp/WEB-INF/views/todo/list.jsp`
 
 ```jsp
@@ -809,7 +943,7 @@ public class TodoController {
         <%-- 処理結果のメッセージ（成功・業務エラー）を表示する --%>
         <t:messagesPanel />
 
-        <%-- 作成フォーム（Todoチュートリアルと同じく一覧画面に置く。説明欄は Day17 で追加） --%>
+        <%-- 作成フォーム（Todoチュートリアルと同じく一覧画面に置く。説明欄は Day18 で追加） --%>
         <div id="todoForm">
             <form:form action="${pageContext.request.contextPath}/todo/create" method="post" modelAttribute="todoForm">
                 <table>
@@ -841,7 +975,7 @@ public class TodoController {
         </div>
         <hr />
 
-        <%-- 検索フォーム（Day18）。検索条件を URL に残すため GET で送る --%>
+        <%-- 検索フォーム（Day19）。検索条件を URL に残すため GET で送る --%>
         <form:form action="${pageContext.request.contextPath}/todo/list" method="get"
             modelAttribute="todoSearchForm" cssClass="search">
             <form:label path="todoTitle">タイトル</form:label>
@@ -852,11 +986,20 @@ public class TodoController {
                 <form:option value="false">未完了</form:option>
                 <form:option value="true">完了</form:option>
             </form:select>
+            <form:label path="createdFrom">作成日（開始）</form:label>
+            <form:input path="createdFrom" type="date" />
+            <form:errors path="createdFrom" cssClass="error" />
+            <form:label path="createdTo">作成日（終了）</form:label>
+            <form:input path="createdTo" type="date" />
+            <form:errors path="createdTo" cssClass="error" />
             <form:button>検索</form:button>
         </form:form>
 
         <div id="todoList">
             <c:choose>
+                <c:when test="${empty page}">
+                    <p>検索条件を確かめてください。</p>
+                </c:when>
                 <c:when test="${page.totalElements == 0}">
                     <p>ToDoはありません。</p>
                 </c:when>
@@ -917,7 +1060,7 @@ public class TodoController {
                         </c:forEach>
                     </table>
 
-                    <%-- ページ切り替えのリンク（Day18）。criteriaQuery で検索条件もリンクに付ける --%>
+                    <%-- ページ切り替えのリンク（Day19）。criteriaQuery で検索条件もリンクに付ける --%>
                     <t:pagination page="${page}" outerElementClass="pagination"
                         criteriaQuery="${f:query(todoSearchForm)}" />
                 </c:otherwise>
@@ -983,12 +1126,6 @@ public class TodoController {
 </html>
 ```
 
-`styles.css` の最後に、次の1行を足しています。
-
-```css
-.overdue { color: #a94442; font-weight: 700; }
-```
-
 ### `src/main/resources/i18n/application-messages.properties`
 
 ```properties
@@ -1021,7 +1158,7 @@ typeMismatch.java.lang.Boolean="{0}" is not a boolean.
 typeMismatch.java.time.LocalDateTime="{0}" is not a date.
 typeMismatch.java.lang.Enum="{0}" is not a valid value.
 # ---------------------------------------------------------------------------
-# ToDoアプリのメッセージ（Day17。アカウントのものは Day19。コードの付け方は統一仕様の 5.6 を参照）
+# ToDoアプリのメッセージ（Day17。アカウントのものは発展A。コードの付け方は統一仕様の 5.6 を参照）
 # ---------------------------------------------------------------------------
 i.td.todo.0001 = ToDoを作成しました。
 i.td.todo.0002 = ToDoを完了にしました。
@@ -1033,9 +1170,6 @@ e.td.todo.8001 = 未完了のToDoは{0}件までです。どれかを完了に�
 e.td.todo.8002 = このToDoはすでに完了しています。
 e.td.todo.8003 = このToDoはまだ完了していません。
 e.td.todo.8004 = ほかの画面で先に更新されました。一覧からやり直してください。
-i.td.account.0001 = アカウントを登録しました。ログインしてください。
-e.td.account.8001 = このユーザー名はすでに使われています。
-e.td.account.8002 = パスワードと確認用パスワードが一致しません。
 
 # ---------------------------------------------------------------------------
 # 入力チェックのメッセージ
@@ -1047,26 +1181,19 @@ NotEmpty = {0}を入力してください。
 NotBlank = {0}を入力してください。
 Size.todoForm.todoTitle = {0}は{2}〜{1}文字で入力してください。
 Size.todoForm.todoDescription = {0}は{1}文字以内で入力してください。
-FutureOrPresent.todoForm.dueDate = {0}には今日以降の日付を入力してください。
-typeMismatch.todoForm.dueDate = {0}は日付で入力してください。
-Size.accountCreateForm.username = {0}は{2}文字以上{1}文字以内で入力してください。
-Size.accountCreateForm.password = {0}は{2}文字以上{1}文字以内で入力してください。
-Size.accountCreateForm.firstName = {0}は{1}文字以内で入力してください。
-Size.accountCreateForm.lastName = {0}は{1}文字以内で入力してください。
-Pattern.accountCreateForm.username = {0}は半角英数字と「_」だけで入力してください。
 
 # 項目名（エラーメッセージの {0} に入る）
 todoTitle = タイトル
 todoDescription = 説明
-dueDate = 期限日
-username = ユーザー名
-password = パスワード
-confirmPassword = 確認用パスワード
-firstName = 名
-lastName = 姓
-```
 
-### テスト
+FutureOrPresent.todoForm.dueDate = {0}には今日以降の日付を入力してください。
+typeMismatch.todoForm.dueDate = {0}は日付で入力してください。
+dueDate = 期限日
+
+e.td.todo.8005 = 終了日は開始日以降の日付を入力してください。
+typeMismatch.todoSearchForm.createdFrom = 開始日を正しい日付で入力してください。
+typeMismatch.todoSearchForm.createdTo = 終了日を正しい日付で入力してください。
+```
 
 ### `src/test/java/com/example/todo/domain/model/TodoTest.java`
 
@@ -1176,8 +1303,6 @@ class TodoRepositoryDueDateTest {
 ```
 
 ### `src/test/java/com/example/todo/app/todo/TodoDueDateControllerTest.java`
-
-`LocalDate.now()` を使っているので、テストを実行した日によって送る日付が変わりますが、「明日」「昨日」のように今日からの相対で決めているので、いつ実行しても同じ結果になります。
 
 ```java
 package com.example.todo.app.todo;

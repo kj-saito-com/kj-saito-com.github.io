@@ -125,14 +125,14 @@ jobs:
           echo "$out" | grep -q 'TaskService\$\$SpringCGLIB\$\$0$'
 
   # 途中の Day の時点の状態（round1・final から後の Day のファイルを除いたもの）でも、ビルドとテストが通ることを確かめる。
-  # Day15・17・18・20 は Tomcat で起動し、画面から操作して確かめる。Day20 は final に追加課題（期限日）の解答例を足した状態
+  # Day15・17・18・発展A・B は Tomcat で起動し、画面から操作して確かめる。Day20 は final に追加課題（期限日）の解答例を足した状態
   checkpoints:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        day: [13, 14, 15, 17, 18, 20]
+        day: [13, 14, 15, 17, 18, 20, account]
     services:
       postgres:
         image: postgres:18
@@ -169,7 +169,7 @@ jobs:
       - name: テーブルを作る（その Day の教材と同じ。Day13〜15 は Day12 の todo だけ、Day17 以降は account と todo）
         run: |
           DB="$APP_DIR/src/main/resources/database"
-          if [ "$DAY" -le 15 ]; then
+          if [[ "$DAY" =~ ^1[345]$ ]]; then
             test ! -e "$DB/data.sql"
             psql -v ON_ERROR_STOP=1 -f "$DB/schema.sql"
             expected=todo
@@ -188,12 +188,12 @@ jobs:
         working-directory: ${{ env.APP_DIR }}
         run: mvn -B verify
 
-      - name: 組み込み Tomcat 11 で起動する（Day15・17・18・20）
-        if: matrix.day >= 15
+      - name: 組み込み Tomcat 11 で起動する（Day15・17・18・発展A・B）
+        if: matrix.day == 'account' || matrix.day >= 15
         working-directory: .github/reference-app-e2e
         run: |
           DB="$APP_DIR/src/main/resources/database"
-          if [ "$DAY" -le 15 ]; then
+          if [[ "$DAY" =~ ^1[345]$ ]]; then
             psql -v ON_ERROR_STOP=1 -f "$DB/schema.sql"
             ready=/todo/todo/list
           else
@@ -209,31 +209,30 @@ jobs:
           cat tomcat.log
           exit 1
 
-      - name: 画面から操作して確認する（Day15・17・18・20）
-        if: matrix.day >= 15
+      - name: 画面から操作して確認する（Day15・17・18・発展A・B）
+        if: matrix.day == 'account' || matrix.day >= 15
         working-directory: .github/reference-app-e2e
         run: |
           pip install requests
-          if [ "$DAY" -eq 15 ]; then python3 e2e_day15.py; else python3 e2e_final.py "$DAY"; fi
+          if [ "$DAY" = 15 ]; then python3 e2e_day15.py; else python3 e2e_final.py "$DAY"; fi
 
       - name: Tomcat のログ
         if: always() && matrix.day >= 15
         working-directory: .github/reference-app-e2e
         run: cat tomcat.log || true
 
-  # Day17 の区切り1〜3が終わった時点の状態。解答ページに載せているコードが、その時点で動くことを確かめる。
-  # 区切り3では、楽観ロックがないので「古い画面の保存でタイトルが戻る」ことも、画面から操作して確かめる（Day17 の演習6）
-  day17-steps:
+  # 途中の解答例。18-1 では楽観ロック導入前に更新が失われることも確かめる。
+  intermediate-steps:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { step: 1, tests: 25 }
-          - { step: 2, tests: 29 }
-          - { step: 3, tests: 31 }
-          - { step: 4, tests: 30 }
+          - { step: "17-1", tests: 25 }
+          - { step: "17-2", tests: 29 }
+          - { step: "18-1", tests: 33 }
+          - { step: "18-2", tests: 35 }
     services:
       postgres:
         image: postgres:18
@@ -253,7 +252,7 @@ jobs:
       PGUSER: todo
       PGPASSWORD: todo
       PGDATABASE: todo
-      APP_DIR: ${{ github.workspace }}/day17-step${{ matrix.step }}
+      APP_DIR: ${{ github.workspace }}/stage-${{ matrix.step }}
     steps:
       - uses: actions/checkout@v4
 
@@ -264,7 +263,7 @@ jobs:
           cache: maven
 
       - name: 区切り${{ matrix.step }}の終わりの状態を組み立てる
-        run: python3 .github/reference-app-e2e/checkpoint.py 17-${{ matrix.step }} "$APP_DIR"
+        run: python3 .github/reference-app-e2e/checkpoint.py ${{ matrix.step }} "$APP_DIR"
 
       - name: テーブルを作る
         run: psql -v ON_ERROR_STOP=1 -f "$APP_DIR/src/main/resources/database/schema.sql" -f "$APP_DIR/src/main/resources/database/data.sql"
@@ -277,7 +276,7 @@ jobs:
           grep -q 'Tests run: ${{ matrix.tests }}, Failures: 0, Errors: 0, Skipped: 0$' /tmp/mvn.log
 
       - name: 組み込み Tomcat 11 で起動する（区切り3）
-        if: matrix.step == 3
+        if: matrix.step == '18-1'
         working-directory: .github/reference-app-e2e
         run: |
           mvn -B -q compile dependency:build-classpath -Dmdep.outputFile=cp.txt
@@ -290,8 +289,8 @@ jobs:
           exit 1
 
       - name: 画面から操作して、古い画面の保存でタイトルが戻ることを確かめる（区切り3）
-        if: matrix.step == 3
+        if: matrix.step == '18-1'
         working-directory: .github/reference-app-e2e
         run: |
           pip install requests
-          python3 e2e_day17_step3.py
+          python3 e2e_day18_step1.py

@@ -1336,7 +1336,7 @@ class TodoControllerTest extends WebTestSupport {
 
 ## 区切り3：行ロック
 
-<!-- answer-state: 17-4 -->
+<!-- answer-state: 17 -->
 
 `InOrder` で分かるのは、メソッドを呼んだ順序です。SQL で本当に同じ行をロックしたかは、別々の接続を使う `CreateRaceTest` で確かめます。先に登録した人が確定したあと、次の処理が数えると5件なので、6件目の作成を防げます。
 

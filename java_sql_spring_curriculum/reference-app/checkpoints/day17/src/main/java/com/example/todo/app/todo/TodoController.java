@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.terasoluna.gfw.common.exception.BusinessException;
 import org.terasoluna.gfw.common.message.ResultMessages;
@@ -21,7 +20,6 @@ import org.terasoluna.gfw.common.message.ResultMessages;
 import com.example.todo.app.todo.TodoForm.TodoCreate;
 import com.example.todo.app.todo.TodoForm.TodoDelete;
 import com.example.todo.app.todo.TodoForm.TodoFinish;
-import com.example.todo.app.todo.TodoForm.TodoUpdate;
 import com.example.todo.domain.model.Todo;
 import com.example.todo.domain.service.todo.TodoService;
 import com.example.todo.domain.service.userdetails.AccountUserDetails;
@@ -109,43 +107,6 @@ public class TodoController {
         todoService.delete(form.getTodoId(), userDetails.getUsername());
 
         attributes.addFlashAttribute(ResultMessages.success().add("i.td.todo.0003"));
-        return "redirect:/todo/list";
-    }
-
-    /** Day17：更新画面を表示する。 */
-    @GetMapping("updateForm")
-    public String updateForm(@AuthenticationPrincipal AccountUserDetails userDetails,
-            @RequestParam("todoId") String todoId, Model model) {
-        Todo todo = todoService.findOne(todoId, userDetails.getUsername());
-
-        TodoForm todoForm = new TodoForm();
-        todoForm.setTodoId(todo.getTodoId());
-        todoForm.setTodoTitle(todo.getTodoTitle());
-        todoForm.setTodoDescription(todo.getTodoDescription());
-        todoForm.setVersion(todo.getVersion());
-        model.addAttribute(todoForm);
-        return "todo/updateForm";
-    }
-
-    /** Day17：ToDoを更新する。 */
-    @PostMapping("update")
-    public String update(@AuthenticationPrincipal AccountUserDetails userDetails,
-            @Validated({ Default.class, TodoUpdate.class }) TodoForm todoForm,
-            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
-        if (bindingResult.hasErrors()) {
-            return "todo/updateForm";
-        }
-
-        Todo todo = beanMapper.map(todoForm);
-        todo.setUsername(userDetails.getUsername());
-        try {
-            todoService.update(todo);
-        } catch (BusinessException e) {
-            model.addAttribute(e.getResultMessages());
-            return "todo/updateForm";
-        }
-
-        attributes.addFlashAttribute(ResultMessages.success().add("i.td.todo.0004"));
         return "redirect:/todo/list";
     }
 }

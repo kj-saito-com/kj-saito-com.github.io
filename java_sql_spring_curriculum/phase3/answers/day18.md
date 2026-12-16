@@ -2229,7 +2229,7 @@ class TodoServiceImplTest {
 
 ## 区切り3：未完了に戻す
 
-<!-- answer-state: 18-3 -->
+<!-- answer-state: 18 -->
 
 この段階で変更したファイルを掲載します。前の区切りで書いた部分も含みます。
 

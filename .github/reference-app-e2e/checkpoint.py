@@ -1,17 +1,7 @@
 #!/usr/bin/env python3
-"""reference-app から、途中の Day の時点のプロジェクトを組み立てる。
-
-使い方: python3 checkpoint.py <Day の番号（13〜15、17〜18、20）か、Day17 の区切り（17-1、17-2、17-3）> <出力先のディレクトリ>
-- Day13〜15：round1（Day16 の完成形）をコピーし、その Day より後で作るファイルを消して、checkpoints/day15/ で上書きする
-- Day17〜18：final（Day19 の完成形）をコピーし、その Day より後で作るファイルを消して、
-  checkpoints/day18/ →（Day17 なら）checkpoints/day17/ の順に上書きする
-- Day17 の区切り1〜3の終わり（17-1〜17-3。区切り4の終わりは Day17 と同じ）：
-  - 17-1：round1 をコピーし、checkpoints/day17-step1/ と、Day17 のメッセージファイルで上書きする
-  - 17-3：Day17 の状態を checkpoints/day17-step3/ で上書きする
-  - 17-2：17-3 の状態から区切り3で作るファイルを消し、checkpoints/day17-step2/ で上書きする
-- Day20：final（Day19 の完成形）をコピーし、追加課題（期限日）の解答例 checkpoints/day20/ で上書きする
-出力先はまだ存在しないパスを指定する（既にあるとエラーにする。作業中のフォルダを消してしまわないため）。
-データベースは、出力先の src/main/resources/database/schema.sql（Day15 以前は Day12 の todo テーブルだけ）で作る。
+"""reference-app から指定時点のアプリを新しいディレクトリに作る。
+13〜15 は round1、17-1 は round1 とメッセージ、17-2 以降は final と各時点の差分を使う。
+account（発展A）と20（発展B）はどちらも final から独立して作る。
 """
 import os
 import shutil
@@ -37,18 +27,15 @@ CREATED_ON = {
     14: [J + 'domain/service/todo', T + 'domain/service/todo'],
 }
 
-# 2周目（final から組み立てる）
-CREATED_ON_ROUND2 = {
-    19: [J + 'app/account/AccountCreateForm.java', J + 'app/account/AccountCreateFormValidator.java',
-         J + 'domain/service/account/AccountService.java', J + 'domain/service/account/AccountServiceImpl.java',
-         V + 'account/createForm.jsp', T + 'domain/service/account'],
-    18: [T + 'domain/service/todo/UnfinishRaceTest.java', J + 'domain/repository/todo/TodoCriteria.java', J + 'app/todo/TodoSearchForm.java'],
+# 完成形から一段階ずつ戻す。各組の後半はその時点に存在しないファイル。
+STAGES = {
+    '18': ('day18', [J + 'domain/repository/todo/TodoCriteria.java',
+                     J + 'app/todo/TodoSearchForm.java', J + 'app/todo/TodoSearchFormValidator.java']),
+    '18-2': ('day18-step2', [T + 'domain/service/todo/UnfinishRaceTest.java']),
+    '18-1': ('day18-step1', []),
+    '17': ('day17', [V + 'todo/updateForm.jsp']),
+    '17-2': ('day17-step2', [T + 'domain/service/todo/CreateRaceTest.java']),
 }
-
-
-# Day17 の区切り3で作るファイル（区切り2の状態を作るときに消す）
-CREATED_ON_DAY17_STEP3 = [V + 'todo/updateForm.jsp']
-MESSAGES = 'src/main/resources/i18n/application-messages.properties'
 
 
 def copy_tree_over(src_root, dest):
@@ -69,62 +56,35 @@ def remove_paths(dest, paths):
 
 
 def build_round2(day, dest):
-    shutil.copytree(FINAL, dest, ignore=shutil.ignore_patterns('target', 'log'))
-    if day == 20:
-        copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day20'), dest)
-        return
-    for d, paths in CREATED_ON_ROUND2.items():
-        if d > day:
-            remove_paths(dest, paths)
-    copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day18'), dest)
-    if day == 17:
-        remove_paths(dest, [T + 'domain/service/todo/CreateRaceTest.java'])
-        copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day17'), dest)
-
-
-def build_day17_step(step, dest):
     checkpoints = os.path.join(ROOT, 'checkpoints')
-    if step == 1:
+    if day == '17-1':
         shutil.copytree(ROUND1, dest, ignore=shutil.ignore_patterns('target', 'log'))
         copy_tree_over(os.path.join(checkpoints, 'day17-step1'), dest)
-        shutil.copy(os.path.join(checkpoints, 'day17', MESSAGES), os.path.join(dest, MESSAGES))
+        messages = 'src/main/resources/i18n/application-messages.properties'
+        shutil.copy(os.path.join(checkpoints, 'day18-step2', messages), os.path.join(dest, messages))
         return
-    build_round2(17, dest)
-    copy_tree_over(os.path.join(checkpoints, 'day17-step3'), dest)
-    if step in (2, 4):
-        remove_paths(dest, CREATED_ON_DAY17_STEP3)
-        copy_tree_over(os.path.join(checkpoints, 'day17-step2'), dest)
-    if step == 4:
-        copy_tree_over(os.path.join(checkpoints, 'day17-lock'), dest)
+    shutil.copytree(FINAL, dest, ignore=shutil.ignore_patterns('target', 'log'))
+    if day in ('account', '20'):
+        copy_tree_over(os.path.join(checkpoints, 'account' if day == 'account' else 'day20'), dest)
+        return
+    for stage, (folder, paths) in STAGES.items():
+        remove_paths(dest, paths)
+        copy_tree_over(os.path.join(checkpoints, folder), dest)
+        if stage == day:
+            return
 
 
 def main():
-    dest = sys.argv[2]
-    if sys.argv[1] in ('18-1', '18-2', '18-3'):
-        if sys.argv[1] == '18-1':
-            build_day17_step(3, dest)
-            copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day18-update'), dest)
-        else:
-            build_round2(17, dest)
-            copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day18-version'), dest)
-            if sys.argv[1] == '18-3':
-                copy_tree_over(os.path.join(ROOT, 'checkpoints', 'day18-return'), dest)
-        return
-    if sys.argv[1] in ('17-1', '17-2', '17-3', '17-4'):
-        if os.path.exists(dest):
-            sys.exit(f'出力先 {dest} は既にあります。まだ存在しないパスを指定してください')
-        build_day17_step(int(sys.argv[1][-1]), dest)
-        print(f'Day17 の区切り{sys.argv[1][-1]}の終わりの状態を {dest} に作りました')
-        return
-    day = int(sys.argv[1])
-    if day not in (13, 14, 15, 17, 18, 20):
-        sys.exit('Day は 13〜15、17〜18、20 か、17-1〜17-3 を指定してください')
+    if len(sys.argv) != 3 or sys.argv[1] not in (*STAGES, '17-1', '13', '14', '15', 'account', '20'):
+        sys.exit('checkpoint.py 13|14|15|17-1|17-2|17|18-1|18-2|18|account|20 新しい出力先')
+    day, dest = sys.argv[1:]
     if os.path.exists(dest):
         sys.exit(f'出力先 {dest} は既にあります。まだ存在しないパスを指定してください')
-    if day >= 17:
+    if day not in ('13', '14', '15'):
         build_round2(day, dest)
-        print(f'Day{day} の状態を {dest} に作りました')
+        print(f'{day} の状態を {dest} に作りました')
         return
+    day = int(day)
     shutil.copytree(ROUND1, dest, ignore=shutil.ignore_patterns('target', 'log'))
     for d, paths in CREATED_ON.items():
         if d > day:

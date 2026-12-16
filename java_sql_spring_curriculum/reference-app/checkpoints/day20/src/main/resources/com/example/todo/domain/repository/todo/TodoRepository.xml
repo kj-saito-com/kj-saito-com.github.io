@@ -27,7 +27,7 @@
         due_date
     </sql>
 
-    <!-- 検索条件。件数取得と一覧取得で同じ条件を使うので、共通にしておく（Day18） -->
+    <!-- 検索条件。件数取得と一覧取得で同じ条件を使うので、共通にしておく（Day19） -->
     <sql id="whereByCriteria">
         <where>
             username = #{criteria.username}
@@ -36,6 +36,12 @@
                 <bind name="todoTitleContaining"
                     value="@org.terasoluna.gfw.common.query.QueryEscapeUtils@toContainingCondition(criteria.todoTitle)" />
                 AND todo_title LIKE #{todoTitleContaining} ESCAPE '~'
+            </if>
+            <if test="criteria.createdFrom != null">
+                AND created_at >= #{criteria.createdFrom}
+            </if>
+            <if test="criteria.createdTo != null">
+                AND created_at &lt; (CAST(#{criteria.createdTo} AS date) + 1)
             </if>
             <if test="criteria.finished != null">
                 AND finished = #{criteria.finished}
@@ -94,7 +100,7 @@
         )
     </insert>
 
-    <!-- 楽観ロック（Day17）：画面を開いたときの version と一致したときだけ更新し、version を1増やす。
+    <!-- 楽観ロック（Day18）：画面を開いたときの version と一致したときだけ更新し、version を1増やす。
          ほかの画面で先に更新されていると、0件更新になる（戻り値は false） -->
     <update id="update" parameterType="Todo">
         UPDATE

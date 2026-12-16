@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,13 +15,16 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.terasoluna.gfw.common.exception.BusinessException;
 import org.terasoluna.gfw.common.exception.ResourceNotFoundException;
 
+import com.example.todo.domain.model.Account;
 import com.example.todo.domain.model.Todo;
+import com.example.todo.domain.repository.account.AccountRepository;
 import com.example.todo.domain.repository.todo.TodoRepository;
 
 /**
@@ -34,8 +38,17 @@ class TodoServiceImplTest {
     @Mock
     TodoRepository todoRepository;
 
+    @Mock
+    AccountRepository accountRepository;
+
     @InjectMocks
     TodoServiceImpl todoService;
+
+    void lockAccount() {
+        Account account = new Account();
+        account.setUsername(ME);
+        when(accountRepository.findByIdForUpdate(ME)).thenReturn(Optional.of(account));
+    }
 
     @Test
     void findOne_自分のToDoなら取得できる() {
@@ -53,7 +66,8 @@ class TodoServiceImplTest {
     }
 
     @Test
-    void create_未完了が4件なら作成できる() {
+    void create_未完了が4件なら作成でき_アカウント行をロックしてから数える() {
+        lockAccount();
         when(todoRepository.countByUsernameAndFinished(ME, false)).thenReturn(4L);
         Todo todo = new Todo();
         todo.setUsername(ME);
@@ -64,13 +78,17 @@ class TodoServiceImplTest {
         assertNotNull(created.getTodoId());
         assertNotNull(created.getCreatedAt());
         assertFalse(created.isFinished());
-        assertEquals(1, created.getVersion());
         assertEquals(ME, created.getUsername());
-        verify(todoRepository).create(todo);
+        // 件数を数える前にアカウント行をロックしていること（B01 を確実に守るため）
+        InOrder order = inOrder(accountRepository, todoRepository);
+        order.verify(accountRepository).findByIdForUpdate(ME);
+        order.verify(todoRepository).countByUsernameAndFinished(ME, false);
+        order.verify(todoRepository).create(todo);
     }
 
     @Test
     void create_未完了が5件なら作成できない_B01() {
+        lockAccount();
         when(todoRepository.countByUsernameAndFinished(ME, false)).thenReturn(5L);
         Todo todo = new Todo();
         todo.setUsername(ME);
@@ -79,31 +97,6 @@ class TodoServiceImplTest {
 
         assertEquals("e.td.todo.8001", e.getResultMessages().getList().get(0).getCode());
         verify(todoRepository, never()).create(any());
-    }
-
-    @Test
-    void update_成功するとバージョンが1増える() {
-        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", ME, false)));
-        when(todoRepository.update(any())).thenReturn(true);
-        Todo input = todo("id-1", ME, false);
-        input.setTodoTitle("変更後");
-        input.setVersion(3);
-
-        Todo updated = todoService.update(input);
-
-        assertEquals("変更後", updated.getTodoTitle());
-        assertEquals(4, updated.getVersion());
-    }
-
-    @Test
-    void update_バージョンが合わなければ業務エラー_B05() {
-        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", ME, false)));
-        when(todoRepository.update(any())).thenReturn(false);
-
-        BusinessException e = assertThrows(BusinessException.class,
-                () -> todoService.update(todo("id-1", ME, false)));
-
-        assertEquals("e.td.todo.8004", e.getResultMessages().getList().get(0).getCode());
     }
 
     @Test
@@ -137,7 +130,6 @@ class TodoServiceImplTest {
         todo.setUsername(username);
         todo.setTodoTitle("ToDo");
         todo.setFinished(finished);
-        todo.setVersion(1);
         return todo;
     }
 }
