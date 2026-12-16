@@ -905,7 +905,7 @@ e.td.todo.8003 = このToDoはまだ完了していません。
 
 <div class="paste-code" markdown="1">
 <details markdown="1">
-<summary>貼り付け用：TodoController.java</summary>
+<summary>貼り付け用：TodoController.java の最後に足すメソッド</summary>
 
 ```java
     /** Day18：未完了に戻す。 */
@@ -936,7 +936,7 @@ e.td.todo.8003 = このToDoはまだ完了していません。
 
 <div class="paste-code" markdown="1">
 <details markdown="1">
-<summary>貼り付け用：list.jsp</summary>
+<summary>貼り付け用：list.jsp の Finish ボタンの部分</summary>
 
 ```jsp
                                     <c:choose>
@@ -964,7 +964,7 @@ e.td.todo.8003 = このToDoはまだ完了していません。
 
 <div class="paste-code" markdown="1">
 <details markdown="1">
-<summary>貼り付け用：TodoServiceImplTest.java</summary>
+<summary>貼り付け用：TodoServiceImplTest.java に足す2つのテスト</summary>
 
 ```java
     @Test
@@ -1010,7 +1010,7 @@ e.td.todo.8003 = このToDoはまだ完了していません。
 
 <div class="paste-code" markdown="1">
 <details markdown="1">
-<summary>貼り付け用：TodoControllerTest.java</summary>
+<summary>貼り付け用：TodoControllerTest.java の「完了にできる」と置き換えるテスト</summary>
 
 ```java
     @Test

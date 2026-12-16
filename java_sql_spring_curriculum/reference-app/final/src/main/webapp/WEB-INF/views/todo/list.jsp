@@ -49,10 +49,10 @@
             </form:select>
             <form:label path="createdFrom">作成日（開始）</form:label>
             <form:input path="createdFrom" type="date" />
-            <form:errors path="createdFrom" cssClass="error" />
+            <form:errors path="createdFrom" cssClass="text-error" />
             <form:label path="createdTo">作成日（終了）</form:label>
             <form:input path="createdTo" type="date" />
-            <form:errors path="createdTo" cssClass="error" />
+            <form:errors path="createdTo" cssClass="text-error" />
             <form:button>検索</form:button>
         </form:form>
 

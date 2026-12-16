@@ -344,7 +344,7 @@ import java.time.LocalDateTime;
 
 /**
  * ToDo（todo テーブルの1行）。
- * todoId〜createdAt は Todoチュートリアルと同じ。username・todoDescription・version は Day17 で追加。
+ * todoId〜createdAt は Todoチュートリアルと同じ。username は Day17 で追加。
  */
 public class Todo implements Serializable {
 

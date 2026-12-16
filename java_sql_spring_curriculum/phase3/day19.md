@@ -611,10 +611,10 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
             </form:select>
             <form:label path="createdFrom">作成日（開始）</form:label>
             <form:input path="createdFrom" type="date" />
-            <form:errors path="createdFrom" cssClass="error" />
+            <form:errors path="createdFrom" cssClass="text-error" />
             <form:label path="createdTo">作成日（終了）</form:label>
             <form:input path="createdTo" type="date" />
-            <form:errors path="createdTo" cssClass="error" />
+            <form:errors path="createdTo" cssClass="text-error" />
             <form:button>検索</form:button>
         </form:form>
 
@@ -696,7 +696,7 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
 
 <div class="paste-code" markdown="1">
 <details markdown="1">
-<summary>貼り付け用：TodoControllerTest.java</summary>
+<summary>貼り付け用：TodoControllerTest.java の「作成すると一覧に表示される」と置き換えるテスト</summary>
 
 ```java
     @Test
@@ -725,7 +725,7 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
 
 <div class="paste-code" markdown="1">
 <details markdown="1">
-<summary>貼り付け用：TodoControllerTest.java</summary>
+<summary>貼り付け用：TodoControllerTest.java の最後に足すテスト</summary>
 
 ```java
     @Test

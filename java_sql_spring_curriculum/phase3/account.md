@@ -4,9 +4,9 @@ title: "発展A：アカウント登録とパスワードのハッシュ化"
 ---
 # 発展A：アカウント登録とパスワードのハッシュ化
 
-Day19 の完成形（43件成功）から独立して進めます。開始前に変更をコミットし、Day19 の最終コミットを起点に `git switch -c extra-account 起点のコミットID` で新しいブランチを作ります。`起点のコミットID` は `git log --oneline` で調べた値に置き換えます。ブランチを切り替えてもデータベースは切り替わりません。両方試す場合は、先に発展A、次に列を増やす発展Bの順がおすすめです。
+Day19 の完成形（43件成功）から独立して進めます。開始前に変更をコミットし、Day19 の最終コミット（Day20 でアプリやテストを直した人は、Day20 の最終コミット）を起点に `git switch -c extra-account 起点のコミットID` で新しいブランチを作ります。`起点のコミットID` は `git log --oneline` で調べた値に置き換えます。ブランチを切り替えてもデータベースは切り替わりません。両方試す場合は、先に発展A、次に列を増やす発展Bの順がおすすめです。
 
-切り替えたら、`todo` フォルダで `mvn clean test` を実行します。別のブランチでコンパイルしたクラスを消してから、Day19 の43件が成功することを確かめます。
+切り替えたら、`todo` フォルダで `mvn clean test` を実行します。別のブランチでコンパイルしたクラスを消してから、43件が成功することを確かめます（Day20 でテストを足した人は、その分だけ多くなります）。
 
 ## 学習の目的
 
@@ -20,7 +20,7 @@ Day19 の完成形（43件成功）から独立して進めます。開始前に
 | 相関チェック | 「パスワードと確認用パスワードが同じ」のような、**2つ以上の項目を比べる** 入力チェック |
 | 重複のチェック（B06） | ユーザー名は、すでに使われていたら登録できない。同時に登録された場合も、データベースの主キー制約で防ぐ |
 
-**今日の業務ルール**
+**この課題の業務ルール**
 
 | No | ルール | 違反したとき |
 |---|---|---|
@@ -174,7 +174,7 @@ Service で、登録する前にユーザー名が使われていないかを `f
 
 ## 実践課題（演習）
 
-> **自分で書くのは `TODO` の部分です。** 今日の狙いは、アカウントを登録する処理（B06・B07）、相関チェック、登録の流れと、それを確かめるテストです。それ以外の部分は、完成したコードを渡します。貼り付ける前に、「どこが今日の変更で、何のためか」を読んでください。
+> **自分で書くのは `TODO` の部分です。** この課題の狙いは、アカウントを登録する処理（B06・B07）、相関チェック、登録の流れと、それを確かめるテストです。それ以外の部分は、完成したコードを渡します。貼り付ける前に、「どこがこの課題の変更で、何のためか」を読んでください。
 >
 > **演習ごとに `mvn test` で確かめます。** Controller は、演習3で入力チェックまで、演習4で登録の処理まで、と2回に分けて書きます。
 
@@ -361,7 +361,7 @@ doThrow(new DataIntegrityViolationException("社員がいる")).when(departmentR
 mvn test -Dtest=AccountServiceImplTest
 ```
 
-続けて `mvn test` を実行すると、全部で `Tests run: 46, Failures: 0, Errors: 0` になります（Day19 の終わりの43件に、今日の3件が加わります）。
+続けて `mvn test` を実行すると、全部で `Tests run: 46, Failures: 0, Errors: 0` になります（Day19 の終わりの43件に、演習2の3件が加わります）。
 
 > **「同時に同じユーザー名が登録されたら登録できない_B06」だけが失敗するとき**：`DuplicateKeyException` が投げられたと出ていれば、`AccountServiceImpl` の `create` で、登録するときの例外を業務エラーに変えていません。「3. 重複のチェック（B06）」を見直してください。
 
@@ -498,7 +498,7 @@ public class AccountCreateFormValidator implements Validator {
 
 **③ `AccountController.java`**：ファイルの中身を、次に置き換えます。1周目の `view` は、そのまま残っています。**`TODO（演習3）` の2か所を埋めます。** `TODO（演習4）` は、まだ書きません。
 
-| 今日の変更 | 何のためか |
+| この課題の変更 | 何のためか |
 |---|---|
 | コンストラクタで `AccountService` と `AccountCreateFormValidator` を受け取る | 登録の処理と、相関チェックに使う |
 | `createForm` の引数の `AccountCreateForm` | 空の Form を Model に入れる。画面の `<form:form modelAttribute="accountCreateForm">` が、この Form を使う |
@@ -816,7 +816,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 ## 解説と補足
 
-### 今日変えたところ（層ごと）
+### この課題で変えたところ（層ごと）
 
 | 層 | ファイル | 変更 |
 |---|---|---|
@@ -826,7 +826,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 | 画面 | `account/createForm.jsp`、`login/loginForm.jsp` | 登録画面、登録後のメッセージとリンク |
 | メッセージ | `application-messages.properties` | アカウントのメッセージ、入力チェックのメッセージ |
 
-Repository（`AccountRepository.create`）は Day17 で作ってあるので、今日は変えません。
+Repository（`AccountRepository.create`）は Day17 で作ってあるので、この課題では変えません。
 
 
 [解答例で照合する](answers/account)
