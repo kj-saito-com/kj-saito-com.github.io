@@ -404,6 +404,8 @@ todoDescription = 説明
       CREATE DATABASE todo_check OWNER todo;
       ```
 
+      `CREATE DATABASE` と出たら、次へ進みます。`already exists` のエラーが出たときは、同じ名前のデータベースがもうあります。中身を消してしまわないように、`todo_check2` のような使っていない名前で作り直し、このあとの `todo_check` も、その名前に読み替えてください。
+
    2. `（リポジトリ）\todo` フォルダで、次を上から順に実行します。接続先が `todo_check` になっていることを確かめてください。1行目と2行目が同じなのは、テーブルがないときも、あるときも作れることを確かめるためです。
 
       ```
@@ -413,7 +415,7 @@ todoDescription = 説明
       ```
 
       `ERROR` が1つも出ず、最後に `INSERT 0 1` と出れば成功です（1回目に出る `does not exist, skipping` は、消すテーブルがまだないという知らせで、問題ありません）。`relation "account" does not exist` と出たら、`account` より先に `todo` を作ろうとしています。ファイル全体を置き換えたかを見直します。
-   3. 管理者の `psql` で、試すためのデータベースを消します。
+   3. 管理者の `psql` で、今作った、試すためのデータベースを消します。名前を打ち間違えないように、実行する前に確かめてください（`todo` を消すと、今までの ToDo がなくなります）。
 
       ```sql
       DROP DATABASE todo_check;
