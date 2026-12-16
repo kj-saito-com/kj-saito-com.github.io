@@ -29,6 +29,7 @@ GitHub Actions で、このアプリのビルド・テスト（53件）、移行
 
 1. B02 は、ブラウザでは **2つのタブ** で確かめられます。両方のタブで一覧を開き、タブ1で Finish を押したあと、タブ2（まだ Finish ボタンが出ている）で同じ ToDo の Finish を押すと、「このToDoはすでに完了しています。」と表示されます。画面にボタンを出さないことと、サーバーでチェックすることは別の話で、**サーバーのチェックがあるから安全** です。
 2. 開発者ツールで `todoId` を他人の ToDo の ID に書き換えて Finish を押すと、404（Resource Not Found Error!）になります。`finish` も `findOne` で持ち主を確かめているからです。画面からの値は書き換えられる前提で、サーバーで必ず確かめます。
+3. 更新画面の `todoId` を書き換えて「Update」を押したときも、404 になります。`update` も `findOne` で取り出しているからです。更新画面を開けないこと（`updateForm` の確認）と、更新できないこと（`update` の確認）は、別の処理なので、両方を確かめます。
 
 ## 演習2: 例外が起きたときの画面とログを確かめる
 
@@ -63,10 +64,30 @@ GitHub Actions で、このアプリのビルド・テスト（53件）、移行
 | ① `>=` を `>` | `TodoServiceImplTest.create_未完了が5件なら作成できない_B01`、`TodoServiceImplTest.unfinish_未完了が5件なら戻せない_B01`、`TodoControllerTest.未完了が5件あると作成できない_B01` |
 | ② `AND version` を消す | `TodoRepositoryTest.バージョンが古ければ更新されない_楽観ロック`、`TodoControllerTest.更新できる_古いバージョンでは更新できない_B05` |
 | ③ `filter` を消す | `TodoServiceImplTest.findOne_他人のToDoは見つからない扱いになる_B03`、`TodoServiceImplTest.delete_他人のToDoは削除できない_B03`、`TodoControllerTest.他人のToDoは表示も削除もできない_B03` |
+| ④ `update` の持ち主チェックを外す | **なし**（45件が全部成功する） |
 
 ①で「4件なら作成できる」テストは失敗しません。`>` に変えても、4件のときは作成できるからです。**境界の値（ちょうど5件）のテスト** があることで、`>=` と `>` の違いに気づけます。
 
 ②で `TodoServiceImplTest.update_バージョンが合わなければ業務エラー_B05` は失敗しません。このテストは Repository をモックにしていて、「Repository が `false` を返したら業務エラーにする」ことだけを確かめているからです。SQL の誤りは、実際のデータベースを使う Repository のテストと Controller のテストが見つけます。**層ごとのテストは、それぞれ守っているものが違う** ことが分かります。
+
+④では、1つも失敗しません。B03 のテストが確かめているのは「表示」と「削除」で、「更新」のテストはないからです。対応表の B03 の行にテストの名前が4つ並んでいても、テストのない操作が残っていることが、壊してみて分かります。「完了」と「未完了に戻す」にも、持ち主を確かめるテストはありません。同じ形で足せます。
+
+**4. 足すテスト**（`TodoServiceImplTest`）
+
+<!-- answer-check: skip 演習3の手順4で、受講者が自分で足すテストの例。reference-app には入っていない -->
+```java
+    @Test
+    void update_他人のToDoは更新できない_B03() {
+        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", "other", false)));
+        Todo input = todo("id-1", ME, false);
+
+        assertThrows(ResourceNotFoundException.class, () -> todoService.update(input));
+
+        verify(todoRepository, never()).update(any());
+    }
+```
+
+このテストを足してから④をもう一度試すと、`update_他人のToDoは更新できない_B03` が失敗します。
 
 ## 演習4: コードレビュー
 
