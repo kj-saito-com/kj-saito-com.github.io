@@ -55,6 +55,36 @@ ToDo が増えてくると、一覧が長くなり、目的の ToDo を探しに
 | `<where>` | 中に条件があれば `WHERE` を付ける。先頭の余分な `AND`・`OR` は取り除く |
 | `<sql id="…">` と `<include refid="…" />` | SQL の一部に名前を付けて、何か所かで使い回す |
 
+**書き方の例**：Day6 の4節「PostgreSQLの基本操作」で使った `employees`（社員）テーブルを、給与（`salary`）の範囲で絞り込みます。下限と上限は、どちらも入力しなくて構いません。
+
+```xml
+<select id="findBySalary" resultType="map">
+    SELECT
+        id,
+        last_name,
+        salary
+    FROM
+        employees
+    <where>
+        <if test="minSalary != null">
+            salary &gt;= #{minSalary}
+        </if>
+        <if test="maxSalary != null">
+            AND salary &lt;= #{maxSalary}
+        </if>
+    </where>
+</select>
+```
+
+XML では `<` をそのまま書けないので、`&lt;` と書きます（`>` は `&gt;`）。入力によって、実行される SQL は次のように変わります。
+
+| 下限 | 上限 | `FROM employees` の後ろ |
+|---|---|---|
+| なし | なし | 何も付かない（全員） |
+| 50000 | なし | `WHERE salary >= ?` |
+| なし | 80000 | `WHERE salary <= ?`（先頭の `AND` は取り除かれる） |
+| 50000 | 80000 | `WHERE salary >= ? AND salary <= ?` |
+
 今日の検索条件は、次の3つです。
 
 - **持ち主**：必ず絞り込む。他人の ToDo を見せないため（B03）
@@ -75,6 +105,26 @@ ToDo が増えてくると、一覧が長くなり、目的の ToDo を探しに
 | SQL の `ESCAPE '~'`（`LIKE` の条件のすぐ後ろに書く） | エスケープ文字が `~` であることを、データベースに伝える |
 
 SQL の中で Java の部品を呼ぶには、MyBatis の `<bind name="名前" value="式" />` を使います。式の結果に名前を付けて、そのあとの SQL で `#{名前}` として使えるようにするタグです。式の中では、`static` メソッドを `@クラスの完全修飾名@メソッド名(引数)` の形で呼びます。`QueryEscapeUtils` の完全修飾名は `org.terasoluna.gfw.common.query.QueryEscapeUtils` です。値は `#{…}` で渡すので、SQL インジェクションの心配はありません。
+
+**書き方の例**：部署が同じで、メールアドレスが入力した文字で **始まる** 社員を探します。前方一致なので、`toContainingCondition` ではなく `toStartingWithCondition`（後ろにだけ `%` を付ける）を使います。
+
+```xml
+<select id="findByEmailPrefix" resultType="map">
+    <bind name="emailPrefix"
+        value="@org.terasoluna.gfw.common.query.QueryEscapeUtils@toStartingWithCondition(email)" />
+    SELECT
+        id,
+        last_name,
+        email
+    FROM
+        employees
+    WHERE
+        department = #{department}
+        AND email LIKE #{emailPrefix} ESCAPE '~'
+</select>
+```
+
+`email` に「sato_」と入力すると、`emailPrefix` は `sato~_%` になります。`_` は文字として扱われるので、`sato_k@example.com` は見つかり、`satomi@example.com` は見つかりません。
 
 ## 2. ページ切り替え
 
@@ -98,6 +148,27 @@ Controller の引数に `Pageable` を書くと、リクエストの `page`（�
 - 1ページ分だけを取り出すには、`LIMIT` に取り出す件数、`OFFSET` に先頭から飛ばす件数を書きます。10件ずつの2ページ目なら、10件を飛ばして10件を取り出します。
 - 並び順を必ず決めます。決まっていないと、ページごとに同じ行が出たり、出ない行があったりします。今日も Day13 と同じく、作成日時の新しい順で、作成日時が同じなら ID の順です。
 - Repository のメソッドの引数が2つ（検索条件と `Pageable`）あるので、`@Param("criteria")`・`@Param("pageable")` で名前を付け、XML では `#{criteria.username}`・`#{pageable.pageSize}`・`#{pageable.offset}` と書きます。
+
+**書き方の例**：社員を、部署ごとに、給与の高い順で、1ページ分だけ取り出します。
+
+```xml
+<select id="findPage" resultType="map">
+    SELECT
+        id,
+        department,
+        salary
+    FROM
+        employees
+    ORDER BY
+        department,
+        salary DESC,
+        id
+    LIMIT #{pageable.pageSize}
+    OFFSET #{pageable.offset}
+</select>
+```
+
+並べる列は、優先する順に `,` で区切ります。`DESC`（大きい順・新しい順）は、付けた列だけに効きます。最後の `id` は、部署も給与も同じ社員の順番を決めるためのものです。
 
 ### 2.3 画面：`t:pagination`
 
