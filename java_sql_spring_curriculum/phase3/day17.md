@@ -1,31 +1,14 @@
 ---
 layout: default
-title: "Day 17: 2周目の始まり（メッセージ、ToDoの持ち主、更新と楽観ロック）"
+title: "Day 17: メッセージ、既存データの移行、持ち主と行ロック"
 ---
-# Day 17: 2周目の始まり（メッセージ、ToDoの持ち主、更新と楽観ロック）
+# Day 17: メッセージ、既存データの移行、持ち主と行ロック
 
-## 学習の目的と背景
+## 今日の問い
 
-Day16 で、公式チュートリアルの範囲（1周目）が完成しました。今日から **2周目** です。1周目のアプリには、業務で使うには足りないところがありました。2周目では、それを1つずつ直していきます。
+Day16 でログインできるようになりました。では、別の人の ToDo も操作できるでしょうか。今日は「誰が使っているか」（認証）に加えて、「その人に許してよい操作か」（認可）も確かめます。さらに、同じ人が2つの画面から登録しても、未完了が5件で止まるようにします。
 
-| Day | 足すもの |
-|---|---|
-| **17（今日）** | メッセージをファイルに移す。ToDo に **持ち主** を付け、自分の ToDo だけを扱う。ToDo の **更新**（説明欄の追加）と、同時に更新したときの **楽観ロック** |
-| 18 | 検索とページ切り替え、未完了に戻す、行ロックで業務ルール B01 を確実に守る |
-| 19 | アカウント登録、パスワードのハッシュ化、入力の相関チェック |
-
-2周目では、1つの機能を足すたびに **テーブル → Repository → Service → Controller → 画面** の層を、下から順に直します。1周目で作った各層の役割を思い出しながら進めてください。
-
-今日は、足す機能ごとに **4つの区切り** に分けて進めます。どの区切りも、終わりには、テストが全部成功し、ブラウザで動かせる状態になります。
-
-| 区切り | 足す機能 | 業務ルール | 本文 |
-|---|---|---|---|
-| 1 | メッセージをファイルに移す | ― | 「1. メッセージをファイルに移す」 |
-| 2 | ToDo の持ち主 | B01・B03 | 「2. ToDo の持ち主」 |
-| 3 | 説明と更新（まだ、先に保存した変更を守れない） | B03 | 「3.1 説明だけを保存したら、タイトルはどうなる？」「3.3 更新画面」 |
-| 4 | 楽観ロック（先に保存した変更を守る） | B05 | 「3.2 楽観ロック（B05）」 |
-
-今日は直すファイルが多いので、「どの層の、何のための変更か」を意識することが大切です。
+開始前に、Day16 の変更をコミットしてください。ファイル全体を差し替える指示では、自分で追加したテストやコメントも置き換わります。差分を確認し、独自の確認項目は新しい引数に合わせて残します。
 
 **今日の業務ルール**（[カリキュラム統一仕様](../spec.md)の「5.2 業務ルール」）
 
@@ -33,7 +16,6 @@ Day16 で、公式チュートリアルの範囲（1周目）が完成しまし�
 |---|---|---|
 | B01 | 未完了の ToDo は、**ユーザーごとに** 5件まで（今日から「ユーザーごと」に数える） | 作成できない |
 | B03 | 他人の ToDo は、見る・更新・完了・削除のどれもできない | 「見つからない」（404）と同じ扱いにする |
-| B05 | 画面を開いたあとに、ほかの画面で先に更新されていたら、更新しない（楽観ロック） | 業務エラー |
 
 **前提**
 
@@ -126,11 +108,11 @@ todoTitle = タイトル
 |---|---|---|
 | `username` | `VARCHAR(128) NOT NULL`、`account` への外部キー | 持ち主のユーザー名 |
 | `todo_description` | `VARCHAR(1000)` | 説明（空でもよい） |
-| `version` | `INTEGER NOT NULL DEFAULT 1` | 楽観ロック用のバージョン番号（「3. 更新と楽観ロック」） |
+| `version` | `INTEGER NOT NULL DEFAULT 1` | 楽観ロック用のバージョン番号（Day18「更新と楽観ロック」） |
 
 1周目で作った ToDo が入っている `todo` テーブルに、いきなり `NOT NULL` の `username` 列は足せません（既存の行の値が空になるため）。統一仕様の「5.4 データベース」にある手順（`migration-day17.sql`）で、既存の ToDo を `demo` のものにしてから `NOT NULL` と外部キーを付けます。
 
-3つの列は、持ち主の区切り（区切り2）の最初に、まとめて足します。`todo_description` と `version` を使うのは、区切り3・4です。
+3つの列は、持ち主の区切り（区切り2）の最初に、まとめて足します。`todo_description` と `version` を使うのは、Day18です。
 
 ### 2.2 自分の ToDo だけを扱う（B03）
 
@@ -153,82 +135,33 @@ String email = userRepository.findById(userId)
 
 ID に合うユーザーがいないときも、条件に合わないときも、同じ「（連絡先なし）」になります。空のときに例外を投げる `orElseThrow` は、Day14 の `findOne` で使いました。
 
-## 3. 更新と楽観ロック
+## 3. 未完了を5件までに保つ
 
-### 3.1 説明だけを保存したら、タイトルはどうなる？ {#stale-update}
+### 3.1 Day14 の6件を、5件で止める：行ロック（B01）
 
-今日は、登録した ToDo を編集できるようにします。まず **区切り3** で、送られてきた内容で、そのまま上書きするだけの更新を作ります。そのアプリで、次の操作をすると、どうなるでしょうか。
+Day14 では、A も B も「4件」と数えてから登録したので、6件になりました。B が数えるのを、**A の登録が確定するまで待たせる** ことができれば、B は「5件」と数えて、作成をやめられます。
 
-1. 「牛乳を買う」という ToDo の編集画面を、2つのタブで開く。
-2. タブ1で、タイトルを「牛乳を2本買う」に変えて保存する。
-3. タブ2は、開いたままになっていた。タイトルには触らず、説明に「スーパーで」と書いて保存する。
+そこで、未完了の件数を数える **前に**、自分の `account` の行をロックします。Day10 で使った、読む行をロックする `SELECT` です（**悲観ロック**）。
 
-**一覧を開き直すと、タイトルと説明は、それぞれどうなっているでしょうか。** 予想と、そう考えた理由を、メモに書いてください。
+{% include figure.html src="phase3/count-lock.svg" alt="未完了が4件ある。Aがaccountのdemoの行をロックし、4件と数える。Bも同じ行をロックしようとして待つ。Aが登録して確定し、5件になる。ロックが外れてBが進み、5件と数えるので、作成しない。" caption="数える前に同じ行をロックすると、あとの処理は、先の登録を数えられる" %}
 
-<details markdown="1">
-<summary>予想を書いたら開く：タイトルと説明がどうなるか</summary>
+- 同じユーザーの処理は、ロックで1つずつ順番に進むので、必ず相手の作成を数えたうえで判定できます。
+- 別のユーザーは別の行をロックするので、お互いを待たせません。
+- ロックは、トランザクション（Service のメソッド）が終わるとき（コミットかロールバック）に外れます。`@Transactional` が付いていないと、`SELECT` が終わった瞬間にロックが外れてしまい、意味がありません。
 
-説明には「スーパーで」が入ります。ところが、タイトルは「牛乳を買う」に **戻ります**。
-
-タブ2の画面には、開いたときのタイトル「牛乳を買う」が残っています。説明だけを書き換えたつもりでも、フォームは **タイトルと説明の両方** を送るので、古いタイトルで上書きされます。
-
-{% include figure.html src="phase3/update-overwrite.svg" alt="タブ1とタブ2には最初、牛乳を買うと表示される。タブ1で牛乳を2本買うと保存する。そのあとタブ2が古いタイトルと新しい説明を送り、データベースのタイトルが牛乳を買うに戻る。" caption="説明だけを直したつもりでも、古いタイトルも送られる" %}
-
-このように、先に保存した変更が、あとの保存で失われることを **ロストアップデート** といいます（[Day 10](../phase2/day10) の2節「トランザクション管理」）。業務のアプリでも、たとえば顧客情報の編集画面を2人の担当者が同時に開くと、同じことが起きます。
-
-本当にこうなるかは、演習6「ブラウザで動かし、古い画面から保存する」で、自分のアプリを動かして確かめます。**区切り4** では、これを止める仕組みを足します。
-
-</details>
-
-### 3.2 楽観ロック（B05）
-
-**楽観ロック** は、「ほとんどの場合、同時に更新されることはない」と楽観的に考え、更新するときに **「画面を開いたときから変わっていないか」を確かめる** 方法です。
-
-1. `todo` テーブルに `version`（バージョン番号）の列を持たせます。登録したときは 1 です。
-2. 更新画面を開いたときの `version` を、画面の隠し項目（利用者には見えない入力欄）に入れておき、更新のときに送り返してもらいます。
-3. 更新の SQL で、開いたときと同じ `version` の行だけを更新し、同時に `version` を1増やします。
-4. 先に誰かが更新していると `version` が増えているので、条件に合う行がなく、**更新件数が 0** になります。Repository の `update` は `false` を返し、Service は業務エラー（`e.td.todo.8004`）にします。
-
-3.1節「説明だけを保存したら、タイトルはどうなる？」の操作では、タブ1の保存で、データベースの `version` が 1 から 2 になります。タブ2から届くのは、画面を開いたときの `version` の 1 です。条件に合わないので更新されず、「ほかの画面で先に更新されました。一覧からやり直してください。」と表示されます。
-
-**書き方の例**：条件に合うときだけ更新する SQL は、ほかの場面でも使います。次の例は、Day10 の `accounts`（口座）テーブルで、残高が足りるときだけ、3000円を引き出します。
-
-```sql
-UPDATE accounts
-SET balance = balance - 3000
-WHERE owner_name = 'Alice'
-  AND balance >= 3000;
-```
-
-`SET` の右辺の `balance` は、更新する前の値です。残高が足りなければ、条件に合う行がないので、結果は `UPDATE 0`（更新件数が0）になります。エラーにはならないので、**件数を見て、更新できたかどうかを確かめる** 必要があります。
-
-> **悲観ロック** との違い：`SELECT … FOR UPDATE` で行をロックする方法（**悲観ロック**。Day18 で使う）は、ロックしている間ほかの人を待たせます。更新画面を開いてから送信するまでの間（数分かかることもある）ずっとロックし続けるわけにはいかないので、画面をまたぐ更新には楽観ロックを使います。
-
-### 3.3 更新画面
-
-| HTTPメソッド | URL | 処理 |
-|---|---|---|
-| GET | `/todo/updateForm?todoId=…` | 更新画面を表示する。ToDo の今の内容を Form に入れておき、入力欄に表示する |
-| POST | `/todo/update` | 更新する。成功：メッセージ（`i.td.todo.0004`）を付けて、一覧へリダイレクト。入力エラー・業務エラー：更新画面をもう一度表示する（業務エラーは、メッセージも出す） |
-
-- 更新の流れ（入力チェック → Form を `Todo` に詰め替える → Service を呼ぶ → リダイレクト）は、1周目の作成と同じです。違うのは、エラーのときに戻る画面です。
-- URL の `?todoId=…` の値は、Controller の引数に `@RequestParam("todoId") String todoId` と書いて受け取ります。
-- `model.addAttribute(todoForm)` のように名前を書かずに Model に入れると、クラス名の先頭を小文字にした `todoForm` が名前になります。更新画面の `<form:form modelAttribute="todoForm">` は、この名前の Form を表示します。
-
----
+> なぜ `todo` ではなく `account` の行をロックするのか：「未完了の件数」は複数の `todo` の行にまたがる値で、まだ存在しない行（これから作る ToDo）はロックできません。「このユーザーの未完了を増やす処理は、このユーザーの `account` の行を先にロックする」と決めておくと、同じユーザーの処理を1つずつにできます。
 
 ## 実践課題（演習）
 
 完成版のコードは、[`reference-app/final`](https://github.com/kj-saito-com/kj-saito-com.github.io/tree/main/java_sql_spring_curriculum/reference-app/final)（Day19 まで終えた形）です。今日の時点の形は、区切りごとに、解答ページに載せています。
 
-> **自分で書くのは `TODO` の部分です。** 今日の狙いは、持ち主のチェック（B03）、更新の流れ、楽観ロック（B05）と、それを確かめるテストです。それ以外の部分は、「貼り付け用」として完成したコードを渡します。貼り付ける前に、「どこが今日の変更で、何のためか」を読んでください。
+> **自分で書くのは `TODO` の部分です。** 今日の狙いは、持ち主のチェック（B03）、行ロック（B01）と、それを確かめるテストです。それ以外の部分は、「貼り付け用」として完成したコードを渡します。貼り付ける前に、「どこが今日の変更で、何のためか」を読んでください。
 
 | 区切り | 演習 | 終わったときの `mvn test` |
 |---|---|---|
 | 1 メッセージをファイルに移す | 演習1 | 25件 |
 | 2 ToDo の持ち主 | 演習2・3・4 | 29件 |
-| 3 説明と更新 | 演習5・6 | 31件 |
-| 4 楽観ロック | 演習7・8 | 33件 |
+| 3 行ロック | 演習5 | 30件 |
 
 - 演習の途中にも「ここまでの確認」を置いています。**失敗したら、次へ進む前に直してください。** 見直すファイルが少ないうちに直せます。どこを見直すかは、「テストが通らないとき」にまとめています。
 - 区切りが終わるたびにコミットしておくと、次の区切りで分からなくなったときに、動いていた状態へ戻れます。
@@ -263,7 +196,7 @@ WHERE owner_name = 'Alice'
     }
 ```
 
-**② `src/main/resources/i18n/application-messages.properties`**：ファイルの **最後に**、次を足します。今日使うメッセージを、全部入れてあります。`0004`（更新）・`8004`（楽観ロック）と、説明（`todoDescription`）の文言は、区切り3・4で使います。
+**② `src/main/resources/i18n/application-messages.properties`**：ファイルの **最後に**、次を足します。今日使うメッセージを、全部入れてあります。`0004`（更新）・`8004`（楽観ロック）と、説明（`todoDescription`）の文言は、Day18で使います。
 
 <div class="paste-code" markdown="1">
 <details markdown="1">
@@ -271,7 +204,7 @@ WHERE owner_name = 'Alice'
 
 ```properties
 # ---------------------------------------------------------------------------
-# ToDoアプリのメッセージ（Day17。アカウントのものは Day19。コードの付け方は統一仕様の 5.6 を参照）
+# ToDoアプリのメッセージ（Day17。アカウントのものは 発展A。コードの付け方は統一仕様の 5.6 を参照）
 # ---------------------------------------------------------------------------
 i.td.todo.0001 = ToDoを作成しました。
 i.td.todo.0002 = ToDoを完了にしました。
@@ -449,7 +382,7 @@ ToDo に持ち主を足し、「自分の ToDo だけ」を取り出す・数え
 **② `TodoRepository.java`**：次の2つを足します。
 
 ```java
-    /** Day17：自分のToDoを新しい順に全件取得する（チュートリアルの findAll を置き換え。Day18 でページ単位の検索に置き換える）。 */
+    /** Day17：自分のToDoを新しい順に全件取得する（チュートリアルの findAll を置き換え。Day19 でページ単位の検索に置き換える）。 */
     List<Todo> findAllByUsername(String username);
 
     /** Day17：ユーザーごとに数える（チュートリアルの countByFinished を置き換え）。 */
@@ -470,7 +403,7 @@ import org.apache.ibatis.annotations.Param;
 | 今日の変更 | 何のためか |
 |---|---|
 | `resultMap` と `create` に `username` を足した | 持ち主を、読み込み・登録できるようにする |
-| `<sql id="selectColumns">` に列の一覧をまとめ、`<include>` で使う | 区切り3・4で列を足すときに、1か所を直せば済むようにする |
+| `<sql id="selectColumns">` に列の一覧をまとめ、`<include>` で使う | Day18で列を足すときに、1か所を直せば済むようにする |
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -505,7 +438,7 @@ import org.apache.ibatis.annotations.Param;
             todo_id = #{todoId}
     </select>
 
-    <!-- 自分のToDoを新しい順に全件取得する（Day17。Day18 でページ単位の検索に置き換える） -->
+    <!-- 自分のToDoを新しい順に全件取得する（Day17。Day19 でページ単位の検索に置き換える） -->
     <select id="findAllByUsername" parameterType="String" resultMap="todoResultMap">
         SELECT
             <include refid="selectColumns" />
@@ -581,10 +514,10 @@ import org.apache.ibatis.annotations.Param;
 </mapper>
 ```
 
-**④ `AccountRepository.java` と `AccountRepository.xml`**：アカウントを登録する `create` を、それぞれ最後に足します。今日は、テストで「2人目のユーザー」を作るのに使います。Day19 では、アカウント登録画面から使います。
+**④ `AccountRepository.java` と `AccountRepository.xml`**：アカウントを登録する `create` を、それぞれ最後に足します。今日は、テストで「2人目のユーザー」を作るのに使います。発展A では、アカウント登録画面から使います。
 
 ```java
-    /** Day17：アカウントを登録する（テストで別のユーザーを作るのに使う。Day19 でアカウント登録画面からも使う）。 */
+    /** Day17：アカウントを登録する（テストで別のユーザーを作るのに使う。発展A でアカウント登録画面からも使う）。 */
     void create(Account account);
 ```
 
@@ -842,7 +775,7 @@ mvn test -Dtest=AccountRepositoryTest,TodoRepositoryTest
 
 #### 課題
 
-**① `TodoService.java`**：ファイルの中身を全部、次に置き換えます。今日の変更は、`findOne` が増えたことと、`findAll`・`finish`・`delete` が、ユーザー名も受け取ることです。`findOne` は、区切り3の更新画面でも使うので、`public` なメソッドとして公開します。
+**① `TodoService.java`**：ファイルの中身を全部、次に置き換えます。今日の変更は、`findOne` が増えたことと、`findAll`・`finish`・`delete` が、ユーザー名も受け取ることです。`findOne` は、Day18の更新画面でも使うので、`public` なメソッドとして公開します。
 
 <div class="paste-code" markdown="1">
 <details markdown="1">
@@ -961,7 +894,7 @@ public class TodoServiceImpl implements TodoService {
 
     /**
      * 業務ルール B01 のチェック。Day17 から、ユーザーごとに数える。
-     * （同時に作成されたときに破れることがある。Day18 で、数える前にアカウント行をロックする）
+     * （同時に作成されたときに破れることがある。区切り3で、数える前にアカウント行をロックする）
      */
     private void checkUnfinishedCount(String username) {
         long unfinishedCount = todoRepository.countByUsernameAndFinished(username, false);
@@ -1399,7 +1332,7 @@ mvn test -Dtest=TodoServiceImplTest
 次に、直したコードをアプリに反映し、ブラウザで確かめます。
 
 1. `demo` でログインし、演習2で作った「移行前のToDo」が一覧に残っていることを確かめる（移行で `demo` のものとして引き継いだ）。
-2. 2人目のアカウントを作る。アカウント登録画面は Day19 で作るので、今日は SQL で入れる。
+2. 2人目のアカウントを作る。アカウント登録画面は 発展A で作るので、今日は SQL で入れる。すでに `hanako` を用意した場合は INSERT を省く。
 
    ```sql
    -- パスワードは demo と同じ「demo」にする
@@ -1408,221 +1341,158 @@ mvn test -Dtest=TodoServiceImplTest
 
 3. ログアウトして `hanako` / `demo` でログインし、`demo` の ToDo が1件も表示されないことを確かめる。
 
-## 区切り3：説明と更新
+## 区切り3：行ロック
 
-ToDo に説明を足し、登録した内容を編集できるようにします。**始める前に**、3.1節「説明だけを保存したら、タイトルはどうなる？」を読み、予想をメモに書いておいてください。この区切りの終わりに、自分のアプリで確かめます。
+### 演習5：作成が重なっても5件までにする
 
-### 演習5: 説明と更新（難易度：応用）
+#### 1. 同時実行テストで今の問題を確かめる
 
-#### 課題
+未完了が4件あります。2つの画面から同時に登録したら、どちらが成功するでしょうか。Day14 の結果と比べます。今回はテストが別々の接続で2回の作成を開始します。端末を2つ開く必要はありません。
 
-**① `Todo.java`**：説明と、作成日時の表示の形式を足します。
-
-`createdAt` のフィールドに、アノテーションを付けます。一覧に作成日時を出すときに、この形式で表示されます。
-
-```java
-    /** 画面では <spring:eval> で表示すると、この形式になる。 */
-    @DateTimeFormat(pattern = "yyyy/MM/dd HH:mm")
-    private LocalDateTime createdAt;
-```
-
-`username` のフィールドの下に、説明のフィールドを足します。
-
-```java
-    /** 説明（Day17）。 */
-    private String todoDescription;
-```
-
-`setUsername` の下に、ゲッターとセッターを足します。
-
-```java
-    public String getTodoDescription() {
-        return todoDescription;
-    }
-
-    public void setTodoDescription(String todoDescription) {
-        this.todoDescription = todoDescription;
-    }
-```
-
-足す import は `org.springframework.format.annotation.DateTimeFormat` です。
-
-**② `TodoRepository.xml`**：次の3か所を、同じ名前の部分とそっくり置き換えます。どれも、`todo_description`（説明）の行を足しただけです。
-
-`<resultMap id="todoResultMap">` と、その下の `<sql id="selectColumns">`：
-
-```xml
-    <resultMap id="todoResultMap" type="Todo">
-        <id property="todoId" column="todo_id" />
-        <result property="todoTitle" column="todo_title" />
-        <result property="finished" column="finished" />
-        <result property="createdAt" column="created_at" />
-        <result property="username" column="username" />
-        <result property="todoDescription" column="todo_description" />
-    </resultMap>
-
-    <sql id="selectColumns">
-        todo_id,
-        todo_title,
-        finished,
-        created_at,
-        username,
-        todo_description
-    </sql>
-```
-
-`<insert id="create">`：
-
-```xml
-    <insert id="create" parameterType="Todo">
-        INSERT INTO todo (
-            todo_id,
-            todo_title,
-            finished,
-            created_at,
-            username,
-            todo_description
-        ) VALUES (
-            #{todoId},
-            #{todoTitle},
-            #{finished},
-            #{createdAt},
-            #{username},
-            #{todoDescription}
-        )
-    </insert>
-```
-
-`<update id="update">`：
-
-```xml
-    <update id="update" parameterType="Todo">
-        UPDATE
-            todo
-        SET
-            todo_title = #{todoTitle},
-            todo_description = #{todoDescription},
-            finished = #{finished}
-        WHERE
-            todo_id = #{todoId}
-    </update>
-```
-
-**③ `TodoService.java` と `TodoServiceImpl.java`**：更新のメソッドを足します。
-
-`TodoService.java` の `create` の下に、次を足します。
-
-```java
-    /** Day17：B03。 */
-    Todo update(Todo todo);
-```
-
-`TodoServiceImpl.java` の `create` の下に、次を足して、`TODO` を埋めます。引数の `todo` には、画面から届いた内容と、ログイン中のユーザー名が入っています。
-
-```java
-    @Override
-    public Todo update(Todo todo) {
-        // TODO: 自分の ToDo であることを確かめてから（B03）、タイトルと説明を、画面から届いた内容に変えて更新する
-        return null;
-    }
-```
-
-**④ テスト：`TodoServiceImplTest.java`**：`create_未完了が5件なら作成できない_B01` の下に、次を足します。
-
-```java
-    @Test
-    void update_内容を変えられる() {
-        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", ME, false)));
-        when(todoRepository.update(any())).thenReturn(true);
-        Todo input = todo("id-1", ME, false);
-        input.setTodoTitle("変更後");
-
-        Todo updated = todoService.update(input);
-
-        assertEquals("変更後", updated.getTodoTitle());
-    }
-```
-
-#### ここまでの確認
-
-`mvn test` を実行し、`Tests run: 30, Failures: 0, Errors: 0` になれば、Repository と Service の変更は終わりです。画面は、まだ変わっていません。
-
-> **持ち主を確かめずに更新していても、このテストは成功します。** 他人の ToDo を更新するテストは、ないからです。`update` でも `findOne` を使って ToDo を取り出しているか、自分で見直してください。
-
-#### 課題（続き）
-
-**⑤ `TodoForm.java`**：ファイルの中身を全部、次に置き換えます。今日の変更は、更新のときだけチェックするグループ `TodoUpdate` と、説明（`todoDescription`。1000文字以内）を足したことです。ID とタイトルも、更新のときにチェックします。
+`src/test/java/com/example/todo/domain/service/todo/CreateRaceTest.java` を新しく作り、次のコードを貼り付けます。テスト用の利用者とデータは毎回作り、最後に片付けます。普段の開発用 PostgreSQL を起動しておきます。
 
 <div class="paste-code" markdown="1">
 <details markdown="1">
-<summary>貼り付け用：TodoForm.java</summary>
+<summary>貼り付け用：CreateRaceTest.java</summary>
 
 ```java
-package com.example.todo.app.todo;
+package com.example.todo.domain.service.todo;
 
-import java.io.Serializable;
+import static org.junit.jupiter.api.Assertions.*;
 
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import java.sql.Connection;
+import java.time.Duration;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 
-/**
- * ToDoの入力値。作成・完了・削除（Todoチュートリアル）と、更新・未完了に戻す（教材で追加）で同じ Form を使い、
- * 入力チェックはグループで切り替える。
- */
-public class TodoForm implements Serializable {
+import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.terasoluna.gfw.common.exception.BusinessException;
 
-    /** 作成のときだけチェックするグループ。 */
-    public static interface TodoCreate {
+import com.example.todo.config.app.ApplicationContextConfig;
+import com.example.todo.domain.model.Todo;
+
+// テスト自体はトランザクションで囲まない。各スレッドから確定済みの4件が見えるようにする。
+class CreateRaceTest extends RaceFixture {
+    @Test
+    void 作成と作成が重なっても5件まで_B01() throws Exception {
+        race(this::create);
+    }
+}
+
+@SpringJUnitConfig(ApplicationContextConfig.class)
+abstract class RaceFixture {
+    @Autowired DataSource source;
+    @Autowired TodoService service;
+    @Autowired PlatformTransactionManager manager;
+    final String user = "race_" + UUID.randomUUID();
+    final String finishedId = UUID.randomUUID().toString();
+
+    void create() {
+        Todo todo = new Todo();
+        todo.setUsername(user);
+        todo.setTodoTitle("同時作成");
+        service.create(todo);
     }
 
-    /** 完了のときだけチェックするグループ。 */
-    public static interface TodoFinish {
+    void race(Runnable second) throws Exception {
+        var db = new JdbcTemplate(source);
+        var tx = new TransactionTemplate(manager);
+        tx.executeWithoutResult(status -> {
+            db.update("INSERT INTO account (username, password, first_name, last_name) VALUES (?, 'dummy', 'Test', 'Race')", user);
+            for (int i = 0; i < 5; i++) {
+                db.update("""
+                        INSERT INTO todo (todo_id, username, todo_title, finished, created_at)
+                        VALUES (?, ?, '準備', ?, CURRENT_TIMESTAMP)
+                        """, i == 4 ? finishedId : UUID.randomUUID().toString(), user, i == 4);
+            }
+        });
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            // 別接続で先にロックし、両方の処理が同じ行を待ってから解放する。
+            try (Connection gate = source.getConnection()) {
+                gate.setAutoCommit(false);
+                try (var lock = gate.prepareStatement(
+                        "SELECT pg_backend_pid() FROM account WHERE username = ? FOR UPDATE")) {
+                    lock.setString(1, user);
+                    int pid;
+                    try (var row = lock.executeQuery()) {
+                        assertTrue(row.next());
+                        pid = row.getInt(1);
+                    }
+                    var first = pool.submit(attempt(this::create));
+                    var other = pool.submit(attempt(second));
+                    try {
+                        waitForBoth(db, pid);
+                    } finally {
+                        gate.rollback();
+                    }
+                    assertNotEquals(first.get(10, TimeUnit.SECONDS), other.get(10, TimeUnit.SECONDS),
+                            "成功1件、上限エラー1件のはずです");
+                } finally {
+                    gate.rollback();
+                }
+            }
+            assertEquals(5, db.queryForObject("SELECT count(*) FROM todo WHERE username=? AND NOT finished",
+                    Integer.class, user));
+            // タイミング次第で偶然5件になる場合にも、メソッドを囲むトランザクションの宣言を確認する。
+            var type = AopUtils.getTargetClass(service);
+            for (var method : type.getMethods()) {
+                if (method.getName().equals("create") || method.getName().equals("unfinish")) {
+                    assertNotNull(new AnnotationTransactionAttributeSource().getTransactionAttribute(method, type),
+                            method.getName() + " の @Transactional を確認してください");
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(15, TimeUnit.SECONDS), "処理が終了しません");
+            tx.executeWithoutResult(status -> {
+                db.update("DELETE FROM todo WHERE username=?", user);
+                db.update("DELETE FROM account WHERE username=?", user);
+            });
+        }
     }
 
-    /** 削除のときだけチェックするグループ。 */
-    public static interface TodoDelete {
+    private Callable<Boolean> attempt(Runnable action) {
+        return () -> {
+            try {
+                action.run();
+                return true;
+            } catch (BusinessException e) {
+                assertEquals("e.td.todo.8001", e.getResultMessages().getList().get(0).getCode());
+                return false;
+            }
+        };
     }
 
-    /** 更新のときだけチェックするグループ（Day17）。 */
-    public static interface TodoUpdate {
-    }
-
-    private static final long serialVersionUID = 1L;
-
-    @NotEmpty(groups = { TodoFinish.class, TodoDelete.class, TodoUpdate.class })
-    private String todoId;
-
-    @NotNull(groups = { TodoCreate.class, TodoUpdate.class })
-    @Size(min = 1, max = 30, groups = { TodoCreate.class, TodoUpdate.class })
-    private String todoTitle;
-
-    /** 説明（Day17）。 */
-    @Size(max = 1000, groups = { TodoCreate.class, TodoUpdate.class })
-    private String todoDescription;
-
-    public String getTodoId() {
-        return todoId;
-    }
-
-    public void setTodoId(String todoId) {
-        this.todoId = todoId;
-    }
-
-    public String getTodoTitle() {
-        return todoTitle;
-    }
-
-    public void setTodoTitle(String todoTitle) {
-        this.todoTitle = todoTitle;
-    }
-
-    public String getTodoDescription() {
-        return todoDescription;
-    }
-
-    public void setTodoDescription(String todoDescription) {
-        this.todoDescription = todoDescription;
+    private void waitForBoth(JdbcTemplate db, int pid) throws InterruptedException {
+        // 待ち行列の2人目は1人目の後ろに並ぶこともある。外部キーの検査による INSERT 待ちは数えない。
+        String sql = """
+                WITH RECURSIVE chain(pid) AS (
+                    SELECT CAST(? AS integer)
+                    UNION
+                    SELECT a.pid FROM pg_stat_activity a JOIN chain c ON c.pid = ANY(pg_blocking_pids(a.pid))
+                )
+                SELECT count(*) FROM chain JOIN pg_stat_activity USING(pid)
+                WHERE state = 'active' AND wait_event_type = 'Lock' AND query ~* 'for[[:space:]]+update'
+                """;
+        long start = System.nanoTime();
+        while (System.nanoTime() - start < Duration.ofSeconds(8).toNanos()) {
+            if (db.queryForObject(sql, Integer.class, pid) == 2) {
+                return;
+            }
+            Thread.sleep(40);
+        }
+        fail("2件の行ロック待ちを確認できません。件数を数える前の SELECT FOR UPDATE を確認してください。");
     }
 }
 ```
@@ -1630,625 +1500,144 @@ public class TodoForm implements Serializable {
 </details>
 </div>
 
-**⑥ `TodoController.java`**：クラスの最後に、次の2つを足して、`TODO` を埋めます。流れは、3.3節「更新画面」の表のとおりです。
+`mvn test -Dtest=CreateRaceTest` を実行します。ロックを実装する前なので、2件のロック待ちを確認できずに失敗するのが正しい状態です。コンパイルエラーや接続エラーは先に直します。
+
+#### 2. 同じアカウントの行をロックする
+
+**① `AccountRepository.java` と `AccountRepository.xml`**
+
+`AccountRepository.java` に、次を足します。
 
 ```java
-    /** Day17：更新画面を表示する。 */
-    @GetMapping("updateForm")
-    public String updateForm(@AuthenticationPrincipal AccountUserDetails userDetails,
-            @RequestParam("todoId") String todoId, Model model) {
-        // TODO: 自分の ToDo だけを取り出し、今の内容（ID・タイトル・説明）を入れた TodoForm を画面に渡す
-        return "todo/updateForm";
-    }
-
-    /** Day17：ToDoを更新する。 */
-    @PostMapping("update")
-    public String update(@AuthenticationPrincipal AccountUserDetails userDetails,
-            @Validated({ Default.class, TodoUpdate.class }) TodoForm todoForm,
-            BindingResult bindingResult, Model model, RedirectAttributes attributes) {
-        // TODO: 入力エラー、更新、業務エラー、成功のそれぞれの流れを書く（業務エラーは、区切り4で使う）
-        return "redirect:/todo/list";
-    }
+    /** Day17：SELECT … FOR UPDATE でアカウント行をロックする（業務ルール B01 用）。 */
+    Optional<Account> findByIdForUpdate(String username);
 ```
 
-足す import は、次の2つです。
-
-```java
-import org.springframework.web.bind.annotation.RequestParam;
-
-import com.example.todo.app.todo.TodoForm.TodoUpdate;
-```
-
-**⑦ `styles.css`（`src/main/webapp/resources/app/css/`）**：ファイルの **最後に**、次を足します。見た目の指定を、ほかの画面からも使えるように、`list.jsp` の `<style>` から移します（`.pagination` は、Day18 のページ切り替えで使います）。
-
-<div class="paste-code" markdown="1">
-<details markdown="1">
-<summary>貼り付け用：styles.css の最後に足す内容</summary>
-
-```css
-/* ---- ToDoアプリで追加したスタイル ---- */
-.header { margin-bottom: 20px; }
-.header .app-name { font-weight: 700; margin-right: 20px; }
-.header .login-user { margin-right: 10px; }
-form.inline { display: inline; margin: 0; }
-.alert { padding: 8px 12px; margin-bottom: 20px; border: 1px solid; }
-.alert-error, .alert-danger { color: #a94442; border-color: #ebccd1; background: #f2dede; }
-.alert-success { color: #3c763d; border-color: #d6e9c6; background: #dff0d8; }
-.text-error { color: #a94442; }
-.note { font-size: 12px; color: #999; }
-.strike { text-decoration: line-through; }
-.pagination { list-style: none; padding: 0; }
-.pagination li { display: inline; margin-right: 6px; }
-```
-
-</details>
-</div>
-
-**⑧ `todo/list.jsp`**：ファイルの中身を全部、次に置き換えて、`TODO` を埋めます。
-
-| 今日の変更 | 何のためか |
-|---|---|
-| 作成フォームに、説明の入力欄（`<form:textarea>`）を足した | 説明も登録できるようにする |
-| 一覧を表にし、説明と作成日時の列を足した | 作成日時は `<spring:eval>` で、①で付けた形式にして表示する |
-| 「Edit」のリンクを足した | 更新画面を、その ToDo の ID を付けて開く。`f:u()` は、URL に入れる値をエンコードする |
-| `<style>` を消した | ⑦で `styles.css` に移した |
-
-```jsp
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8" />
-<title>Todo List</title>
-<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
-</head>
-<body>
-    <div id="wrapper">
-        <h1>Todo List</h1>
-
-        <%-- 処理結果のメッセージ（成功・業務エラー）を表示する --%>
-        <t:messagesPanel />
-
-        <%-- 作成フォーム（Todoチュートリアルと同じく一覧画面に置く。説明欄は Day17 で追加） --%>
-        <div id="todoForm">
-            <form:form action="${pageContext.request.contextPath}/todo/create" method="post" modelAttribute="todoForm">
-                <table>
-                    <tr>
-                        <th><form:label path="todoTitle">タイトル</form:label></th>
-                        <td>
-                            <form:input path="todoTitle" size="40" />
-                            <form:errors path="todoTitle" cssClass="text-error" element="div" />
-                        </td>
-                    </tr>
-                    <tr>
-                        <th><form:label path="todoDescription">説明</form:label></th>
-                        <td>
-                            <form:textarea path="todoDescription" rows="2" cols="40" />
-                            <form:errors path="todoDescription" cssClass="text-error" element="div" />
-                        </td>
-                    </tr>
-                </table>
-                <form:button>Create Todo</form:button>
-            </form:form>
-        </div>
-        <hr />
-
-        <div id="todoList">
-            <c:choose>
-                <c:when test="${empty todos}">
-                    <p>ToDoはありません。</p>
-                </c:when>
-                <c:otherwise>
-                    <table class="todo-list">
-                        <tr>
-                            <th>タイトル</th>
-                            <th>説明</th>
-                            <th>作成日時</th>
-                            <th>操作</th>
-                        </tr>
-                        <c:forEach items="${todos}" var="todo">
-                            <tr>
-                                <%-- f:h() で HTML エスケープする（XSS対策）。画面に出す値は必ずエスケープする --%>
-                                <td class="${todo.finished ? 'strike' : ''}">${f:h(todo.todoTitle)}</td>
-                                <td><%-- TODO: 説明を表示する。利用者が入力した値であることに注意する --%></td>
-                                <%-- spring:eval は Todo の @DateTimeFormat に従って日時を整形し、HTMLエスケープもする --%>
-                                <td><spring:eval expression="todo.createdAt" /></td>
-                                <td>
-                                    <a href="${pageContext.request.contextPath}/todo/updateForm?todoId=${f:u(todo.todoId)}">Edit</a>
-                                    <c:if test="${!todo.finished}">
-                                        <form:form action="${pageContext.request.contextPath}/todo/finish" method="post"
-                                            modelAttribute="todoForm" cssClass="inline">
-                                            <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
-                                            <form:button>Finish</form:button>
-                                        </form:form>
-                                    </c:if>
-                                    <form:form action="${pageContext.request.contextPath}/todo/delete" method="post"
-                                        modelAttribute="todoForm" cssClass="inline" onsubmit="return confirm('Delete this Todo?');">
-                                        <form:hidden path="todoId" value="${f:h(todo.todoId)}" />
-                                        <form:button>Delete</form:button>
-                                    </form:form>
-                                </td>
-                            </tr>
-                        </c:forEach>
-                    </table>
-                </c:otherwise>
-            </c:choose>
-        </div>
-        <p><a href="${pageContext.request.contextPath}/">Home</a></p>
-    </div>
-</body>
-</html>
-```
-
-**⑨ `todo/updateForm.jsp`（新しく作る）**：次のコードを貼り付けて、`TODO` を埋めます。入力欄は、`list.jsp` の作成フォームと同じ形です。
-
-```jsp
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8" />
-<title>Update Todo</title>
-<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/app/css/styles.css" />
-</head>
-<body>
-    <div id="wrapper">
-        <h1>Update Todo</h1>
-
-        <%-- 業務エラーのメッセージ --%>
-        <t:messagesPanel />
-
-        <form:form action="${pageContext.request.contextPath}/todo/update" method="post" modelAttribute="todoForm">
-            <table>
-                <tr>
-                    <th><form:label path="todoTitle">タイトル</form:label></th>
-                    <td>
-                        <form:input path="todoTitle" size="40" />
-                        <form:errors path="todoTitle" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-                <tr>
-                    <th><form:label path="todoDescription">説明</form:label></th>
-                    <td>
-                        <form:textarea path="todoDescription" rows="5" cols="40" />
-                        <form:errors path="todoDescription" cssClass="text-error" element="div" />
-                    </td>
-                </tr>
-            </table>
-            <%-- TODO: どの ToDo を更新するかが分かる値を、利用者には見せずに送り返す --%>
-            <form:button>Update</form:button>
-        </form:form>
-
-        <p><a href="${pageContext.request.contextPath}/todo/list">一覧に戻る</a></p>
-    </div>
-</body>
-</html>
-```
-
-**⑩ テスト：`TodoControllerTest.java`**：次の3つを直します。
-
-「作成すると一覧に表示される」：送る値に、説明を足します。
-
-```java
-        mockMvc.perform(post("/todo/create").with(loginAs(me)).with(csrf())
-                .param("todoTitle", "牛乳を買う").param("todoDescription", "2本"))
-```
-
-「未完了が5件あると作成できない_B01」の下：更新のテストを足します。
-
-```java
-    @Test
-    void 更新できる() throws Exception {
-        Todo todo = todo(todoRepository, "web_me", "変更前", false, LocalDateTime.now());
-
-        mockMvc.perform(get("/todo/updateForm").with(loginAs(me)).param("todoId", todo.getTodoId()))
-                .andExpect(view().name("todo/updateForm"));
-
-        mockMvc.perform(post("/todo/update").with(loginAs(me)).with(csrf())
-                .param("todoId", todo.getTodoId()).param("todoTitle", "変更後"))
-                .andExpect(redirectedUrl("/todo/list"));
-        assertEquals("変更後", todoRepository.findById(todo.getTodoId()).orElseThrow().getTodoTitle());
-    }
-```
-
-「他人のToDoは削除できない_B03」：他人の ToDo は、更新画面も開けないことを確かめるように直します。名前を `他人のToDoは表示も削除もできない_B03` に変え、他人の ToDo を登録する行の下に、次の `TODO` の内容を書いてください。
-
-```java
-        // TODO: web_other の ToDo の更新画面を web_me で開こうとすると、404 になることを確かめる
-```
-
-#### 動かし方
-
-`mvn test` を実行し、`Tests run: 31, Failures: 0, Errors: 0` になれば成功です（`TodoServiceImplTest` が8、`TodoControllerTest` が9になります）。
-
-### 演習6: ブラウザで動かし、古い画面から保存する（難易度：基本）
-
-#### 更新と表示を確かめる
-
-直したコードをアプリに反映し、`demo` でログインします。未完了の ToDo を **2件以下** にしておいてください。この演習で3件作りますが、未完了が5件になると、新しく作れないためです（B01）。
-
-1. 説明付きで ToDo を作り、「Edit」で更新画面を開いて、タイトルと説明を変えられることを確かめる。「Update」を押しても、メッセージが何も出ずに更新画面に戻るときは、`updateForm.jsp` の `TODO` を見直す（ID が送られていません）。
-2. 説明に `<b>重要</b>` と入れて ToDo を作り、一覧に **`<b>重要</b>` と、入力したままの文字** で表示されることを確かめる。太字の「重要」になったら、`list.jsp` の説明の列で、エスケープを忘れています。利用者が入力した HTML が、そのまま画面で動いてしまう状態です（XSS）。この間違いは、`mvn test` では見つかりません。
-3. ToDo の「Edit」のリンクの URL をコピーしておき、ログアウトして `hanako` / `demo` でログインする。コピーした URL を開くと、404 の画面になることを確かめる。
-
-#### 古い画面から保存する（1回目：楽観ロックなし）
-
-3.1節「説明だけを保存したら、タイトルはどうなる？」の操作を、自分のアプリで行います。次の表を、メモに写してください。2回目は、区切り4の終わりに埋めます。
-
-| 見るところ | 1回目：楽観ロックなし | 2回目：楽観ロックあり |
-|---|---|---|
-| タブ2で保存したあとに出たメッセージ | | |
-| 一覧のタイトル | | |
-| 一覧の説明 | | |
-
-1. `demo` でログインし、タイトルが「牛乳を買う」、説明が空の ToDo を作ります。
-2. その ToDo の「Edit」を、`Ctrl`（Mac は `Command`）を押しながら2回クリックし、編集画面を2つのタブで開きます。
-3. タブ1で、タイトルを「牛乳を2本買う」に変えて「Update」を押します。
-4. タブ2は **再読み込みせずに**、説明に「スーパーで」と書いて「Update」を押します。
-5. 一覧を見て、表の「1回目」を埋めます。3.1節で書いた予想と比べてください。
-
-**考えてみよう**：タブ2の利用者は、タブ1の変更を消したことに、気づけるでしょうか。表に書いたメッセージを根拠にして、自分の言葉で説明してください。
-
-ここまでを、コミットしておきます。
-
-## 区切り4：楽観ロック
-
-演習6で消えた変更を、消えないようにします。仕組みは、3.2節「楽観ロック（B05）」のとおりです。
-
-### 演習7: 楽観ロックを入れる（難易度：応用）
-
-#### 課題
-
-**① `Todo.java`**：バージョン番号を足します。`todoDescription` のフィールドの下に、フィールドを足します。
-
-```java
-    /** 楽観ロック用のバージョン番号（Day17）。 */
-    private int version;
-```
-
-`setTodoDescription` の下に、ゲッターとセッターを足します。
-
-```java
-    public int getVersion() {
-        return version;
-    }
-
-    public void setVersion(int version) {
-        this.version = version;
-    }
-```
-
-**② `TodoRepository.xml`**：次の2か所を、同じ名前の部分とそっくり置き換えます。`version` を読み込み、登録するときに 1 を入れるための変更です。
-
-`<resultMap id="todoResultMap">` と、その下の `<sql id="selectColumns">`：
+`AccountRepository.xml` に、次を足して、`TODO` を埋めます。
 
 ```xml
-    <resultMap id="todoResultMap" type="Todo">
-        <id property="todoId" column="todo_id" />
-        <result property="todoTitle" column="todo_title" />
-        <result property="finished" column="finished" />
-        <result property="createdAt" column="created_at" />
-        <result property="username" column="username" />
-        <result property="todoDescription" column="todo_description" />
-        <result property="version" column="version" />
-    </resultMap>
-
-    <sql id="selectColumns">
-        todo_id,
-        todo_title,
-        finished,
-        created_at,
-        username,
-        todo_description,
-        version
-    </sql>
+    <select id="findByIdForUpdate" parameterType="String" resultMap="accountResultMap">
+        <!-- TODO: 「3.1 Day14 の6件を、5件で止める」のとおり、username の行をロックして取り出す -->
+    </select>
 ```
 
-`<insert id="create">`：
+`AccountRepositoryTest` の「登録したアカウントを取得できる」にも、`findByIdForUpdate` で取得できることの確認（`assertTrue(accountRepository.findByIdForUpdate("new_user").isPresent());`）を足します。
 
-```xml
-    <insert id="create" parameterType="Todo">
-        INSERT INTO todo (
-            todo_id,
-            todo_title,
-            finished,
-            created_at,
-            username,
-            todo_description,
-            version
-        ) VALUES (
-            #{todoId},
-            #{todoTitle},
-            #{finished},
-            #{createdAt},
-            #{username},
-            #{todoDescription},
-            1
-        )
-    </insert>
-```
+**② `TodoServiceImpl.java`** に `import com.example.todo.domain.repository.account.AccountRepository;` を足します。
 
-`<update id="update">` は、自分で直します。
-
-```xml
-    <update id="update" parameterType="Todo">
-        <!-- TODO: 開いたときと同じ version の行だけを更新し、同時に version を1増やす -->
-        UPDATE
-            todo
-        SET
-            todo_title = #{todoTitle},
-            todo_description = #{todoDescription},
-            finished = #{finished}
-        WHERE
-            todo_id = #{todoId}
-    </update>
-```
-
-**③ テスト：`TestData.java` と `TodoRepositoryTest.java`**
-
-`TestData.java` の `todo` メソッドで、`todo.setCreatedAt(createdAt);` の下に、次の1行を足します。データベースに入る値と、手元の `Todo` の値をそろえるためです。
+行ロックに使う `AccountRepository` も、コンストラクタで受け取るようにします。`todoRepository` のフィールドとコンストラクタを、次に置き換えます（すぐ上にある上限の定数 `MAX_UNFINISHED_COUNT` は、消さずに残します）。
 
 ```java
-        todo.setVersion(1); // create は version=1 で登録する
-```
+    private final TodoRepository todoRepository;
 
-`TodoRepositoryTest.java` の「createしたToDoをfindByIdで取得できる」の最後に、次の1行を足します。
+    private final AccountRepository accountRepository;
 
-```java
-        assertEquals(1, found.getVersion());
-```
-
-「更新できる」を消して、次の2つを足し、2つ目の `TODO` を埋めます。
-
-```java
-    @Test
-    void バージョンが一致すれば更新でき_バージョンが1増える() {
-        Todo todo = todo(todoRepository, "repo_me", "変更前", false, NOW);
-
-        todo.setTodoTitle("変更後");
-        assertTrue(todoRepository.update(todo));
-
-        Todo found = todoRepository.findById(todo.getTodoId()).orElseThrow();
-        assertEquals("変更後", found.getTodoTitle());
-        assertEquals(2, found.getVersion());
+    public TodoServiceImpl(TodoRepository todoRepository, AccountRepository accountRepository) {
+        this.todoRepository = todoRepository;
+        this.accountRepository = accountRepository;
     }
+```
 
+`checkUnfinishedCount` を、次に置き換えます。
+
+```java
+    /**
+     * 業務ルール B01 のチェック。
+     * 件数を数える前にアカウント行をロックして、同じアカウントの処理が同時に進まないようにする。
+     */
+    private void checkUnfinishedCount(String username) {
+        // TODO: username のアカウント行をロックする。
+        //       行が見つからないのはプログラムの誤りなので、IllegalStateException を投げる
+        long unfinishedCount = todoRepository.countByUsernameAndFinished(username, false);
+        if (unfinishedCount >= MAX_UNFINISHED_COUNT) {
+            throw new BusinessException(
+                    ResultMessages.error().add("e.td.todo.8001", MAX_UNFINISHED_COUNT));
+        }
+    }
+```
+
+**③ テスト：`TodoServiceImplTest`**
+
+`TodoServiceImpl` が `AccountRepository` も使うようになったので、テストにもモックを足します。モックの Repository は何もしないと「見つからない」を返すので、行ロックでアカウントが見つかるように設定するメソッド `lockAccount()` も足します。次を、`todoRepository` のモックの下に貼り付けてください。
+
+```java
+    @Mock
+    AccountRepository accountRepository;
+
+    /** 件数を数える前の行ロックで、アカウントが見つかるようにする。 */
+    void lockAccount() {
+        Account account = new Account();
+        account.setUsername(ME);
+        when(accountRepository.findByIdForUpdate(ME)).thenReturn(Optional.of(account));
+    }
+```
+
+`ME` は、テストで使う自分のユーザー名の定数です。クラスの中になければ、`static final String ME = "me";` を足します。
+
+**作成の2つ**：Day17 の `create_…` の2つのテストを消して、次の2つに置き換えます。今日の変更は、`lockAccount()` を呼ぶことと、1つ目のテストの最後で **呼ばれた順番** を確かめることです。1つ目の `TODO` を埋めてください。
+
+```java
     @Test
-    void バージョンが古ければ更新されない_楽観ロック() {
-        // TODO: 同じ ToDo を2回取り出し（2つの画面で開いたつもり）、片方で更新したあと、もう片方では更新できず、
-        //       先に更新した内容が残ることを確かめる
+    void create_未完了が4件なら作成でき_アカウント行をロックしてから数える() {
+        lockAccount();
+        when(todoRepository.countByUsernameAndFinished(ME, false)).thenReturn(4L);
+        Todo todo = new Todo();
+        todo.setUsername(ME);
+        todo.setTodoTitle("新しいToDo");
+
+        Todo created = todoService.create(todo);
+
+        assertNotNull(created.getTodoId());
+        assertNotNull(created.getCreatedAt());
+        assertFalse(created.isFinished());
+        assertEquals(ME, created.getUsername());
+        // TODO: 行ロック → 件数を数える → 登録 の順番で呼ばれたことを確かめる
         fail("未実装：テストを書いたら、この行を消す");
     }
-```
-
-`fail` を使うので、`import static org.junit.jupiter.api.Assertions.fail;` を足します。この区切りでは、`TodoServiceImplTest` と `TodoControllerTest` でも使います。どのクラスでも、書き終えたら消します。
-
-#### ここまでの確認（Repository）
-
-`mvn test` を実行し、`Tests run: 32, Failures: 0, Errors: 0` になれば、更新の SQL は正しく動いています。
-
-#### 課題（続き）
-
-**④ `TodoServiceImpl.java`**
-
-`create` の `todo.setFinished(false);` の下に、次の1行を足します。
-
-```java
-        todo.setVersion(1);
-```
-
-クラスの最後に、次の `save` を足して、`TODO` を埋めます。成功したあとに `version` を1増やしているのは、データベースの `version` と同じ値にそろえるためです。
-
-```java
-    /** 更新して、楽観ロックに失敗したら業務エラーにする（B05）。 */
-    private Todo save(Todo todo) {
-        boolean updated = todoRepository.update(todo);
-        // TODO: 更新できなかったときの扱いを書く（B05）
-        todo.setVersion(todo.getVersion() + 1);
-        return todo;
-    }
-```
-
-`update` を、次に置き換えて、`TODO` を埋めます。`update` と `finish` は、どちらも `save` で更新します。
-
-```java
-    @Override
-    public Todo update(Todo todo) {
-        Todo current = findOne(todo.getTodoId(), todo.getUsername());
-        current.setTodoTitle(todo.getTodoTitle());
-        current.setTodoDescription(todo.getTodoDescription());
-        // TODO: どの version と比べて更新するかを決める（「画面を開いたとき」から変わっていないかを確かめたい）
-        return save(current);
-    }
-```
-
-`finish` の最後の2行（`todoRepository.update(todo);` と `return todo;`）は、次の1行に置き換えます。
-
-```java
-        return save(todo);
-```
-
-> **更新と完了では、比べる `version` が違います。**
->
-> - 更新（`update`）：更新画面を **開いたとき** の `version` と比べます。画面を開いてから送信するまでに、ほかの画面で更新されていれば失敗します。
-> - 完了（`finish`）：一覧の Finish ボタンは `version` を送らないので、Service が `findOne` で **読み込んだとき** の `version` と比べます。失敗するのは、読み込んでから `UPDATE` するまでの短い間に、ほかのリクエストが同じ ToDo を更新した場合だけです。
->
-> 完了は「完了にする」だけの操作で、`UPDATE` するタイトルや説明は、直前に読み込んだ最新の値です。ほかの画面の変更を消すことはないので、画面を開いた時点の `version` までは比べていません。
-
-**⑤ テスト：`TodoServiceImplTest.java`**
-
-- 「create_未完了が4件なら作成できる」の `assertFalse(created.isFinished());` の下に、`assertEquals(1, created.getVersion());` を足します。
-- クラスの最後の `todo` メソッドの `todo.setFinished(finished);` の下に、`todo.setVersion(1);` を足します。
-- 「update_内容を変えられる」を消して、次の2つを足し、2つ目の `TODO` を埋めます。
-
-```java
-    @Test
-    void update_成功するとバージョンが1増える() {
-        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", ME, false)));
-        when(todoRepository.update(any())).thenReturn(true);
-        Todo input = todo("id-1", ME, false);
-        input.setTodoTitle("変更後");
-        input.setVersion(3);
-
-        Todo updated = todoService.update(input);
-
-        assertEquals("変更後", updated.getTodoTitle());
-        assertEquals(4, updated.getVersion());
-    }
 
     @Test
-    void update_バージョンが合わなければ業務エラー_B05() {
-        // TODO: Repository が更新できなかったとき、楽観ロックのメッセージコードの業務エラーになることを確かめる
-        fail("未実装：テストを書いたら、この行を消す");
+    void create_未完了が5件なら作成できない_B01() {
+        lockAccount();
+        when(todoRepository.countByUsernameAndFinished(ME, false)).thenReturn(5L);
+        Todo todo = new Todo();
+        todo.setUsername(ME);
+
+        BusinessException e = assertThrows(BusinessException.class, () -> todoService.create(todo));
+
+        assertEquals("e.td.todo.8001", e.getResultMessages().getList().get(0).getCode());
+        verify(todoRepository, never()).create(any());
     }
 ```
 
-#### ここまでの確認（Service）
+呼ばれた順番は、Mockito の `InOrder` で確かめます。`InOrder order = inOrder(モック1, モック2);` で作り、`order.verify(モック).メソッド(引数);` を、呼ばれるはずの順番に書きます。順番が違うと、テストは失敗します。
 
-```
-mvn test -Dtest=TodoServiceImplTest
-```
-
-`Tests run: 9, Failures: 0, Errors: 0` になれば成功です。クラス名を付けない `mvn test` では、「更新できる」が1件失敗します。画面が、まだ `version` を送らないためです。次の⑥〜⑧で直します。
-
-#### 課題（続き）
-
-**⑥ `TodoForm.java`**：`todoDescription` のフィールドの下に、次を足します。
+足す import は、次のとおりです。Day17 までに書いてあるものは、足さなくて構いません。`fail` は、全部書き終えたら消します。
 
 ```java
-    /** 更新画面を開いたときのバージョン番号。hidden で持ち回る（Day17、楽観ロック用）。 */
-    @NotNull(groups = { TodoUpdate.class })
-    private Integer version;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+
+import org.mockito.InOrder;
+
+import com.example.todo.domain.model.Account;
+import com.example.todo.domain.repository.account.AccountRepository;
 ```
 
-`setTodoDescription` の下に、ゲッターとセッターを足します。
+#### 3. 実際の待ち合わせと件数を確かめる
 
-```java
-    public Integer getVersion() {
-        return version;
-    }
-
-    public void setVersion(Integer version) {
-        this.version = version;
-    }
-```
-
-**⑦ `TodoController.java` と `updateForm.jsp`**：更新画面を開いたときの `version` が、更新のときに送り返されるようにします。次の `TODO` を、自分で書き足してください。
-
-| ファイル | 場所 | `TODO` |
-|---|---|---|
-| `TodoController.java` | `updateForm` メソッド | 更新画面に渡す Form に、`version` も入れる |
-| `updateForm.jsp` | 区切り3で書いた、ID を送り返す行の下 | `version` も、利用者には見せずに送り返す |
-
-`update` メソッドは、直さなくて構いません。`TodoMapper` が、`TodoForm` の `version` も `Todo` に詰め替えます。
-
-**⑧ テスト：`TodoControllerTest.java`**：「更新できる」を消して、次を足し、`TODO` を埋めます。1つ目の `TODO` は、消したテストに `version` を足した内容です。
-
-```java
-    @Test
-    void 更新できる_古いバージョンでは更新できない_B05() throws Exception {
-        Todo todo = todo(todoRepository, "web_me", "変更前", false, LocalDateTime.now());
-
-        // TODO: 更新画面を開き、version に 1 を付けて更新すると、一覧へ移り、タイトルが変わることを確かめる
-        // TODO: 同じ画面（version は 1 のまま）からもう一度更新すると、更新画面に業務エラーが出ることを確かめる
-        fail("未実装：テストを書いたら、この行を消す");
-    }
-```
-
-#### 動かし方
-
-`mvn test` を実行し、`Tests run: 33, Failures: 0, Errors: 0` になれば成功です。内訳は、`AccountRepositoryTest` 3・`TodoRepositoryTest` 6・`TodoServiceImplTest` 9・`TodoControllerTest` 9・`LoginTest` 5・`AccountControllerTest` 1 です。
-
-### 演習8: もう一度、古い画面から保存する（難易度：基本） {#compare-version}
-
-#### 2回目：楽観ロックあり
-
-1. 直したコードをアプリに反映し（war ファイルの人は、作り直して置き換えます）、`demo` でログインします。1回目に作った「牛乳を買う」の ToDo は、削除します。
-2. 演習6の「古い画面から保存する」の手順1〜4と、**同じ操作** をします。
-3. 一覧を別のタブで開き、表の「2回目」を埋めます。
-
-「Update」を押しても、メッセージが何も出ずに更新画面に戻るときは、⑦の2か所を見直します。`version` が送られず、入力エラーになっています。この書き忘れは、`mvn test` では見つかりません。
-
-<details markdown="1">
-<summary>表を埋めたら開く：2回目に起きたこと</summary>
-
-{% include figure.html src="phase3/update-version.svg" alt="2つのタブがバージョン1で開く。タブ1の保存でバージョン2になる。タブ2の保存はバージョン1を条件とするため0件になり、牛乳を2本買うというタイトルが残る。" caption="同じ操作でも、タブ1が保存したタイトルは消えない" %}
-
-タブ2の保存は止められ、タブ1で保存したタイトルが残りました。ただし、説明の「スーパーで」は、まだ保存されていません。
-
-</details>
-
-#### 仕上げ
-
-1. 「スーパーで」も保存します。タブ2の「一覧に戻る」から「Edit」を開き直し、タイトルが「牛乳を2本買う」になっていることを見てから、説明を書いて「Update」を押します。**タイトルと説明の両方が残る** ことを確かめてください。
-2. 2回目にタブ2の保存が止められたのは、なぜですか。画面が送った `version` と、データベースの `version` を使って、自分の言葉で説明してください。
+1. `mvn test -Dtest=CreateRaceTest` を再実行します。成功すれば、2つの処理が行ロックを待ち、片方だけが成功し、もう片方は上限エラーになり、未完了が5件になっています。
+2. `mvn test` で **30件** 成功することを確認します。区切り2に追加したのは、同時実行の1件です。自分でテストを増やした場合はその分を足してください。
+3. Mockito の `InOrder` で分かることと、実際に PostgreSQL を使わないと分からないことを、1つずつ説明してください。
 
 ## テストが通らないとき
 
-見直すのは、**いま進めている区切りで変えたファイル** です。前の「確認」まで成功していたなら、それより前に書いたところは、ほとんどの場合、見直さなくて構いません。
+- `findByIdForUpdate` が見つからないときは、Java のメソッド名と XML の `id` を見比べます。
+- 待ち合わせに失敗したら、件数を数える前に `account` の行を `FOR UPDATE` で取得したか調べます。`INSERT` が外部キーを確認するために待っただけでは、2人とも4件と数えている可能性があります。
+- 作成が2件とも成功したら、`TodoServiceImpl` の `@Transactional` を確認します。ロックしてから登録を確定するまで、同じトランザクションで実行する必要があります。
+- 他人のデータが見えたら、一覧の SQL の条件と、ログイン中のユーザー名を渡す箇所を追います。
 
-**手順1：コンパイルエラーをなくす**
-
-`mvn test` の結果に `COMPILATION ERROR` と出たら、テストはまだ1つも動いていません。`[ERROR]` の行に出ているファイル名と行番号を見て、**下の層から** 直します（Model・Repository → Service → Controller → テスト）。上の層が、下の層のメソッドを呼んでいるからです。Repository のメソッド名を書き間違えると、正しく書いた Service の方にもエラーが出ます。
-
-> `src/main/java` にエラーが残っている間は、テストのコードのエラーは出ません。`src/main/java` を直したあとに、テストのエラーが新しく出てきても、直し方を間違えたわけではありません。続けて、テストを直してください。
-
-**手順2：テストクラスを、下の層から1つずつ通す**
-
-`-Dtest=` のあとにクラス名を書くと、そのクラスのテストだけが動きます。上から1行ずつ実行し、**失敗したら、そのクラスが通るまで直してから、次の行に進みます。**
-
-```
-mvn test -Dtest=AccountRepositoryTest
-mvn test -Dtest=TodoRepositoryTest
-mvn test -Dtest=TodoServiceImplTest
-mvn test -Dtest=TodoControllerTest
-```
-
-区切り1では、`AccountRepositoryTest` はまだありません。2行目から実行してください。
-
-**手順3：失敗したクラスと区切りから、見直すファイルを決める**
-
-| 失敗したクラス | 区切り1 | 区切り2 | 区切り3 | 区切り4 |
-|---|---|---|---|---|
-| `AccountRepositoryTest` | ― | `AccountRepository.xml` の `create` | ― | ― |
-| `TodoRepositoryTest` | ― | `TodoRepository.xml` の `TODO` の2か所 | `TodoRepository.xml`（置き換えた3か所） | `TodoRepository.xml` の `update`、`TestData.java` |
-| `TodoServiceImplTest` | `TodoServiceImpl.java`（メッセージコード） | `TodoServiceImpl.java` の `findOne`、`Todo.java` の `isOwnedBy` | `TodoServiceImpl.java` の `update` | `TodoServiceImpl.java` の `update` と `save` |
-| `TodoControllerTest` | `TodoController.java` | `TodoController.java` の `TODO` の4か所 | `TodoController.java` の `updateForm` と `update`、`TodoForm.java` | `TodoForm.java` の `version`、`TodoServiceImpl.java` の `update` |
-
-どのクラスでも、自分で書いたテストが失敗しているなら、そのテストのコードも見直します。
-
-次のように失敗したときは、原因がほかの場所にあります。
-
-| 失敗のしかた | 原因と、見直すところ |
-|---|---|
-| `AccountRepositoryTest` が3件とも失敗する | データベースへの接続か、アプリの設定の読み込みで止まっています。コンソールの `Caused by:` を見ます。`Connection to localhost:5432 refused` なら、PostgreSQL が動いていません。`SAXParseException` なら、XML のタグの閉じ忘れなどです。`TodoRepository.xml` の間違いでも、ここで失敗します |
-| `AccountRepositoryTest` の `初期データのdemoユーザーを取得できる` だけが失敗する | まず、`SELECT username, password, first_name, last_name FROM account WHERE username = 'demo';` で、登録されている値を確かめます。1行も出なければ、`data.sql` を実行します（Day16 の演習1）。`data.sql` と違う値があれば、その列を `UPDATE` で直します。値が正しければ、`AccountRepository.xml` の `resultMap` と `findById` を見直します |
-| `TodoRepositoryTest` が全部失敗し、`username` の列がないというエラーが出る | テーブルが Day16 の形のままです。演習2の `migration-day17.sql` を実行します |
-| 区切り2で、`username` の列の値が NULL というエラーが出る | `TodoRepository.xml` の `create` に `username` が入っているか、`TodoController.java` の `create` で持ち主を入れているかを見直します |
-| `TodoControllerTest` で `View name expected:<…> but was:<common/error/…>` と出る | 途中で例外が起きて、エラー画面になっています。コンソールを上に戻り、`level:ERROR` の行で例外の内容を確かめます |
-
-> **テストで分からないこと**：JSP の書き間違いと、メッセージファイルの書き忘れは、`mvn test` では見つかりません。このテストでは JSP を表示せず、メッセージの文言も比べていないからです。この2つは、区切りの終わりに、ブラウザで確かめます。
-
----
-
-## 解説と補足
-
-### 今日変えたところ（区切りと層）
-
-| 層 | 区切り1：メッセージ | 区切り2：持ち主 | 区切り3：説明と更新 | 区切り4：楽観ロック |
-|---|---|---|---|---|
-| テーブル | ― | 3つの列を足す | （区切り2で足した `todo_description` を使う） | （区切り2で足した `version` を使う） |
-| Model | ― | `username`、`isOwnedBy` | `todoDescription` | `version` |
-| Repository | ― | 自分の一覧と件数 | 説明の読み書き | `version` が同じときだけ更新 |
-| Service | メッセージコード | `findOne` で持ち主を確かめる | `update` | `save` で、更新できなければ業務エラー |
-| Controller・Form | メッセージコード | ログイン中のユーザーを渡す | 更新画面の表示と更新 | `version` を Form に入れる |
-| 画面 | ― | ― | 一覧の表、更新画面 | `version` を送り返す |
-
-縦に見ると、1つの機能を足すために、テーブルから画面までの層を直したことが分かります。
-
-### 楽観ロックと悲観ロック
-
-| | 楽観ロック（今日） | 悲観ロック（Day18） |
-|---|---|---|
-| 考え方 | 同時に更新されることはめったにない。更新するときに確かめる | 同時に更新されるかもしれない。先にロックして、ほかを待たせる |
-| 方法 | `version` 列。`UPDATE … WHERE version = ?` | `SELECT … FOR UPDATE` |
-| ぶつかったとき | あとの人がエラー（やり直してもらう） | あとの人が待つ |
-| 向いている場面 | 画面を開いてから送信するまで時間がかかる更新 | 1回のリクエストの中で、数えてから登録するような処理 |
+変更をコミットします。Day18 では同じ上限チェックを「未完了に戻す」処理にも使います。

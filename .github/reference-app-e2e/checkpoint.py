@@ -91,14 +91,16 @@ def build_day17_step(step, dest):
         return
     build_round2(17, dest)
     copy_tree_over(os.path.join(checkpoints, 'day17-step3'), dest)
-    if step == 2:
+    if step in (2, 4):
         remove_paths(dest, CREATED_ON_DAY17_STEP3)
         copy_tree_over(os.path.join(checkpoints, 'day17-step2'), dest)
+    if step == 4:
+        copy_tree_over(os.path.join(checkpoints, 'day17-lock'), dest)
 
 
 def main():
     dest = sys.argv[2]
-    if sys.argv[1] in ('17-1', '17-2', '17-3'):
+    if sys.argv[1] in ('17-1', '17-2', '17-3', '17-4'):
         if os.path.exists(dest):
             sys.exit(f'出力先 {dest} は既にあります。まだ存在しないパスを指定してください')
         build_day17_step(int(sys.argv[1][-1]), dest)
