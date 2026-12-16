@@ -1,8 +1,8 @@
 # コードの設計とデザインパターン カリキュラム 設計メモ（題材から作り直し）
 
-最終更新: 2026-12-15（旧版を、新しい TOP と Day 1 で置き換えた。候補（Day 5 の発展・Day 7・Facade）は未検証）
+最終更新: 2026-12-16（Day 2 の本文を作り、入口の数・失効の日時の決め方・データで済ませる例を直した。公開の条件を決めた。候補（Day 5 の発展・Day 7・Facade）は未検証）
 
-`code_design/` には、このメモに沿って作った TOP と Day 1 がある（[Issue #274](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/274)）。Day 2〜6 の本文は、まだない。公開は停止のまま。旧版（備品申請の Day 1〜6・最終課題、送料の Strategy・Factory の試作）は消した（git の履歴には残る）。旧版の全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。
+`code_design/` には、このメモに沿って作った TOP と Day 1（[Issue #274](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/274)）、Day 2（[Issue #276](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/276)）がある。Day 3〜6 の本文は、まだない。公開は停止のまま。旧版（備品申請の Day 1〜6・最終課題、送料の Strategy・Factory の試作）は消した（git の履歴には残る）。旧版の全体設計は [Issue #239](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/239)。
 
 ## 目指す形（決定）
 - 一つの業務システムが小さく始まって運用され、自然な変更依頼が来るたびに、その箇所をリファクタリングする
@@ -49,7 +49,7 @@
 | 回 | 置く例 | その回とのつながり |
 |---|---|---|
 | Day 1 | 取消料の料率を変える（3日前まで無料、以降は料率）→ 部屋ごとの料率の表 | Day 1 のコードは、取消料を受け取って使う。「料率の変更は、表を直すだけ。支払い方法の追加は、表では済まない」と並べる |
-| Day 2 | すでにある時間帯の料金や、半日パックの金額を変える（例：平日午後の半日パックを 6,000 円から 7,000 円にする）→ 料金表 | 予約を組み立てるコードが、料金表から料金を引いている。「金額の変更は、料金表を直すだけ。予約の組み立ては、そのまま」。半日パックを新しく始める・当てはまる条件を変える、といった変更は、表の編集だけで済むとは限らないので、この例には含めない |
+| Day 2 | 部屋の時間単価を変える（例：会議室Aの時間単価を、3,000 円から 3,300 円にする）→ 料金表 | 予約を組み立てるコードが、料金表から料金を引いている。「金額の変更は、料金表を直すだけ。予約の組み立ては、そのまま」。半日パックの金額を変える例はやめた。半日パックは、最初に動いている範囲（料金は時間単価 × 時間）になく、例のために機能を足すことになるため |
 | Day 3 | 一覧の並べ替え（「保留中の問い合わせは、一覧の下に出したい」）→ SQL | 問い合わせの一覧の話にする。並べ替えで済み、状態ごとのクラスには関わらない |
 | Day 4〜6 | 新しくは足さない | どの回にも、分けずに済んだ例がすでにある。Day 4：清掃の手配は、止め方を一つのメソッドにまとめれば足りた。Day 5：返すものがほとんど同じなら、合わせるクラスは素通しになる。Day 6：鍵サービスの計測は、共通の通り道に書けば足りた |
 
@@ -61,7 +61,7 @@
 | 回 | 題材 | 受講者が考えること | 状況 |
 |---|---|---|---|
 | Day 1 Strategy | 月次請求にカードを追加し、さらに前払い（先に入金した残高から払う）を足す | 確定・取消・延長に散らばる処理を、支払い方法ごとにまとめると何が変わるか | コードで確認済み |
-| Day 2 予約を組み立てる | Web 予約に加え、定期予約を受け付ける | 料金・取消期限・初期状態の決め方を共有しながら、空き枠の判断やメールの送り方を入口ごとに保てるか | コードで確認済み |
+| Day 2 予約を組み立てる | Web 予約に加え、定期予約を受け付ける | 料金・取消期限・初期状態の決め方を共有しながら、空き枠の判断やメールの送り方を入口ごとに保てるか。次の依頼（仮予約に失効の日時を持たせる）で、どこを開くか | 本文を作成済み |
 | Day 3 State | 問い合わせ対応で、「社内で確認している間は保留にしたい」という依頼が来る | 入力ごとのメソッドで状態を調べる形と、状態ごとに動作をまとめる形を比べる。保留中に何が起きるかを、どこで読むか | コードで確認済み |
 | Day 4 Observer | 予約の確定後に、清掃の手配と受付スタッフへの通知が加わる。取り消されたら、それも取り消す | 確定・取消の処理から順に呼ぶ形と、確定・取消を知らせて受け手がそれぞれ動く形を比べる。受け手を足すときに、どこを開くか | コードで確認済み |
 | Day 5 Adapter | 2号店で、ビル指定の B社製の鍵を使う。確定メールで暗証番号を案内し、キャンセルされたら使えなくする | 外部の部品が返したもの（お客さんに渡す暗証番号、取消に要る発行の番号、失敗の知らせ方）を、予約のどこまで持ち込むか | コードで確認済み |
@@ -69,7 +69,7 @@
 | Day 7 Template Method（候補） | 月次の処理が、請求書に加えて清掃業者への支払明細などに増える。全部に「失敗した相手は飛ばして、最後に一覧で知らせる」を入れる | 共通の流れに、処理ごとの手順（対象を集める・1件処理する・結果をまとめる）を渡す形と、親クラスが流れを持ち、サブクラスが手順を埋める形を、同じ依頼で比べる | 未検証。差が出なければ外す |
 
 回どうしのつながり：
-- Day 2 の最後の比較は「仮予約の自動失効（予約に失効日時を持たせる）」で行う。Day 2 では、失効の日時を予約に持たせるところまで（組み立てる場所を1か所直せば済むことを見せる）。期限切れになった仮予約を失効させる処理は、本編では扱わない
+- Day 2 の最後の比較は「仮予約に、失効の日時を持たせる」で行う。Day 2 では、失効の日時を予約に持たせるところまで（組み立てる場所が、写す形は2か所、組み立てを出す形は1か所）。期限切れになった仮予約を失効させる処理は、本編では扱わない
 - Day 4 の最後で、清掃の手配を例に、Day 3 を短く振り返る（状態が増えても、止め方を一つにまとめれば足りた）
 - Day 6 の最後の判断問題は、Day 5 でそろえた呼び方（`RoomKey`）が前提。入出力の例は、Day 1 の月次請求の CSV を使う
 - Day 7 は、Day 4 で清掃の手配が入ったあとの話（清掃業者への支払いが生まれる）
@@ -249,16 +249,25 @@ Day 1 の問い（どこを開くか、どちらの形を選ぶか）と別の�
 
 ## Day 2：予約を組み立てる
 
+本文は [Issue #276](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/276) で作った（`code_design/day2.md`、比較のコードは `code_design/examples/day2/`）。下の「本文を作るときに変えたこと」に、比較の段階の案から変えた点と理由を書いた。
+
 ### 変更前の素直な形
-Web 予約の `reserve` に、空きの確認・組み立て・保存・予約受付のメールが一つにある。定期予約は、埋まっている週があったときの判断（全件やめるか、空いている週だけ取るか）が自分の仕事で、予約受付のメールも1通にまとめたい。`reserve` を呼ぶと、週ごとに保存と予約受付のメールの送信まで行ってしまうので、呼べない。素直に作ると、組み立ての3行（料金・無料取消の期限・初期状態）を写す。
+Web 予約の `reserve` に、空きの確認・組み立て・保存・予約受付のメールが一つにある。定期予約は、埋まっている週を飛ばして、取れる週だけ取る。この判断は定期予約の仕事で、予約受付のメールも1通にまとめたい。`reserve` を呼ぶと、週ごとに保存と予約受付のメールの送信まで行ってしまうので、呼べない。素直に作ると、組み立て（料金・無料取消の期限・最初の状態・支払い方法の記録）を写す。
 
 ```java
 class WebReservationService {
-    Reservation reserve(Room room, Customer customer, TimeSlot slot) {
+    Reservation reserve(Room room, Customer customer, TimeSlot slot, PaymentMethod paymentMethod) {
         if (reservations.existsOverlap(room, slot)) throw new SlotTakenException(slot);
         int price = priceTable.priceFor(room, slot);
         LocalDate freeCancelUntil = slot.date().minusDays(room.freeCancelDays());
-        Reservation reservation = new Reservation(room, customer, slot, price, freeCancelUntil, Status.TENTATIVE);
+        Reservation reservation = new Reservation(
+                room,
+                customer,
+                slot,
+                paymentMethod,
+                price,
+                freeCancelUntil,
+                ReservationStatus.TENTATIVE);
         reservations.save(reservation);
         mailer.sendReceipt(reservation);
         return reservation;
@@ -271,18 +280,31 @@ class WebReservationService {
 
 ```java
 class ReservationFactory {
-    Reservation create(Room room, Customer customer, TimeSlot slot) {
+    Reservation create(Room room, Customer customer, TimeSlot slot, PaymentMethod paymentMethod) {
         int price = priceTable.priceFor(room, slot);
         LocalDate freeCancelUntil = slot.date().minusDays(room.freeCancelDays());
-        return new Reservation(room, customer, slot, price, freeCancelUntil, Status.TENTATIVE);
+        return new Reservation(
+                room,
+                customer,
+                slot,
+                paymentMethod,
+                price,
+                freeCancelUntil,
+                ReservationStatus.TENTATIVE);
     }
 }
 
 class RecurringReservationService {
-    RecurringResult reserveWeekly(Room room, Customer customer, List<TimeSlot> slots) {
-        List<TimeSlot> taken = slots.stream().filter(s -> reservations.existsOverlap(room, s)).toList();
-        List<Reservation> created = slots.stream().filter(s -> !taken.contains(s))
-                .map(s -> factory.create(room, customer, s)).toList();
+    RecurringResult reserveWeekly(Room room, Customer customer, List<TimeSlot> slots, PaymentMethod paymentMethod) {
+        List<Reservation> created = new ArrayList<>();
+        List<TimeSlot> taken = new ArrayList<>();
+        for (TimeSlot slot : slots) {
+            if (reservations.existsOverlap(room, slot)) {
+                taken.add(slot);
+                continue;
+            }
+            created.add(factory.create(room, customer, slot, paymentMethod));
+        }
         reservations.saveAll(created);
         mailer.sendRecurringReceipt(customer, created, taken);
         return new RecurringResult(created, taken);
@@ -291,23 +313,41 @@ class RecurringReservationService {
 ```
 
 ### 変更後に減る手間（コードで確認済み）
-次の依頼「仮予約の自動失効（予約に失効日時を持たせる）」で比べる。
+次の依頼「仮予約に、失効の日時を持たせる（受付の日時の3日後）」で比べる。予約（`Reservation`）に項目を足すのは、どの形でも要る。
 
-| | 写した形 | 組み立てを出した形 |
-|---|---|---|
-| 直す場所 | Web・電話・定期の3か所 | `create` の1か所 |
-| 作る側が知っていること | 料金表、無料取消の日数、初期状態、失効の決め方 | 部屋・利用者・日時を渡すことだけ |
-| 残る違い | ― | 空きの確認・保存・予約受付のメール・判断は、入口ごとに書く |
+| 形 | 組み立てで開く場所 |
+|---|---|
+| 写す形 | Web と定期の2ファイル。それぞれに1行 |
+| 組み立てを出す形（`ReservationFactory`） | `ReservationFactory` に1行 |
+| Web のクラスに、組み立てるだけのメソッド（`buildTentative`）を作って公開する形 | Web のクラスに1行 |
+
+- 入口は2つなので、差は「2か所と1か所」。大きく見せない。入口が増えるほど、差が開く
+- 組み立てを出す形と、公開する形は、開く場所の数が同じ。違いは、定期予約が Web 予約用のクラスに依存するかどうか
+- **コンパイルで気づけること**：写す形でも、予約に項目を足した時点で、2か所ともコンパイルエラーになる。直し忘れには気づける
+- **コンパイルで気づけないこと**：あとでルールを変えるとき。「3日」を「5日」にする変更を片方だけ直しても、コンパイルは通り、入口によって失効の日時が食い違う
+- 定期予約を足すときは、写す形は Web のコードを変えない。組み立てを出す形と公開する形は、動いている Web のコードから組み立てを移す。この手間も本文に書く
+
+### 受講者への問い（Day 2 の演習。決定）
+1. 仮予約に失効の日時を持たせるとき、どのファイルを開いて、どこを直すか（写す形と、組み立てを出す形のそれぞれ）
+2. Web のクラスに「組み立てるだけ」のメソッドを作って公開し、定期予約から呼ぶ方法もある。組み立てを出す形と比べて、自分ならどちらを選ぶか
 
 ### 元の形で十分な条件
 - 予約の入口が Web の1つだけのうちは、`reserve` の中に書いたままで十分
-- 比べる相手は、「`WebReservationService` に、組み立てだけのメソッド（料金・無料取消の期限・初期状態をそろえた予約を、保存せずに返す）を作って公開し、定期予約から呼ぶ」形。これでも写さずに済む（`reserve` そのものは、保存と予約受付のメールまで行うので呼べない）
-- ただしこの形では、定期予約と電話予約が、Web 予約用のクラスに依存する。Web 予約だけの事情（画面からの入力の確認、予約受付のメールの送り方など）でそのクラスを直すたびに、ほかの入口への影響を確かめることになる。組み立てを `ReservationFactory` に出す理由はそこ
+- 入口が2つで、これ以上増えない見込みなら、公開する形（問い2）でも足りる。ただしこの形では、Web 予約だけの事情（画面からの入力の確認、予約受付のメールの送り方など）で Web のクラスを直すたびに、定期予約への影響を確かめることになる。組み立てを `ReservationFactory` に出す理由はそこ
+
+### 本文を作るときに変えたこと
+- **入口は、Web と定期の2つ**（電話予約をやめた）。電話予約は、最初に動いている範囲にも、依頼にも出てこない。差を大きく見せるために、入口を足さない。写す形で直す場所は「3か所」ではなく「2か所」
+- **失効の日時の決め方**：組み立てる場所で `LocalDateTime.now().plusDays(3)` と書く。`Clock` は使わない（下の「本文にするときの注意」）
+- **データで済ませる例は、時間単価の変更**（半日パックをやめた）。半日パックは、最初に動いている範囲（料金は時間単価 × 時間）にない。例のために機能を足さない
 
 ### 本文にするときの注意
-- データで済ませる例（すでにある時間帯の料金や、半日パックの金額を変える）を、比較のあとに短く置く（「データの変更で済ませる依頼」を参照）
+- 今の日時を、入口のメソッドの引数で渡さない。渡すと、組み立てを出す形でも、2つの入口のメソッドと `ReservationFactory` の3ファイルを開くことになる（動かして確かめた）
+- データで済ませる例（会議室Aの時間単価を、3,000 円から 3,300 円にする）を、比較のあとに短く置く（「データの変更で済ませる依頼」を参照）
 - Day 1 のあとなので、予約を作るときに支払い方法も記録する（組み立てに渡す）
-- 定期予約の判断（全件やめるか、空いている週だけ取るか）は、組み立てに混ぜない
+- 定期予約の判断（埋まっている週を飛ばす）は、組み立てに混ぜない
+- 比較のコードは、Day ごとに、その回で使う項目だけを持つ（Day 2 の `Reservation` には、予約番号と延長の追加料金がなく、部屋・枠・無料取消の期限がある）。両方の Day にある項目（お客さん・料金・支払い方法・状態）は、名前と呼び方をそろえる。予約番号は、保存するときに付くものとする
+- 公開する形のメソッドは、`ReservationFactory` の `create` と違う名前（`buildTentative`）にする。問い2で2つを比べるときに、紛らわしくならないように
+- クラス名の `ReservationFactory` は、比べる前から本文に出る。「単純な Factory」「Factory Method」「作り方を1か所に集める」は、名前の節で初めて出す
 
 ## Day 3：State（問い合わせ対応）
 
@@ -1012,8 +1052,9 @@ class LoseResponseAfterIssue implements RoomKey {
     - 今、旧版を確かめているところ：`pages-build-check.yml` の「ページと図を確認する」（旧版の図 `approval-routing.svg`、Day 1 の折りたたみの文言）、「Java演習を確認する」（備品申請の演習ファイル `exercises/*.java` の実行結果。Java 17）、`.github/code-design-check/check_course.py`（Day 2〜6 と最終課題）
     - 切り替え先：新しい TOP と Day 1 がビルドされることの確認と、決めてある比較のコードの検証（両方の形のコンパイル、結果の一致、仕様から決めた期待値、前払いの残高不足。上の「教材の形」のとおり）。Java は、比較で使った 21 にそろえる
     - 維持するもの：公開停止の確認。`pages-build-check.yml` の「教材の一覧に含まれていない」こと、`jekyll-gh-pages.yml` のビルドの停止（`if: false`）と、成果物・公開後のページに `code_design` が出ていないことの確認
-  - 公開は、停止のままにする。公開の条件は、Day 1 を受講者の目線で読んでから決める
+  - 公開は、停止のままにする
   - 旧版を前提にした、開いたままだった issue・PR は、作り直しのため取り下げた（マージしていない）。それぞれに、理由とこの設計メモへのリンクを書いて閉じた。対象は下の表
+- **公開の再開**：全部の Day がそろってから（2026-12-16 に決定）
 
 ### 比較を進めながら決める
 1. **言葉とクラス名**：`reserve`（予約の受付）・`confirm`（確定）・`cancel`（取消）・`extend`（延長）と、状態の名前。回をまたいで食い違わないように、比較を作りながらこのメモに足す
@@ -1057,6 +1098,8 @@ class LoseResponseAfterIssue implements RoomKey {
 
 旧版の置き換えと、TOP・Day 1 の本文は作った（[Issue #274](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/274)）。
 
-1. Day 1 を受講者の目線で読み、直すところ、受講者向けの穴埋めや自動採点が要るか、公開を再開する条件を決める
-2. 残りの回（Day 2〜6）の本文に展開する
+Day 2 の本文も作った（[Issue #276](https://github.com/kj-saito-com/kj-saito-com.github.io/issues/276)）。公開を再開する条件は、「全部の Day がそろってから」に決まった。
+
+1. 受講者の目線で読み、直すところと、受講者向けの穴埋めや自動採点が要るかを決める（まだ決めていない）
+2. 残りの回（Day 3〜6）の本文に展開する
 3. Day 5 の発展（Null Object、発行できたか分からない結果）、Day 7（Template Method）、Facade（月次請求の Excel 出力）を同じやり方で比べ、入れるか外すかを決める（1・2 と並行でよい）

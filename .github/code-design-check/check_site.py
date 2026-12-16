@@ -22,11 +22,19 @@ COURSE = os.path.normpath(os.path.join(HERE, '..', '..', 'code_design'))
 BASE = '/code_design/'
 # 公開している Day と、そのページの決まり
 #   spoilers：折りたたみの中にだけ置く言葉（受講者が答えを書く前に見えると、答えになる）
-#   name・reveal：パターンの名前と、初めて名前を出してよい見出し
+#   names・reveal：パターンの名前（呼び方がいくつかあれば、全部）と、初めて名前を出してよい見出し
+#   title_names：ページの題名と見出しに出さない言葉。書かなければ names と同じ
+#   （Day 2 は、クラス名 ReservationFactory が比べる前から本文に出るので、「Factory」は題名と見出しでだけ禁止する）
 DAYS = {
     'day1': {
         'spoilers': ['PrepaidPayment', 'PrepaidLedger', 'PREPAID', 'InsufficientBalanceException', '6か所', '登録の1行', '全部開いて'],
-        'name': 'Strategy',
+        'names': ['Strategy'],
+        'reveal': 'この形の名前',
+    },
+    'day2': {
+        'spoilers': ['expiresAt', 'plusDays', 'コンパイルエラー', '5日', '1行ずつ', 'Web 予約用のクラスに依存'],
+        'names': ['単純な Factory', 'Factory Method', 'ファクトリー', '作り方を1か所に集める'],
+        'title_names': ['Factory', 'ファクトリー', '作り方を1か所に集める'],
         'reveal': 'この形の名前',
     },
 }
@@ -139,13 +147,21 @@ def main(site):
             if word not in article.hidden:
                 errors.append(f'{page}: 「{word}」が折りたたみの中にない（本文を変えたら、spoilers も直す）')
         before, found, _ = article.shown.partition(day['reveal'])
-        if not found or day['name'] in before + article.hidden:
-            errors.append(f'{page}: パターンの名前「{day["name"]}」が、「{day["reveal"]}」の節より前か、折りたたみの中に出ている')
+        if not found:
+            errors.append(f'{page}: 「{day["reveal"]}」の節がない')
+        for name in day['names']:
+            if name in before + article.hidden:
+                errors.append(f'{page}: パターンの名前「{name}」が、「{day["reveal"]}」の節より前か、折りたたみの中に出ている')
+            if found and name not in article.shown:
+                errors.append(f'{page}: パターンの名前「{name}」が本文にない（本文を変えたら、names も直す）')
         title = re.search(r'<title>(.*?)</title>', html, re.S)
-        if not title or day['name'] in title[1]:
-            errors.append(f'{page}: ページの題名（title）がないか、パターンの名前「{day["name"]}」がある')
-        if day['name'] in article.headings:
-            errors.append(f'{page}: 見出しにパターンの名前「{day["name"]}」がある（ページの目次に、比べる前から出てしまう）')
+        if not title:
+            errors.append(f'{page}: ページの題名（title）がない')
+        for name in day.get('title_names', day['names']):
+            if title and name in title[1]:
+                errors.append(f'{page}: ページの題名（title）に、パターンの名前「{name}」がある')
+            if name in article.headings:
+                errors.append(f'{page}: 見出しにパターンの名前「{name}」がある（ページの目次に、比べる前から出てしまう）')
         m = re.search(r'<div class="done-check">(.*?)</div>', html, re.S)
         if not m or '<ul>' not in m.group(1):
             errors.append(f'{page}: done-check の囲みがないか、中が HTML になっていない')
