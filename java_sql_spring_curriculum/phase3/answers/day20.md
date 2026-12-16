@@ -12,12 +12,12 @@ title: "Day 20: 総合テストとレビュー - 解答例"
 |---|---|
 | F01 | ブラウザ：検索用データを使って10件ずつ表示されること、タイトル・状態・作成日で検索し、条件を付けたまま2ページ目に進めること（Day19 演習5）。テスト：`TodoRepositoryTest.ページ単位で新しい順に取得できる`、`検索条件で自分のToDoだけを絞り込める` |
 | F01 | ブラウザ：URL に `page=99` を付けて開く |
-| F02 | テスト：`TodoControllerTest.作成すると一覧に表示される` |
+| F02 | テスト：`TodoControllerTest.作成すると一覧に表示される` 。ブラウザで説明も入力し、保存後の一覧と開き直した編集画面にその説明が残ることを確認 |
 | F03・F08 | テスト：`TodoControllerTest.完了と未完了に戻すができる` |
 | F04 | テスト：`TodoControllerTest.削除できる`。確認ダイアログはブラウザで（テストでは確かめていない） |
 | F05 | テスト：`LoginTest` の5つ。ブラウザ：ログアウトして、一覧の URL を開くとログイン画面になる |
 | F06 | テスト：`AccountControllerTest.ログイン中のアカウント情報を表示できる` |
-| F07 | テスト：`TodoControllerTest.更新できる_古いバージョンでは更新できない_B05` |
+| F07 | テスト：`TodoControllerTest.更新できる_古いバージョンでは更新できない_B05` 。ブラウザで説明も入力し、保存後の一覧と開き直した編集画面にその説明が残ることを確認 |
 | B01〜B05・B09 | 演習3の表 |
 
 **実装ヒントの答え**
@@ -111,11 +111,11 @@ title: "Day 20: 総合テストとレビュー - 解答例"
 | No | 問題 | 起こること | 直し方 | 重さ |
 |---|---|---|---|---|
 | 1 | Controller が `username` を画面（リクエストパラメータ）から受け取っている | URL の `username` を書き換えるだけで、**他人の ToDo をまとめて完了にできる**（B03 違反） | `@AuthenticationPrincipal AccountUserDetails userDetails` から `userDetails.getUsername()` を使う | 必ず直す |
-| 2 | SQL で `${keyword}` を使っている | **SQL インジェクション**。たとえば keyword に `' OR 'a' LIKE '` を入れると、SQL が `… AND todo_title LIKE '%' OR 'a' LIKE '%'` になり、`OR` の後ろがいつも正しいので、**全員の ToDo（完了済みも）** が対象になる | `#{…}` にして、`QueryEscapeUtils.toContainingCondition` でエスケープし、`ESCAPE '~'` を付ける（Day18） | 必ず直す |
+| 2 | SQL で `${keyword}` を使っている | **SQL インジェクション**。たとえば keyword に `' OR 'a' LIKE '` を入れると、SQL が `… AND todo_title LIKE '%' OR 'a' LIKE '%'` になり、`OR` の後ろがいつも正しいので、**全員の ToDo（完了済みも）** が対象になる | `#{…}` にして、`QueryEscapeUtils.toContainingCondition` でエスケープし、`ESCAPE '~'` を付ける（Day19） | 必ず直す |
 | 3 | JSP で `${todo.todoTitle}` と `${keyword}`・`${username}` をエスケープせずに出している | **XSS**。タイトルに `<script>` を入れた ToDo があると、画面を開いた人のブラウザでスクリプトが動く | `${f:h(todo.todoTitle)}`。URL に入れる値は `${f:u(keyword)}` | 必ず直す |
 | 4 | データを変える操作が GET（リンク）になっている | GET には CSRF トークンが付かないので、**ほかのサイトに置かれたリンクや画像を開いただけで、まとめて完了にされる**。ブラウザの先読みや履歴からの再表示でも実行されることがある | `@PostMapping` にして、`<form:form method="post">` のボタンで送る | 必ず直す |
 | 5 | Service のメソッドが `@Transactional(readOnly = true)` | 読み取り専用のトランザクションの中で `UPDATE` を実行するので、PostgreSQL がエラーにする（`cannot execute UPDATE in a read-only transaction`）。**機能がまったく動かない** | `readOnly = true` を外す（クラスの `@Transactional` だけにする） | 必ず直す |
-| 6 | `todoRepository.update` の戻り値（楽観ロックの結果）を見ていない | Service が `findByTitle` で読み込んでから `UPDATE` するまでの間に、ほかのリクエストが同じ ToDo を更新すると、その ToDo は `version` が合わずに更新されない。それなのに「完了にしました」の件数に数えられ、**画面の件数と実際が食い違う**（Day17 の完了と同じく、比べるのは Service が読み込んだときの `version` で、一覧を開いたときの `version` ではない） | `save` と同じように、`false` なら業務エラー（`e.td.todo.8004`）にする。まとめて処理する場合は、1件でも失敗したら全部取り消す（例外でロールバック）か、成功した件数だけを返すかを、仕様として決める | 必ず直す |
+| 6 | `todoRepository.update` の戻り値（楽観ロックの結果）を見ていない | Service が `findByTitle` で読み込んでから `UPDATE` するまでの間に、ほかのリクエストが同じ ToDo を更新すると、その ToDo は `version` が合わずに更新されない。それなのに「完了にしました」の件数に数えられ、**画面の件数と実際が食い違う**（Day18 の完了と同じく、比べるのは Service が読み込んだときの `version` で、一覧を開いたときの `version` ではない） | `save` と同じように、`false` なら業務エラー（`e.td.todo.8004`）にする。まとめて処理する場合は、1件でも失敗したら全部取り消す（例外でロールバック）か、成功した件数だけを返すかを、仕様として決める | 必ず直す |
 | 7 | POST・処理のあとに、リダイレクトせずに `"todo/list"` を返している | **PRG パターン違反**。再読み込みで同じ処理がもう一度動く。また、一覧の表示に必要な `page` などを Model に入れていないので、一覧が正しく表示されない | `RedirectAttributes` のフラッシュ属性にメッセージを入れて、`redirect:/todo/list` にする | 必ず直す |
 | 8 | メッセージの文言を Java に直接書いている | 文言を直すたびに Java を直す必要があり、ほかのメッセージと言い回しがそろわない | メッセージコード（例：`i.td.todo.0006 = {0}件のToDoを完了にしました。`）を足し、`ResultMessages.success().add("i.td.todo.0006", count)` | できれば直す |
 | 9 | ループの中で1件ずつ `UPDATE` している | 件数が多いと SQL の回数が増えて遅い（ただし、楽観ロックを1件ずつ確かめたいなら、この形にも理由がある） | 件数が多くなる場合は、`UPDATE todo SET finished = true, version = version + 1 WHERE username = ? AND finished = false AND todo_title LIKE ?` の1回にまとめることを検討する | できれば直す |
@@ -123,7 +123,7 @@ title: "Day 20: 総合テストとレビュー - 解答例"
 
 ほかにも、`keyword` が空のときに全部の未完了が完了になってしまう（確認なしに大量に変わる）、完了にした ToDo のタイトルを出す `finishedTodos` を Controller が Model に入れていない、なども指摘できます。
 
-> 1〜4 は、Day11〜18 でそれぞれ「なぜそうするのか」を学んだものです。動かしてみて正しく見えても、**悪意のある人がどう使えるか** を考えないと見つからない問題です。レビューでは、観点の表を上から順に当てはめると、見落としを減らせます。
+> 1〜4 は、Day11〜19 でそれぞれ「なぜそうするのか」を学んだものです。動かしてみて正しく見えても、**悪意のある人がどう使えるか** を考えないと見つからない問題です。レビューでは、観点の表を上から順に当てはめると、見落としを減らせます。
 
 ## 演習5: 振り返り
 
