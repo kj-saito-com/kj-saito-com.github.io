@@ -393,7 +393,7 @@ todoDescription = 説明
    psql -h localhost -U todo -d todo -f src/main/resources/database/migration-day17.sql
    ```
 
-4. `schema.sql` も、統一仕様の「5.4 データベース」の完成形の `todo` テーブル（`username`・`todo_description`・`version` と外部キー、インデックス入り）に書き換えます。これからテーブルを作り直すときは、`schema.sql` → `data.sql` を実行すれば、今日の形になります。
+4. `schema.sql` も、今日の形にします。`todo` の部分だけでなく、**ファイル全体** を、統一仕様の「5.4 データベース」にある「DDL（完成形）」に置き換えてください。`todo` が `account` を指す外部キーを持つので、**`account` を先に** 作ります。これからテーブルを作り直すときは、`schema.sql` → `data.sql` を実行すれば、今日の形になります。
 5. 次の SQL で、手順1で作った「移行前のToDo」が残っていて、`username` が `demo`、`version` が 1、`todo_description` が空（`NULL`）になっていることを確かめます。
 
 ```sql
