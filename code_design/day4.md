@@ -88,7 +88,7 @@ public void cancel(Reservation r, int cancelFee) {
 
 支払いの処理は、そのあとの処理には入れません。支払いに失敗したら、確定そのものをやめるべきだからです。これまでどおり、保存の前に呼びます。
 
-保存に失敗したとき、保存先の予約は前のままです。確定なら、仮予約のまま残ります。`r` は、操作のたびに保存先から読み出した予約なので、状態を変えたあとで保存に失敗した `r` は、もう使いません。次の操作は、保存先から読み出し直して始めます（読み出すところは、このページのコードでは省いています）。
+保存に失敗したら、`confirm` は例外で止まります。お客さんには、確定できなかったことが画面に出ます。保存先の予約は、仮予約のままです。取消も同じで、`cancel` が例外で止まり、保存先の予約は確定のままです。
 
 支払いや、枠を空ける処理が済んだあとで、保存に失敗することもあります。そのときに支払いや枠をどう戻すかは、この教材では扱いません。
 
@@ -182,33 +182,11 @@ public class ReservationService {
     }
 ```
 
-`cleaning` は清掃を手配する部品、`frontDesk` は受付スタッフに知らせる部品です。
+このあとに、予約の状態を確かめる `requireStatus` があります（ここでは省いています）。`cleaning` は清掃を手配する部品、`frontDesk` は受付スタッフに知らせる部品です。
 
 `afterwards` は、保存のあとの処理を動かすメソッドです。`() -> cleaning.arrange(r)` は、「`cleaning.arrange(r)` を実行する」という処理そのものを、引数として渡す書き方です（ラムダ式といいます）。渡された処理は、`afterwards` の中の `task.run()` で動きます。失敗して例外が起きても、`catch` で受け止めて記録するので、次の行に進みます。
 
-部品は、`AppSetup` で組み立てます。
-
-<!-- code-check: examples/day4/2-cleaning/rental/sequential/AppSetup.java -->
-```java
-// 部品を組み立てる
-public static ReservationService create(
-        Map<PaymentMethod, Payment> payments,
-        RoomSlots slots,
-        ReservationRepository reservations,
-        Mailer mailer,
-        CleaningService cleaning,
-        FrontDesk frontDesk,
-        FailureLog failures) {
-    return new ReservationService(
-            payments,
-            slots,
-            reservations,
-            mailer,
-            cleaning,
-            frontDesk,
-            failures);
-}
-```
+部品は、`AppSetup` で受け取って、そのまま `ReservationService` に渡します。
 
 ### 確定・取消を知らせ、受け手がそれぞれ動く形
 
@@ -299,7 +277,7 @@ public class ReservationService {
     }
 ```
 
-`cancel` も、保存までは順に呼ぶ形と同じで、そのあとに `listener.cancelled(r)` で知らせます。`listener.getClass().getSimpleName()` は、受け手のクラスの名前です。失敗したときに、どの受け手だったかを記録に残すために渡しています。
+このあとに、`cancel`・`afterwards`・`requireStatus` があります（ここでは省いています）。`cancel` も、保存までは順に呼ぶ形と同じで、そのあとに `listener.cancelled(r)` で知らせます。`listener.getClass().getSimpleName()` は、受け手のクラスの名前です。失敗したときに、どの受け手だったかを記録に残すために渡しています。
 
 `afterwards` は、順に呼ぶ形とまったく同じメソッドです。一つが失敗しても次に進むところに、**2つの形の差はありません**。
 
@@ -334,7 +312,7 @@ public static ReservationService create(
 | ファイル | 中身 |
 |---|---|
 | [`MailSender`]({{ site.examples_url }}/day4/2-cleaning/rental/listener/MailSender.java)・[`FrontDeskNotifier`]({{ site.examples_url }}/day4/2-cleaning/rental/listener/FrontDeskNotifier.java) | メールと、受付スタッフへの通知の受け手 |
-| [知らせる形の `ReservationService`]({{ site.examples_url }}/day4/2-cleaning/rental/listener/ReservationService.java) | `cancel` と `afterwards` も入った全文 |
+| [知らせる形の `ReservationService`]({{ site.examples_url }}/day4/2-cleaning/rental/listener/ReservationService.java) | `cancel`・`afterwards`・`requireStatus` も入った全文 |
 
 ## 4. 次の依頼：社内の共有カレンダーに載せたい
 
