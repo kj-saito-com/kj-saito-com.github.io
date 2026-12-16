@@ -757,6 +757,8 @@ form.inline { display: inline; margin: 0; }
 **1周目から残す5つの直し方**
 
 - `.with(demo())` を、すべて `.with(loginAs(me))` に変えます。`todosOnList` メソッドの中も同じです。
+- 未完了が5件・完了・削除の3つは、`/todo/create` へ POST して ToDo を作っていたところを、`TestData` の `todo` で登録する形に変えます（書き方は、下の雛形の「更新できる」のテストと同じ）。ID は、一覧から取り出さずに、戻り値の `getTodoId()` を使います。未完了が5件のテストの最後にある `assertEquals(5, todosOnList().size());` は消します。
+- `todosOnList` を使うのは、「作成すると」と「一覧には自分の」の2つのテストだけになります。Day18 で一覧の Model の中身を変えるときに、直すテストが少なくて済みます。
 - `demo()`、`accountSharedService`、`jdbcTemplate` は消します。`DELETE FROM todo` が要らなくなった理由は、演習4の `TodoRepositoryTest` と同じです。
 
 **クラスの先頭と、足す4つの雛形**
