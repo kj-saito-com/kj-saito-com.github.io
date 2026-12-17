@@ -322,11 +322,14 @@ TERASOLUNA のガイドラインの「[レイヤごとのテスト実装](https:
 
 | 確かめたいこと | 働いている設定 |
 |---|---|
-| ID の ToDo がなければ、404 のエラー画面になる | `SpringMvcConfig` の `SystemExceptionResolver`（4節「業務エラーと、見つからないときの扱い」） |
+| ID の ToDo がなければ、ステータスコードが 404 になる | `SpringMvcConfig` の `SystemExceptionResolver`（4節「業務エラーと、見つからないときの扱い」） |
 | CSRF トークンのない POST は、403 になる | `SpringSecurityConfig`（7.3節「CSRF 対策のトークン」） |
 | ログインしていなければ、ログイン画面へ移る（Day16） | `SpringSecurityConfig` |
 
-StandaloneSetup では、この2つの設定は、そのままでは働きません。存在しない ID を送ると、404 にならずに例外がそのまま出てきます。CSRF トークンがなくても、Controller まで進みます。そこで、アプリと同じ設定を読み込む WebAppContextSetup を使います。演習5の `WebTestSupport` の `webAppContextSetup(context)` が、その指定です。
+StandaloneSetup では、この2つの設定は、そのままでは働きません。存在しない ID を送ると、404 にならずに例外がそのまま出てきます。CSRF トークンがなくても、Controller まで進みます。そこで、アプリと同じ設定を読み込む WebAppContextSetup を使います。演習5の `WebTestSupport` では、次の2つを続けて書いています。
+
+- `webAppContextSetup(context)`：アプリと同じ Spring MVC の設定で動かします。`SystemExceptionResolver` も働きます。
+- `.apply(springSecurity())`：Spring Security の確認を、Controller の前に入れます。これを書かないと、CSRF トークンのない POST も通ってしまいます。
 
 ### 8.3 Controller のテストでも、確かめていないこと
 
