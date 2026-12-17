@@ -51,8 +51,38 @@ throw new BusinessException(ResultMessages.error().add("e.hr.employee.8001", emp
 
 これは、社員を管理するアプリの例です。
 
-- `ResultMessages.error().add(コード)` は、`ResultMessage.fromText(…)` の代わりに **コード** でメッセージを入れる書き方です。画面の `<t:messagesPanel />` が、表示するときにメッセージファイルから文言を探します。
+- `ResultMessages.error().add(コード)` は、`ResultMessage.fromText(…)` の代わりに **コード** でメッセージを入れる書き方です。文言に変わるのは、画面を表示するときです（下の「メッセージコードが文言に変わるまで」）。
 - 文言の中に `{0}` と書いておくと、コードの後ろに渡した値（上の例では `employeeId`）が入ります。値を入れない文言なら、コードだけを渡します。
+
+**メッセージコードが文言に変わるまで**
+
+Service はコードを渡すだけで、文言を知りません。未完了が5件あるときに作成した場合を例に、どこで文言に変わるのかを追います。
+
+1. **Service**：`ResultMessages.error().add("e.td.todo.8001", MAX_UNFINISHED_COUNT)` で、**コードと引数（5）を持つオブジェクト** を作り、`BusinessException` に入れて投げます。文言は、まだどこにもありません。
+2. **Controller**：例外を受け取り、`model.addAttribute(e.getResultMessages())` で Model に入れます。名前を省略しているので、クラス名から決まる `resultMessages` という名前になります。
+3. **JSP**：`<t:messagesPanel />` が、`resultMessages` という名前のオブジェクトを取り出し、コードと引数を `messageSource` に渡します。
+4. **`messageSource`**（`ApplicationContextConfig` の Bean）：メッセージファイルから `e.td.todo.8001` の行を探し、`{0}` に 5 を入れて、「未完了のToDoは5件までです。…」という **文言** を返します。どのファイルを探すかは、`setBasenames("i18n/application-messages")` で決まっています。
+
+つまり、コードとメッセージファイルが結びつくのは、3 と 4、**画面を表示するとき** です。
+
+2 の渡し方は、場合によって変わります。3 と 4 は、どれも同じです。
+
+| 場合 | `resultMessages` を渡すところ | 表示する画面 |
+|---|---|---|
+| 業務エラー（`BusinessException`） | Controller が `catch` して、Model に入れる | 一覧など、もとの画面 |
+| 成功 | Controller が、フラッシュ属性に入れる。リダイレクトをまたぐため（Day15 の5節「PRG パターン」） | リダイレクト先の一覧 |
+| 見つからない（`ResourceNotFoundException`） | Controller は受け取らない。`SpringMvcConfig` の `SystemExceptionResolver` が、例外から取り出して渡す | 404 のエラー画面（`common/error/resourceNotFoundError.jsp`）。この JSP にも `<t:messagesPanel />` が書いてある |
+
+**テストは、1 でできたオブジェクトを見ています。** 演習1の⑤に出てくる `e.getResultMessages().getList().get(0).getCode()` は、次のように、外側から順に取り出しています。
+
+| 書き方 | 返すもの |
+|---|---|
+| `e.getResultMessages()` | 例外に入れた `ResultMessages`（メッセージの入れ物） |
+| `.getList()` | 入れ物の中の、`ResultMessage` のリスト |
+| `.get(0)` | リストの1つ目の `ResultMessage` |
+| `.getCode()` | そのメッセージのコード。`"e.td.todo.8001"` という文字列 |
+
+Service のテストは、画面を表示しないので、メッセージファイルを読みません。コードだけを比べるので、文言を直しても、テストは壊れません。
 
 **メッセージコードの付け方**（統一仕様「5.6 メッセージ」）：`種類.システム.機能.番号`
 
@@ -296,7 +326,7 @@ todoDescription = 説明
 | `create_未完了が5件なら作成できない_B01` | `assertEquals("e.td.todo.8001", e.getResultMessages().getList().get(0).getCode());` |
 | `finish_完了済みなら業務エラー_B02` | `assertEquals("e.td.todo.8002", e.getResultMessages().getList().get(0).getCode());` |
 
-**文言ではなくコードで比べる** ので、メッセージファイルの文言を直しても、テストは壊れません。
+**文言ではなくコードで比べます。** 取り出し方は、1節「メッセージをファイルに移す」の「メッセージコードが文言に変わるまで」で説明しています。
 
 #### 動かし方（区切り1の終わり）
 
@@ -1351,7 +1381,7 @@ mvn test -Dtest=TodoServiceImplTest
 
 #### 1. 同時実行テストで今の問題を確かめる
 
-未完了が4件あります。2つの画面から同時に登録したら、どちらが成功するでしょうか。Day14 の結果と比べます。今回はテストが別々の接続で2回の作成を開始します。端末を2つ開く必要はありません。
+未完了が4件あります。2つの画面から同時に登録したら、どちらが成功するでしょうか。Day14 の結果と比べます。今回はテストが別々の接続で2回の作成を開始します。端末を2つ開く必要はありません。モックを使わず、Service を本物の Repository とデータベースにつなぐテストです。使い分けは、[Day15](day15) の8節「層ごとのテストのやり方と、選んだ理由」にあります。
 
 `src/test/java/com/example/todo/domain/service/todo/CreateRaceTest.java` を新しく作り、次のコードを貼り付けます。テスト用の利用者とデータは毎回作り、最後に片付けます。普段の開発用 PostgreSQL を起動しておきます。
 
