@@ -1338,6 +1338,8 @@ class TodoControllerTest extends WebTestSupport {
 
 <!-- answer-state: 17 -->
 
+### 演習5の手順3：`InOrder` で分かることと、PostgreSQL を使わないと分からないこと
+
 `InOrder` で分かるのは、メソッドを呼んだ順序です。SQL で本当に同じ行をロックしたかは、別々の接続を使う `CreateRaceTest` で確かめます。先に登録した人が確定したあと、次の処理が数えると5件なので、6件目の作成を防げます。
 
 ### `src/main/java/com/example/todo/domain/repository/account/AccountRepository.java`
