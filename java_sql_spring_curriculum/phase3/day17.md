@@ -197,6 +197,7 @@ Day14 では、A も B も「4件」と数えてから登録したので、6件�
 - 区切りが終わるたびにコミットしておくと、次の区切りで分からなくなったときに、動いていた状態へ戻れます。
 - 同じファイルを、区切りごとに何度か直します。2回目からは、足す部分だけを示します。
 - `mvn` のコマンドは、どれも `（リポジトリ）\todo` フォルダで、PostgreSQL を動かした状態で実行します。
+- `mvn test` は全部のテストを、`mvn test -Dtest=クラス名` は **そのクラスのテストだけ** を動かします。クラスを指定したときは、件数が上の表より少なくて正しい状態です（[Day13](day13) の1.5節「テストの動かし方」）。
 
 > **ブラウザで確かめる前に、直したコードをアプリに反映してください。** `mvn test` が成功しても、動いているアプリは、起動したときのコードのままです。
 >
@@ -795,6 +796,8 @@ class AccountRepositoryTest {
 
 #### ここまでの確認
 
+`AccountRepositoryTest` と `TodoRepositoryTest` の2つのクラスだけを動かします。
+
 ```
 mvn test -Dtest=AccountRepositoryTest,TodoRepositoryTest
 ```
@@ -1355,13 +1358,13 @@ class TodoControllerTest extends WebTestSupport {
 
 #### 動かし方（区切り2の終わり）
 
-まず、Service のテストだけを動かします。`Tests run: 7, Failures: 0, Errors: 0` になれば、持ち主のチェックは正しく動いています。
+まず、Service のテスト（`TodoServiceImplTest`）だけを動かします。このクラスにあるのは7件です。`Tests run: 7, Failures: 0, Errors: 0` になれば、持ち主のチェックは正しく動いています。
 
 ```
 mvn test -Dtest=TodoServiceImplTest
 ```
 
-続けて `mvn test` を実行し、`Tests run: 29, Failures: 0, Errors: 0` になれば成功です。内訳は、`AccountRepositoryTest` 3・`TodoRepositoryTest` 5・`TodoServiceImplTest` 7・`TodoControllerTest` 8・`LoginTest` 5・`AccountControllerTest` 1 です。
+続けて `mvn test` で全部を動かし、`Tests run: 29, Failures: 0, Errors: 0` になれば成功です。内訳は、`AccountRepositoryTest` 3・`TodoRepositoryTest` 5・`TodoServiceImplTest` 7・`TodoControllerTest` 8・`LoginTest` 5・`AccountControllerTest` 1 です。
 
 次に、直したコードをアプリに反映し、ブラウザで確かめます。
 
@@ -1534,7 +1537,7 @@ abstract class RaceFixture {
 </details>
 </div>
 
-`mvn test -Dtest=CreateRaceTest` を実行します。ロックを実装する前なので、2件のロック待ちを確認できずに失敗するのが正しい状態です。コンパイルエラーや接続エラーは先に直します。
+`mvn test -Dtest=CreateRaceTest` を実行します。`CreateRaceTest` だけを動かすので、件数は、このクラスにある1件だけです。ロックを実装する前なので、2件のロック待ちを確認できずに失敗し、`Tests run: 1, Failures: 1` になるのが正しい状態です。コンパイルエラーや接続エラーは先に直します。
 
 #### 2. 同じアカウントの行をロックする
 
@@ -1663,8 +1666,8 @@ import com.example.todo.domain.repository.account.AccountRepository;
 
 #### 3. 実際の待ち合わせと件数を確かめる
 
-1. `mvn test -Dtest=CreateRaceTest` を再実行します。成功すれば、2つの処理が行ロックを待ち、片方だけが成功し、もう片方は上限エラーになり、未完了が5件になっています。
-2. `mvn test` で **30件** 成功することを確認します。区切り2の終わりから増えたのは、同時実行の1件です。区切り2の終わりが29件でなかった人は、そこから1件増えていれば合っています。
+1. `mvn test -Dtest=CreateRaceTest` を再実行します。動くのは、今度も `CreateRaceTest` の1件だけです。成功すれば、2つの処理が行ロックを待ち、片方だけが成功し、もう片方は上限エラーになり、未完了が5件になっています。
+2. クラスを指定しない `mvn test` で全部を動かし、**30件** 成功することを確認します。区切り2の終わりから増えたのは、同時実行の1件です。区切り2の終わりが29件でなかった人は、そこから1件増えていれば合っています。
 3. Mockito の `InOrder` で分かることと、実際に PostgreSQL を使わないと分からないことを、1つずつ説明してください。
 
 ## テストが通らないとき

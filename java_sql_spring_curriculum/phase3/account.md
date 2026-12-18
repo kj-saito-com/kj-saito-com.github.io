@@ -355,7 +355,7 @@ doThrow(new DataIntegrityViolationException("社員がいる")).when(departmentR
 
 #### 動かし方
 
-`（リポジトリ）\todo` フォルダで次を実行し、`Tests run: 3, Failures: 0, Errors: 0` になれば成功です。PostgreSQL は使いません。
+`（リポジトリ）\todo` フォルダで次を実行します。`AccountServiceImplTest` だけを動かすので、件数は、このクラスの3件です。`Tests run: 3, Failures: 0, Errors: 0` になれば成功です。PostgreSQL は使いません。
 
 ```
 mvn test -Dtest=AccountServiceImplTest
@@ -631,7 +631,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 #### 動かし方
 
-PostgreSQL が動いていることを確かめて、`（リポジトリ）\todo` フォルダで次を実行します。`Tests run: 4, Failures: 0, Errors: 0` になれば成功です。
+PostgreSQL が動いていることを確かめて、`（リポジトリ）\todo` フォルダで次を実行します。`AccountControllerTest` だけを動かすので、件数は、このクラスの4件です。`Tests run: 4, Failures: 0, Errors: 0` になれば成功です。
 
 ```
 mvn test -Dtest=AccountControllerTest
