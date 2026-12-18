@@ -428,13 +428,13 @@ import org.springframework.data.domain.PageRequest;
 
 #### 動かし方
 
-PostgreSQL が動いていることを確かめて、`（リポジトリ）\todo` フォルダで次を実行します。
+PostgreSQL が動いていることを確かめて、`（リポジトリ）\todo` フォルダで次を実行します。`-Dtest=` に書いた2つのクラスのテストだけが動くので、件数は、全部を動かしたときより少なくて正しい状態です。
 
 ```
 mvn test -Dtest=AccountRepositoryTest,TodoRepositoryTest
 ```
 
-`Tests run: 10, Failures: 0, Errors: 0`（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7）になれば、今日の SQL は正しく動いています。続けて `mvn test` を実行すると、全部で `Tests run: 41, Failures: 0, Errors: 0` になります。Service から上は変えていないので、画面もまだ Day18 と同じように動きます。
+`Tests run: 10, Failures: 0, Errors: 0`（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7）になれば、今日の SQL は正しく動いています。続けて、クラスを指定しない `mvn test` を実行すると、全部で `Tests run: 41, Failures: 0, Errors: 0` になります。Service から上は変えていないので、画面もまだ Day18 と同じように動きます。
 
 ### 演習3：1ページ分をまとめる
 
