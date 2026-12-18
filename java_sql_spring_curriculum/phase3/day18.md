@@ -816,11 +816,13 @@ form.inline { display: inline; margin: 0; }
 
 #### ここまでの確認（Service）
 
+`TodoServiceImplTest` だけを動かします。
+
 ```
 mvn test -Dtest=TodoServiceImplTest
 ```
 
-`Tests run: 9, Failures: 0, Errors: 0` になれば成功です。クラス名を付けない `mvn test` では、「更新できる」が1件失敗します。画面が、まだ `version` を送らないためです。次の⑥〜⑧で直します。
+このクラスの9件だけが動き、`Tests run: 9, Failures: 0, Errors: 0` になれば成功です。クラス名を付けない `mvn test` では、「更新できる」が1件失敗します。画面が、まだ `version` を送らないためです。次の⑥〜⑧で直します。
 
 #### 課題（続き）
 
@@ -1073,10 +1075,17 @@ class UnfinishRaceTest extends RaceFixture {
 </details>
 </div>
 
-`mvn test -Dtest=UnfinishRaceTest` を実行します。作成と「未完了に戻す」が同時に起きても、成功は片方だけです。Day17 の `CreateRaceTest.java` にある共通の準備処理を使うので、両方のファイルを残します。
+`mvn test -Dtest=UnfinishRaceTest` で、`UnfinishRaceTest` だけを動かします。このクラスのテストは1つなので、`Tests run: 1, Failures: 0, Errors: 0` になれば成功です。作成と「未完了に戻す」が同時に起きても、成功は片方だけです。Day17 の `CreateRaceTest.java` にある共通の準備処理を使うので、両方のファイルを残します。
 
-`mvn test` が40件成功したら、アプリに変更を反映します。Eclipse の人は Tomcat を再起動します。war ファイルの人は Tomcat を止め、`mvn package` で作り直した `todo.war` で `webapps` のものを置き換えてから起動します。
+続けて、クラスを指定しない `mvn test` で全部を動かします。40件成功したら、アプリに変更を反映します。Eclipse の人は Tomcat を再起動します。war ファイルの人は Tomcat を止め、`mvn package` で作り直した `todo.war` で `webapps` のものを置き換えてから起動します。
 
 まず、未完了が5件なら1件を Finish で完了にします。完了済みが2件に足りなければ、作成してすぐ Finish を押す操作を繰り返します。次に新規作成で未完了を4件にそろえ、完了済みの1件を Unfinish で戻します。5件になったら、別の完了済みの1件を戻しても上限のメッセージが出て、完了済みのままになることを確認します。
 
-**振り返り**　2つのタブから同じ ToDo を編集する場合と、別々の ToDo を同時に未完了にする場合で、守る対象がどのように違うか説明しましょう。変更をコミットします。
+**振り返り**　今日は、操作が重なる場面を2つ扱いました。
+
+1. 演習2・4：同じ ToDo の **更新画面** を2つのタブで開き、それぞれで「Update」を押して保存する
+2. 演習5の `UnfinishRaceTest`：同じ利用者の、別々の ToDo についての作成と「未完了に戻す」が、**同時に** 起きる
+
+1 と 2 のそれぞれについて、**何を守っているか** と、**どの仕組みで守っているか** を説明してください。書けたら、解答ページの「演習5：振り返り」と比べます。
+
+最後に、変更をコミットします。

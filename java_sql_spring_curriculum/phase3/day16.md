@@ -276,13 +276,13 @@ class AccountRepositoryCheckTest {
 </details>
 </div>
 
-`（リポジトリ）\todo` フォルダで、このテストだけを動かします。
+`（リポジトリ）\todo` フォルダで、このテストだけを動かします。`-Dtest=クラス名` は、「そのクラスのテストだけを動かす」という指定です。使い方と結果の読み方は、[Day13](day13) の1.5節「テストの動かし方」にあります。
 
 ```
 mvn test -Dtest=AccountRepositoryCheckTest
 ```
 
-`Tests run: 1, Failures: 0, Errors: 0` になれば、演習3に進みます。`No value present` のエラーなら、演習1の `data.sql` を実行したかを確かめます。`expected: <Taro> but was: <Yamada>` のような失敗なら、`resultMap` の列とフィールドの対応を見直します。
+このクラスのテストは1つなので、1件で正しい状態です。`Tests run: 1, Failures: 0, Errors: 0` になれば、演習3に進みます。`No value present` のエラーなら、演習1の `data.sql` を実行したかを確かめます。`expected: <Taro> but was: <Yamada>` のような失敗なら、`resultMap` の列とフィールドの対応を見直します。
 
 確かめ終わったら、**`AccountRepositoryCheckTest.java` は消します**（Day17 で、`AccountRepository` のテストを改めて作ります。残しておくと、このあとのテストの件数が、課題文より1件多くなります）。
 

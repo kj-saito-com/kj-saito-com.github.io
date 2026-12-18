@@ -463,7 +463,7 @@ class TodoServiceImplTest {
 
 #### 動かし方
 
-- `TodoServiceImplTest.java` を右クリック →「実行」→「JUnit テスト」。6つすべて緑になれば成功です。PostgreSQL は使いません。
+- `TodoServiceImplTest.java` を右クリック →「実行」→「JUnit テスト」。6つすべて緑になれば成功です。PostgreSQL は使いません。コマンドでも同じことができます。`（リポジトリ）\todo` フォルダで `mvn test -Dtest=TodoServiceImplTest` を実行すると、このクラスだけが動き、`Tests run: 6` になります（[Day13](day13) の1.5節「テストの動かし方」）。
 - `（リポジトリ）\todo` フォルダで `mvn test` を実行すると、Day13 の `TodoRepositoryTest` と合わせて `Tests run: 12, Failures: 0, Errors: 0` になります（こちらは PostgreSQL が必要です）。
 
 #### 実装ヒント

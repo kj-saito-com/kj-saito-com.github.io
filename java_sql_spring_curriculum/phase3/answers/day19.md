@@ -172,6 +172,10 @@ public interface TodoMapper {
 }
 ```
 
+### 演習1の④：見比べる
+
+`TodoSearchForm` にないフィールドは、`username` です。もし、画面から受け取った `username` で検索する作りにすると、URL に `username=hanako` のように書き足すだけで、**他人の ToDo を検索できてしまいます**（B03 違反）。画面から送られる値は、利用者が書き換えられるからです。そのため、`username` は Controller で、ログイン中のユーザーの情報から `TodoCriteria` に入れます。
+
 ## 演習2：Repository
 
 ### `src/main/java/com/example/todo/domain/repository/todo/TodoRepository.java`
@@ -1329,3 +1333,13 @@ SELECT 'search-day19-' || n, CASE WHEN n = 13 THEN 'hanako' ELSE 'demo' END,
 FROM generate_series(1, 13) AS sample(n)
 ON CONFLICT (todo_id) DO NOTHING;
 ```
+
+### 手順4：0件のときと、入力エラーのときの表示
+
+| | 0件のとき（手順4） | 入力エラーのとき（手順3で、開始日だけを4月2日にしたとき） |
+|---|---|---|
+| 一覧の場所 | 「ToDoはありません。」 | 「検索条件を確かめてください。」 |
+| 終了日の欄の横 | 何も出ない | 「終了日は開始日以降の日付を入力してください。」 |
+| 検索したか | 検索した。条件に合う ToDo がなかった | 検索していない |
+
+どちらも一覧の表は出ず、入力した検索条件は、検索フォームに残ります。0件は正しい検索の結果なので、エラーのメッセージは出ません。
