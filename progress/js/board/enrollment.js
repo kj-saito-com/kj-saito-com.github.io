@@ -8,8 +8,10 @@
 //  P2-3 確認には、送る値を全部出す
 //  P2-4 対象でなくなったら、氏名・確認・お知らせ・個人の情報をまとめて消す
 //  P2-6 DoD は、読んだときの版の番号を送る（変わっていたら断られ、読み直しを求める）
+// 段4c：次にやることに「本人が終えた」の印（done_by = 'self'。在籍の持ち主が自分で終えたもの）、受講者が初回通知を確認した日（または未確認）を足した
 import { initPage, el, clear, selectAll, latestOnly, handleError, showNotice, confirmBox, whileBusy } from '../common.js';
 import { withEnrollment, enrollmentLabel } from '../lib/errors.js';
+import { NOTICE_KEY } from '../lib/notice.js';
 import {
   OWNER_NAME, BALL_NAME, ENROLLMENT_STATUS_NAME, UNIT_STATUS_NAME, UNSET, codeLabel, stageText, dodText, personUnits, statusMap, unitStatusText,
   parseEnrollmentId,
@@ -140,12 +142,14 @@ if (ctx) {
       selectAll(c, 'programs', 'id, title, kind'),
       selectAll(c, 'profiles', 'id, code, display_name'),
     ]);
+    // 段4c：その受講者が初回通知を確認した日
+    const acks = await selectAll(c, 'notice_acks', 'profile_id, notice_key, acked_at', (q) => q.eq('profile_id', row.student_id).eq('notice_key', NOTICE_KEY), 'notice_key');
     // 書いた講師（講師だけが読むビュー。決定A）。次にやることの ID で読む
     const authorRows = steps.length
       ? await selectAll(c, 'next_step_authors', '*', (q) => q.in('next_step_id', steps.map((s) => s.id)), 'next_step_id')
       : [];
     return {
-      row, ball, stage, days, reviews, us, usn, checks, checkNotes, steps, requests, dodVersions, evaluation: evaluations[0] ?? null,
+      row, ball, stage, days, ack: acks.find((a) => a.profile_id === row.student_id) ?? null, reviews, us, usn, checks, checkNotes, steps, requests, dodVersions, evaluation: evaluations[0] ?? null,
       units: new Map(units.map((u) => [u.id, u])), unitList: units, courses, dodItems,
       authors: new Map(authorRows.map((a) => [a.next_step_id, a.created_by])),
       program: programs.find((p) => p.id === row.program_id) ?? null, profiles: new Map(profiles.map((p) => [p.id, p])), at: new Date(),
@@ -227,7 +231,8 @@ if (ctx) {
       const author = state.authors.get(s.id);
       const li = el('li', { 'data-step': s.id, className: s.done ? 'done' : null },
         el('span', { className: 'step-body', text: s.body }), ' ',
-        el('span', { className: 'hint', text: `（${when(s.created_at)}${author ? `・${nameOf(author)}` : ''}${s.done ? `・終わった${s.done_at ? ` ${when(s.done_at)}` : ''}` : ''}）` }));
+        el('span', { className: 'hint', text: `（${when(s.created_at)}${author ? `・${nameOf(author)}` : ''}${s.done ? `・終わった${s.done_at ? ` ${when(s.done_at)}` : ''}` : ''}）` }),
+        s.done && s.done_by === 'self' ? el('span', { className: 'badge by-self', text: '本人が終えた' }) : null);   // 段4c
       if (active) {
         li.append(' ', s.done
           ? button('戻す', () => act(`「${s.body}」を終わっていないに戻します。よろしいですか`, 'set_next_step_done', { p_next_step_id: s.id, p_done: false }, '次にやることを戻しました'), { className: 'undo-step' })
@@ -379,6 +384,7 @@ if (ctx) {
     content.append(
       el('p', { id: 'meta' }, `${state.program?.title ?? row.program_id}・${statusText}`, row.profile_active ? null : el('span', { className: 'badge warn', text: '停止中' }),
         `　到達段階：${stageText(row.provisional_stage)}`, el('span', { className: 'hint', text: `（${state.at.toLocaleString('ja-JP')} に読み込み）` })),
+      el('p', { id: 'notice-ack' }, `初回通知：${state.ack?.acked_at ? `${new Date(state.ack.acked_at).toLocaleDateString('ja-JP')} に確認` : '未確認'}`),   // 段4c
       el('p', {}, button('読み直す', () => { clear(ctx.notice); refresh(); }, { id: 'reload' })),
       ballSection(), reviewSection(), stepSection(), dodSection(), statusSection(), milestoneSection(), evaluationSection(),
       el('section', { id: 'diagnosis-link' }, el('h2', { text: '診断の結果' }), el('p', {}, el('a', { href: '/progress/teacher/diagnosis/', text: '講師の診断の画面を開く' }))));

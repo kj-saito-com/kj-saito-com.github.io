@@ -57,3 +57,8 @@ input.evidence { font: inherit; width: 100%; box-sizing: border-box; }
 
 /* 段4b：個人の画面の確認は、送る値を行ごとに出す（Codex 段4b の指摘 P2-3） */
 .confirm-lines .confirm p { white-space: pre-wrap; }
+/* 段4c：受講者の画面 */
+.first-notice { border: 2px solid #2a6ab0; border-radius: .4rem; padding: .5rem 1rem; margin: 1rem 0; background: #f3f8ff; }
+.notice-text { border-top: 1px solid #ccc; margin-top: 2rem; color: #333; }
+ul.inline-list li { display: inline-block; margin-right: 1rem; }
+#dod li.checked { color: #555; }
