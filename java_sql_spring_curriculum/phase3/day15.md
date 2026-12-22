@@ -83,6 +83,22 @@ public class TodoController {
 
 **Form** は、画面から送られてきた値を入れるクラスです。ブラウザから `todoTitle=牛乳を買う` が送られてくると、Spring MVC が `TodoForm` の `setTodoTitle("牛乳を買う")` を呼んで値を入れてくれます（**バインド**）。
 
+送られてくる値は、POST で送られるフォームの値でも、GET の URL（`?todoTitle=…`）でも、名前が同じフィールドに入ります。Form に置いたフィールドは、画面に入力欄がなくても、利用者が URL やブラウザの開発者ツール（Day11 演習1）で値を送れば入ります。逆に、Form にない名前の値は無視されます。そのため、画面から受け取ってはいけない値は、Form に置きません。
+
+**例**：Phase2 で使った従業員（`employees`）のデータを、従業員が自分で直す画面を考えます。画面にあるのは、メールアドレスの入力欄だけです。Form を次のように作ったとします。
+
+```java
+public class ProfileForm {
+    /** メールアドレス。画面に入力欄がある。 */
+    private String email;
+    /** 給与。画面に入力欄はない。 */
+    private Integer salary;
+    // getter・setter は省略
+}
+```
+
+画面に給与の入力欄がなくても、利用者が開発者ツールで `salary` の入力欄を足して `email=taro@example.com&salary=9999999` を送れば、`salary` にも 9999999 が入ります。この Form の値をそのまま保存する作りなら、従業員が自分の給与を書き換えられてしまいます。`ProfileForm` に `salary` を置かなければ、`salary=9999999` は入れる先がないので無視されます（エラーにもなりません）。
+
 Form とドメイン層の `Todo` は、別のクラスにします。`Todo` には ID や作成日時など、画面から受け取ってはいけない項目があるからです。
 
 ### 3.2 Bean Validation（入力チェック）
