@@ -28,11 +28,13 @@ title: "Day 20: 総合テストとレビュー - 解答例"
 
 ## 演習2: 例外が起きたときの画面とログを確かめる
 
-| | 画面 | ログ（Console・`todo-application.log`） | 監視ログ（`todo-monitoring.log`） |
+| | 画面 | ログ（Console・`todo-application.log`） | 監視ログ（Tomcat を起動したときの `log` フォルダの `todo-monitoring.log`） |
 |---|---|---|---|
 | 1. 見つからない | 404。タイトル「Resource Not Found Error!」、`[e.xx.fw.5001] Resource not found.` と「ToDoが見つかりません。（ID：nothing）」 | `WARN` で `[e.xx.fw.5001]` と `ResourceNotFoundException`（コード `e.td.todo.5001`） | 出ない |
 | 2. 業務エラー | 一覧画面のまま、「未完了のToDoは5件までです。どれかを完了にしてから操作してください。」 | `WARN` で `[e.xx.fw.8001]` と `BusinessException`（コード `e.td.todo.8001`） | 出ない |
 | 3. システムエラー | 500。タイトル「System Error!」、`[e.xx.fw.9001] System error occurred!` | `ERROR` で `[e.xx.fw.9001] Could not open JDBC Connection for transaction` と、スタックトレース | `ERROR` で同じ1行 |
+
+監視ログは、Console ビューには出ません。`todo-monitoring.log` を開いて確かめます。Eclipse から起動したときは、Eclipse を入れたフォルダの下の `log` フォルダにあります（本文の2.3節「ログ」）。プロジェクトの下の `log` フォルダにある `todo-monitoring.log` は `mvn test` のときのもので、3のあとでも空のままのことがあります。
 
 {:start="4"}
 4. 詳しい内容を画面に出すと、攻撃する人に、サーバーの構成（データベースの種類、ホスト名、ポート番号、使っているライブラリ）を教えることになるからです。また、利用者にとっては意味の分からない情報です。利用者には「システムエラーが発生した」ことだけを伝え、詳しい内容はログに残して、開発者・運用担当者が調べます。画面の例外コード（`e.xx.fw.9001`）は、問い合わせを受けたときに、どの種類のエラーかを確かめる手がかりになります。
