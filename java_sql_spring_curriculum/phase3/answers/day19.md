@@ -192,7 +192,7 @@ B03 です。一覧と検索に出てくるのは、ログインしている人�
 
 検索フォームは GET で送るので、検索条件は URL に付きます（例：`/todo/list?todoTitle=牛乳&finished=true`）。Spring MVC は、URL のパラメータと同じ名前のフィールドが Form にあれば、そこに値を入れます（Day15 の3.1節「Form」の **バインド**）。
 
-`TodoSearchForm` に `username` があり、その値で検索する作りだと、アドレス欄で URL の最後に `&username=hanako` と書き足すだけで、hanako の ToDo を探す SQL が実行されます。画面に入力欄がなくても、URL は誰でも書き換えられます。これでは B03 を守れません。
+`TodoSearchForm` に `username` があり、その値で検索する作りだと、アドレス欄で URL の最後に `&username=hanako` と書き足すだけで、hanako の ToDo を探す SQL が実行されます。画面に入力欄がなくても、URL は誰でも書き換えられます（入力欄のないフィールドにも値が入る例は、Day15 の3.1節「Form」にあります）。これでは B03 を守れません。
 
 `TodoSearchForm` に `username` がなければ、URL に書いても入れる先がないので、無視されます。
 
