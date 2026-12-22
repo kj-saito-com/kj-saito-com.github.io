@@ -331,7 +331,10 @@ public class TodoSearchForm implements Serializable {
 
 **④ 見比べる**
 
-`TodoCriteria` と `TodoSearchForm` を見比べて、`TodoSearchForm` にないフィールドはどれか、それを画面から受け取ると何が困るかを、メモに1〜2行で書いてください。
+`TodoCriteria` と `TodoSearchForm` を見比べて、次の2つをメモに1〜2行で書いてください。
+
+1. `TodoSearchForm` にないフィールドはどれですか。
+2. そのフィールドを画面から受け取る作り（`TodoSearchForm` に置き、その値で検索する作り）にすると、統一仕様のどの業務ルールを守れなくなりますか。業務ルールの番号（B01 など）と、守れなくなる理由を書きます。
 
 ### 演習2: Repository（難易度：応用）
 
