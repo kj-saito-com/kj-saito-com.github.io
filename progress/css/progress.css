@@ -40,3 +40,20 @@ summary { cursor: pointer; }
 code { font-family: ui-monospace, monospace; font-size: .9em; }
 pre code { font-size: inherit; }
 input.comment, input.unit-note { font: inherit; width: 100%; box-sizing: border-box; }
+/* 講師のボード（段4b） */
+.filters { display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: center; margin: .3rem 0; }
+.filters label { display: inline-block; margin: 0; }
+label.check { display: inline-block; }
+table.board th button.sort { font: inherit; font-weight: bold; padding: 0; border: none; background: none; cursor: pointer; text-align: left; }
+table.board.projector { font-size: 1.5em; }   /* 映す用は本文の1.5倍（決定B-2） */
+.ball .owner { display: inline-block; padding: 0 .4rem; border-radius: .3rem; font-weight: bold; }
+.ball-teacher .owner { background: #fde2c8; border: 1px solid #c0601a; }
+.ball-student .owner { background: #d8ecff; border: 1px solid #2a6ab0; }
+.review { border: 1px solid #ccc; padding: .3rem .8rem; margin: .5rem 0; }
+#next-steps li.done .step-body { text-decoration: line-through; color: #666; }
+.dod-item { margin: .3rem 0; }
+input.evidence { font: inherit; width: 100%; box-sizing: border-box; }
+.scores { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+
+/* 段4b：個人の画面の確認は、送る値を行ごとに出す（Codex 段4b の指摘 P2-3） */
+.confirm-lines .confirm p { white-space: pre-wrap; }

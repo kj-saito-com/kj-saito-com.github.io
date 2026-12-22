@@ -1,7 +1,7 @@
 // 受講者の診断 /progress/diagnosis/（仕様/段3b_診断と提出.md §5.3・§6）
 // 決まり、割り当てられた問題、提出、SQL の実行の欄、出した答えと履歴、決めた単元の結果。
 // 正誤・可不可・ひと言は、講師がその単元を決めた後だけ（DB に行ができてから）出る。期待する結果・2つ目のデータはここには来ない
-import { initPage, el, clear, selectAll, latestOnly, handleError, showNotice, whileBusy } from './common.js';
+import { initPage, el, clear, selectAll, latestOnly, handleError, showNotice, whileBusy, recheckMe } from './common.js';
 import { SET_NAME, KIND_NAME, STATUS_NAME, RESULT_NAME, when, body, sortUnits, answersView, rowsTable } from './diagnosis-common.js';
 import { draftKey, readDraft, saveDraft, dropDraft, clearDrafts } from './lib/drafts.js';
 import { runSql, stopAllSql, TIMEOUT_MS } from './sql-runner.js';
@@ -113,6 +113,8 @@ if (ctx) {
     });
     const answers = () => boxes.map((b) => b.box.value);
     const submit = el('button', { type: 'button', className: 'primary submit', text: latest ? '出し直す' : '提出する' });
+    // 受け取られたが、出した答えをまだ読み直せていない提出（#48 の2）。読み直すまで「受け取りました」を出し続ける
+    let accepted = null;
     function update() {
       let over = false;
       for (const b of boxes) {
@@ -122,10 +124,11 @@ if (ctx) {
         over ||= n > limit;
       }
       submit.disabled = over;
-      const changed = answers().some((a, i) => a !== (latest?.answers[i] ?? ''));
-      const saved = saveDraft(localStorage, key, answers(), latest?.answers);
+      const last = accepted ?? latest;
+      const changed = answers().some((a, i) => a !== (last?.answers[i] ?? ''));
+      const saved = saveDraft(localStorage, key, answers(), last?.answers);
       status.textContent = [
-        latest ? `受け取りました（${when(latest.submitted_at)}）` : 'まだ提出していません',
+        last ? `受け取りました（${when(last.submitted_at)}）` : 'まだ提出していません',
         !changed ? '' : saved ? 'まだ提出していない書きかけがあります（このブラウザにだけ残ります）' : '書きかけをこのブラウザに残せません。早めに提出してください',
       ].filter(Boolean).join('。');
     }
@@ -136,12 +139,34 @@ if (ctx) {
       await whileBusy(card, async () => {
         try {
           sendingNow(1);
-          const { error } = await ctx.rpc('submit_answer', { p_round_id: round.round_id, p_problem_id: problem.id, p_answers: sending });
+          const { data: at, error } = await ctx.rpc('submit_answer', { p_round_id: round.round_id, p_problem_id: problem.id, p_answers: sending });
           if (error) throw error;
           dropDraft(localStorage, key, sending);   // 出した分は DB から読める（決定2-7）
-          // 履歴が1回に読める行の数を超えても、最新まで読む（Codex の指摘 P2-3）
-          const data = await selectAll(ctx.client, 'submissions', SUBMISSION, (q) => q.eq('round_id', round.round_id).eq('problem_id', problem.id));
+          // 先に受け取ったことを出す。この後の読み直しだけが失敗しても、提出の失敗に見せない（#48 の2）
+          // 状態の文だけを書き換える（update は書きかけを保存し直すので、送っている間に別のタブで書いた書きかけを消してしまう）
+          accepted = { answers: sending, submitted_at: at };
+          submit.textContent = '出し直す';
+          status.textContent = `受け取りました（${when(at)}）`;
+          const notReread = () => {
+            card.classList.add('reload-needed');
+            showNotice(message, { title: `受け取りました（${when(at)}）。ただし、出した答えを読み直せませんでした`, message: '「読み直す」を押してください。出し直す必要はありません' });
+          };
+          let data;
+          try {
+            // 履歴が1回に読める行の数を超えても、最新まで読む（Codex の指摘 P2-3）
+            data = await selectAll(ctx.client, 'submissions', SUBMISSION, (q) => q.eq('round_id', round.round_id).eq('problem_id', problem.id));
+          } catch (e) {
+            if (!ctx.alive()) return;
+            notReread();
+            return;
+          }
           if (!ctx.alive()) return;
+          // 読み直した履歴に、受け取られた提出が無い（停止された直後の0行など）。まだ出していないカードに置き換えず、
+          // 自分のプロフィールを確かめてから、受け取ったことを出したままにする（Codex 段4b の指摘 P2-5）
+          if (!data.some((s) => Date.parse(s.submitted_at) === Date.parse(at))) {
+            if (await recheckMe(ctx)) notReread();
+            return;
+          }
           const next = problemCard(round, problem, data, null);
           card.replaceWith(next);
           next.querySelector('.submit').focus();

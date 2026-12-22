@@ -291,7 +291,11 @@ if (ctx) {
         () => act(async () => {
           await rpc('decide_unit', { p_round_id: round.id, p_enrollment_id: id, p_unit_id: unit.id, p_status: status, p_note: text, p_last_submission_id: last, p_unit_version: version });
           typed.delete(k);
-        }, `${label(id)} の「${unit.title}」を「${STATUS_NAME[status]}」に決めました`));
+        }, `${label(id)} の「${unit.title}」を「${STATUS_NAME[status]}」に決めました`),
+        () => { noteBox.readOnly = false; });
+      // 確認の間は覚え書きを書き換えられなくする（送る値と欄の中身を同じに保つ。#48 の1）。
+      // 前の確認が閉じたとき（confirmBox の中）に戻されるので、新しい確認を出した後に止める
+      noteBox.readOnly = true;
     };
     box.append(el('label', {}, '覚え書き（講師だけが見ます。2,000文字まで）', noteBox),
       el('div', { className: 'inline decide' }, result ? '決め直す：' : 'この単元を決める：', ...Object.keys(STATUS_NAME).map((s) => button(STATUS_NAME[s], () => decide(s), { 'data-status': s }))), area);

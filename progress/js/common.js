@@ -158,19 +158,31 @@ export async function whileBusy(root, fn) {
 
 // 画面の中で確かめる（ブラウザのダイアログは使わない）。はい → onYes（送っている間はページの操作を止める）。
 // 送る値は、確認を出す前に呼ぶ側で決めておき、確認の文に出したものを onYes でそのまま送る（決定3）
-export function confirmBox(container, text, onYes) {
+// onClose（任意）：確認が閉じたとき（はいの後・やめる・別の確認に置き換わったとき）に1回だけ呼ぶ（#48 の1）
+const confirmClosers = new WeakMap();
+export function confirmBox(container, text, onYes, onClose) {
+  confirmClosers.get(container)?.();
   clear(container);
   const yes = el('button', { type: 'button', className: 'primary', text: 'はい' });
   const no = el('button', { type: 'button', text: 'やめる' });
   const box = el('div', { className: 'confirm', role: 'alertdialog' }, el('p', { text }), yes, ' ', no);
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    box.remove();
+    if (confirmClosers.get(container) === close) confirmClosers.delete(container);
+    onClose?.();
+  };
+  confirmClosers.set(container, close);
   yes.addEventListener('click', async () => {
     try {
       await whileBusy(container.closest('main') ?? document.body, onYes);
     } finally {
-      box.remove();
+      close();
     }
   });
-  no.addEventListener('click', () => box.remove());
+  no.addEventListener('click', close);
   container.append(box);
   yes.focus();
 }
@@ -219,18 +231,23 @@ export function initAdminPage() {
   return initPage(['admin']);
 }
 
+// 停止・降格されたかもしれないときに、自分のプロフィールを読み直す。この画面に居てよければ true。
+// そうでなければ入口に移るか「使えません」を出して false（handleError の拒否と、提出の後の読み直し〔Codex 段4b の指摘 P2-5〕で使う）
+export async function recheckMe(ctx) {
+  const { session, profile } = await loadMe(ctx.client);
+  if (!ctx.alive()) return false;
+  if (!session) { location.replace(ENTRY); return false; }
+  if (!profile) { showUnavailable(document.querySelector('main'), ctx.client); return false; }
+  if (!ctx.roles.includes(profile.role)) { location.replace(ENTRY); return false; }
+  return true;
+}
+
 // 拒否・失敗の扱い（§8.2）。prefix は在籍の記号など（§8.3）
 export async function handleError(ctx, error, prefix = '') {
   if (!ctx.alive()) return;   // 利用者が変わって離れた画面には、何も出さない
   const c = classifyError(error);
   if (c.kind === 'session') { location.replace(ENTRY); return; }
-  if (c.kind === 'forbidden') {
-    // 停止・降格されたかもしれないので、自分のプロフィールを読み直す
-    const { session, profile } = await loadMe(ctx.client);
-    if (!session) { location.replace(ENTRY); return; }
-    if (!profile) { showUnavailable(document.querySelector('main'), ctx.client); return; }
-    if (!ctx.roles.includes(profile.role)) { location.replace(ENTRY); return; }
-  }
+  if (c.kind === 'forbidden' && !(await recheckMe(ctx))) return;
   const message = c.kind === 'other' || !prefix ? c.message : `${prefix}：${c.message}`;
   showNotice(ctx.notice, { title: c.title, message, kind: 'error' });
 }
