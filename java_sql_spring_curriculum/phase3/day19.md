@@ -168,12 +168,12 @@ TERASOLUNA の `<t:pagination>` タグに `Page` を渡すと、ページ切り�
 
 `demo` でログインしている人が、タイトルに「買い物」、作成日（開始）に2026年4月1日を入れて、「検索」を押したとします。値は、次の順に渡っていきます。演習で迷ったら、今どこを作っているのかを、ここで確かめてください。
 
-1. **URL のパラメータ**：ブラウザが `GET /todo/list?todoTitle=買い物&createdFrom=2026-04-01` を送ります（入力していない項目は、省いて書いています）。
+1. **URL のパラメータ**：ブラウザが `GET /todo/todo/list?todoTitle=買い物&createdFrom=2026-04-01` を送ります（先頭の `/todo` は、アプリ名のコンテキストパスです。入力していない項目は、省いて書いています）。
 2. **`TodoSearchForm`**：Spring MVC が、URL のパラメータを、同じ名前のフィールドに入れます。ページの指定（`page`・`size`）は、`Pageable` に入ります。今は指定がないので、1ページ目の10件です。
 3. **`TodoCriteria`**：Controller が、`TodoSearchForm` の値を詰め替えます。**ここで、ログイン中の人のユーザー名（`demo`）が、`username` に加わります。** URL には、なかった値です。
 4. **SQL の `#{…}`**：Service を通って Repository に渡り、`TodoCriteria` の値が SQL に入ります。例えば `#{criteria.createdFrom}` には、2026年4月1日が入ります。
 5. **`Page`**：見つかった行は、MyBatis が1行ずつ `Todo` に入れます。Service が、1ページ分の `Todo` と全件数を、1つの `Page` にまとめて返します。
-6. **Model**：Controller が、`Page` を `page` という名前で Model に入れます。`TodoSearchForm` は、Spring MVC が `todoSearchForm` という名前で Model に入れています。
+6. **Model**：Controller が、`Page` を `page` という名前で Model に入れます。`TodoSearchForm` は、`addAttribute` を書かなくても、2の前に `todoSearchForm` という名前で Model に入っています（`@ModelAttribute` を付けたメソッドの働きです。Day15 の `setUpForm` と同じです）。
 7. **JSP の `${…}`**：`${page.totalElements}` で全件数を、`${page.content}` を1件ずつ繰り返して、ToDo を表示します。
 
 **2ページ目のリンクを押したとき**
@@ -723,11 +723,24 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
 </details>
 </div>
 
-**貼り付けたら、読む**：次の3つの `${…}` は、`TodoController` のどの行で入れた値ですか。②のコードから探して、メモに書いてください。
+**貼り付けたら、読む**：次は、貼り付けた `list.jsp` から、4か所を抜き出したものです（間の行は省いています）。
 
-1. `${f:h(page.totalElements)}`
-2. `${f:h(todo.todoTitle)}`（`todo` という名前は、まず `list.jsp` の中で探す）
-3. `${f:query(todoSearchForm)}`（`model.addAttribute` と書いた行は、ありません）
+```jsp
+<p>${f:h(page.totalElements)}件中 …件</p>
+
+<c:forEach items="${page.content}" var="todo">
+
+<td class="${todo.finished ? 'strike' : ''}">${f:h(todo.todoTitle)}</td>
+
+<t:pagination page="${page}" outerElementClass="pagination"
+    criteriaQuery="${f:query(todoSearchForm)}" />
+```
+
+次の3つの値は、`TodoController` のどこで Model に入れたものですか。②のコードから探して、メモに書いてください。
+
+1. `${f:h(page.totalElements)}` の `page`
+2. `${f:h(todo.todoTitle)}` の `todo`（この名前は、`TodoController` にはありません。上の4か所の中から、先に探します）
+3. `${f:query(todoSearchForm)}` の `todoSearchForm`（`model.addAttribute` と書いた行は、ありません。Model に入れる所と、URL の値を入れる所の、2つを探します）
 
 迷ったら、「2.4 検索の1回のリクエストで、値が通る道」の5〜7を見直します。
 
