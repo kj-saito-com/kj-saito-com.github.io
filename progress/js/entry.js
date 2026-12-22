@@ -65,7 +65,8 @@ async function start() {
       location.replace(ADMIN_TOP);
       return;
     case 'teacher':
-      main.append(el('p', { className: 'pending', text: '講師のボードは準備中です' }),
+      // 段4b：「講師のボードは準備中」をボードへのリンクに替えた
+      main.append(el('p', {}, el('a', { href: '/progress/board/', text: '講師のボード' })),
         el('p', {}, el('a', { href: '/progress/teacher/diagnosis/', text: '診断' })));
       break;
     default:
