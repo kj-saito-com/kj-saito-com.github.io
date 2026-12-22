@@ -1157,6 +1157,18 @@ typeMismatch.todoSearchForm.createdTo = 終了日を正しい日付で入力し�
 </html>
 ```
 
+### 演習4の③：`${…}` の値は、どこで入れたか
+
+| `${…}` | 値を入れた行 | 説明 |
+|---|---|---|
+| `${f:h(page.totalElements)}` | `showPage` の `model.addAttribute("page", page);` | `page` という名前で入れた `Page` の `getTotalElements()` が呼ばれる |
+| `${f:h(todo.todoTitle)}` | 同じ `model.addAttribute("page", page);` | `todo` は、Model に入れた名前ではない。`list.jsp` の `<c:forEach items="${page.content}" var="todo">` が、`page` の中の `Todo` を1件ずつ取り出して付けた名前 |
+| `${f:query(todoSearchForm)}` | `list` の引数の `@Validated TodoSearchForm todoSearchForm` | 引数に書いた Form は、Spring MVC が、クラス名の先頭を小文字にした名前（`todoSearchForm`）で Model に入れる。だから `model.addAttribute` を書かなくても使える |
+
+3つ目の空の入れ物は、`@ModelAttribute` を付けた `setUpSearchForm` が、`list` より先に作って Model に入れています。そこに、Spring MVC が URL のパラメータの値を入れて、`list` の引数に渡します。
+
+ToDo のタイトルも検索条件も、もとは利用者が入力した文字です。そのため、画面に出すときは `f:h()` でエスケープします（Day15 の7.2節「XSS 対策：画面に出す値は必ず `f:h()` でエスケープする」）。リンクの URL に付けるときは、`f:query()` が、URL に使える形に変換します。
+
 ### `src/test/java/com/example/todo/app/todo/TodoControllerTest.java`
 
 ```java

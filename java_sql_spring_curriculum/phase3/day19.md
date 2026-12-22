@@ -14,12 +14,22 @@ Day18 の40件が成功したら、作業ブランチ `day19` を作ります。
 
 ### 1.1 検索フォームと検索条件
 
-| クラス | 層 | 役割 |
-|---|---|---|
-| `TodoSearchForm` | アプリケーション層 | 画面から送られた検索条件（タイトル、完了状態、作成日）を受け取る |
-| `TodoCriteria` | ドメイン層（`domain.repository.todo`） | Repository に渡す検索条件。画面の項目に加えて、**持ち主**（ログイン中のユーザー）を持つ |
+今日は、検索条件を入れるクラスを2つ作ります。**Criteria**（クライテリア）は「条件」という意味の言葉で、`TodoCriteria` は、検索条件を1つにまとめたクラスです。現場でも、検索条件のクラスによく使われる名前です。
 
-画面の Form をそのまま Repository に渡さず、ドメイン層の `TodoCriteria` に詰め替えるのは、Day15 の `TodoForm` → `Todo` と同じ理由です。ドメイン層は画面のことを知らないようにします。持ち主は、画面からは受け取らず、Controller でログイン中のユーザー名を入れます。
+前からある `Todo` と並べると、違いは次のとおりです。
+
+| クラス | 層 | 誰が値を入れるか | 何に使うか |
+|---|---|---|---|
+| `TodoSearchForm` | アプリケーション層（`app.todo`） | **利用者が画面から**。URL のパラメータを、Spring MVC が入れる | 画面から送られた検索条件（タイトル、完了状態、作成日）を受け取る。検索フォームに、入力した値を残す |
+| `TodoCriteria` | ドメイン層（`domain.repository.todo`） | **Controller**。画面の検索条件は `TodoSearchForm` から詰め替え、**持ち主** は、ログイン中の人の情報から入れる | Repository に渡して、SQL の条件にする |
+| `Todo` | ドメイン層（`domain.model`） | 検索では、**データベースから**。見つかった行の値を、MyBatis が入れる | 見つかった ToDo 1件分。一覧に表示する |
+
+`TodoSearchForm` と `TodoCriteria` は、よく似ています。それでも1つにまとめず、Controller で詰め替えるのは、次の2つのためです。
+
+- **画面が変わっても、Repository を直さずに済む**：例えば、作成日の入力欄を「今月」「先月」から選ぶ形に変えても、詰め替えるときに開始日と終了日に直せば、`TodoCriteria` と SQL はそのまま使えます。Repository が `TodoSearchForm` を受け取る作りだと、画面を変えるたびに Repository も直すことになります。
+- **画面から受け取ってはいけない値を、受け取る入れ物に置かずに済む**：Form に置いたフィールドには、画面に入力欄がなくても、利用者が URL で値を送れば入ります（[Day15 の3.1節「Form」](day15#31-form)）。持ち主は `TodoCriteria` にだけ置き、利用者が書き換えられないログイン中の人の情報から入れます（[Day16 の4.2節「ログイン中の人の情報は、どこにあるのか」](day16#42-ログイン中の人の情報はどこにあるのか)）。
+
+Day15 で `TodoForm` を `Todo` に詰め替えたのも、同じ2つの理由です。
 
 **検索フォームは GET で送ります。** 検索はデータを変えない操作なので、GET でよく（Day11）、検索条件が URL のクエリ文字列に残るので、ブックマークしたり、ページ切り替えのリンクに条件を付けたりできます。
 
@@ -153,6 +163,24 @@ Controller の引数に `Pageable` を書くと、リクエストの `page`（�
 TERASOLUNA の `<t:pagination>` タグに `Page` を渡すと、ページ切り替えのリンク（« ‹ 1 2 3 › »）を作ってくれます。`criteriaQuery="${f:query(todoSearchForm)}"` を付けると、検索条件（`todoTitle=…&finished=…`）もリンクに付くので、ページを切り替えても検索条件が保たれます。
 
 **最後のページより後ろを開いたとき**：10件しかないのに URL で `page=1`（2ページ目）を開くと、データが0件のページになります。件数を「10件中 11〜10件」のように表示すると数字が逆転するので、統一仕様の F01 のとおり、「このページにはToDoがありません」と1ページ目へのリンクを表示します。
+
+### 2.4 検索の1回のリクエストで、値が通る道
+
+`demo` でログインしている人が、タイトルに「買い物」、作成日（開始）に2026年4月1日を入れて、「検索」を押したとします。値は、次の順に渡っていきます。演習で迷ったら、今どこを作っているのかを、ここで確かめてください。
+
+1. **URL のパラメータ**：ブラウザが `GET /todo/list?todoTitle=買い物&createdFrom=2026-04-01` を送ります（入力していない項目は、省いて書いています）。
+2. **`TodoSearchForm`**：Spring MVC が、URL のパラメータを、同じ名前のフィールドに入れます。ページの指定（`page`・`size`）は、`Pageable` に入ります。今は指定がないので、1ページ目の10件です。
+3. **`TodoCriteria`**：Controller が、`TodoSearchForm` の値を詰め替えます。**ここで、ログイン中の人のユーザー名（`demo`）が、`username` に加わります。** URL には、なかった値です。
+4. **SQL の `#{…}`**：Service を通って Repository に渡り、`TodoCriteria` の値が SQL に入ります。例えば `#{criteria.createdFrom}` には、2026年4月1日が入ります。
+5. **`Page`**：見つかった行は、MyBatis が1行ずつ `Todo` に入れます。Service が、1ページ分の `Todo` と全件数を、1つの `Page` にまとめて返します。
+6. **Model**：Controller が、`Page` を `page` という名前で Model に入れます。`TodoSearchForm` は、Spring MVC が `todoSearchForm` という名前で Model に入れています。
+7. **JSP の `${…}`**：`${page.totalElements}` で全件数を、`${page.content}` を1件ずつ繰り返して、ToDo を表示します。
+
+**2ページ目のリンクを押したとき**
+
+HTTP は、前のリクエストを覚えていません（Day11 の1.5節「HTTPはステートレス：Cookieとセッション」）。リンクに `page=1` しかなければ、検索条件のない2ページ目になってしまいます。
+
+そこで、2.3節「画面：`t:pagination`」の `${f:query(todoSearchForm)}` で、Model の `todoSearchForm` の値を、URL の形に戻してリンクに付けます。リンクは `?page=1&size=10&createdFrom=2026-04-01&…` のようになり、押すと、同じ検索条件で、もう一度1から始まります。**リンクに `username` は付きません。** 2ページ目でも、3でログイン中の人の情報から入れ直します。
 
 ## 3. 開始日と終了日を比べる（B09）
 
@@ -694,6 +722,14 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
 
 </details>
 </div>
+
+**貼り付けたら、読む**：次の3つの `${…}` は、`TodoController` のどの行で入れた値ですか。②のコードから探して、メモに書いてください。
+
+1. `${f:h(page.totalElements)}`
+2. `${f:h(todo.todoTitle)}`（`todo` という名前は、まず `list.jsp` の中で探す）
+3. `${f:query(todoSearchForm)}`（`model.addAttribute` と書いた行は、ありません）
+
+迷ったら、「2.4 検索の1回のリクエストで、値が通る道」の5〜7を見直します。
 
 **④ `TodoControllerTest`**　作成直後の一覧が `List` から `Page` に変わります。`import java.util.List;` を `import org.springframework.data.domain.Page;` に替え、「作成すると一覧に表示される」を次に置き換えます。「一覧には自分のToDoだけが表示される_B03」は、他人のデータを用意する下の日付テストにまとめるので削除します。**更新・未完了などのテストは残します。**
 
