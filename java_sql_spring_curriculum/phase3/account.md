@@ -4,9 +4,9 @@ title: "発展A：アカウント登録とパスワードのハッシュ化"
 ---
 # 発展A：アカウント登録とパスワードのハッシュ化
 
-Day19 の完成形（43件成功）から独立して進めます。開始前に変更をコミットし、Day19 の最終コミット（Day20 でアプリやテストを直した人は、Day20 の最終コミット）を起点に `git switch -c extra-account 起点のコミットID` で新しいブランチを作ります。`起点のコミットID` は `git log --oneline` で調べた値に置き換えます。ブランチを切り替えてもデータベースは切り替わりません。両方試す場合は、先に発展A、次に列を増やす発展Bの順がおすすめです。
+Day19 の完成形（44件成功）から独立して進めます。開始前に変更をコミットし、Day19 の最終コミット（Day20 でアプリやテストを直した人は、Day20 の最終コミット）を起点に `git switch -c extra-account 起点のコミットID` で新しいブランチを作ります。`起点のコミットID` は `git log --oneline` で調べた値に置き換えます。ブランチを切り替えてもデータベースは切り替わりません。両方試す場合は、先に発展A、次に列を増やす発展Bの順がおすすめです。
 
-切り替えたら、`todo` フォルダで `mvn clean test` を実行します。別のブランチでコンパイルしたクラスを消してから、43件が成功することを確かめます（Day20 でテストを足した人は、その分だけ多くなります）。
+切り替えたら、`todo` フォルダで `mvn clean test` を実行します。別のブランチでコンパイルしたクラスを消してから、44件が成功することを確かめます（Day20 でテストを足した人は、その分だけ多くなります）。
 
 ## 学習の目的
 
@@ -361,7 +361,7 @@ doThrow(new DataIntegrityViolationException("社員がいる")).when(departmentR
 mvn test -Dtest=AccountServiceImplTest
 ```
 
-続けて `mvn test` を実行すると、全部で `Tests run: 46, Failures: 0, Errors: 0` になります（Day19 の終わりの43件に、演習2の3件が加わります）。
+続けて `mvn test` を実行すると、全部で `Tests run: 47, Failures: 0, Errors: 0` になります（Day19 の終わりの44件に、演習2の3件が加わります）。
 
 > **「同時に同じユーザー名が登録されたら登録できない_B06」だけが失敗するとき**：`DuplicateKeyException` が投げられたと出ていれば、`AccountServiceImpl` の `create` で、登録するときの例外を業務エラーに変えていません。「3. 重複のチェック（B06）」を見直してください。
 
@@ -637,7 +637,7 @@ PostgreSQL が動いていることを確かめて、`（リポジトリ）\todo
 mvn test -Dtest=AccountControllerTest
 ```
 
-続けて `mvn test` を実行すると、全部で `Tests run: 49, Failures: 0, Errors: 0` になります。
+続けて `mvn test` を実行すると、全部で `Tests run: 50, Failures: 0, Errors: 0` になります。
 
 - 「登録画面はログインしなくても表示できる」が失敗したら、④の設定の場所と URL を見直します。
 - 「確認用パスワードが違うとエラーになる」が失敗したら、②の Validator と、③の `TODO（演習3）` の2か所を見直します。
@@ -774,9 +774,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 #### 動かし方
 
-`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 52, Failures: 0, Errors: 0` になれば成功です（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7・`AccountServiceImplTest` 3・`TodoServiceImplTest` 13・`AccountControllerTest` 7・`TodoControllerTest` 12・同時実行テスト2件・`LoginTest` 5）。
+`（リポジトリ）\todo` フォルダで `mvn test` を実行し、`Tests run: 53, Failures: 0, Errors: 0` になれば成功です（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7・`AccountServiceImplTest` 3・`TodoServiceImplTest` 14・`AccountControllerTest` 7・`TodoControllerTest` 12・同時実行テスト2件・`LoginTest` 5）。
 
-> **Day19 の終わりが43件でなかった人**：演習2〜4の件数も、同じ数だけ違います。多くても、失敗がなければ、そのまま進めて構いません。
+> **Day19 の終わりが44件でなかった人**：演習2〜4の件数も、同じ数だけ違います。多くても、失敗がなければ、そのまま進めて構いません。
 
 ### 演習5: ブラウザで動かす（難易度：基本）
 

@@ -1178,6 +1178,14 @@ class TodoServiceImplTest {
     }
 
     @Test
+    void finish_他人のToDoは完了にできない_B03() {
+        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", "other", false)));
+
+        assertThrows(ResourceNotFoundException.class, () -> todoService.finish("id-1", ME));
+        verify(todoRepository, never()).update(any());
+    }
+
+    @Test
     void delete_他人のToDoは削除できない_B03() {
         when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", "other", false)));
 
@@ -1693,6 +1701,14 @@ class TodoServiceImplTest {
         BusinessException e = assertThrows(BusinessException.class, () -> todoService.finish("id-1", ME));
 
         assertEquals("e.td.todo.8002", e.getResultMessages().getList().get(0).getCode());
+    }
+
+    @Test
+    void finish_他人のToDoは完了にできない_B03() {
+        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", "other", false)));
+
+        assertThrows(ResourceNotFoundException.class, () -> todoService.finish("id-1", ME));
+        verify(todoRepository, never()).update(any());
     }
 
     @Test

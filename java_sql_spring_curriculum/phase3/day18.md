@@ -8,13 +8,13 @@ title: "Day 18: 説明と更新、楽観ロック、未完了に戻す"
 
 同じ ToDo を2つのタブで開きます。一方でタイトルを直し、もう一方で説明だけを直すと、先に直したタイトルは残るでしょうか。今日は、古い画面からの保存を自分で再現してから、更新を守る仕組みを作ります。
 
-Day17 の `mvn test` が30件成功する状態から、作業ブランチ `day18` を作ります。DB の列は昨日用意済みです。テーブルを作り直す必要はありません。
+Day17 の `mvn test` が31件成功する状態から、作業ブランチ `day18` を作ります。DB の列は昨日用意済みです。テーブルを作り直す必要はありません。
 
 | 区切り | 重点 | テストの合計 |
 |---|---|---|
-| 1 | 編集画面と持ち主（B03） | 33件 |
-| 2 | 競合を検出する楽観ロック（B05） | 35件 |
-| 3 | 未完了に戻すときの上限と状態（B01・B04） | 40件 |
+| 1 | 編集画面と持ち主（B03） | 34件 |
+| 2 | 競合を検出する楽観ロック（B05） | 36件 |
+| 3 | 未完了に戻すときの上限と状態（B01・B04） | 41件 |
 
 ## 1. 更新と楽観ロック
 
@@ -243,7 +243,7 @@ ToDo に説明を足し、登録した内容を編集できるようにします
 
 #### ここまでの確認
 
-`mvn test` を実行し、`Tests run: 31, Failures: 0, Errors: 0` になれば、Repository と Service の変更は終わりです。画面は、まだ変わっていません。
+`mvn test` を実行し、`Tests run: 32, Failures: 0, Errors: 0` になれば、Repository と Service の変更は終わりです。画面は、まだ変わっていません。
 
 > **持ち主を確かめずに更新していても、このテストは成功します。** 他人の ToDo を更新するテストは、この時点ではまだありません。⑩で追加します。`update` でも `findOne` を使って ToDo を取り出しているか、自分で見直してください。
 
@@ -570,7 +570,7 @@ form.inline { display: inline; margin: 0; }
 
 #### 動かし方
 
-`mvn test` を実行し、`Tests run: 33, Failures: 0, Errors: 0` になれば成功です（`TodoServiceImplTest` が8、`TodoControllerTest` が10になります）。
+`mvn test` を実行し、`Tests run: 34, Failures: 0, Errors: 0` になれば成功です（`TodoServiceImplTest` が9、`TodoControllerTest` が10になります）。
 
 ### 演習2: ブラウザで動かし、古い画面から保存する（難易度：基本）
 
@@ -736,7 +736,7 @@ form.inline { display: inline; margin: 0; }
 
 #### ここまでの確認（Repository）
 
-`mvn test` を実行し、`Tests run: 34, Failures: 0, Errors: 0` になれば、更新の SQL は正しく動いています。
+`mvn test` を実行し、`Tests run: 35, Failures: 0, Errors: 0` になれば、更新の SQL は正しく動いています。
 
 #### 課題（続き）
 
@@ -822,7 +822,7 @@ form.inline { display: inline; margin: 0; }
 mvn test -Dtest=TodoServiceImplTest
 ```
 
-このクラスの9件だけが動き、`Tests run: 9, Failures: 0, Errors: 0` になれば成功です。クラス名を付けない `mvn test` では、「更新できる」が1件失敗します。画面が、まだ `version` を送らないためです。次の⑥〜⑧で直します。
+このクラスの10件だけが動き、`Tests run: 10, Failures: 0, Errors: 0` になれば成功です。クラス名を付けない `mvn test` では、「更新できる」が1件失敗します。画面が、まだ `version` を送らないためです。次の⑥〜⑧で直します。
 
 #### 課題（続き）
 
@@ -870,7 +870,7 @@ mvn test -Dtest=TodoServiceImplTest
 
 #### 動かし方
 
-`mvn test` を実行し、`Tests run: 35, Failures: 0, Errors: 0` になれば成功です。内訳は、`AccountRepositoryTest` 3・`TodoRepositoryTest` 6・`TodoServiceImplTest` 9・`TodoControllerTest` 10・`CreateRaceTest` 1・`LoginTest` 5・`AccountControllerTest` 1 です。
+`mvn test` を実行し、`Tests run: 36, Failures: 0, Errors: 0` になれば成功です。内訳は、`AccountRepositoryTest` 3・`TodoRepositoryTest` 6・`TodoServiceImplTest` 10・`TodoControllerTest` 10・`CreateRaceTest` 1・`LoginTest` 5・`AccountControllerTest` 1 です。
 
 ### 演習4: もう一度、古い画面から保存する（難易度：基本） {#compare-version}
 
@@ -1077,7 +1077,7 @@ class UnfinishRaceTest extends RaceFixture {
 
 `mvn test -Dtest=UnfinishRaceTest` で、`UnfinishRaceTest` だけを動かします。このクラスのテストは1つなので、`Tests run: 1, Failures: 0, Errors: 0` になれば成功です。作成と「未完了に戻す」が同時に起きても、成功は片方だけです。Day17 の `CreateRaceTest.java` にある共通の準備処理を使うので、両方のファイルを残します。
 
-続けて、クラスを指定しない `mvn test` で全部を動かします。40件成功したら、アプリに変更を反映します。Eclipse の人は Tomcat を再起動します。war ファイルの人は Tomcat を止め、`mvn package` で作り直した `todo.war` で `webapps` のものを置き換えてから起動します。
+続けて、クラスを指定しない `mvn test` で全部を動かします。41件成功したら、アプリに変更を反映します。Eclipse の人は Tomcat を再起動します。war ファイルの人は Tomcat を止め、`mvn package` で作り直した `todo.war` で `webapps` のものを置き換えてから起動します。
 
 まず、未完了が5件なら1件を Finish で完了にします。完了済みが2件に足りなければ、作成してすぐ Finish を押す操作を繰り返します。次に新規作成で未完了を4件にそろえ、完了済みの1件を Unfinish で戻します。5件になったら、別の完了済みの1件を戻しても上限のメッセージが出て、完了済みのままになることを確認します。
 
