@@ -54,9 +54,9 @@ title: "Day 20: 総合テストとレビュー - 解答例"
 | B05 | `TodoRepositoryTest.バージョンが古ければ更新されない_楽観ロック`、`TodoServiceImplTest.update_バージョンが合わなければ業務エラー_B05`、`TodoControllerTest.更新できる_古いバージョンでは更新できない_B05` |
 | B09 | `TodoControllerTest.開始日が終了日より後なら検索しない_B09`、`作成日の両端を含めて自分の分だけを検索できる_B09`、`不正な日付なら変換エラーで検索しない` |
 
-**3. 壊したときに失敗するテスト**
+**3. わざと間違いを入れたときに失敗するテスト**
 
-| 変えたところ | 失敗したテスト |
+| わざと入れる間違い | 失敗したテスト |
 |---|---|
 | ① 上限を `>` に変更 | `TodoControllerTest.未完了が5件あると作成できない_B01`、`CreateRaceTest.作成と作成が重なっても5件まで_B01`、`TodoServiceImplTest.create_未完了が5件なら作成できない_B01`、`TodoServiceImplTest.unfinish_未完了が5件なら戻せない_B01`、`UnfinishRaceTest.作成と未完了に戻す操作が重なっても5件まで_B01` |
 | ② 更新の version 条件を削除 | `TodoControllerTest.更新できる_古いバージョンでは更新できない_B05`、`TodoRepositoryTest.バージョンが古ければ更新されない_楽観ロック` |
