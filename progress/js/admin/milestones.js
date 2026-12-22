@@ -52,7 +52,7 @@ if (ctx) {
       const removed = days.filter((d) => !kept.has(d.milestone_on)).map((d) => d.milestone_on);
       confirmBox(confirmArea, `「${program.title}」（${programId}）の節目日を、この一覧の ${list.length} 件に置き換えます`
         + `（消える節目日：${removed.length ? removed.join('、') : 'なし'}）。よろしいですか`, async () => {
-        const { error } = await ctx.client.rpc('set_milestone_days', { p_program_id: programId, p_days: list });
+        const { error } = await ctx.rpc('set_milestone_days', { p_program_id: programId, p_days: list });
         if (error) { await handleError(ctx, error); return; }   // 入力はそのまま残す
         showNotice(ctx.notice, { title: `${programId} の節目日を保存しました（${list.length} 件）` });
         await render();

@@ -78,7 +78,7 @@ if (ctx) {
     if (programSelect.value !== programId) return;   // 読み直している間に研修期を選び替えた
     if (rows.length !== 1) { showNotice(ctx.notice, { title: '研修期が見つかりません', kind: 'error' }); return; }
     confirmBox(confirmArea, `${enrollPreview(rows[0].next_trainee_no, ids.length)}（${programId}）。よろしいですか`, async () => {
-      const { data, error } = await ctx.client.rpc('enroll_trainees', { p_program_id: programId, p_profile_ids: ids });
+      const { data, error } = await ctx.rpc('enroll_trainees', { p_program_id: programId, p_profile_ids: ids });
       if (error) { await handleError(ctx, error); return; }
       showNotice(ctx.notice, { title: `${data.length} 人を登録しました` });
       const tbody = el('tbody');
