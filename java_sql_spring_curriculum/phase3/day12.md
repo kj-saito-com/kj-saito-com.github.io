@@ -346,6 +346,13 @@ Eclipse のサーバー設定がうまくいかない場合は、次の方法で
 3. Tomcat のフォルダの中の `bin` フォルダで、`startup.bat`（Macは `startup.sh`）を実行します。環境変数 `JAVA_HOME` に Java 21 のフォルダが設定されている必要があります（[開発環境の準備](../phase0/setup.md)の2節「コマンドでJavaを使えるようにする」）。
 4. ブラウザで `http://localhost:8080/todo/` を開きます。止めるときは `shutdown.bat`（`shutdown.sh`）を実行します。
 
+war ファイルで動かしているときは、Eclipse のコンソールには何も出ません。起動のログやエラー（この教材で「コンソール」と書いているもの）は、次の場所に出ます。
+
+| OS | コンソールへの出力が出る場所 |
+|---|---|
+| Windows（`startup.bat`） | `startup.bat` を実行したときに開いた、Tomcat の画面 |
+| Mac（`startup.sh`） | Tomcat のフォルダの中の `logs/catalina.out`（ターミナルには、使っているフォルダと `Tomcat started.` の数行しか出ません。テキストエディットなどで開きます） |
+
 #### 実装ヒント
 
 1. URL の `/todo` は、プロジェクトの名前（`artifactId`）から付いた **コンテキストパス** です。1つの Tomcat で複数のアプリを動かすとき、どのアプリかを区別するためのものです。
