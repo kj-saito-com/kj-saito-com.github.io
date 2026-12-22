@@ -174,7 +174,45 @@ public interface TodoMapper {
 
 ### 演習1の④：見比べる
 
-`TodoSearchForm` にないフィールドは、`username` です。もし、画面から受け取った `username` で検索する作りにすると、URL に `username=hanako` のように書き足すだけで、**他人の ToDo を検索できてしまいます**（B03 違反）。画面から送られる値は、利用者が書き換えられるからです。そのため、`username` は Controller で、ログイン中のユーザーの情報から `TodoCriteria` に入れます。
+`TodoSearchForm` にないフィールドは、`username`（誰の ToDo を探すか）です。これを画面から受け取る作りにすると、**B03（他人の ToDo は、見ることも検索することもできない）** を守れなくなります。
+
+**1. 守りたい業務ルール**
+
+B03 です。一覧と検索に出てくるのは、ログインしている人の ToDo だけでなければいけません。
+
+**2. 守るために必要なこと**
+
+「誰の ToDo を探すか」を、利用者が自分で決められないようにすることです。利用者が決められると、自分以外の名前も指定できてしまいます。
+
+**3. だから、`username` は Form に置かない**
+
+画面から来る値（`TodoSearchForm` に入る値）は、利用者が書き換えられます。そこで、`username` は `TodoSearchForm` に置きません。ログインのときにサーバーが確かめた情報（`@AuthenticationPrincipal` で受け取る `AccountUserDetails`）から、Controller が `TodoCriteria` に入れます。演習4で `showPage` に書く `criteria.setUsername(userDetails.getUsername());` が、この1行です。
+
+**4. もし Form に置いたら**
+
+検索フォームは GET で送るので、検索条件は URL に付きます（例：`/todo/list?todoTitle=牛乳&finished=true`）。Spring MVC は、URL のパラメータと同じ名前のフィールドが Form にあれば、そこに値を入れます（Day15 の3.1節「Form」の **バインド**）。
+
+`TodoSearchForm` に `username` があり、その値で検索する作りだと、アドレス欄で URL の最後に `&username=hanako` と書き足すだけで、hanako の ToDo を探す SQL が実行されます。画面に入力欄がなくても、URL は誰でも書き換えられます。これでは B03 を守れません。
+
+`TodoSearchForm` に `username` がなければ、URL に書いても入れる先がないので、無視されます。
+
+**まとめ：2つのクラスの役割**
+
+| クラス | 持つもの |
+|---|---|
+| `TodoSearchForm` | 画面から来る値だけ。利用者が書き換えられる |
+| `TodoCriteria` | `TodoSearchForm` の値に、サーバーが確かめたユーザー名を足したもの。これを Repository に渡す |
+
+**同じ B03 を、形を変えて守ってきました**
+
+- Day17 の作成：持ち主を画面から受け取らず、ログイン中のユーザー名を入れます（Day17 の2.2節「自分の ToDo だけを扱う（B03）」）。`TodoMapper` の `map(TodoForm)` でも、`username` を `ignore` にしています。
+- Day18 の更新と、未完了に戻す：ID で探した ToDo の持ち主が、ログイン中のユーザーかを確かめてから行います（Day18 の演習1「説明と更新」の `update` と、2節「未完了に戻す」の表の1番目）。
+
+**自分のアプリで確かめる**（演習5のデータを入れたあと）
+
+1. `demo` でログインし、演習5の手順2と同じ条件（タイトル `買い物19_%`、状態「完了」、作成日 2026年4月1日〜30日）で検索します。「12件中 1〜10件」と表示されます。
+2. アドレス欄の URL の最後に `&username=hanako` を書き足して、Enter を押します。
+3. 表示が変わらない（「12件中 1〜10件」のままで、hanako の `買い物19_% 13` が出ない）ことを確かめます。エラーにもなりません。`username` は、入れる先がないので無視されています。
 
 ## 演習2：Repository
 
