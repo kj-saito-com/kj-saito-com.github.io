@@ -3,6 +3,7 @@
 // - 「つながない」設定（mode: 'preview'）のときは、Supabase のクライアントを作らない
 import { classifyError } from './lib/errors.js';
 import { selectAll, latestOnly } from './lib/fetch.js';
+import { clearDrafts } from './lib/drafts.js';
 
 export { selectAll, latestOnly };
 
@@ -54,6 +55,7 @@ export function createClientOrNull() {
   if (!isConnected()) return null;
   return window.supabase.createClient(config.supabaseUrl, config.publishableKey, {
     auth: { flowType: 'pkce' },   // 必須（既定は implicit。戻りの URL にトークンが載る）
+    db: { schema: 'api' },        // API に出しているスキーマは api だけ（段3d。既定は public）
   });
 }
 
@@ -68,18 +70,66 @@ export async function loadMe(client) {
   return { session: data.session, profile };
 }
 
+let signingOut = false;   // この画面のログアウトの操作の間（書きかけを消してから移るため、下の見張りは動かさない）
+
+// 画面を開いた人（userId）と、今このブラウザでログインしている人が同じかを見張る（Codex 段3b の指摘 P1-1）。
+// 別のタブでのログアウト・別の人のログイン（supabase-js の知らせと localStorage の変化）、前のページに戻ったとき、タブに戻ったときに見る。
+// 違えば onLeave を1度だけ呼ぶ。返す rpc は、送る直前に人を確かめ、確かめたその人のトークンで送る
+export function watchUser(client, userId, onLeave) {
+  let left = false;
+  const never = () => new Promise(() => {});   // 離れた画面には、結果を返さない
+  const see = (id) => {
+    if (id === userId || left || signingOut) return;
+    left = true;
+    onLeave();
+  };
+  client.auth.onAuthStateChange((event, session) => see(session?.user.id ?? null));
+  window.addEventListener('storage', (e) => {
+    if (e.key !== null && !e.key.endsWith('-auth-token')) return;
+    let id = null;
+    try { id = JSON.parse(e.newValue)?.user?.id ?? null; } catch { /* 読めなければ、ログインしていないとみなす */ }
+    see(id);
+  });
+  const look = async () => {
+    const { data, error } = await client.auth.getSession();
+    if (!error) see(data.session?.user.id ?? null);
+  };
+  window.addEventListener('pageshow', (e) => { if (e.persisted) look(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(); });
+  return {
+    alive: () => !left,
+    async rpc(name, args) {
+      const { data, error } = await client.auth.getSession();
+      if (error) return { data: null, error };   // 確かめられないときは送らない
+      const id = data.session?.user.id ?? null;
+      see(id);
+      if (id !== userId || left) return never();
+      const result = await client.rpc(name, args).setHeader('Authorization', `Bearer ${data.session.access_token}`);
+      return left ? never() : result;
+    },
+  };
+}
+
 // ログアウト。失敗したら（セッションが残る）入口に移らず、決まった文言を出す（Codex の指摘 P2-7 の後の決定7）
 export async function logout(client, button) {
   button.disabled = true;
   document.getElementById('logout-error')?.remove();
   let failed = false;
+  let userId = null;
+  signingOut = true;
   try {
+    userId = (await client.auth.getSession()).data.session?.user.id ?? null;
     const { error } = await client.auth.signOut();   // 既定の範囲（global＝その人のすべてのセッション。決定11）
     failed = Boolean(error);
   } catch {
     failed = true;
   }
-  if (!failed) { location.replace(ENTRY); return; }
+  if (!failed) {
+    if (userId) clearDrafts(localStorage, userId);   // 書きかけの答えは、ログアウトの操作で消す（段3b §6）
+    location.replace(ENTRY);
+    return;
+  }
+  signingOut = false;
   button.disabled = false;
   button.after(el('p', { id: 'logout-error', className: 'notice notice-error', role: 'alert', text: LOGOUT_FAILED }));
 }
@@ -136,8 +186,8 @@ export function logoutButton(client) {
   return b;
 }
 
-// 管理画面の入り方。管理者でなければ入口に戻す。つながない設定では「準備中」を出して null
-export async function initAdminPage() {
+// 役割の決まった画面の入り方。その役割でなければ入口に戻す。つながない設定では「準備中」を出して null
+export async function initPage(roles) {
   setupBanner();
   const main = document.getElementById('content');
   const notice = document.getElementById('notice');
@@ -148,17 +198,30 @@ export async function initAdminPage() {
   }
   const { session, profile } = await loadMe(client);
   if (!session) { location.replace(ENTRY); return null; }
-  if (!profile) { showUnavailable(document.querySelector('main'), client); return null; }
-  if (profile.role !== 'admin') { location.replace(ENTRY); return null; }
   const who = document.getElementById('who');
+  const onLeave = [];   // 画面を離れるときにすること（動いている SQL を止めるなど）
+  const { alive, rpc } = watchUser(client, session.user.id, () => {
+    for (const fn of onLeave) fn();
+    if (who) clear(who);
+    clear(document.querySelector('main'));   // 前の人の答え・講師だけの情報を、移る前に消す。書きかけ（localStorage）は消さない
+    location.replace(ENTRY);
+  });
+  if (!profile) { showUnavailable(document.querySelector('main'), client); return null; }
+  if (!roles.includes(profile.role)) { location.replace(ENTRY); return null; }
   if (who) {
     who.append(el('span', { text: `${profile.display_name ?? ''}（${profile.code}）` }), ' ', logoutButton(client));
   }
-  return { client, profile, main, notice };
+  // 書くときは client.rpc ではなく rpc を使う（送る直前に人を確かめる）
+  return { client, profile, main, notice, roles, alive, rpc, onLeave };
+}
+
+export function initAdminPage() {
+  return initPage(['admin']);
 }
 
 // 拒否・失敗の扱い（§8.2）。prefix は在籍の記号など（§8.3）
 export async function handleError(ctx, error, prefix = '') {
+  if (!ctx.alive()) return;   // 利用者が変わって離れた画面には、何も出さない
   const c = classifyError(error);
   if (c.kind === 'session') { location.replace(ENTRY); return; }
   if (c.kind === 'forbidden') {
@@ -166,7 +229,7 @@ export async function handleError(ctx, error, prefix = '') {
     const { session, profile } = await loadMe(ctx.client);
     if (!session) { location.replace(ENTRY); return; }
     if (!profile) { showUnavailable(document.querySelector('main'), ctx.client); return; }
-    if (profile.role !== 'admin') { location.replace(ENTRY); return; }
+    if (!ctx.roles.includes(profile.role)) { location.replace(ENTRY); return; }
   }
   const message = c.kind === 'other' || !prefix ? c.message : `${prefix}：${c.message}`;
   showNotice(ctx.notice, { title: c.title, message, kind: 'error' });

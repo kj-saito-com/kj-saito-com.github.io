@@ -26,7 +26,7 @@ if (ctx) {
         const b = el('button', { type: 'button', text: '今年度にする', 'data-program': p.id });
         const id = p.id;
         b.addEventListener('click', () => confirmBox(confirmArea, `今年度の研修を「${p.title}」（${id}）に切り替えます。よろしいですか`, async () => {
-          const { error } = await ctx.client.rpc('set_current_program', { p_program_id: id });
+          const { error } = await ctx.rpc('set_current_program', { p_program_id: id });
           if (error) { await handleError(ctx, error); return; }
           showNotice(ctx.notice, { title: `今年度の研修を ${p.id} にしました` });
           await render();
@@ -54,7 +54,7 @@ if (ctx) {
     };
     confirmBox(confirmArea, `研修期を作ります：ID「${args.p_id}」、名前「${args.p_title}」、`
       + `開始日 ${args.p_starts_on ?? 'なし'}、終了日 ${args.p_ends_on ?? 'なし'}。よろしいですか`, async () => {
-      const { error } = await ctx.client.rpc('create_program', args);
+      const { error } = await ctx.rpc('create_program', args);
       if (error) { await handleError(ctx, error); return; }   // 入力欄はそのまま残す
       showNotice(ctx.notice, { title: `研修期 ${args.p_id} を作りました` });
       form.reset();

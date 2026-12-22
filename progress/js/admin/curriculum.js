@@ -90,7 +90,7 @@ if (ctx) {
       }
       const go = el('button', { type: 'button', className: 'primary', id: 'import', text: 'この内容で読み込む' });
       go.addEventListener('click', () => confirmBox(confirmArea, `${f.name}（SHA-256 ${hash.slice(0, 12)}…）を読み込みます。よろしいですか`, async () => {
-        const { error } = await ctx.client.rpc('import_curriculum', { p_data: data, p_file_sha256: hash });
+        const { error } = await ctx.rpc('import_curriculum', { p_data: data, p_file_sha256: hash });
         if (error) { await handleError(ctx, error); return; }
         showNotice(ctx.notice, { title: `${f.name} を読み込みました` });
         clear(diffArea);

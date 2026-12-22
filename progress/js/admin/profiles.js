@@ -11,7 +11,7 @@ if (ctx) {
   ctx.main.append(confirmArea, list);
 
   async function rpc(name, args, done) {
-    const { error } = await ctx.client.rpc(name, args);
+    const { error } = await ctx.rpc(name, args);
     if (error) { await handleError(ctx, error); return; }
     showNotice(ctx.notice, { title: done });
     await render();

@@ -24,7 +24,7 @@ if (ctx) {
   const nextLoad = latestOnly();
 
   async function rpc(enrollment, name, args, done) {
-    const { error } = await ctx.client.rpc(name, args);
+    const { error } = await ctx.rpc(name, args);
     if (error) { await handleError(ctx, error, enrollmentLabel(enrollment)); return; }
     showNotice(ctx.notice, { title: done });
     await render();

@@ -2,7 +2,7 @@
 // ログインのボタン、LINE WORKS からの戻り（?code= は supabase-js の detectSessionInUrl が換える。換えられなかったとき・?error= は決まった文言だけ）、
 // 役割ごとの最初の画面への出し分け、停止中・プロフィールの無い人の表示、ログアウト
 import {
-  ENTRY, ADMIN_TOP, el, clear, setupBanner, createClientOrNull, loadMe, showUnavailable, logoutButton,
+  ENTRY, ADMIN_TOP, el, clear, setupBanner, createClientOrNull, loadMe, showUnavailable, logoutButton, watchUser,
 } from './common.js';
 
 export const LOGIN_FAILED = 'ログインできませんでした。もう一度お試しください';
@@ -57,6 +57,7 @@ async function start() {
     });
     return;
   }
+  watchUser(client, me.session.user.id, () => { clear(main); location.replace(ENTRY); });   // 別のタブで人が変わったら、出し直す
   loginButton.remove();
   if (!me.profile) { showUnavailable(main, client); return; }
   switch (me.profile.role) {
@@ -64,10 +65,12 @@ async function start() {
       location.replace(ADMIN_TOP);
       return;
     case 'teacher':
-      main.append(el('p', { className: 'pending', text: '講師のボードは準備中です' }));
+      main.append(el('p', { className: 'pending', text: '講師のボードは準備中です' }),
+        el('p', {}, el('a', { href: '/progress/teacher/diagnosis/', text: '診断' })));
       break;
     default:
-      main.append(el('p', { className: 'pending', text: '/me は準備中です' }));
+      main.append(el('p', { className: 'pending', text: '/me は準備中です' }),
+        el('p', {}, el('a', { href: '/progress/diagnosis/', text: '診断' })));
   }
   main.append(el('p', { text: `${me.profile.display_name ?? ''}（${me.profile.code}）でログインしています` }), logoutButton(client));
 }

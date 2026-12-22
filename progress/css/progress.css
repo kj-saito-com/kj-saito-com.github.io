@@ -24,3 +24,19 @@ button.primary { font-weight: bold; }
 .menu li { margin: .3rem 0; }
 ul.plain { list-style: none; padding-left: 0; }
 .unavailable, .pending, .preview-no-data { font-size: 1.1rem; }
+/* 診断（段3b） */
+textarea { font: inherit; width: 100%; box-sizing: border-box; }
+textarea.code, pre { font-family: ui-monospace, monospace; font-size: .9em; }
+pre { background: #f7f7f7; border: 1px solid #ddd; padding: .5rem; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.unit { border-top: 2px solid #ccc; margin-top: 1.5rem; }
+.problem { border: 1px solid #ccc; padding: .3rem 1rem 1rem; margin: 1rem 0; }
+.part-heading { font-weight: bold; }
+blockquote { margin: .5rem 0; padding-left: 1rem; border-left: 3px solid #ccc; }
+.hint, .count, .draft-status { color: #555; font-size: .9em; }
+.count.over { color: #c0392b; font-weight: bold; }
+td.null { color: #888; font-style: italic; }
+.sql-table { overflow-x: auto; }
+summary { cursor: pointer; }
+code { font-family: ui-monospace, monospace; font-size: .9em; }
+pre code { font-size: inherit; }
+input.comment, input.unit-note { font: inherit; width: 100%; box-sizing: border-box; }
