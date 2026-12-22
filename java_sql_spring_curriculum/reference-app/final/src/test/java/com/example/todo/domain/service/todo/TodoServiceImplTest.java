@@ -143,6 +143,14 @@ class TodoServiceImplTest {
     }
 
     @Test
+    void finish_他人のToDoは完了にできない_B03() {
+        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", "other", false)));
+
+        assertThrows(ResourceNotFoundException.class, () -> todoService.finish("id-1", ME));
+        verify(todoRepository, never()).update(any());
+    }
+
+    @Test
     void unfinish_完了済みを未完了に戻せる() {
         lockAccount();
         when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", ME, true)));

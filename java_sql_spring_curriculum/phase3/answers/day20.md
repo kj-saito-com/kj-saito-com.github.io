@@ -49,7 +49,7 @@ title: "Day 20: 総合テストとレビュー - 解答例"
 |---|---|
 | B01 | `CreateRaceTest`、`UnfinishRaceTest`、`TodoServiceImplTest.create_未完了が5件なら作成できない_B01`、`unfinish_未完了が5件なら戻せない_B01`、`create_未完了が4件なら作成でき_アカウント行をロックしてから数える`、`TodoControllerTest.未完了が5件あると作成できない_B01` |
 | B02 | `TodoServiceImplTest.finish_完了済みなら業務エラー_B02` |
-| B03 | `TodoControllerTest.他人のToDoは更新できない_B03`、`TodoServiceImplTest.unfinish_他人のToDoは戻せない_B03`、`TodoServiceImplTest.findOne_他人のToDoは見つからない扱いになる_B03`、`delete_他人のToDoは削除できない_B03`、`TodoControllerTest.他人のToDoは表示も削除もできない_B03`、`TodoRepositoryTest.検索条件で自分のToDoだけを絞り込める` |
+| B03 | `TodoControllerTest.他人のToDoは更新できない_B03`、`TodoServiceImplTest.unfinish_他人のToDoは戻せない_B03`、`TodoServiceImplTest.findOne_他人のToDoは見つからない扱いになる_B03`、`finish_他人のToDoは完了にできない_B03`、`delete_他人のToDoは削除できない_B03`、`TodoControllerTest.他人のToDoは表示も削除もできない_B03`、`TodoRepositoryTest.検索条件で自分のToDoだけを絞り込める` |
 | B04 | `TodoServiceImplTest.unfinish_未完了のToDoは戻せない_B04` |
 | B05 | `TodoRepositoryTest.バージョンが古ければ更新されない_楽観ロック`、`TodoServiceImplTest.update_バージョンが合わなければ業務エラー_B05`、`TodoControllerTest.更新できる_古いバージョンでは更新できない_B05` |
 | B09 | `TodoControllerTest.開始日が終了日より後なら検索しない_B09`、`作成日の両端を含めて自分の分だけを検索できる_B09`、`不正な日付なら変換エラーで検索しない` |
@@ -60,7 +60,7 @@ title: "Day 20: 総合テストとレビュー - 解答例"
 |---|---|
 | ① 上限を `>` に変更 | `TodoControllerTest.未完了が5件あると作成できない_B01`、`CreateRaceTest.作成と作成が重なっても5件まで_B01`、`TodoServiceImplTest.create_未完了が5件なら作成できない_B01`、`TodoServiceImplTest.unfinish_未完了が5件なら戻せない_B01`、`UnfinishRaceTest.作成と未完了に戻す操作が重なっても5件まで_B01` |
 | ② 更新の version 条件を削除 | `TodoControllerTest.更新できる_古いバージョンでは更新できない_B05`、`TodoRepositoryTest.バージョンが古ければ更新されない_楽観ロック` |
-| ③ findOne から持ち主の条件を削除 | `TodoControllerTest.他人のToDoは更新できない_B03`、`TodoControllerTest.他人のToDoは表示も削除もできない_B03`、`TodoServiceImplTest.delete_他人のToDoは削除できない_B03`、`TodoServiceImplTest.findOne_他人のToDoは見つからない扱いになる_B03`、`TodoServiceImplTest.unfinish_他人のToDoは戻せない_B03` |
+| ③ findOne から持ち主の条件を削除 | `TodoControllerTest.他人のToDoは更新できない_B03`、`TodoControllerTest.他人のToDoは表示も削除もできない_B03`、`TodoServiceImplTest.delete_他人のToDoは削除できない_B03`、`TodoServiceImplTest.findOne_他人のToDoは見つからない扱いになる_B03`、`TodoServiceImplTest.finish_他人のToDoは完了にできない_B03`、`TodoServiceImplTest.unfinish_他人のToDoは戻せない_B03` |
 | ④ update だけで持ち主の確認を省略 | `TodoControllerTest.他人のToDoは更新できない_B03` |
 
 ①で「4件なら作成できる」テストは失敗しません。`>` に変えても、4件のときは作成できるからです。**境界の値（ちょうど5件）のテスト** があることで、`>=` と `>` の違いに気づけます。

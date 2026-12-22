@@ -190,8 +190,8 @@ Day14 では、A も B も「4件」と数えてから登録したので、6件�
 | 区切り | 演習 | 終わったときの `mvn test` |
 |---|---|---|
 | 1 メッセージをファイルに移す | 演習1 | 25件 |
-| 2 ToDo の持ち主 | 演習2・3・4 | 29件 |
-| 3 行ロック | 演習5 | 30件 |
+| 2 ToDo の持ち主 | 演習2・3・4 | 30件 |
+| 3 行ロック | 演習5 | 31件 |
 
 - 演習の途中にも「ここまでの確認」を置いています。**失敗したら、次へ進む前に直してください。** 見直すファイルが少ないうちに直せます。どこを見直すかは、「テストが通らないとき」にまとめています。
 - 区切りが終わるたびにコミットしておくと、次の区切りで分からなくなったときに、動いていた状態へ戻れます。
@@ -1082,7 +1082,7 @@ public class TodoController {
 
 **⑤ テスト**
 
-`TodoServiceImplTest.java` は、中身を全部置き換えます。今日の変更は、持ち主（`ME`）を付けて呼ぶことと、自分の ToDo を取り出せるテストを足したことです。
+`TodoServiceImplTest.java` は、中身を全部置き換えます。今日の変更は、持ち主（`ME`）を付けて呼ぶことと、テストを2つ足したことです。1つは、自分の ToDo を取り出せることを確かめます。もう1つの `finish_他人のToDoは完了にできない_B03` は、「完了」も持ち主を確かめていること（B03）を確かめます。
 
 <div class="paste-code" markdown="1">
 <details markdown="1">
@@ -1180,6 +1180,14 @@ class TodoServiceImplTest {
         BusinessException e = assertThrows(BusinessException.class, () -> todoService.finish("id-1", ME));
 
         assertEquals("e.td.todo.8002", e.getResultMessages().getList().get(0).getCode());
+    }
+
+    @Test
+    void finish_他人のToDoは完了にできない_B03() {
+        when(todoRepository.findById("id-1")).thenReturn(Optional.of(todo("id-1", "other", false)));
+
+        assertThrows(ResourceNotFoundException.class, () -> todoService.finish("id-1", ME));
+        verify(todoRepository, never()).update(any());
     }
 
     private Todo todo(String todoId, String username, boolean finished) {
@@ -1358,13 +1366,13 @@ class TodoControllerTest extends WebTestSupport {
 
 #### 動かし方（区切り2の終わり）
 
-まず、Service のテスト（`TodoServiceImplTest`）だけを動かします。このクラスにあるのは7件です。`Tests run: 7, Failures: 0, Errors: 0` になれば、持ち主のチェックは正しく動いています。
+まず、Service のテスト（`TodoServiceImplTest`）だけを動かします。このクラスにあるのは8件です。`Tests run: 8, Failures: 0, Errors: 0` になれば、持ち主のチェックは正しく動いています。
 
 ```
 mvn test -Dtest=TodoServiceImplTest
 ```
 
-続けて `mvn test` で全部を動かし、`Tests run: 29, Failures: 0, Errors: 0` になれば成功です。内訳は、`AccountRepositoryTest` 3・`TodoRepositoryTest` 5・`TodoServiceImplTest` 7・`TodoControllerTest` 8・`LoginTest` 5・`AccountControllerTest` 1 です。
+続けて `mvn test` で全部を動かし、`Tests run: 30, Failures: 0, Errors: 0` になれば成功です。内訳は、`AccountRepositoryTest` 3・`TodoRepositoryTest` 5・`TodoServiceImplTest` 8・`TodoControllerTest` 8・`LoginTest` 5・`AccountControllerTest` 1 です。
 
 次に、直したコードをアプリに反映し、ブラウザで確かめます。
 
@@ -1667,7 +1675,7 @@ import com.example.todo.domain.repository.account.AccountRepository;
 #### 3. 実際の待ち合わせと件数を確かめる
 
 1. `mvn test -Dtest=CreateRaceTest` を再実行します。動くのは、今度も `CreateRaceTest` の1件だけです。成功すれば、2つの処理が行ロックを待ち、片方だけが成功し、もう片方は上限エラーになり、未完了が5件になっています。
-2. クラスを指定しない `mvn test` で全部を動かし、**30件** 成功することを確認します。区切り2の終わりから増えたのは、同時実行の1件です。区切り2の終わりが29件でなかった人は、そこから1件増えていれば合っています。
+2. クラスを指定しない `mvn test` で全部を動かし、**31件** 成功することを確認します。区切り2の終わりから増えたのは、同時実行の1件です。区切り2の終わりが30件でなかった人は、そこから1件増えていれば合っています。
 3. Mockito の `InOrder` で分かることと、実際に PostgreSQL を使わないと分からないことを、1つずつ説明してください。
 
 ## テストが通らないとき

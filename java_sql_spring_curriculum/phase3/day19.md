@@ -8,7 +8,7 @@ title: "Day 19: 検索、ページ切り替え、作成日の相関チェック"
 
 「4月に作った完了済みの買い物だけ見たい」。タイトルと状態に、作成日の範囲を加えます。11件以上あれば、同じ条件で続きを表示します。ログイン中の人以外のデータを件数にも含めないことが大切です。
 
-Day18 の40件が成功したら、作業ブランチ `day19` を作ります。今日はデータベースの列は変えません。`mvn` のコマンドは `todo` フォルダで実行します。
+Day18 の41件が成功したら、作業ブランチ `day19` を作ります。今日はデータベースの列は変えません。`mvn` のコマンドは `todo` フォルダで実行します。
 
 ## 1. 検索
 
@@ -465,7 +465,7 @@ PostgreSQL が動いていることを確かめて、`（リポジトリ）\todo
 mvn test -Dtest=AccountRepositoryTest,TodoRepositoryTest
 ```
 
-`Tests run: 10, Failures: 0, Errors: 0`（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7）になれば、今日の SQL は正しく動いています。続けて、クラスを指定しない `mvn test` を実行すると、全部で `Tests run: 41, Failures: 0, Errors: 0` になります。Service から上は変えていないので、画面もまだ Day18 と同じように動きます。
+`Tests run: 10, Failures: 0, Errors: 0`（`AccountRepositoryTest` 3・`TodoRepositoryTest` 7）になれば、今日の SQL は正しく動いています。続けて、クラスを指定しない `mvn test` を実行すると、全部で `Tests run: 42, Failures: 0, Errors: 0` になります。Service から上は変えていないので、画面もまだ Day18 と同じように動きます。
 
 ### 演習3：1ページ分をまとめる
 
@@ -480,7 +480,7 @@ mvn test -Dtest=AccountRepositoryTest,TodoRepositoryTest
     }
 ```
 
-`mvn test` は引き続き41件です。まだ画面はこのメソッドを使っていません。
+`mvn test` は引き続き42件です。まだ画面はこのメソッドを使っていません。
 
 ### 演習4：入力チェックと画面
 
@@ -823,7 +823,7 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
     }
 ```
 
-`mvn test` で **43件** 成功します。41件から1件をまとめて3件を追加した数です。
+`mvn test` で **44件** 成功します。42件から1件をまとめて3件を追加した数です。
 
 ### 演習5：検索条件が次のページに残るか
 
