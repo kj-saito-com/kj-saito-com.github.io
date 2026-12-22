@@ -1170,7 +1170,7 @@ typeMismatch.todoSearchForm.createdTo = 終了日を正しい日付で入力し�
 1. `setUpSearchForm` が `list` より先に呼ばれ、**空の** `TodoSearchForm` が Model に入ります。
 2. Spring MVC が、その `TodoSearchForm` に URL のパラメータの値を入れて、`list` の引数 `@Validated TodoSearchForm todoSearchForm` に渡します。Model の中と `list` の引数は、同じ1つのオブジェクトです。だから、JSP で使うときには、検索条件が入っています。
 
-ToDo のタイトルも検索条件も、もとは利用者が入力した文字です。そのため、画面に出すときは `f:h()` でエスケープします（Day15 の7.2節「XSS 対策：画面に出す値は必ず `f:h()` でエスケープする」）。リンクの URL に付けるときは、`f:query()` が、URL に使える形に変換します。
+ToDo のタイトルも検索条件も、もとは利用者が入力した文字です。そのため、出す場所に合わせて変換します。一覧のタイトルは、`f:h()` でエスケープします（Day15 の7.2節「XSS 対策：画面に出す値は必ず `f:h()` でエスケープする」）。検索フォームの入力欄に戻す検索条件は、`<form:input>` が自動でエスケープします。リンクの URL に付ける検索条件は、`f:query()` が URL に使える形に変換します。
 
 ### `src/test/java/com/example/todo/app/todo/TodoControllerTest.java`
 
