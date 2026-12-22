@@ -73,10 +73,41 @@ Spring Security は、ログインのときに **`UserDetailsService`** イン�
 | `AccountUserDetailsService` | `UserDetailsService` の実装。`AccountSharedService` でアカウントを探し、`AccountUserDetails` にして返す。見つからなければ `UsernameNotFoundException` を投げる |
 | `AccountUserDetails` | `UserDetails` の実装。Spring Security の `User` クラスを継承し、`Account` を持たせる。ログイン中の人の氏名などを画面に出すときに使う |
 
-### 4.2 ログインした人の情報を使う
+### 4.2 ログイン中の人の情報は、どこにあるのか
 
-- **Controller**：引数に `@AuthenticationPrincipal AccountUserDetails userDetails` と書くと、ログイン中の人の `AccountUserDetails` が渡されます。
-- **JSP**：`<sec:authentication property="principal.account" var="account" />` で、ログイン中の人の `Account` を `account` という変数に入れられます。
+ログインした人の情報は、**サーバの中のセッション** にあります。Day11 の1.5節「HTTPはステートレス：Cookieとセッション」で見た「箱」に、`AccountUserDetails` が入っている形です。
+
+**ログインしたとき**
+
+1. `AccountUserDetailsService` が、`account` テーブルから読んだ値で `AccountUserDetails` を作ります。
+2. パスワードが合っていれば、Spring Security が、その `AccountUserDetails` をセッションに保存します。
+3. ブラウザに渡るのは、セッションを見分ける番号（セッションID）だけです。`JSESSIONID` という名前の Cookie に入っています。ユーザー名や氏名は、Cookie に入っていません。
+
+**次のリクエストから**
+
+1. ブラウザが、`JSESSIONID` の Cookie を付けてリクエストを送ります。
+2. サーバは、その番号のセッションを探し、中から `AccountUserDetails` を取り出します。見つからなければ、ログインしていない人として扱い、ログイン画面に移します。
+3. Controller のメソッドの引数に `@AuthenticationPrincipal` が付いていれば、Spring が、取り出した `AccountUserDetails` をその引数に渡します。
+
+**プリンシパル**（principal）は、「認証された本人」という意味の言葉です。`@AuthenticationPrincipal` は、「ログインで確かめた本人の情報を、ここに渡してください」という印です。
+
+**「誰の操作か」は、この値で決めます。** 利用者が書き換えられるかどうかが、画面から送られてくる値と違うからです。
+
+| 値 | どこにあるか | 利用者が書き換えられるか |
+|---|---|---|
+| `@AuthenticationPrincipal` で受け取る値 | サーバの中（セッション） | 書き換えられない。パスワードを確かめたあとに、サーバが入れた値なので、「誰の操作か」を決めるのに使える |
+| URL のパラメータ、フォームの入力値、隠し項目 | ブラウザから送られてくる | 書き換えられる。Form に同じ名前のフィールドがあれば、入力欄がなくても値が入る（[Day15 の3.1節「Form」](day15#31-form)） |
+
+> **Cookie の `JSESSIONID` は、利用者が書き換えられるのでは？**
+>
+> 書き換えられます。でも、でたらめな番号にしても、その番号のセッションがないので、ログインしていない人として扱われるだけです。セッションの中身は変わりません。困るのは、ほかの人の番号を知られたときです（Day11 の1.5節のセッションハイジャック）。そのため、セッションIDは推測できない長い文字列になっています。
+
+演習7「ブラウザで動かす」で、Cookie を消すとどうなるかを確かめます。
+
+### 4.3 ログインした人の情報を使う
+
+- **Controller**：引数に `@AuthenticationPrincipal AccountUserDetails userDetails` と書くと、ログイン中の人の `AccountUserDetails` が渡されます。ユーザー名は `userDetails.getUsername()` で取り出せます。
+- **JSP**：`<sec:authentication property="principal.account" var="account" />` で、ログイン中の人の `Account` を `account` という変数に入れられます。`principal` は、4.2節のプリンシパル（`AccountUserDetails`）のことです。
 
 ## 5. `SpringSecurityConfig` の設定
 
@@ -785,6 +816,12 @@ Tomcat を再起動して、次を確かめてください。war ファイルを
 4. `demo` / `demo` でログインし直し、ウェルカム画面に `Hello Taro Yamada!` と表示され、アカウント情報の画面に氏名が表示される。
 5. 「Logout」を押すとログアウトし、もう一度 ToDo 一覧を開くとログイン画面に移動する。
 6. 開発者ツールの「アプリケーション」（Application）→「Cookie」で、`JSESSIONID` の値を、**ログインの前と後** で比べる。値は変わりましたか。それはなぜですか（「2. ログインの流れ」の③(c)）。
+7. ログインしたまま、`JSESSIONID` の行をもう一度見る。値は長い文字列で、`demo` や `Taro` は入っていません。ログイン中の人の情報は、サーバの中にあるからです（4.2節「ログイン中の人の情報は、どこにあるのか」）。
+8. その Cookie を消すと、どうなるかを確かめる。
+   1. アカウント情報の画面（`http://localhost:8080/todo/account`）を開く。
+   2. 開発者ツールの Cookie の一覧で、`JSESSIONID` の行を右クリックして「削除」を選ぶ。
+   3. 画面を開き直す（F5。Mac は `Command + R`）。**ログアウトしていないのに、ログイン画面に移ります。**
+   4. Cookie の一覧をもう一度見る。別の値の `JSESSIONID` ができています。なぜログイン画面に移ったのか、この新しい `JSESSIONID` は何なのかを、「セッション」という言葉を使って、1〜2行でメモに書く。
 
 ---
 
