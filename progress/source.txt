@@ -1,4 +1,4 @@
-training-portal be1851f3d4ec5fa97dbba3d1c3dfb3494a32f597
-段: 4b
+training-portal 96e00eaf7ea74f74e1bc70c6444c0adfc34a2c14
+段: 4c
 写した日: 2026-12-22
 接続: つながない（見た目の確認用）

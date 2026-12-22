@@ -70,7 +70,8 @@ async function start() {
         el('p', {}, el('a', { href: '/progress/teacher/diagnosis/', text: '診断' })));
       break;
     default:
-      main.append(el('p', { className: 'pending', text: '/me は準備中です' }),
+      // 段4c：「/me は準備中です」を自分の記録へのリンクに替えた（受講者の入口だけ）
+      main.append(el('p', {}, el('a', { href: '/progress/me/', text: '自分の記録' })),
         el('p', {}, el('a', { href: '/progress/diagnosis/', text: '診断' })));
   }
   main.append(el('p', { text: `${me.profile.display_name ?? ''}（${me.profile.code}）でログインしています` }), logoutButton(client));
