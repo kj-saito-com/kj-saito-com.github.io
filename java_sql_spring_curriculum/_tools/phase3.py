@@ -167,16 +167,59 @@ def layers():
 
 
 def prg():
-    """Day15：PRG パターン"""
-    s = Svg(720, 330, 'PRG パターン',
-            '①ブラウザが POST /todo/create を送る。②サーバは 302（/todo/list へ移ってください）を返す。'
-            '③ブラウザが GET /todo/list を送る。④サーバは 200 で一覧画面を返す。')
-    b, v = 120, 560
-    lanes(s, [(b, 'ブラウザ', 'gray', None, 140), (v, 'サーバ', 'teal', None, 140)], 14, 316)
-    message(s, b, v, 104, '① POST /todo/create')
-    message(s, v, b, 164, '② 302（/todo/list へ移ってください）', back=True)
-    message(s, b, v, 234, '③ GET /todo/list')
-    message(s, v, b, 294, '④ 200（一覧画面）', back=True)
+    """Day15：PRG パターン。作成のあとに再読み込みすると、何が送られるかを、リダイレクトしない場合と比べる"""
+    s = Svg(720, 572, 'リダイレクトしない場合と、PRG の場合の比較',
+            '左は、リダイレクトしない場合。'
+            '①ブラウザが POST /todo/create（「1件作って」）を送り、ToDo が1件できる。'
+            '②サーバは 200 で一覧画面を返す。'
+            '一覧画面を開くために最後に送ったのは POST なので、再読み込み（F5）をすると、③同じ POST /todo/create がもう一度送られ、ToDo が2件になる。'
+            '④200 で一覧画面が返る。'
+            '右は、PRG の場合。'
+            '①ブラウザが POST /todo/create を送り、ToDo が1件できる。'
+            '②サーバは 302（/todo/list へ）を返す。'
+            '③ブラウザが GET /todo/list（「一覧を見せて」）を送る。'
+            '④サーバは 200 で一覧画面を返す。'
+            '一覧画面を開くために最後に送ったのは GET なので、再読み込みをすると、⑤GET /todo/list がもう一度送られ、ToDo は1件のまま。'
+            '⑥200 で一覧画面が返る。')
+    s.line(360, 16, 360, 556, cls='grid', sw=1.5)
+
+    def panel(left, title, cls):
+        """左右それぞれの見出しと、ブラウザ・サーバの線。2つの線の x を返す"""
+        b, v = left + 58, left + 278
+        s.text(left + 168, 24, title, cls=f't tb {cls}', anchor='middle')
+        lanes(s, [(b, 'ブラウザ', 'gray', None, 104), (v, 'サーバ', 'teal', None, 104)], 44, 520)
+        return b, v
+
+    def reload(left, sub):
+        s.box(left, 352, 336, 48, '再読み込み（F5）', cls='amber', sub=sub)
+
+    def count(v, y, label, cls='teal', dashed=False):
+        """そのときに保存されている ToDo の件数"""
+        s.box(v - 52, y, 104, 28, label, cls=cls, dashed=dashed)
+
+    b, v = panel(12, 'リダイレクトしない場合', 'coral')
+    message(s, b, v, 130, '① POST /todo/create', ['「1件作って」'])
+    count(v, 144, 'ToDo 1件')
+    message(s, v, b, 328, '② 200（一覧画面）', back=True)
+    reload(12, '画面を開いた POST を、もう一度送る')
+    s.line(b + 6, 440, v - 6, 440, cls='ln ln-coral', arrow=True, dashed=True, sw=1.8)
+    s.text(b + 20, 427, '③ POST /todo/create', cls='ts tb coral')
+    s.text(b + 20, 454, '「1件作って」', cls='ts coral')
+    count(v, 454, 'ToDo 2件', cls='coral', dashed=True)
+    message(s, v, b, 512, '④ 200（一覧画面）', back=True)
+    s.text(180, 546, '頼んでいない2件目ができる', cls='t tb coral', anchor='middle')
+
+    b, v = panel(372, 'PRG の場合', 'teal')
+    message(s, b, v, 130, '① POST /todo/create', ['「1件作って」'])
+    count(v, 144, 'ToDo 1件')
+    message(s, v, b, 206, '② 302（/todo/list へ）', back=True)
+    message(s, b, v, 262, '③ GET /todo/list', ['「一覧を見せて」'])
+    message(s, v, b, 328, '④ 200（一覧画面）', back=True)
+    reload(372, '画面を開いた GET を、もう一度送る')
+    message(s, b, v, 440, '⑤ GET /todo/list', ['「一覧を見せて」'])
+    count(v, 454, '1件のまま')
+    message(s, v, b, 512, '⑥ 200（一覧画面）', back=True)
+    s.text(540, 546, 'もう一度見るだけ', cls='t tb teal', anchor='middle')
     return s
 
 
