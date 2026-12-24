@@ -429,3 +429,49 @@ jobs:
           name: site-preview
           path: _site
           retention-days: 7
+
+      # ここから下は、AI 向けの学習データ（script/ai_content）の確認。
+      # 生成物・キャッシュ・レポートは runner.temp の下だけに置き、_site（プレビュー用）には入れない。
+      # キャッシュはこの実行の中だけで使い、保存（actions/cache）もデプロイもしない
+      - name: AI 向けの学習データ：Python を用意する
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: AI 向けの学習データ：版を固定した部品を入れる
+        run: python3 -m pip install -r script/ai_content/requirements.txt
+
+      - name: AI 向けの学習データ：テスト（仮のサイトでの差分の試験と、ビルドした全教材）
+        env:
+          AI_CONTENT_SITE: _site
+        run: |
+          python3 -m unittest script.ai_content.tests.test_discover script.ai_content.tests.test_extract script.ai_content.tests.test_export script.ai_content.tests.test_delta
+          python3 -m unittest discover -s .github/ai-content-check
+
+      - name: AI 向けの学習データ：公開停止中の教材も含めて、構造だけを確かめる（書き出さない）
+        run: python3 -m script.ai_content.discover --site _site --scope preview-check
+
+      - name: AI 向けの学習データ：公開する教材を、全件と差分で作る
+        run: |
+          work="$RUNNER_TEMP/ai-content"
+          python3 -m script.ai_content build --mode full --scope publish --site _site --cache "$work/cache" --out "$work/full" --report "$work/full.json"
+          # 入力が同じなので、全ページを使い回し、全件の結果からの変更は0件になるはず
+          python3 -m script.ai_content build --mode incremental --scope publish --site _site --cache "$work/cache" --out "$work/incremental" --baseline "$work/full/ai/manifest.json" --report "$work/incremental.json"
+
+      - name: AI 向けの学習データ：件数を summary に出し、使い回しと、公開停止中の教材が入っていないことを確認する
+        run: python3 .github/ai-content-check/check_output.py "$RUNNER_TEMP/ai-content"
+
+      - name: AI 向けの学習データ：全件と差分が同じで、公開範囲・リンク・ハッシュが正しいことを確認する
+        run: |
+          work="$RUNNER_TEMP/ai-content"
+          diff -rq "$work/full" "$work/incremental"
+          python3 -m script.ai_content verify --site _site --out "$work/incremental"
+
+      # 上の確認をすべて通ったときだけ保存する。キャッシュとレポートは入れない
+      - name: AI 向けの学習データを保存する（サンプル確認用）
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-content-preview
+          path: ${{ runner.temp }}/ai-content/incremental
+          if-no-files-found: error
+          retention-days: 7
