@@ -814,7 +814,7 @@ Day12 と同じ方法で Tomcat を起動し（すでに起動しているとき
 1. ToDo を作成・完了・削除できる。削除のときに確認ダイアログが出る。メッセージは、作成が `Created successfully!`、完了が `Finished successfully!`、削除が `Deleted successfully!` になる（3つは似たコードなので、写すときに取り違えやすいところです）。
 2. 空のタイトル、31文字のタイトルで作成すると、入力欄の横にエラーメッセージが出る。
 3. 開発者ツールの「ネットワーク」で「ログを保持」（Preserve log）にチェックを入れてから ToDo を作成し、`POST /todo/create`（302）→ `GET /todo/list`（200）の順にリクエストが送られていることを確かめる。
-4. 作成した直後に F5 で再読み込みしても、ToDo が二重に作成されないことを確かめる。
+4. 作成した直後に F5 で再読み込みしても、ToDo が二重に作成されないことを確かめる。もしリダイレクトしていなかったら、ここで何が送られ、ToDo は何件になるかも考えてみる（5節「PRG パターン」の図）。
 5. タイトルに `<b>太字</b>` と入力して作成すると、一覧にどう表示されるか確かめる。ページのソース（右クリック →「ページのソースを表示」）で、その部分がどう書かれているかも見る。続けて「Finish」を押し、**完了済みになったあと** の表示も同じか確かめる（未完了と完了済みでは、JSP の別の行でタイトルを出しているため）。
 6. ToDo の ID が空のまま送られたとき、入力エラーとして扱われることを確かめる。手順3で作った未完了の ToDo を使い、「Finish」ボタンを右クリック →「検証」で、ボタンのすぐ上にある `<input id="todoId" name="todoId" value="…" type="hidden">` の `value` の値をダブルクリックして空にし、「Finish」を押す。一覧の画面がもう一度表示され、ToDo が未完了のままなら正しい。同じことを「Delete」でも行い、ToDo が残っていることを確かめる。「Resource Not Found Error!」の画面になったら、その操作の `@Validated` のグループか、`bindingResult.hasErrors()` の確認が間違っている。
 7. `TodoServiceImpl` の `@Transactional` が効いていることを、ログで確かめる。ToDo を1件作成して、コンソールから次の行を探す。war ファイルを Tomcat に置いている人は、Windows（`startup.bat`）なら Tomcat の起動で開いた画面、Mac（`startup.sh`）なら Tomcat のフォルダの中の `logs/catalina.out`（Day12 の演習4の「war ファイルを Tomcat に置く」）から探す（前後の部分は省いています。`Ctrl + F`（Mac は `Command + F`）で `TodoServiceImpl.create` を検索すると早く見つかります）。
