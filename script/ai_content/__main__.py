@@ -1,11 +1,12 @@
 """AI 向けの学習データを作る・確かめるコマンド。使い方は README.md にある。
 
-- build：検証を通ったときだけ、新しいフォルダに書き出す。今あるファイルは、消しも上書きもしない
-- verify：書き出したファイルを検証し、同じ入力から作り直した結果とバイト単位で比べる
+- build：検証を通ったときだけ、新しいフォルダに書き出す。今あるファイルは、消しも上書きもしない（キャッシュは除く）
+- verify：書き出したファイルを検証し、同じ入力から（キャッシュを使わずに）作り直した結果とバイト単位で比べる
 """
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -14,8 +15,10 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-from .discover import DiscoveryError, InputError, ScopeError, discover_public
-from .export import ITEM_LISTS, build_files, convert_page
+from .cache import check_cache, convert_pages, save_cache
+from .diff import STATUSES, build_report, read_previous
+from .discover import DiscoveryError, InputError, ScopeError, discover_public, stopped_courses
+from .export import ITEM_LISTS, MANIFEST, _json, build_files
 from .extract import SiteIndex
 from .validate import COMMIT, validate_files
 
@@ -31,13 +34,20 @@ def head_commit(repo):
 
 # ---- 出力先 ----
 
-def check_out(site, out):
-    """出力先は、まだないか空の、_site と重ならないフォルダだけにする。"""
-    site, resolved = site.resolve(), out.resolve()
+def check_apart(places):
+    """places は、オプション名 → パス。同じ場所や、一方がもう一方の中にある組み合わせは使えない。"""
+    # 大文字・小文字を区別しないファイルシステムでも、同じ場所を見つける
+    resolved = [(name, Path(str(path.resolve()).casefold())) for name, path in places.items() if path is not None]
+    for number, (name, path) in enumerate(resolved):
+        for other_name, other in resolved[:number]:
+            if path == other or path in other.parents or other in path.parents:
+                raise ScopeError(f'{other_name} と重なっている', name)
+
+
+def check_out(out):
+    """出力先は、まだないか空のフォルダだけにする。"""
     if out.is_symlink():
         raise ScopeError('出力先がシンボリックリンク', '--out')
-    if resolved == site or site in resolved.parents or resolved in site.parents:
-        raise ScopeError('出力先が --site と重なっている', '--out')
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise ScopeError('出力先が空のフォルダでない', '--out')
 
@@ -74,6 +84,12 @@ def write_output(out, files):
         raise
 
 
+def write_report(path, report):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, 'xb') as file:      # 今あるファイルは上書きしない
+        file.write(_json(report).encode('utf-8'))
+
+
 def read_output(out):
     if out.is_symlink() or not out.is_dir():
         raise InputError('出力のフォルダがない', '--out')
@@ -95,10 +111,11 @@ def read_output(out):
 
 # ---- コマンド ----
 
-def generate(index, courses, source_commit):
-    """(ページの ID → 変換結果, パス → バイト列)"""
-    results = {page.page_id: convert_page(index, course, page) for course in courses for page in course.pages}
-    return results, build_files(courses, results, source_commit)
+def _totals(results, key):
+    total = Counter()
+    for result in results.values():
+        total.update(result['counts'][key])
+    return dict(sorted(total.items()))
 
 
 def _summary(courses, results):
@@ -113,36 +130,96 @@ def _summary(courses, results):
         print(f'{course.course_id}: {count([results[page.page_id] for page in course.pages])}')
     print(f'合計 {len(courses)} 教材: {count(list(results.values()))}')
     for label, key in (('除外', 'excluded'), ('未検出など', 'notes')):
-        total = Counter()
-        for result in results.values():
-            total.update(result['counts'][key])
-        print(f'{label}: ' + '・'.join(f'{rule} {number}' for rule, number in sorted(total.items())))
+        print(f'{label}: ' + '・'.join(f'{rule} {number}' for rule, number in _totals(results, key).items()))
 
 
-def run(args):
+def _generate(index, courses, commit, cache, reuse):
+    """(変換結果, 検証を通ったファイル)"""
+    def assemble(conversion):
+        files = build_files(courses, conversion.results, commit)
+        validate_files(index, courses, files)
+        return conversion, files
+
+    first = convert_pages(index, courses, cache, reuse)
+    try:
+        return assemble(first)
+    except ScopeError:
+        if not first.reused:
+            raise
+    # ハッシュまでつじつまを合わせて書き換えたキャッシュなど。教材が原因なら、変換し直しても同じエラーで止まる
+    again = convert_pages(index, courses, cache)
+    again.warnings = [*first.warnings, ('使い回した結果が検証を通らないので、全ページを変換し直した', 'cache')]
+    return assemble(again)
+
+
+def _print_changes(report):
+    print(f'比較元: {report["baseline"]}' + (f'（{report["baseline_reason"]}）' if report['baseline_reason'] else ''))
+    for label, key in (('ページ', 'pages'), ('節', 'sections')):
+        if report[key]:
+            counts = report[key]['counts']
+            print(f'{label}の差分: ' + '・'.join(f'{text} {counts[status]}' for status, text in STATUSES.items()))
+
+
+def build(args, commit):
     repo, site, out = Path(args.repo), Path(args.site), Path(args.out)
-    commit = args.source_commit or head_commit(repo)
-    if not COMMIT.fullmatch(commit):
-        raise InputError('コミットの書き方が違う', '--source-commit')
-    if args.command == 'build':
-        check_out(site, out)
-    else:
-        actual = read_output(out)
+    cache, report_file, baseline = (Path(value) if value else None for value in (args.cache, args.report, args.baseline))
+    reuse = args.mode == 'incremental'
+    if reuse and cache is None:
+        raise InputError('差分モードでは、キャッシュのフォルダが要る', '--cache')
+    check_out(out)
+    check_apart({'--site': site, '--out': out, '--cache': cache, '--report': report_file, '--baseline': baseline})
+    if cache:
+        check_cache(cache)
+    if report_file and os.path.lexists(report_file):
+        raise ScopeError('同じ名前のものがすでにある', '--report')
+    previous = read_previous(baseline, args.initial)
 
     courses = discover_public(repo, site)
     index = SiteIndex(site, courses)
-    results, files = generate(index, courses, commit)
-    if args.command == 'build':
-        check_collisions(site, files)
-        validate_files(index, courses, files)
-        write_output(out, files)
-    else:
-        validate_files(index, courses, actual)
-        for file, content in files.items():
-            if actual[file] != content:
-                raise ScopeError('作り直した結果と一致しない', file)
+    conversion, files = _generate(index, courses, commit, cache, reuse)
+    check_collisions(site, files)
+    report = build_report(previous, json.loads(files[MANIFEST]), courses, stopped_courses(repo))
+    reused = len(conversion.reused)
+    report.update({
+        'conversion': {'mode': args.mode, 'converted': len(conversion.results) - reused, 'reused': reused},
+        'excluded': _totals(conversion.results, 'excluded'),
+        'notes': _totals(conversion.results, 'notes'),
+        'warnings': [{'rule': rule, 'target': target} for rule, target in conversion.warnings],
+    })
+
+    if cache:
+        save_cache(cache, index, courses, conversion)
+    write_output(out, files)
+    if report_file:
+        write_report(report_file, report)
+    for rule, target in conversion.warnings:
+        print(f'警告: {rule}：{target}', file=sys.stderr)
+    _summary(courses, conversion.results)
+    print(f'変換 {len(conversion.results) - reused}・再利用 {reused}')
+    if report_file or baseline or args.initial:
+        _print_changes(report)
+    print(f'OK: {len(files)} ファイル')
+
+
+def verify(args, commit):
+    actual = read_output(Path(args.out))
+    courses = discover_public(args.repo, args.site)
+    index = SiteIndex(args.site, courses)
+    results = convert_pages(index, courses).results
+    files = build_files(courses, results, commit)
+    validate_files(index, courses, actual)
+    for file, content in files.items():
+        if actual[file] != content:
+            raise ScopeError('作り直した結果と一致しない', file)
     _summary(courses, results)
     print(f'OK: {len(files)} ファイル')
+
+
+def run(args):
+    commit = args.source_commit or head_commit(args.repo)
+    if not COMMIT.fullmatch(commit):
+        raise InputError('コミットの書き方が違う', '--source-commit')
+    (build if args.command == 'build' else verify)(args, commit)
 
 
 def main(argv=None):
@@ -155,8 +232,13 @@ def main(argv=None):
         command.add_argument('--out', required=True, help='出力のフォルダ（build では、まだないか空のもの）')
         command.add_argument('--source-commit', help='元のコミットの SHA（省くと、リポジトリの HEAD）')
         if name == 'build':
-            command.add_argument('--mode', choices=('full',), default='full')
+            command.add_argument('--mode', choices=('full', 'incremental'), default='full',
+                                 help='full は全ページを変換する。incremental は、入力が同じページの結果を使い回す')
             command.add_argument('--scope', choices=('publish',), default='publish')
+            command.add_argument('--cache', help='キャッシュのフォルダ（full では、読まずに保存だけする）')
+            command.add_argument('--baseline', help='前回公開した manifest.json のファイル')
+            command.add_argument('--initial', action='store_true', help='前回の版がないと確かめた、初回の公開')
+            command.add_argument('--report', help='前回との差分と件数を書き出す JSON（まだないファイル）')
     args = parser.parse_args(argv)
     try:
         run(args)

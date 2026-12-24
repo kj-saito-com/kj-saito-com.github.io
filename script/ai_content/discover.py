@@ -84,6 +84,7 @@ class Course:
     phases: tuple
     counts: Counts
     private_files: tuple    # 解答・講師用のページ（_site からの相対パス）。本文のリンクを除くために使う
+    not_ready: tuple        # ready: false のページの ID。前回の版と比べて、公開停止と削除を区別するために使う
 
 
 # ---- 入力を読む ----
@@ -455,7 +456,9 @@ def _inspect(repo, site, course_id):
     kinds = list(curriculum.excluded.values())
     counts = Counts(course_id, len(pages), kinds.count('answer'), kinds.count('teacher'))
     private = tuple(f'{course_id}/{file}' for file, kind in curriculum.excluded.items() if kind != 'not_ready')
-    return Course(course_id, title, description, f'/{course_id}/', tuple(pages), phases, counts, private)
+    not_ready = tuple(f'{course_id}/{_page_name(file)}' for file, kind in curriculum.excluded.items()
+                      if kind == 'not_ready')
+    return Course(course_id, title, description, f'/{course_id}/', tuple(pages), phases, counts, private, not_ready)
 
 
 # ---- 公開とプレビュー ----
@@ -475,13 +478,19 @@ def _linked_courses(site, stopped):
     return linked
 
 
+def stopped_courses(repo):
+    """本番のビルドに書いてあるが、公開を止めている教材"""
+    repo = Path(repo)
+    return frozenset(name for name, enabled in read_builds(repo, PRODUCTION_WORKFLOW).items() if not (
+        enabled and _flag(_yaml(repo, f'{name}/_data/curriculum.yml'), 'ready', True, name)))
+
+
 def discover_public(repo, site):
     """本番で公開する教材を、トップページの順に返す。"""
     repo, site = Path(repo), Path(site)
-    builds = read_builds(repo, PRODUCTION_WORKFLOW)
-    public = {name for name, enabled in builds.items() if enabled
-              and _flag(_yaml(repo, f'{name}/_data/curriculum.yml'), 'ready', True, name)}
-    linked = _linked_courses(site, set(builds) - public)
+    stopped = stopped_courses(repo)
+    public = set(read_builds(repo, PRODUCTION_WORKFLOW)) - stopped
+    linked = _linked_courses(site, stopped)
     different = sorted(public ^ set(linked))
     if different:
         raise ScopeError('本番のビルドとトップページのリンクが一致しない', '、'.join(different))

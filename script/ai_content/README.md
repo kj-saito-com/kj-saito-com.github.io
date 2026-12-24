@@ -4,6 +4,8 @@
 - `extract.py`：公開するページの本文から、折りたたみや解答へのリンクなどを除き、節ごとの Markdown にします。
 - `export.py`：抽出した本文から、出力するファイルの中身を組み立てます。
 - `validate.py`：出力のデータの型・参照・リンク・ハッシュと、除外した文が出ていないことを確かめます。
+- `cache.py`：入力が変わっていないページの、変換した結果を使い回します。
+- `diff.py`：前回公開した `manifest.json` と比べて、節とページの変更を分類します。
 - `__main__.py`：作って書き出す（`build`）、書き出したものを確かめる（`verify`）コマンドです。
 
 ファイルを書き出すのは `build` だけです。リポジトリ直下で実行します（Python 3.9 以上）。
@@ -12,7 +14,7 @@
 python3 -m pip install -r script/ai_content/requirements.txt
 
 # テスト（ビルドした _site は要らない）
-python3 -m unittest script.ai_content.tests.test_discover script.ai_content.tests.test_extract script.ai_content.tests.test_export
+python3 -m unittest script.ai_content.tests.test_discover script.ai_content.tests.test_extract script.ai_content.tests.test_export script.ai_content.tests.test_delta
 
 # ビルドした _site でも、教材ごとの件数と、全ページの抽出・出力を確かめる
 AI_CONTENT_SITE=_site python3 -m unittest script.ai_content.tests.test_discover script.ai_content.tests.test_extract script.ai_content.tests.test_export
@@ -52,17 +54,65 @@ python3 -m script.ai_content.discover --site _site --scope preview-check
 - `verify` は、検証のあと、同じ入力から作り直してバイト単位で比べます。余分なファイルがあるとき、コミットが違うときも失敗します。
 - 変換の決まりを変えたら、`export.py` の `GENERATOR_VERSION` を上げます。
 
-### ページ単位で使い回すとき（#389）
+## 変わったページだけを変換する
 
-`convert_page(index, course, page)` は、1ページ分の結果を、JSON にできる値だけの辞書で返します。保存したものと新しく変換したものを混ぜて、`build_files(courses, results, source_commit)`（`results` は、ページの ID → 結果）に渡せます。そのあと、必ず `validate_files(index, courses, files)` を通します。
+```
+# 全ページを変換し、キャッシュも作る（キャッシュは読まない）
+python3 -m script.ai_content build --mode full --site _site --cache .build/cache --out .build/full
 
-結果は、次の「抽出の関数」にある `article_html` と `references`、画像の内容のほかに、`course` の ID と題名、`page` の全項目でも変わります。入力の指紋には、これらも入れます。
+# 入力が同じページは、キャッシュの結果を使い回す
+python3 -m script.ai_content build --mode incremental --site _site --cache .build/cache --out .build/incremental
 
-`validate_files` は、図の中身のハッシュまでは確かめません（`verify` で作り直したときに確かめます）。
+# 全件と差分の結果が、バイト単位で同じか
+diff -r .build/full .build/incremental
+python3 -m script.ai_content verify --site _site --out .build/incremental
+```
+
+CI で確かめるとき（#390）は、上の順にそのまま実行します。3つのコマンドは同じコミットで動かします。`verify` はキャッシュを使わずに作り直すので、`verify` だけでも、差分の結果が全件と同じことを確かめられます。
+
+- 使い回すかどうかは、ページごとの入力の指紋で決めます。指紋に入れるのは、除外したあとの HTML、リンク先の公開判定と URL、図の中身、教材とページの設定、このフォルダのコード、Python と部品の版です。リンクしていないページが増えても、変換し直しません。
+- 折りたたみの中だけの変更では、変換し直しません。除外した件数は、いつも今の HTML から数えます。
+- 目次や `manifest.json` は毎回組み立て、使い回したページも含めて、全体を検証します。
+- 欠けたページ・古いページは、変換し直します。壊れたページは、警告を出して変換し直します。使い回した結果が検証を通らないときは、全ページを変換し直します。
+- 保存するのは、検証を通った変換結果・指紋・ハッシュだけです。元の HTML や、除外した内容は入れません。今の一覧にないページの分は、保存のときに消します。
+- ハッシュは、壊れたことに気づくためのもので、作った人の証明ではありません。main で使うキャッシュは、main で作ったものに限ります。
+- `--cache` には、専用のフォルダを指定します。ほかのファイルやシンボリックリンクがあるとき、`--site`・`--out` などと重なるときは、何も変えずに止めます。
+- まだないか空のフォルダを指定すると、保存のときに、専用のフォルダの目印になる識別ファイル `ai-content-cache.txt` を作ります。空でないフォルダに識別ファイルがないとき、中身が違うとき、シンボリックリンクのときは、書き込みも削除もせずに止めます。ファイル名の形が同じだけの、別の用途の JSON を消さないためです。
+- キャッシュを別の場所に移すときは、識別ファイルも一緒に移します。識別ファイルのない古いキャッシュは使えないので、新しいフォルダを指定して作り直します。
+
+## 前回の版と比べる
+
+```
+# 前回公開した manifest.json を、先にファイルに保存しておく（このコマンドは通信しない）
+python3 -m script.ai_content build --mode incremental --site _site --cache .build/cache --out .build/public --baseline .build/previous.json --report .build/report.json
+
+# 初めて公開するとき（前回の版がないと確かめてから使う）
+python3 -m script.ai_content build --site _site --out .build/public --initial --report .build/report.json
+```
+
+レポートは、公開するフォルダの外に書く JSON です。ID・分類・件数・警告だけを書き、本文は書きません。
+
+| `baseline` | 意味 | 差分（`pages`・`sections`） |
+|---|---|---|
+| `compared` | 前回の版と比べた | 分類した結果 |
+| `initial` | `--initial` を指定した。比較元のファイルがあるときは、エラーにする | すべて `added` |
+| `unavailable` | 比較元が使えない。理由は `baseline_reason`（`not_given`・`missing`・`unreadable`・`invalid`） | `null`（全件の追加・削除とは扱わない） |
+
+| 分類 | 意味 |
+|---|---|
+| `added`・`changed`・`unchanged` | 追加・変更・変更なし（変更なしは件数だけ） |
+| `reordered` | 内容は同じで、前回もあったものどうしの順番だけが変わった。節はページの中で、ページは全体で比べる |
+| `withdrawn` | 公開停止。教材の本番ビルドを止めたか、`ready: false` にした |
+| `removed` | 公開停止のほかの理由で、なくなった |
+
+- 比較元が使えなくても、公開物は同じ内容で作り、終了コードは 0 です。続けるかどうかは、`baseline` を見て決めます。
+- 公開するページの HTML がないときは、削除とみなさず、エラーで止めます。
+- `generator_changed` が `true` のときは、変換の決まりの変更で差が出ていることがあります。
+- `conversion` は、変換したページと使い回したページの数です。公開した内容の差分とは別のものです。
 
 ## 抽出の関数
 
-出力（#388）とキャッシュ（#389）は、次の関数を使います。
+出力（`export.py`）とキャッシュ（`cache.py`）は、次の関数を使います。
 
 ```python
 from script.ai_content.discover import discover_public
