@@ -32,7 +32,8 @@ def check_source():
     assert 'tutor' not in stopped, 'code_design：公開停止中の教材に入っている'
     for config in [ROOT / '_config.yml', *ROOT.glob('*/_config.yml')]:
         assert 'tutor_launcher' not in config.read_text(encoding='utf-8'), f'{config.relative_to(ROOT)}：既定で無効になっていない'
-    copies = [p for p in ROOT.glob('*/assets/**/launcher.*')]
+    # 教材のソースだけを見る（組み立てた _site/assets/ には、共通の JS・CSS が正しく入るため）
+    copies = [p for course in (*COURSES, 'code_design') for p in (ROOT / course).glob('assets/**/launcher.*')]
     assert not copies, f'共通の JS・CSS が教材ごとに複製されている：{copies}'
 
     script = (ROOT / 'assets/tutor-launcher/launcher.js').read_text(encoding='utf-8')
