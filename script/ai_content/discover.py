@@ -83,6 +83,7 @@ class Course:
     pages: tuple
     phases: tuple
     counts: Counts
+    private_files: tuple    # 解答・講師用のページ（_site からの相対パス）。本文のリンクを除くために使う
 
 
 # ---- 入力を読む ----
@@ -453,7 +454,8 @@ def _inspect(repo, site, course_id):
                    for phase_id, phase_title, files in curriculum.phases)
     kinds = list(curriculum.excluded.values())
     counts = Counts(course_id, len(pages), kinds.count('answer'), kinds.count('teacher'))
-    return Course(course_id, title, description, f'/{course_id}/', tuple(pages), phases, counts)
+    private = tuple(f'{course_id}/{file}' for file, kind in curriculum.excluded.items() if kind != 'not_ready')
+    return Course(course_id, title, description, f'/{course_id}/', tuple(pages), phases, counts, private)
 
 
 # ---- 公開とプレビュー ----
