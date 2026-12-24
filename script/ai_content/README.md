@@ -7,14 +7,15 @@
 - `cache.py`：入力が変わっていないページの、変換した結果を使い回します。
 - `diff.py`：前回公開した `manifest.json` と比べて、節とページの変更を分類します。
 - `__main__.py`：作って書き出す（`build`）、書き出したものを確かめる（`verify`）コマンドです。
+- `publish.py`：公開用ワークフローで、前の版の取得（`fetch`）、サイトへの追加（`place`）、配信の確認（`check`）をします。
 
-ファイルを書き出すのは `build` だけです。リポジトリ直下で実行します（Python 3.9 以上）。
+学習データを作って書き出すのは `build` だけです。通信するのは `publish.py` だけです。リポジトリ直下で実行します（Python 3.9 以上）。
 
 ```
 python3 -m pip install -r script/ai_content/requirements.txt
 
 # テスト（ビルドした _site は要らない）
-python3 -m unittest script.ai_content.tests.test_discover script.ai_content.tests.test_extract script.ai_content.tests.test_export script.ai_content.tests.test_delta
+python3 -m unittest script.ai_content.tests.test_discover script.ai_content.tests.test_extract script.ai_content.tests.test_export script.ai_content.tests.test_delta script.ai_content.tests.test_publish
 
 # ビルドした _site でも、教材ごとの件数と、全ページの抽出・出力を確かめる
 AI_CONTENT_SITE=_site python3 -m unittest script.ai_content.tests.test_discover script.ai_content.tests.test_extract script.ai_content.tests.test_export
@@ -118,6 +119,56 @@ python3 -m script.ai_content build --site _site --out .build/public --initial --
 - 公開するページの HTML がないときは、削除とみなさず、エラーで止めます。
 - `generator_changed` が `true` のときは、変換の決まりの変更で差が出ていることがあります。
 - `conversion` は、変換したページと使い回したページの数です。公開した内容の差分とは別のものです。
+
+## 公開と復旧
+
+`jekyll-gh-pages.yml` が、次の順で実行します。公開の前に失敗したら、公開中のサイトは変わりません。
+
+1. 教材をビルドしたあと、公開中の `manifest.json` を取得し、最後に配信を確認できた版の控えと比べる（`publish fetch`）
+2. 変わったページだけを変換し、全体を検証する（`build`）
+3. 検証を通ったファイルだけを `_site` に足して、公開する（`publish place`）。今あるファイルは上書きしない
+4. 公開先から全ファイルを取得し、ビルドした `manifest.json` と SHA-256 が同じこと、教材の TOP が開けること、前の版からなくなったファイルと公開停止中の教材が 404 になることを確かめる（`publish check`）
+5. 4 を通った版の `manifest.json` だけを、次の回の控えとして保存する
+
+| 実行のしかた | 変換 | 公開 |
+|---|---|---|
+| main への push | 変わったページだけ | する |
+| 手動（何も選ばない） | 変わったページだけ。全ページを作り直した結果とも比べる | しない |
+| 手動（`force_full`） | キャッシュを使わず全ページ | しない |
+| 手動（`deploy`） | 上の2つと同じ | 検証のあとにする |
+
+手動の実行は、Actions の画面で `Deploy Jekyll with GitHub Pages dependencies preinstalled` を選び、main で動かします。
+
+### 前の版と比べられないとき
+
+公開中の版が 404・取得できない・形が正しくない、控えがない、控えと違う、のどれかなら「比較不能」とし、理由を summary に出します。公開は続けます。初めての公開も、404 なので比較不能です。全件の追加・削除とは扱いません。
+
+- 前の公開が 4 で失敗していると、控えが公開中の版と違うので、比較不能になります。次に配信を確認できれば、その次の回から比べられます。
+- 控えは Actions のキャッシュなので、しばらく公開しないと消えます。このときも比較不能になるだけです。
+- 差分を使って同期する側は、比較不能のとき、差分を使わず、今の `manifest.json` の一覧から同期し直します。
+
+### 失敗したとき
+
+| 状態 | すること |
+|---|---|
+| 公開の前に失敗した | 公開中のサイトはそのまま。ログの規則名と ID を見て、直す PR を出す |
+| キャッシュが原因で失敗した | 手動で `force_full` と `deploy` を選ぶ |
+| 公開のあとの確認で失敗した | 新しい内容が、もう見えていることがある。差分を使う同期を止める。配信の遅れなら、失敗したジョブをやり直す。直らなければ、直す PR を出すか、手動で `force_full` と `deploy` を選ぶ |
+| 除外するはずの内容が出た疑いがある | 下の「学習データの配信を止める」 |
+
+古い実行をやり直して、前の版に戻すことはしません。そのあとに公開を止めた教材が、また公開されるためです。main が進んでいるときのやり直しは、ワークフローが止めます。戻すときは、今の公開停止の設定を残したまま、直す PR を main に入れます。
+
+### 学習データの配信を止める
+
+1. `jekyll-gh-pages.yml` の `PUBLISH_AI_CONTENT` を `'false'` にする PR を出し、マージする。教材のサイトの公開は続き、学習データだけがなくなる
+2. 公開のあとの確認で、`llms.txt`・`ai/`・各教材の学習データと、前の版にあったファイルが 404 になったことを確かめる（`publish check --withdrawn`）
+3. Actions の Caches で `ai-content-pages-main-` のキャッシュを、Artifacts で該当する実行の成果物を消す
+4. 原因を直し、テストを足して、`PUBLISH_AI_CONTENT` を `'true'` に戻す PR を出す。PR の `ai-content-preview` で中身を確かめてから、マージする（マージすると公開される）
+
+### 復旧の予行
+
+- 失敗の模擬は `test_publish.py` にある（取得の失敗、転送、書き換え、配信の遅れ、古い版が残る、配信の停止など）。
+- 本番の環境では、手動で `force_full` だけを選ぶと、公開せずに、全件の生成と検証を予行できる。
 
 ## 抽出の関数
 
