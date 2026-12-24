@@ -422,6 +422,11 @@ jobs:
             exit 1
           fi
 
+      - name: 質問パネルの起動部品：テストが通り、ふつうのビルドではどのページにも出ないことを確認する
+        run: |
+          node --test .github/tutor-launcher-check/test_launcher.js
+          python3 .github/tutor-launcher-check/check.py _site
+
       # レビュー用に、ビルドしたサイトをダウンロードできるようにする（Actions の実行結果の Artifacts）
       - name: ビルドしたサイトを保存する（プレビュー用）
         uses: actions/upload-artifact@v4

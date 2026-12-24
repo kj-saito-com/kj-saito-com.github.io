@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """今のフォルダ（worktree も含む）のサイトを本番と同じ手順で組み立て、手元のブラウザで見られるようにする。
 
-使い方：python3 script/preview.py [教材のフォルダ名] [ポート番号]
+使い方：python3 script/preview.py [--tutor] [教材のフォルダ名] [ポート番号]
+  - --tutor を付けると、公開中の6教材で質問パネルの起動部品を有効にして組み立てる（_config.yml は書き換えない）
   - 教材のフォルダ名（例：algorithms_data_structures）を書くと、その教材だけを組み立てる（早く終わる）。
     省くと、トップページとすべての教材を組み立てる
   - ポート番号を省くと、4000 から順に空いている番号を使う（別の worktree と同時に動かせる）
@@ -30,6 +31,11 @@ IMAGE = 'ghcr.io/actions/jekyll-build-pages:v1.0.13'
 REPOSITORY = 'kj-saito-com/kj-saito-com.github.io'
 SITE_HOST = 'kj-saito-com.github.io'
 FIRST_PORT = 4000
+# 質問パネルの起動部品（--tutor）。対象は公開中の教材だけで、トップページと公開停止中の教材には出さない
+TUTOR_COURSES = ('java_sql_spring_curriculum', 'algorithms_data_structures', 'object_memory',
+                 'engineering_work_basics', 'app_runtime', 'ai_secretary')
+TUTOR_ORIGIN = 'http://127.0.0.1:8765'
+TUTOR_ASSETS = 'assets/tutor-launcher'
 
 
 def fail(message):
@@ -62,7 +68,16 @@ def mount(source, target, *options):
     return ['--mount', ','.join(['type=bind', f'"{quoted}"', f'target={target}', *options])]
 
 
-def build(site, builds, rootless):
+def tutor_config(source, configs):
+    """起動部品を有効にした _config.yml を一時フォルダに作り、元のファイルに重ねるためのオプションを返す。"""
+    text = (ROOT / source / '_config.yml').read_text(encoding='utf-8')
+    config = configs / f'{source}.yml'
+    config.write_text(f'{text.rstrip()}\ntutor_launcher:\n  enabled: true\n  origin: "{TUTOR_ORIGIN}"\n', encoding='utf-8')
+    return mount(config, f'/work/src/{source}/_config.yml', 'readonly')
+
+
+def build(site, builds, rootless, configs=None):
+    """configs（一時フォルダ）を渡すと、質問パネルの起動部品を有効にする。"""
     # Linux では、指定しないと結果が root のものになり、書き換えも削除もできない。
     # rootless の Docker では、コンテナの中の root が実行したユーザーにあたるので、指定しない（Windows でも指定しない）
     user = []
@@ -74,6 +89,7 @@ def build(site, builds, rootless):
             '--platform', 'linux/amd64', *user,
             # 元のファイルは読み取り専用で渡す（組み立てで書き換わらないように）
             *mount(ROOT, '/work/src', 'readonly'),
+            *(tutor_config(source, configs) if configs and source in TUTOR_COURSES else []),
             *mount(site, '/work/site'),
             '-e', 'GITHUB_WORKSPACE=/work',
             '-e', f'GITHUB_REPOSITORY={REPOSITORY}',
@@ -90,6 +106,9 @@ def build(site, builds, rootless):
         if result.returncode != 0:
             print(result.stdout)
             fail(f'組み立てに失敗しました：{source or "トップページ"}')
+    # 共通の JS・CSS はトップページのビルドで入る。1つの教材だけのときは、ここで足す
+    if configs and not (site / TUTOR_ASSETS).exists():
+        shutil.copytree(ROOT / TUTOR_ASSETS, site / TUTOR_ASSETS)
 
 
 def keep_links_local(site):
@@ -150,12 +169,13 @@ def open_server(port, handler):
 
 
 def main():
-    args = sys.argv[1:]
+    args = [a for a in sys.argv[1:] if a != '--tutor']
+    tutor = '--tutor' in sys.argv[1:]
     port = int(args.pop()) if args and re.fullmatch(r'[0-9]+', args[-1]) else None
     # Tab キーで補完すると最後に / が付くので、取り除く
     name = args.pop().rstrip('/') if args else None
     if args:
-        print('使い方：python3 script/preview.py [教材のフォルダ名] [ポート番号]', file=sys.stderr)
+        print('使い方：python3 script/preview.py [--tutor] [教材のフォルダ名] [ポート番号]', file=sys.stderr)
         sys.exit(2)
     if port is not None and not 1024 <= port <= 65535:
         fail('ポート番号は 1024〜65535 で指定してください')
@@ -169,6 +189,8 @@ def main():
         if name not in names:
             fail(f'教材のフォルダ名が違います：{name}（指定できるのは {"、".join(names)}）')
         builds = [b for b in builds if b[0] == name]
+        if tutor and name not in TUTOR_COURSES:
+            fail(f'--tutor は、公開中の教材だけで使えます：{name}')
     if not shutil.which('docker'):
         fail('docker コマンドが見つかりません。Docker Desktop を入れてください')
     info = subprocess.run(['docker', 'info', '--format', '{{json .SecurityOptions}}'],
@@ -178,7 +200,8 @@ def main():
 
     # kill で止めたときも、一時フォルダを消してから終わる
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    with tempfile.TemporaryDirectory(prefix='site-preview-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='site-preview-') as tmp, \
+            tempfile.TemporaryDirectory(prefix='site-preview-config-') as config_tmp:
         site = Path(tmp).resolve()
 
         def handler(*a, **kw):
@@ -191,7 +214,8 @@ def main():
         if server is None:
             fail(f'ポート {ports[0]} は使用中です' if port else '空いているポートが見つかりませんでした')
         with server:
-            build(site, builds, rootless='name=rootless' in info.stdout)
+            build(site, builds, rootless='name=rootless' in info.stdout,
+                  configs=Path(config_tmp).resolve() if tutor else None)
             keep_links_local(site)
             branch = subprocess.run(['git', '-C', str(ROOT), 'branch', '--show-current'],
                                     stdout=subprocess.PIPE, encoding='utf-8').stdout.strip()
@@ -199,6 +223,8 @@ def main():
             print(f'\nOK  http://localhost:{server.server_port}/{top} で開けます（止めるときは Ctrl+C）')
             if name:
                 print('    この教材だけを組み立てました（トップページとほかの教材は開けません）')
+            if tutor:
+                print(f'    質問パネルの起動部品を有効にしました（つなぐ先：{TUTOR_ORIGIN}）')
             print(f'    フォルダ：{ROOT}')
             print(f'    ブランチ：{branch or "（なし）"}', flush=True)
             server.serve_forever()
