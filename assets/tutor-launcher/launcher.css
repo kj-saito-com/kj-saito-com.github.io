@@ -1,0 +1,112 @@
+/* 質問パネルの起動部品（公開中の6教材で共通）。色は、各教材の style.scss の変数を使う。
+   広い画面（1024px 以上）は右側に置き、本文を左に寄せる。それより狭い画面は下半分に置き、引用を見ている間は隠す。
+   重なりの順：先頭へ戻る（20）＜ このパネル（28）＜ スマホ幅のメニューの背景（30）・メニュー（35）・ヘッダー（40） */
+.tutor-launcher {
+  position: fixed;
+  right: 20px;
+  bottom: 76px;
+  z-index: 28;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+.tutor-launcher:hover { background: var(--accent-strong); }
+
+.tutor-panel {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  height: 50vh;
+  height: 50dvh;
+  border-top: 2px solid var(--accent);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tutor-launcher[hidden],
+.tutor-panel[hidden],
+.tutor-action[hidden] { display: none; }
+
+.tutor-bar,
+.tutor-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 0;
+}
+.tutor-title { margin: 0 auto 0 0; font-size: 15px; }
+.tutor-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tutor-action:hover { background: var(--surface-2); }
+.tutor-status { flex: none; min-height: 1.5em; margin: 4px 12px 6px; color: var(--text-muted); }
+.tutor-body { flex: 1 1 auto; min-height: 0; border-top: 1px solid var(--border); }
+.tutor-frame { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+
+.markdown-body .tutor-target { outline: 3px solid var(--accent); outline-offset: 4px; }
+
+@media (max-width: 1023px) {
+  /* ページの最後まで読めるように、パネルの高さだけ下に余白を足す */
+  html.tutor-open:not(.tutor-away) { scroll-padding-bottom: 50vh; }
+  html.tutor-open:not(.tutor-away) body { padding-bottom: 50vh; }
+  html.tutor-open:not(.tutor-away) .back-to-top { bottom: calc(50vh + 14px); }
+  /* 引用を見ている間は、パネルを隠す。display: none にすると、iframe の中のスクロール位置が失われることがある */
+  html.tutor-away .tutor-panel { visibility: hidden; }
+}
+
+@media (min-width: 1024px) {
+  html.tutor-open { --tutor-w: clamp(360px, 30vw, 420px); }
+  html.tutor-open body { padding-right: var(--tutor-w); }
+  html.tutor-open .back-to-top { right: calc(var(--tutor-w) + 20px); bottom: 20px; }
+  .tutor-panel {
+    top: 0;
+    left: auto;
+    width: var(--tutor-w, 360px);
+    height: auto;
+    border-top: 0;
+    border-left: 1px solid var(--border-strong);
+  }
+}
+/* 左メニューも並べると本文が狭くなる幅。メニューは launcher.js が閉じる。ヘッダーも狭くなるので、項目を減らす */
+@media (min-width: 1024px) and (max-width: 1359px) {
+  html.tutor-open .site-title-sub,
+  html.tutor-open .header-nav-ext { display: none; }
+}
+/* 本文の右に目次を出す幅では、パネルを開いている間だけ目次を隠して、本文の幅を残す */
+@media (min-width: 1360px) and (max-width: 1799px) {
+  html.tutor-open .main.has-toc { grid-template-columns: minmax(0, 860px); justify-content: center; }
+  html.tutor-open .main.has-toc > .page-toc { display: none; }
+}
+
+@media (prefers-color-scheme: dark) {
+  .tutor-launcher { color: #0b1110; }
+}
+@media print {
+  .tutor-launcher, .tutor-panel { display: none !important; }
+  html.tutor-open body { padding: 0 !important; }
+}

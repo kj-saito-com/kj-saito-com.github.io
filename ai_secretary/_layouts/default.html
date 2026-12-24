@@ -194,5 +194,9 @@
   <script src="{{ '/assets/js/site.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
   <script src="{{ '/assets/js/day3-sim.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
   <script src="{{ '/assets/js/lab.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+  {%- if site.tutor_launcher.enabled == true %}
+  <link rel="stylesheet" href="/assets/tutor-launcher/launcher.css?v={{ site.time | date: '%s' }}">
+  <script src="/assets/tutor-launcher/launcher.js?v={{ site.time | date: '%s' }}" data-origin="{{ site.tutor_launcher.origin | escape }}" defer></script>
+  {%- endif %}
 </body>
 </html>
