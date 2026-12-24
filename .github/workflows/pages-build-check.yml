@@ -445,7 +445,7 @@ jobs:
         env:
           AI_CONTENT_SITE: _site
         run: |
-          python3 -m unittest script.ai_content.tests.test_discover script.ai_content.tests.test_extract script.ai_content.tests.test_export script.ai_content.tests.test_delta
+          python3 -m unittest script.ai_content.tests.test_discover script.ai_content.tests.test_extract script.ai_content.tests.test_export script.ai_content.tests.test_delta script.ai_content.tests.test_publish
           python3 -m unittest discover -s .github/ai-content-check
 
       - name: AI 向けの学習データ：公開停止中の教材も含めて、構造だけを確かめる（書き出さない）

@@ -85,7 +85,7 @@ Phase3 の解答例のコードは、`java_sql_spring_curriculum/reference-app/`
 
 | ワークフロー | いつ動くか | 何をするか |
 |---|---|---|
-| `jekyll-gh-pages.yml` | main に push したとき | トップページと各教材のサイトをビルドし、GitHub Pages に公開する |
+| `jekyll-gh-pages.yml` | main に push したとき。手動でも動かせる（`deploy` を選ばなければ、公開しない） | トップページと各教材のサイトをビルドし、AI 向けの学習データを足して、GitHub Pages に公開する。公開したあとに、配信した内容を確かめる。手順は [script/ai_content/README.md](script/ai_content/README.md) |
 | `pages-build-check.yml` | PR を作ったとき | 公開と同じ手順でビルドし、公開してはいけないもの（reference-app のソースなど）が含まれていないことを確かめる。ITエンジニアの仕事の基礎と、Webアプリが動くしくみと調べ方は、図とページの決まりもここで確かめる |
 | `curriculum-check.yml` | 教材（Phase1〜3）か reference-app を変えた PR と、main への push。ほかに毎月1日 | Phase1 の解答例の Java が Java 21 でコンパイルできること、Phase2 の SQL が PostgreSQL 18 で実行できること、Phase3 の解答例のコードが完成版アプリのその Day の時点のファイルと同じことを確かめる |
 | `algorithms-check.yml` | アルゴリズムとデータ構造を変えた PR と、main への push。ほかに毎月1日 | 完成版（solutions）のテストが通ること、演習の雛形では速さのテストだけが失敗すること、解答例のコードが完成版と一致すること、図がスクリプトから作った結果と同じことを確かめる |
@@ -116,7 +116,7 @@ Phase3 の解答例のコードは、`java_sql_spring_curriculum/reference-app/`
    ```
 
 2. 次の2つのワークフローに、同じビルドの手順を足す
-   - `.github/workflows/jekyll-gh-pages.yml`（公開用）：`build` ジョブの、`Upload artifact` の前
+   - `.github/workflows/jekyll-gh-pages.yml`（公開用）：`build` ジョブの、教材のビルドの最後（AI 向けの学習データを作る手順より前）
    - `.github/workflows/pages-build-check.yml`（PR での確認用）：`Build java_sql_spring_curriculum` の後ろ。こちらにも足しておくと、マージする前の PR の段階で、公開と同じ条件でビルドできるか確かめられる
 
    ```yaml
