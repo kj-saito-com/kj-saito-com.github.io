@@ -6,8 +6,18 @@ on:
   push:
     branches: ["main"]
 
-  # Allows you to run this workflow manually from the Actions tab
+  # 手動の実行（main だけ）。何も選ばなければ、ビルドと検証だけをして、公開しない。
+  # 復旧の手順は script/ai_content/README.md にある
   workflow_dispatch:
+    inputs:
+      force_full:
+        description: 学習データを、キャッシュを使わずに全ページ変換する
+        type: boolean
+        default: false
+      deploy:
+        description: 検証のあとに公開する
+        type: boolean
+        default: false
 
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
@@ -17,15 +27,23 @@ permissions:
 
 # Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
 # However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
+# 公開しない手動の実行は、順番を待っている公開を取り消さないように、別のグループにする
 concurrency:
-  group: "pages"
+  group: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.deploy) && 'pages' || format('pages-check-{0}', github.run_id) }}
   cancel-in-progress: false
+
+env:
+  # AI 向けの学習データの配信をすべて止めるときは、'false' にする PR を出す（教材のサイトは公開を続ける）
+  PUBLISH_AI_CONTENT: 'true'
 
 jobs:
   # Build job
+  # このジョブに if を付けない（script/ai_content が、公開する教材の判定に使うため）
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: main 以外では動かさない
+        run: test "$GITHUB_REF" = refs/heads/main
       - name: Checkout
         uses: actions/checkout@v4
       - name: Setup Pages
@@ -80,17 +98,105 @@ jobs:
           destination: ./_site/code_design
       - name: 公開停止中の教材が成果物に含まれていないことを確認する
         run: test ! -e _site/code_design
+
+      # ここから下は、AI 向けの学習データ（script/ai_content）。教材のビルドは、これより前に足す。
+      # 途中のファイルは runner.temp の下に置き、検証を通ったものだけを _site に足す。どこかで失敗したら公開しない
+      - name: AI 向けの学習データ：Python を用意する
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: AI 向けの学習データ：版を固定した部品を入れる
+        run: python3 -m pip install -r script/ai_content/requirements.txt
+
+      # 保存は deploy ジョブの最後（配信を確認できたときだけ）。restore と save の path は同じにする
+      - name: AI 向けの学習データ：最後に配信を確認できた版の控えを取り出す
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/ai-content/published
+          key: ai-content-published-main-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ai-content-published-main-v1-
+      - name: AI 向けの学習データ：公開中の版を取得し、控えと照らし合わせる
+        run: |
+          work="$RUNNER_TEMP/ai-content"
+          python3 -m script.ai_content.publish fetch --last "$work/published/manifest.json" --out "$work/previous.json" --known "$work/delivery/known.json"
+
+      - name: AI 向けの学習データ：変換した結果のキャッシュを取り出す
+        if: ${{ env.PUBLISH_AI_CONTENT == 'true' && !inputs.force_full }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/ai-content/cache
+          key: ai-content-pages-main-v1-${{ hashFiles('script/ai_content/*.py', 'script/ai_content/requirements.txt') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ai-content-pages-main-v1-${{ hashFiles('script/ai_content/*.py', 'script/ai_content/requirements.txt') }}-
+      - name: AI 向けの学習データ：作って、全体を検証する
+        if: ${{ env.PUBLISH_AI_CONTENT == 'true' }}
+        env:
+          MODE: ${{ inputs.force_full && 'full' || 'incremental' }}
+        run: |
+          work="$RUNNER_TEMP/ai-content"
+          python3 -m script.ai_content build --mode "$MODE" --scope publish --site _site --source-commit "$GITHUB_SHA" --cache "$work/cache" --out "$work/public" --baseline "$work/previous.json" --report "$work/delivery/report.json"
+      # build が全体を検証しているので、main への push では作り直さない
+      - name: AI 向けの学習データ：手動の実行では、全ページを作り直した結果とも比べる
+        if: ${{ env.PUBLISH_AI_CONTENT == 'true' && github.event_name == 'workflow_dispatch' }}
+        run: python3 -m script.ai_content verify --site _site --source-commit "$GITHUB_SHA" --out "$RUNNER_TEMP/ai-content/public"
+      - name: AI 向けの学習データ：検証を通ったものを、サイトに足す
+        if: ${{ env.PUBLISH_AI_CONTENT == 'true' }}
+        run: |
+          work="$RUNNER_TEMP/ai-content"
+          # Jekyll のビルドはコンテナの root で動くので、_site はそのままでは書き込めない
+          sudo chown -R "$(id -u):$(id -g)" _site
+          python3 -m script.ai_content.publish place --site _site --out "$work/public" --report "$work/delivery/report.json"
+          cp "$work/public/ai/manifest.json" "$work/delivery/manifest.json"
+      - name: AI 向けの学習データ：変換した結果のキャッシュを保存する
+        if: ${{ env.PUBLISH_AI_CONTENT == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/ai-content/cache
+          key: ai-content-pages-main-v1-${{ hashFiles('script/ai_content/*.py', 'script/ai_content/requirements.txt') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: AI 向けの学習データ：配信の確認に使うファイルを、deploy ジョブに渡す
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-content-delivery
+          path: ${{ runner.temp }}/ai-content/delivery
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 
   # Deployment job
   deploy:
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.deploy) }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
     steps:
+      # 古い実行をやり直して、そのあとに公開を止めた教材が戻ることを防ぐ
+      - name: やり直しのときは、main の最新のコミットだけを公開する
+        if: ${{ github.run_attempt > 1 }}
+        run: |
+          latest=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ "$latest" != "$GITHUB_SHA" ]; then
+            echo 'NG: main が進んでいます。最新の main で、手動の実行（deploy を選ぶ）をしてください'
+            exit 1
+          fi
+      # 配信の確認に使うものは、公開する前にそろえる（用意に失敗したら公開しない）
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: AI 向けの学習データ：Python を用意する
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: AI 向けの学習データ：版を固定した部品を入れる
+        run: python3 -m pip install -r script/ai_content/requirements.txt
+      - name: AI 向けの学習データ：配信の確認に使うファイルを受け取る
+        uses: actions/download-artifact@v4
+        with:
+          name: ai-content-delivery
+          path: ${{ runner.temp }}/ai-content/delivery
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
@@ -121,3 +227,32 @@ jobs:
             curl -fsSL --max-time 15 -o /dev/null "$site/$course/"
           done
           echo '確認: 教材一覧から削除済み。ほかの教材はすべて応答する'
+
+      - name: AI 向けの学習データ：配信した全ファイルと、旧 URL・公開停止中の教材の 404 を確認する
+        timeout-minutes: 20
+        run: |
+          work="$RUNNER_TEMP/ai-content"
+          if [ "$PUBLISH_AI_CONTENT" = true ]; then
+            python3 -m script.ai_content.publish check --source-commit "$GITHUB_SHA" --known "$work/delivery/known.json" --manifest "$work/delivery/manifest.json"
+            mkdir -p "$work/published"
+            cp "$work/delivery/manifest.json" "$work/published/manifest.json"
+          else
+            python3 -m script.ai_content.publish check --source-commit "$GITHUB_SHA" --known "$work/delivery/known.json" --withdrawn
+          fi
+
+      # ここまで成功した版だけを、次の実行で比較元の照合に使う控えにする
+      - name: AI 向けの学習データ：配信を確認できた版の控えを保存する
+        if: ${{ env.PUBLISH_AI_CONTENT == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/ai-content/published
+          key: ai-content-published-main-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: AI 向けの学習データ：配信を確認できた manifest.json を保存する（調査用）
+        if: ${{ env.PUBLISH_AI_CONTENT == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-content-verified-manifest
+          path: ${{ runner.temp }}/ai-content/published/manifest.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
