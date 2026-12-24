@@ -172,14 +172,14 @@ def prg():
             '左は、リダイレクトしない場合。'
             '①ブラウザが POST /todo/create（「1件作って」）を送り、ToDo が1件できる。'
             '②サーバは 200 で一覧画面を返す。'
-            'ブラウザが最後に送ったのは POST なので、再読み込み（F5）をすると、③同じ POST /todo/create がもう一度送られ、ToDo が2件になる。'
+            '一覧画面を開くために最後に送ったのは POST なので、再読み込み（F5）をすると、③同じ POST /todo/create がもう一度送られ、ToDo が2件になる。'
             '④200 で一覧画面が返る。'
             '右は、PRG の場合。'
             '①ブラウザが POST /todo/create を送り、ToDo が1件できる。'
             '②サーバは 302（/todo/list へ）を返す。'
             '③ブラウザが GET /todo/list（「一覧を見せて」）を送る。'
             '④サーバは 200 で一覧画面を返す。'
-            'ブラウザが最後に送ったのは GET なので、再読み込みをすると、⑤GET /todo/list がもう一度送られ、ToDo は1件のまま。'
+            '一覧画面を開くために最後に送ったのは GET なので、再読み込みをすると、⑤GET /todo/list がもう一度送られ、ToDo は1件のまま。'
             '⑥200 で一覧画面が返る。')
     s.line(360, 16, 360, 556, cls='grid', sw=1.5)
 
@@ -201,7 +201,7 @@ def prg():
     message(s, b, v, 130, '① POST /todo/create', ['「1件作って」'])
     count(v, 144, 'ToDo 1件')
     message(s, v, b, 328, '② 200（一覧画面）', back=True)
-    reload(12, '最後に送った POST を、もう一度送る')
+    reload(12, '画面を開いた POST を、もう一度送る')
     s.line(b + 6, 440, v - 6, 440, cls='ln ln-coral', arrow=True, dashed=True, sw=1.8)
     s.text(b + 20, 427, '③ POST /todo/create', cls='ts tb coral')
     s.text(b + 20, 454, '「1件作って」', cls='ts coral')
@@ -215,7 +215,7 @@ def prg():
     message(s, v, b, 206, '② 302（/todo/list へ）', back=True)
     message(s, b, v, 262, '③ GET /todo/list', ['「一覧を見せて」'])
     message(s, v, b, 328, '④ 200（一覧画面）', back=True)
-    reload(372, '最後に送った GET を、もう一度送る')
+    reload(372, '画面を開いた GET を、もう一度送る')
     message(s, b, v, 440, '⑤ GET /todo/list', ['「一覧を見せて」'])
     count(v, 454, '1件のまま')
     message(s, v, b, 512, '⑥ 200（一覧画面）', back=True)
