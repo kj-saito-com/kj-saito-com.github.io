@@ -798,9 +798,18 @@ public class CollectionSelectionDemo {
 異なるコレクション（ArrayList, LinkedList, HashSet, TreeSet）のパフォーマンスを比較するプログラムを作成してください。以下の操作について、各コレクションの実行時間を計測し、結果を比較してください：
 
 1. 要素の追加（10万件）
-2. 要素の検索（存在する要素と存在しない要素）
-3. 要素の削除（先頭、中間、末尾）
+2. 要素の検索（存在する要素と存在しない要素を、それぞれ1,000回）
+3. 要素の削除（先頭、中間、末尾から、それぞれ1,000個）
 4. 要素の走査
+
+検索や削除は、1回だけではほぼ0msになり、差が分かりません。そこで、どのコレクションでも同じ回数だけ繰り返し、まとめた時間を比べます。時間は `System.nanoTime()`（ナノ秒。100万ナノ秒＝1ms）で測り、小数付きのミリ秒で表示します。
+
+**計測の条件**
+
+- 要素を入れる準備は、計測の前に済ませます。削除すると中身が減るので、削除の計測では、位置を変えるたびに10万件のコレクションを作り直します。
+- 検索で見つかった数、削除した値の合計、残りの件数を表示し、同じ量の処理をしたことを確かめます。
+- `HashSet` と `TreeSet` には「何番目」を指定して削除するメソッドがありません。`List` の中間の削除で消えるものと同じ1,000個の値を指定して削除します。
+- 同じ計測を3回繰り返します。Java は、実行中によく使う処理を速い形に変換するので、1回目だけ遅くなることがあります。ほかのアプリの動きなどでも、時間は毎回変わります。
 
 #### 雛形コード
 以下のクラスを作成してください：
@@ -816,6 +825,46 @@ import java.util.*;
 public class CollectionPerformanceComparison {
     
     private static final int NUM_ELEMENTS = 100000;
+    private static final int SEARCH_COUNT = 1000;  // 検索を繰り返す回数
+    private static final int REMOVE_COUNT = 1000;  // 削除する個数
+    private static final int ROUNDS = 3;           // 全部の計測を繰り返す回数
+
+    /**
+     * ナノ秒を、小数付きのミリ秒の文字列に変換します。
+     */
+    private static String formatMillis(long nanos) {
+        return String.format("%.3f", nanos / 1_000_000.0);
+    }
+
+    /**
+     * firstValueから1ずつ増やした値をSEARCH_COUNT回検索し、見つかった数を返します。
+     */
+    private static int countFound(Collection<Integer> collection, int firstValue) {
+        int found = 0;
+        for (int i = 0; i < SEARCH_COUNT; i++) {
+            if (collection.contains(firstValue + i)) {
+                found++;
+            }
+        }
+        return found;
+    }
+
+    /**
+     * 先頭の要素をREMOVE_COUNT個削除し、削除した値の合計を返します。
+     */
+    private static long removeFirst(List<Integer> list) {
+        long removedSum = 0;
+        for (int i = 0; i < REMOVE_COUNT; i++) {
+            removedSum += list.remove(0);
+        }
+        return removedSum;
+    }
+
+    // TODO: removeFirstと同じ形で、次の3つのメソッドを実装
+    // removeMiddle(List<Integer> list): 毎回、その時点の中間（list.size() / 2）を削除
+    // removeLast(List<Integer> list): 毎回、その時点の末尾（list.size() - 1）を削除
+    // removeValues(Set<Integer> set, int firstValue): firstValueから1ずつ増やした値を削除
+    //   （Setのremoveは、削除できたかどうかをbooleanで返す。trueのときだけ、その値を合計に足す）
     
     /**
      * 要素の追加のパフォーマンスを計測します。
@@ -824,13 +873,13 @@ public class CollectionPerformanceComparison {
         System.out.println("===== 要素の追加のパフォーマンス比較 =====");
         
         // ArrayList
-        long startTime = System.currentTimeMillis();
+        long startTime = System.nanoTime();
         List<Integer> arrayList = new ArrayList<>();
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             arrayList.add(i);
         }
-        long endTime = System.currentTimeMillis();
-        System.out.println("ArrayList: " + (endTime - startTime) + "ms");
+        long endTime = System.nanoTime();
+        System.out.println("ArrayList: " + formatMillis(endTime - startTime) + "ms");
         
         // TODO: LinkedList, HashSet, TreeSetについても同様に計測
         // ヒント: 上記のArrayListと同様のコードを各コレクションに対して実装
@@ -859,10 +908,10 @@ public class CollectionPerformanceComparison {
         System.out.println("--- 存在する要素の検索 ---");
         
         // ArrayList
-        long startTime = System.currentTimeMillis();
-        boolean found = arrayList.contains(NUM_ELEMENTS / 2);
-        long endTime = System.currentTimeMillis();
-        System.out.println("ArrayList: " + (endTime - startTime) + "ms, 結果: " + found);
+        long startTime = System.nanoTime();
+        int found = countFound(arrayList, NUM_ELEMENTS / 2);
+        long endTime = System.nanoTime();
+        System.out.println("ArrayList: " + formatMillis(endTime - startTime) + "ms, 見つかった数: " + found);
         
         // TODO: LinkedList, HashSet, TreeSetについても同様に計測
         // ヒント: 上記のArrayListと同様のコードを各コレクションに対して実装
@@ -871,7 +920,7 @@ public class CollectionPerformanceComparison {
         System.out.println("--- 存在しない要素の検索 ---");
         
         // TODO: 各コレクションで存在しない要素の検索を計測
-        // ヒント: containsメソッドを使用して、NUM_ELEMENTS + 1などの存在しない値を検索
+        // ヒント: countFoundに、最初の値としてNUM_ELEMENTS + 1を渡す（見つかった数は0になる）
     }
     
     /**
@@ -881,9 +930,12 @@ public class CollectionPerformanceComparison {
         System.out.println("\n===== 要素の削除のパフォーマンス比較 =====");
         
         // TODO: ここに処理を実装
-        // ヒント1: 各コレクションに要素を追加
-        // ヒント2: 先頭、中間、末尾の要素を削除し、実行時間を計測
-        // ヒント3: 結果を表示
+        // ヒント1: 計測を始める前に、新しいコレクションを作り、NUM_ELEMENTS件の要素を追加
+        // ヒント2: ArrayListとLinkedListは、removeFirst・removeMiddle・removeLastの時間を別々に計測
+        //          （位置を変えるたびに、ヒント1の準備からやり直す）
+        // ヒント3: HashSetとTreeSetは、removeValuesの時間を計測
+        //          （最初の値は NUM_ELEMENTS / 2 - REMOVE_COUNT / 2。Listの中間の削除と同じ値が消える）
+        // ヒント4: 時間、削除した値の合計、残りの件数（size()）を表示
     }
     
     /**
@@ -894,29 +946,35 @@ public class CollectionPerformanceComparison {
         
         // TODO: ここに処理を実装
         // ヒント1: 各コレクションに要素を追加
-        // ヒント2: for-each文を使用して全要素を走査し、実行時間を計測
-        // ヒント3: 結果を表示
+        // ヒント2: for-each文で全要素を足し、その実行時間を計測（合計はintの上限を超えるので、longの変数に入れる）
+        // ヒント3: 時間と合計を表示
     }
     
     public static void main(String[] args) {
-        testAddPerformance();
-        testSearchPerformance();
-        testRemovePerformance();
-        testIterationPerformance();
+        for (int round = 1; round <= ROUNDS; round++) {
+            System.out.println("\n########## " + round + "回目 ##########");
+            testAddPerformance();
+            testSearchPerformance();
+            testRemovePerformance();
+            testIterationPerformance();
+        }
         
         System.out.println("\n===== 考察 =====");
         // TODO: ここに結果の考察を記述
-        // ヒント: 各コレクションの特性と計測結果を関連付けて考察
+        // ヒント1: 3回とも同じ傾向だった差を、各コレクションの特性と関連付けて考察
+        // ヒント2: 差が見えない操作や、回によって速い方が入れ替わる操作は、そのとおりに書く
     }
 }
 ```
 
 #### 実装ヒント
 1. `testAddPerformance`メソッドでは、各コレクションに対して同じ数の要素を追加し、実行時間を計測します。
-2. `testSearchPerformance`メソッドでは、各コレクションに対して存在する要素と存在しない要素の検索を行い、実行時間を計測します。
-3. `testRemovePerformance`メソッドでは、各コレクションに対して先頭、中間、末尾の要素を削除し、実行時間を計測します。
+2. `testSearchPerformance`メソッドでは、`countFound`を使い、どのコレクションでも同じ1,000個の値を検索します。見つかった数は、存在する要素なら1000、存在しない要素なら0になります。
+3. `testRemovePerformance`メソッドでは、`List`は位置、`Set`は値を指定して、1,000個ずつ削除します。
+   - `List<Integer>`の`remove`に`int`を渡すと、値ではなく **位置** の指定になります。1つ削除するたびに後ろの要素の位置がずれるので、中間と末尾の位置は、毎回`size()`から計算します。
+   - 残りの件数は、どれも99000になります。削除した値の合計は、`List`の中間の削除と、`Set`の削除で同じになります。違うときは、削除する位置か値を見直します。
 4. `testIterationPerformance`メソッドでは、各コレクションに対して全要素を走査し、実行時間を計測します。
-5. 最後に、計測結果を考察し、各コレクションの特性と結果の関連性を説明します。
+5. 最後に、3回の結果を見比べて考察します。どの回でも大きな差があれば、コレクションの特性と結び付けて説明します。どちらもごく短い時間のときや、速い方が回によって入れ替わるときは、「この件数と回数では、差があるとは言えない」と書いてかまいません。
 
 ### 発展演習2: LRUキャッシュの実装（難易度：発展）
 
