@@ -247,6 +247,64 @@
     });
   }
 
+  /* ---------- 実行を追う図（書き方は _includes/trace-controls.html） ----------
+     表示はいつも、その手の <li> の属性だけから作り直す。クラスを付け外しするだけで、
+     文字や要素を足し引きしないので、どの手でも図・説明の欄・ボタンの位置は変わらない */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-trace]'), function (box) {
+    var steps = box.querySelectorAll('.trace-steps > li');
+    var controls = box.querySelector('.trace-controls');
+    if (!steps.length || !controls) return;
+    var count = controls.querySelector('.trace-count');
+    var live = controls.querySelector('.trace-live');
+    var buttons = {};
+    Array.prototype.forEach.call(controls.querySelectorAll('[data-act]'), function (b) { buttons[b.getAttribute('data-act')] = b; });
+    var last = steps.length - 1;
+    var current = 0;
+
+    /* attr の名前が、names（空白区切り）に入っている要素にだけ cls を付ける */
+    function mark(selector, attr, names, cls) {
+      var list = (names || '').split(/\s+/);
+      Array.prototype.forEach.call(box.querySelectorAll(selector), function (el) {
+        el.classList.toggle(cls, list.indexOf(el.getAttribute(attr)) >= 0);
+      });
+    }
+    function show(i) {
+      current = i;
+      var step = steps[i];
+      mark('.trace-fig .trace-el', 'data-el', step.getAttribute('data-show'), 'is-shown');
+      mark('.trace-fig [data-el]', 'data-el', step.getAttribute('data-fig'), 'is-focus');
+      mark('.trace-code [data-hl]', 'data-hl', step.getAttribute('data-hl'), 'is-hl');
+      Array.prototype.forEach.call(steps, function (li, n) { li.classList.toggle('is-current', n === i); });
+      count.textContent = (i + 1) + ' / ' + steps.length;
+      /* disabled にするとフォーカスが外れるので、aria-disabled にしてボタンに残す */
+      buttons.first.setAttribute('aria-disabled', String(i === 0));
+      buttons.prev.setAttribute('aria-disabled', String(i === 0));
+      buttons.next.setAttribute('aria-disabled', String(i === last));
+    }
+    function go(act) {
+      var to = act === 'first' ? 0 : act === 'prev' ? Math.max(current - 1, 0) : Math.min(current + 1, last);
+      if (to === current) return;
+      show(to);
+      live.textContent = count.textContent + '。' + steps[to].textContent;
+    }
+
+    Object.keys(buttons).forEach(function (act) {
+      buttons[act].addEventListener('click', function () { go(act); });
+    });
+    /* 矢印キーと Home は、ボタンにフォーカスがあるときだけ使う（Enter・Space はボタンの標準の動き） */
+    controls.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      var act = { ArrowRight: 'next', ArrowLeft: 'prev', Home: 'first' }[e.key];
+      if (!act) return;
+      e.preventDefault();
+      go(act);
+    });
+
+    show(0);
+    controls.hidden = false;
+    box.classList.add('is-ready');
+  });
+
   /* ---------- 先頭へ戻る ---------- */
   var backToTop = document.getElementById('back-to-top');
   if (backToTop) {
