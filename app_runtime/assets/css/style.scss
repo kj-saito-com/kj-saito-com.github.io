@@ -1168,3 +1168,128 @@ html.sidebar-closed .sidebar { display: none; }
 /* 行の右端に大事な結果があるので、横に隠さず折り返す */
 .markdown-body .language-text pre,
 .markdown-body .language-text pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- 処理を追う図（書き方は _includes/trace-controls.html） ----------
+   色の意味は、図（_tools/svgkit.py）と同じ：灰＝ブラウザと利用者ごとの処理、緑＝動いているもの、紫＝置いてあるデータ、
+   点線のオレンジ＝見つからない・間違った結果、琥珀＝今見ている所。
+   どの手でも配置が変わらないように、強調では、色と線だけを変える（文字の太さや余白は変えない） */
+.trace {
+  --tr-gray-fill: #F1EFE8; --tr-gray-line: #888780; --tr-gray-text: #444441;
+  --tr-var-fill: #EEEDFE; --tr-var-line: #534AB7; --tr-var-text: #3C3489;
+  --tr-ent-fill: #E1F5EE; --tr-ent-line: #0F6E56; --tr-ent-text: #085041;
+  --tr-miss-fill: #FAECE7; --tr-miss-line: #D85A30; --tr-miss-text: #712B13;
+  --tr-hl-fill: #FAEEDA; --tr-hl-line: #BA7517; --tr-hl-text: #633806;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 16px;
+  margin: 0 0 18px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+@media (prefers-color-scheme: dark) {
+  .trace {
+    --tr-gray-fill: #3a3a37; --tr-gray-line: #B4B2A9; --tr-gray-text: #F1EFE8;
+    --tr-var-fill: #2e2870; --tr-var-line: #AFA9EC; --tr-var-text: #EEEDFE;
+    --tr-ent-fill: #08463a; --tr-ent-line: #5DCAA5; --tr-ent-text: #E1F5EE;
+    --tr-miss-fill: #5e2410; --tr-miss-line: #F0997B; --tr-miss-text: #FAECE7;
+    --tr-hl-fill: #553005; --tr-hl-line: #EF9F27; --tr-hl-text: #FAEEDA;
+  }
+}
+.trace-code { flex: 1 1 340px; min-width: 0; }
+.trace-stage { flex: 1 1 300px; min-width: 0; }
+.markdown-body .trace-label { margin: 0 0 4px; color: var(--text-muted); font-size: 13px; font-weight: 700; }
+.markdown-body pre.trace-src { margin: 0 0 10px; padding: 8px 10px; font-size: 12.5px; line-height: 1.7; }
+.markdown-body .trace-code > :last-child { margin-bottom: 0; }
+/* 狭い画面でも行末まで読めるように、横スクロールにせず折り返す */
+.markdown-body .trace-src code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.trace-src [data-hl] { border-radius: 2px; transition: background-color 0.2s, box-shadow 0.2s; }
+.trace-src [data-hl].is-hl { background: var(--tr-hl-fill); color: var(--tr-hl-text); box-shadow: 0 0 0 2px var(--tr-hl-line); }
+
+.trace-fig { display: block; width: 100%; max-width: 400px; height: auto; margin: 0 auto; font-family: var(--font-sans); letter-spacing: 0; }
+.trace-fig text { fill: var(--text); font-size: 15px; }
+.trace-fig .trace-sub { fill: var(--text-muted); font-size: 14px; }
+.trace-fig .trace-small { font-size: 14px; }
+.trace-fig .trace-name { font-family: var(--font-mono); }
+.trace-fig .trace-gray > text { fill: var(--tr-gray-text); }
+.trace-fig .trace-var > text { fill: var(--tr-var-text); }
+.trace-fig .trace-ent > text { fill: var(--tr-ent-text); }
+.trace-fig .trace-miss > text { fill: var(--tr-miss-text); }
+.trace-gray > rect { fill: var(--tr-gray-fill); stroke: var(--tr-gray-line); stroke-width: 1.4; }
+.trace-var > rect { fill: var(--tr-var-fill); stroke: var(--tr-var-line); stroke-width: 1.4; }
+.trace-ent > rect { fill: var(--tr-ent-fill); stroke: var(--tr-ent-line); stroke-width: 1.4; }
+.trace-miss > rect { fill: var(--tr-miss-fill); stroke: var(--tr-miss-line); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.trace-ref > path { fill: none; stroke: var(--text-muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.trace-fig .is-focus > rect,
+.trace-fig .is-focus > path { stroke: var(--tr-hl-line); stroke-width: 3; }
+.trace-el { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
+.trace-el.is-shown { opacity: 1; visibility: visible; transition: opacity 0.25s; }
+
+.trace-controls { position: relative; flex: 1 1 100%; display: flex; align-items: center; gap: 8px; }
+.trace-controls[hidden] { display: none; }
+.trace-btn {
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;   /* 続けて押したときに、画面が拡大しないようにする */
+}
+.trace-btn:hover { border-color: var(--accent); }
+.trace-btn-next { border-color: var(--accent); background: var(--accent); color: #fff; }
+.trace-btn[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+@media (prefers-color-scheme: dark) { .trace-btn-next { color: #0b1110; } }
+.trace-count { flex: none; width: 42px; margin-left: auto; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+/* 読み上げだけに使う（見た目の説明は .trace-steps） */
+.trace-live { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.markdown-body .trace-steps { flex: 1 1 100%; min-width: 0; margin: 0; font-size: 14.5px; line-height: 1.75; }
+/* 全部の手の説明を同じマスに重ね、いちばん長い説明の高さを、いつも確保する */
+.markdown-body .trace.is-ready .trace-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  list-style: none;
+}
+.markdown-body .trace.is-ready .trace-steps > li { grid-area: 1 / 1; margin: 0; visibility: hidden; }
+.markdown-body .trace.is-ready .trace-steps > li.is-current { visibility: visible; }
+/* JavaScript が動かないときは、ソースと番号付きの説明だけを出す */
+.trace:not(.is-ready) .trace-stage { display: none; }
+
+/* 右下の「先頭へ戻る」ボタンに隠れないように、何手目かを「次へ」のすぐ横に置く */
+@media (max-width: 1023px) {
+  .trace-count { width: 34px; margin-left: 0; text-align: left; }
+}
+@media (max-width: 720px) {
+  .trace { margin: 0 -10px 18px; padding: 10px 8px; }
+  .markdown-body pre.trace-src { padding: 8px; font-size: 12px; }
+  .trace-controls { gap: 5px; }
+  .trace-btn { min-width: 52px; padding: 0 10px; font-size: 13px; }
+}
+/* 320px の画面でも、何手目かが「先頭へ戻る」ボタンの手前に収まるように詰める */
+@media (max-width: 360px) {
+  .trace-controls { gap: 4px; }
+  .trace-btn { min-width: 44px; padding: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trace-el, .trace-el.is-shown, .trace-src [data-hl] { transition: none; }
+}
+/* 印刷では操作できないので、図とボタンを隠し、全部の手の説明を番号付きで出す */
+@media print {
+  .trace-stage, .trace-controls { display: none !important; }
+  .trace-src [data-hl].is-hl { background: none; color: inherit; box-shadow: none; }
+  .markdown-body .trace.is-ready .trace-steps { display: block; padding: 0 0 0 1.6em; background: none; list-style: decimal; }
+  .markdown-body .trace.is-ready .trace-steps > li { visibility: visible; margin: 4px 0; }
+}

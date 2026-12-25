@@ -1,0 +1,68 @@
+{%- comment -%}
+  Day 5 の条件1と条件3を、同じ操作で1手ずつ追う図。書き方は trace-controls.html の先頭にある。
+  ソースは exercises/bihin/web.py から、必要な行だけを抜き出している。DB にある申請一覧のデータは、図では省く。
+{%- endcomment -%}
+<div class="trace" data-trace markdown="0">
+<div class="trace-code">
+<p class="trace-label">操作と振り分け（条件1と条件3で同じ）</p>
+<pre class="trace-src"><code><span data-hl="login">POST /login</span>     # ログイン → A
+<span data-hl="list">GET /requests</span>   # 一覧 → B</code></pre>
+<p class="trace-label">違うのは、この設定だけ</p>
+<pre class="trace-src"><code><span data-hl="store">SESSION_STORE=memory</span>     # 条件1
+<span data-hl="store">SESSION_STORE=postgres</span>   # 条件3</code></pre>
+<p class="trace-label">A：ログインの処理（同じコード。抜き出し）</p>
+<pre class="trace-src"><code><span data-hl="save">session_store.save(session_id, user_id)</span>
+<span data-hl="cookie">response.set_cookie(COOKIE_NAME, session_id, …)</span></code></pre>
+<p class="trace-label">B：一覧の処理（同じコード。抜き出し）</p>
+<pre class="trace-src"><code>user_id = <span data-hl="find">session_store.find(session_id)</span>
+if user_id is None:
+    <span data-hl="answer">return redirect("/login")</span>
+<span data-hl="answer">return render_template("requests.html", …)</span></code></pre>
+</div>
+<div class="trace-stage">
+<svg class="trace-fig" viewBox="0 0 320 488" aria-hidden="true" focusable="false">
+<text class="trace-sub" x="4" y="16">条件1：セッションは、プロセスのメモリ</text>
+<g class="trace-gray" data-el="m-browser"><rect x="4" y="24" width="312" height="56" rx="6"/><text x="12" y="46">ブラウザ</text></g>
+<g class="trace-el trace-var" data-el="m-cookie"><rect x="84" y="30" width="180" height="22" rx="4"/><text class="trace-small" x="174" y="46" text-anchor="middle">Cookie：セッション ID</text></g>
+<g class="trace-el" data-el="m-screen-login"><text class="trace-small" x="12" y="71">画面：ログインしました</text></g>
+<g class="trace-el trace-miss" data-el="m-screen-back"><text class="trace-small" x="12" y="71">画面：またログイン画面</text></g>
+<g class="trace-ent"><rect x="4" y="102" width="312" height="24" rx="6"/><text class="trace-small" x="160" y="119" text-anchor="middle">入口</text></g>
+<g class="trace-ent" data-el="m-a"><rect x="4" y="148" width="152" height="66" rx="8"/><text x="12" y="168">アプリ A</text></g>
+<g class="trace-ent" data-el="m-b"><rect x="164" y="148" width="152" height="66" rx="8"/><text x="172" y="168">アプリ B</text></g>
+<g class="trace-var" data-el="m-a-memory"><rect x="12" y="176" width="136" height="30" rx="4"/><text class="trace-small" x="18" y="196">メモリ</text></g>
+<g class="trace-var"><rect x="172" y="176" width="136" height="30" rx="4"/><text class="trace-small" x="178" y="196">メモリ</text></g>
+<g class="trace-el trace-var" data-el="m-session"><text class="trace-small" x="144" y="196" text-anchor="end">セッション</text></g>
+<g class="trace-el trace-miss" data-el="m-none"><rect x="172" y="176" width="136" height="30" rx="4"/><text class="trace-small" x="240" y="196" text-anchor="middle">メモリに、ない</text></g>
+<g class="trace-el trace-ref" data-el="m-login"><path d="M30 82L30 99M26 92L30 99L34 92"/><path d="M30 128L30 145M26 138L30 145L34 138"/><text class="trace-small" x="40" y="96">ログイン</text></g>
+<g class="trace-el trace-ref" data-el="m-login-ok"><path d="M30 146L30 129M26 136L30 129L34 136"/><path d="M30 100L30 83M26 90L30 83L34 90"/><text class="trace-small" x="40" y="96">200＋Cookie</text></g>
+<g class="trace-el trace-ref" data-el="m-list"><path d="M190 82L190 99M186 92L190 99L194 92"/><path d="M190 128L190 145M186 138L190 145L194 138"/><text class="trace-small" x="200" y="96">一覧＋Cookie</text></g>
+<g class="trace-el trace-ref" data-el="m-answer"><path d="M190 146L190 129M186 136L190 129L194 136"/><path d="M190 100L190 83M186 90L190 83L194 90"/><text class="trace-small" x="200" y="96">302 → /login</text></g>
+<text class="trace-sub" x="4" y="246">条件3：セッションは、両方から見える DB</text>
+<g class="trace-gray" data-el="d-browser"><rect x="4" y="254" width="312" height="56" rx="6"/><text x="12" y="276">ブラウザ</text></g>
+<g class="trace-el trace-var" data-el="d-cookie"><rect x="84" y="260" width="180" height="22" rx="4"/><text class="trace-small" x="174" y="276" text-anchor="middle">Cookie：セッション ID</text></g>
+<g class="trace-el" data-el="d-screen-login"><text class="trace-small" x="12" y="301">画面：ログインしました</text></g>
+<g class="trace-el" data-el="d-screen-list"><text class="trace-small" x="12" y="301">画面：申請一覧（8件）</text></g>
+<g class="trace-ent"><rect x="4" y="332" width="312" height="24" rx="6"/><text class="trace-small" x="160" y="349" text-anchor="middle">入口</text></g>
+<g class="trace-ent" data-el="d-a"><rect x="4" y="378" width="152" height="36" rx="8"/><text x="12" y="401">アプリ A</text></g>
+<g class="trace-ent" data-el="d-b"><rect x="164" y="378" width="152" height="36" rx="8"/><text x="172" y="401">アプリ B</text></g>
+<g class="trace-ent"><rect x="4" y="440" width="312" height="44" rx="8"/><text x="12" y="467">DB</text><text class="trace-small" x="40" y="467">sessions テーブル</text></g>
+<g class="trace-var" data-el="d-table"><rect x="180" y="447" width="128" height="30" rx="4"/></g>
+<g class="trace-el trace-var" data-el="d-session"><text class="trace-small" x="244" y="467" text-anchor="middle">セッション</text></g>
+<g class="trace-el trace-ref" data-el="d-login"><path d="M30 312L30 329M26 322L30 329L34 322"/><path d="M30 358L30 375M26 368L30 375L34 368"/><text class="trace-small" x="40" y="326">ログイン</text></g>
+<g class="trace-el trace-ref" data-el="d-login-ok"><path d="M30 376L30 359M26 366L30 359L34 366"/><path d="M30 330L30 313M26 320L30 313L34 320"/><text class="trace-small" x="40" y="326">200＋Cookie</text></g>
+<g class="trace-el trace-ref" data-el="d-list"><path d="M190 312L190 329M186 322L190 329L194 322"/><path d="M190 358L190 375M186 368L190 375L194 368"/><text class="trace-small" x="200" y="326">一覧＋Cookie</text></g>
+<g class="trace-el trace-ref" data-el="d-answer"><path d="M190 376L190 359M186 366L190 359L194 366"/><path d="M190 330L190 313M186 320L190 313L194 320"/><text class="trace-small" x="200" y="326">200 申請一覧</text></g>
+<g class="trace-el trace-ref" data-el="d-save"><path d="M30 416L30 437M26 430L30 437L34 430"/><text class="trace-small" x="40" y="432">置く</text></g>
+<g class="trace-el trace-ref" data-el="d-found"><path d="M190 438L190 417M186 424L190 417L194 424"/><text class="trace-small" x="200" y="432">見つかった</text></g>
+</svg>
+</div>
+{% include trace-controls.html %}
+<ol class="trace-steps">
+<li data-show="m-login d-login" data-hl="login" data-fig="m-browser m-login m-a d-browser d-login d-a"><strong>ログインを送る</strong>：ブラウザは、入口にログインを送ります。入口は、条件1でも条件3でも <strong>A</strong> に振り分けます。</li>
+<li data-show="m-session d-session d-save" data-hl="store save" data-fig="m-a m-a-memory d-a d-save d-table"><strong>A がセッションを置く</strong>：呼び出すコードは同じですが、置き場所が違います。条件1では A のプロセスのメモリ、条件3では DB の <code>sessions</code> テーブルに置きます。</li>
+<li data-show="m-session m-login-ok m-cookie m-screen-login d-session d-login-ok d-cookie d-screen-login" data-hl="cookie" data-fig="m-login-ok m-cookie d-login-ok d-cookie"><strong>A が Cookie を渡す</strong>：どちらの条件でも、A は <code>200</code> と一緒に、セッション ID を Cookie で渡します。このあとブラウザが Cookie で送るのはセッション ID だけで、セッションはサーバー側にあります。</li>
+<li data-show="m-session m-cookie m-list m-screen-login d-session d-cookie d-list d-screen-login" data-hl="list" data-fig="m-cookie m-list m-b d-cookie d-list d-b"><strong>一覧を開く</strong>：ブラウザは、Cookie を付けて一覧のリクエストを送り、入口は <strong>B</strong> に振り分けます。Cookie は、どちらの条件でも B に届いています（<code>cookie=present</code>）。</li>
+<li data-show="m-session m-cookie m-none m-screen-login d-session d-cookie d-found d-screen-login" data-hl="store find" data-fig="m-b m-none d-b d-found d-table"><strong>B がセッションを探す</strong>：条件1の B は、自分のメモリを探します。セッションは A のメモリにあるので、見つかりません（<code>not_found</code>）。条件3の B は、A が置いたのと同じ DB を探すので、見つかります（<code>found</code>）。</li>
+<li data-show="m-session m-cookie m-none m-answer m-screen-back d-session d-cookie d-answer d-screen-list" data-hl="answer" data-fig="m-browser m-answer d-browser d-answer"><strong>B が応答する</strong>：条件1の B は <code>302</code> で <code>/login</code> への転送を返し、ブラウザはそれに従ってログイン画面を開きます。条件3の B は <code>200</code> で申請一覧を返します。操作と振り分け、Cookie でセッション ID を送ることは、どちらの条件でも同じです（セッション ID の値は、ログインのたびに変わります）。結果を分けたのは、セッションの置き場所です。</li>
+</ol>
+</div>

@@ -1,0 +1,63 @@
+{%- comment -%}
+  Day 2 の2つの案（field・argument）を、同じ順で1手ずつ追う図。4手は、day2.md の2節の順番の表と同じ。書き方は trace-controls.html の先頭にある。
+{%- endcomment -%}
+<div class="trace" data-trace markdown="0">
+<div class="trace-code">
+<p class="trace-label">フィールドに入れる案（field）</p>
+<pre class="trace-src"><code># リクエストごとの処理
+<span data-hl="set">counter.set_status(status)</span>
+<span data-hl="count-field">number = counter.count()</span>
+
+# RequestCounter の中
+def set_status(self, status):
+    <span data-hl="set">self.status = status</span>
+
+def count(self):
+    return len(self.request_list.search(
+        LABELS[<span data-hl="count-field">self.status</span>]))</code></pre>
+<p class="trace-label">引数で渡す案（argument）</p>
+<pre class="trace-src"><code># リクエストごとの処理
+<span data-hl="count-arg">number = counter.count(status)</span>
+
+# RequestCounter の中
+def count(self, status):
+    return len(self.request_list.search(
+        LABELS[<span data-hl="count-arg">status</span>]))</code></pre>
+</div>
+<div class="trace-stage">
+<svg class="trace-fig" viewBox="0 0 320 388" aria-hidden="true" focusable="false">
+<text class="trace-sub" x="4" y="16">フィールドに入れる案（field）</text>
+<g class="trace-gray" data-el="f-sato"><rect x="4" y="24" width="152" height="68" rx="6"/><text x="12" y="43">佐藤さんの処理</text><text class="trace-small" x="12" y="63">承認待ちを選んだ</text></g>
+<g class="trace-gray" data-el="f-suzuki"><rect x="164" y="24" width="152" height="68" rx="6"/><text x="172" y="43">鈴木さんの処理</text><text class="trace-small" x="172" y="63">承認済みを選んだ</text></g>
+<g class="trace-el trace-miss" data-el="f-sato-result"><text class="trace-small" x="12" y="84">→ 2件（本当は5件）</text></g>
+<g class="trace-el" data-el="f-suzuki-result"><text class="trace-small" x="172" y="84">→ 2件</text></g>
+<g class="trace-ent"><rect x="4" y="132" width="312" height="50" rx="8"/><text class="trace-name" x="12" y="152">RequestCounter</text><text class="trace-small" x="12" y="172">1つだけ</text><text class="trace-name trace-small" x="160" y="162">status</text></g>
+<g class="trace-var" data-el="f-status"><rect x="222" y="143" width="86" height="28" rx="4"/></g>
+<g class="trace-el trace-var" data-el="f-pending"><text class="trace-name trace-small" x="265" y="162" text-anchor="middle">pending</text></g>
+<g class="trace-el trace-var" data-el="f-approved"><text class="trace-name trace-small" x="265" y="162" text-anchor="middle">approved</text></g>
+<g class="trace-el trace-ref" data-el="f-sato-set"><path d="M120 94L240 140M231.1 140.7L240 140L234.1 133.3"/><text class="trace-small" x="12" y="118">pending を入れる</text></g>
+<g class="trace-el trace-ref" data-el="f-suzuki-set"><path d="M270 94L270 140M266 133L270 140L274 133"/><text class="trace-small" x="262" y="118" text-anchor="end">approved で上書き</text></g>
+<g class="trace-el trace-ref" data-el="f-sato-read"><path d="M240 140L120 94M125.9 100.7L120 94L128.9 93.3"/><text class="trace-small" x="12" y="118">approved を読む</text></g>
+<g class="trace-el trace-ref" data-el="f-suzuki-read"><path d="M270 140L270 94M266 101L270 94L274 101"/><text class="trace-small" x="262" y="118" text-anchor="end">approved を読む</text></g>
+<text class="trace-sub" x="4" y="208">引数で渡す案（argument）</text>
+<g class="trace-gray" data-el="a-sato"><rect x="4" y="216" width="152" height="76" rx="6"/><text x="12" y="235">佐藤さんの処理</text><text class="trace-name trace-small" x="12" y="259">status</text></g>
+<g class="trace-gray" data-el="a-suzuki"><rect x="164" y="216" width="152" height="76" rx="6"/><text x="172" y="235">鈴木さんの処理</text><text class="trace-name trace-small" x="172" y="259">status</text></g>
+<g class="trace-var" data-el="a-sato-status"><rect x="68" y="242" width="80" height="24" rx="4"/></g>
+<g class="trace-var" data-el="a-suzuki-status"><rect x="228" y="242" width="80" height="24" rx="4"/></g>
+<g class="trace-el trace-var" data-el="a-pending"><text class="trace-name trace-small" x="108" y="259" text-anchor="middle">pending</text></g>
+<g class="trace-el trace-var" data-el="a-approved"><text class="trace-name trace-small" x="268" y="259" text-anchor="middle">approved</text></g>
+<g class="trace-el" data-el="a-sato-result"><text class="trace-small" x="12" y="284">→ 5件</text></g>
+<g class="trace-el" data-el="a-suzuki-result"><text class="trace-small" x="172" y="284">→ 2件</text></g>
+<g class="trace-ent"><rect x="4" y="332" width="312" height="50" rx="8"/><text class="trace-name" x="12" y="352">RequestCounter</text><text class="trace-small" x="12" y="372">1つだけ</text><text class="trace-small" x="308" y="362" text-anchor="end">条件は持たない</text></g>
+<g class="trace-el trace-ref" data-el="a-sato-pass"><path d="M30 294L30 329M26 322L30 329L34 322"/><text class="trace-small" x="40" y="316">pending を渡す</text></g>
+<g class="trace-el trace-ref" data-el="a-suzuki-pass"><path d="M290 294L290 329M286 322L290 329L294 322"/><text class="trace-small" x="282" y="316" text-anchor="end">approved を渡す</text></g>
+</svg>
+</div>
+{% include trace-controls.html %}
+<ol class="trace-steps">
+<li data-show="f-pending f-sato-set a-pending" data-hl="set" data-fig="f-sato f-status f-sato-set a-sato a-sato-status"><strong>佐藤さんの処理が、条件を受け取る</strong>：field では、共有する部品の <code>status</code> に <code>pending</code> を入れます。argument では、佐藤さんの処理が、自分の <code>status</code> として持ったままにします。</li>
+<li data-show="f-approved f-suzuki-set a-pending a-approved" data-hl="set" data-fig="f-suzuki f-status f-suzuki-set a-suzuki a-suzuki-status"><strong>鈴木さんの処理が、条件を受け取る</strong>：field では、同じ <code>status</code> が <code>approved</code> に上書きされ、佐藤さんの条件は部品に残りません。argument では、鈴木さんの処理が別に持つので、佐藤さんの <code>pending</code> はそのままです。</li>
+<li data-show="f-approved f-sato-read f-sato-result a-pending a-approved a-sato-pass a-sato-result" data-hl="count-field count-arg" data-fig="f-sato f-status f-sato-read a-sato a-sato-status a-sato-pass"><strong>佐藤さんの処理が、数える</strong>：field では、部品にある <code>approved</code> で数えるので、2件になります。argument では、自分の <code>pending</code> を渡して数えるので、正しく5件になります。</li>
+<li data-show="f-approved f-suzuki-read f-sato-result f-suzuki-result a-pending a-approved a-suzuki-pass a-sato-result a-suzuki-result" data-hl="count-field count-arg" data-fig="f-suzuki f-status f-suzuki-read a-suzuki a-suzuki-status a-suzuki-pass"><strong>鈴木さんの処理が、数える</strong>：どちらの案も <code>approved</code> で数えて、2件です。順番も、部品が1つなことも同じなのに、佐藤さんの件数だけが、field では2件、argument では5件と分かれました。</li>
+</ol>
+</div>
