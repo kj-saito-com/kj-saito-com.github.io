@@ -480,7 +480,7 @@ html.sidebar-closed .sidebar { display: none; }
 }
 .page-toc li { margin: 2px 0; }
 .page-toc li.toc-h3 { margin-left: 1.2em; list-style: circle; font-size: 13px; }
-.page-toc a { color: var(--text); text-decoration: none; }
+.page-toc a { color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .page-toc a:hover { color: var(--link); text-decoration: underline; }
 .page-toc a.is-reading { color: var(--accent-strong); font-weight: 700; }
 
