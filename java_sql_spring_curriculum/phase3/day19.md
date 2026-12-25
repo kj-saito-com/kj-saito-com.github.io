@@ -162,6 +162,8 @@ Controller の引数に `Pageable` を書くと、リクエストの `page`（�
 
 TERASOLUNA の `<t:pagination>` タグに `Page` を渡すと、ページ切り替えのリンク（« ‹ 1 2 3 › »）を作ってくれます。`criteriaQuery="${f:query(todoSearchForm)}"` を付けると、検索条件（`todoTitle=…&finished=…`）もリンクに付くので、ページを切り替えても検索条件が保たれます。
 
+リンク先のパスは、`pathTmpl="${pageContext.request.contextPath}/todo/list"` で、いつも一覧にします。省くと、リンクは `?page=1&size=10` だけになり、今開いている URL に付きます。作成や完了などに失敗して一覧を表示し直したとき、URL は `/todo/create` などの POST 用のままです。そこでリンクを押すと、POST しか受け付けない URL に GET を送ることになり、405（その URL では使えないメソッド）のエラーになります。
+
 **最後のページより後ろを開いたとき**：10件しかないのに URL で `page=1`（2ページ目）を開くと、データが0件のページになります。件数を「10件中 11〜10件」のように表示すると数字が逆転するので、統一仕様の F01 のとおり、「このページにはToDoがありません」と1ページ目へのリンクを表示します。
 
 ### 2.4 検索の1回のリクエストで、値が通る道
@@ -180,7 +182,7 @@ TERASOLUNA の `<t:pagination>` タグに `Page` を渡すと、ページ切り�
 
 HTTP は、前のリクエストを覚えていません（Day11 の1.5節「HTTPはステートレス：Cookieとセッション」）。リンクに `page=1` しかなければ、検索条件のない2ページ目になってしまいます。
 
-そこで、2.3節「画面：`t:pagination`」の `${f:query(todoSearchForm)}` で、Model の `todoSearchForm` の値を、URL の形に戻してリンクに付けます。リンクは `?page=1&size=10&createdFrom=2026-04-01&…` のようになり、押すと、同じ検索条件で、もう一度1から始まります。**リンクに `username` は付きません。** 2ページ目でも、3でログイン中の人の情報から入れ直します。
+そこで、2.3節「画面：`t:pagination`」の `${f:query(todoSearchForm)}` で、Model の `todoSearchForm` の値を、URL の形に戻してリンクに付けます。リンクは `/todo/todo/list?page=1&size=10&createdFrom=2026-04-01&…` のようになり、押すと、同じ検索条件で、もう一度1から始まります。**リンクに `username` は付きません。** 2ページ目でも、3でログイン中の人の情報から入れ直します。
 
 ## 3. 開始日と終了日を比べる（B09）
 
@@ -775,8 +777,10 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
                         </c:forEach>
                     </table>
 
-                    <%-- ページ切り替えのリンク（Day19）。criteriaQuery で検索条件もリンクに付ける --%>
+                    <%-- ページ切り替えのリンク（Day19）。作成などのエラーで表示し直したときも一覧を開くよう、
+                         pathTmpl でリンク先を決める。criteriaQuery で検索条件もリンクに付ける --%>
                     <t:pagination page="${page}" outerElementClass="pagination"
+                        pathTmpl="${pageContext.request.contextPath}/todo/list"
                         criteriaQuery="${f:query(todoSearchForm)}" />
                 </c:otherwise>
             </c:choose>
@@ -800,6 +804,7 @@ import com.example.todo.domain.repository.todo.TodoCriteria;
 <td class="${todo.finished ? 'strike' : ''}">${f:h(todo.todoTitle)}</td>
 
 <t:pagination page="${page}" outerElementClass="pagination"
+    pathTmpl="${pageContext.request.contextPath}/todo/list"
     criteriaQuery="${f:query(todoSearchForm)}" />
 ```
 
