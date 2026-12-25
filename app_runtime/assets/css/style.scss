@@ -1268,11 +1268,20 @@ html.sidebar-closed .sidebar { display: none; }
 /* JavaScript が動かないときは、ソースと番号付きの説明だけを出す */
 .trace:not(.is-ready) .trace-stage { display: none; }
 
+/* 右下の「先頭へ戻る」ボタンに隠れないように、何手目かを「次へ」のすぐ横に置く */
+@media (max-width: 1023px) {
+  .trace-count { width: 34px; margin-left: 0; text-align: left; }
+}
 @media (max-width: 720px) {
   .trace { margin: 0 -10px 18px; padding: 10px 8px; }
   .markdown-body pre.trace-src { padding: 8px; font-size: 12px; }
   .trace-controls { gap: 5px; }
   .trace-btn { min-width: 52px; padding: 0 10px; font-size: 13px; }
+}
+/* 320px の画面でも、何手目かが「先頭へ戻る」ボタンの手前に収まるように詰める */
+@media (max-width: 360px) {
+  .trace-controls { gap: 4px; }
+  .trace-btn { min-width: 44px; padding: 0 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .trace-el, .trace-el.is-shown, .trace-src [data-hl] { transition: none; }

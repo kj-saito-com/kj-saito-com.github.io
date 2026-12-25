@@ -23,7 +23,7 @@ if user_id is None:
 <svg class="trace-fig" viewBox="0 0 320 488" aria-hidden="true" focusable="false">
 <text class="trace-sub" x="4" y="16">条件1：セッションは、プロセスのメモリ</text>
 <g class="trace-gray" data-el="m-browser"><rect x="4" y="24" width="312" height="56" rx="6"/><text x="12" y="46">ブラウザ</text></g>
-<g class="trace-el trace-var" data-el="m-cookie"><rect x="84" y="30" width="148" height="22" rx="4"/><text class="trace-small" x="158" y="46" text-anchor="middle">Cookie：ID だけ</text></g>
+<g class="trace-el trace-var" data-el="m-cookie"><rect x="84" y="30" width="180" height="22" rx="4"/><text class="trace-small" x="174" y="46" text-anchor="middle">Cookie：セッション ID</text></g>
 <g class="trace-el" data-el="m-screen-login"><text class="trace-small" x="12" y="71">画面：ログインしました</text></g>
 <g class="trace-el trace-miss" data-el="m-screen-back"><text class="trace-small" x="12" y="71">画面：またログイン画面</text></g>
 <g class="trace-ent"><rect x="4" y="102" width="312" height="24" rx="6"/><text class="trace-small" x="160" y="119" text-anchor="middle">入口</text></g>
@@ -39,7 +39,7 @@ if user_id is None:
 <g class="trace-el trace-ref" data-el="m-answer"><path d="M190 146L190 129M186 136L190 129L194 136"/><path d="M190 100L190 83M186 90L190 83L194 90"/><text class="trace-small" x="200" y="96">302 → /login</text></g>
 <text class="trace-sub" x="4" y="246">条件3：セッションは、両方から見える DB</text>
 <g class="trace-gray" data-el="d-browser"><rect x="4" y="254" width="312" height="56" rx="6"/><text x="12" y="276">ブラウザ</text></g>
-<g class="trace-el trace-var" data-el="d-cookie"><rect x="84" y="260" width="148" height="22" rx="4"/><text class="trace-small" x="158" y="276" text-anchor="middle">Cookie：ID だけ</text></g>
+<g class="trace-el trace-var" data-el="d-cookie"><rect x="84" y="260" width="180" height="22" rx="4"/><text class="trace-small" x="174" y="276" text-anchor="middle">Cookie：セッション ID</text></g>
 <g class="trace-el" data-el="d-screen-login"><text class="trace-small" x="12" y="301">画面：ログインしました</text></g>
 <g class="trace-el" data-el="d-screen-list"><text class="trace-small" x="12" y="301">画面：申請一覧（8件）</text></g>
 <g class="trace-ent"><rect x="4" y="332" width="312" height="24" rx="6"/><text class="trace-small" x="160" y="349" text-anchor="middle">入口</text></g>
@@ -60,9 +60,9 @@ if user_id is None:
 <ol class="trace-steps">
 <li data-show="m-login d-login" data-hl="login" data-fig="m-browser m-login m-a d-browser d-login d-a"><strong>ログインを送る</strong>：ブラウザは、入口にログインを送ります。入口は、条件1でも条件3でも <strong>A</strong> に振り分けます。</li>
 <li data-show="m-session d-session d-save" data-hl="store save" data-fig="m-a m-a-memory d-a d-save d-table"><strong>A がセッションを置く</strong>：呼び出すコードは同じですが、置き場所が違います。条件1では A のプロセスのメモリ、条件3では DB の <code>sessions</code> テーブルに置きます。</li>
-<li data-show="m-session m-login-ok m-cookie m-screen-login d-session d-login-ok d-cookie d-screen-login" data-hl="cookie" data-fig="m-login-ok m-cookie d-login-ok d-cookie"><strong>A が Cookie を渡す</strong>：どちらの条件でも、A は <code>200</code> と一緒に、セッション ID を Cookie で渡します。ブラウザが持つのは ID だけで、セッションはサーバー側にあります。</li>
+<li data-show="m-session m-login-ok m-cookie m-screen-login d-session d-login-ok d-cookie d-screen-login" data-hl="cookie" data-fig="m-login-ok m-cookie d-login-ok d-cookie"><strong>A が Cookie を渡す</strong>：どちらの条件でも、A は <code>200</code> と一緒に、セッション ID を Cookie で渡します。このあとブラウザが Cookie で送るのはセッション ID だけで、セッションはサーバー側にあります。</li>
 <li data-show="m-session m-cookie m-list m-screen-login d-session d-cookie d-list d-screen-login" data-hl="list" data-fig="m-cookie m-list m-b d-cookie d-list d-b"><strong>一覧を開く</strong>：ブラウザは、Cookie を付けて一覧のリクエストを送り、入口は <strong>B</strong> に振り分けます。Cookie は、どちらの条件でも B に届いています（<code>cookie=present</code>）。</li>
 <li data-show="m-session m-cookie m-none m-screen-login d-session d-cookie d-found d-screen-login" data-hl="store find" data-fig="m-b m-none d-b d-found d-table"><strong>B がセッションを探す</strong>：条件1の B は、自分のメモリを探します。セッションは A のメモリにあるので、見つかりません（<code>not_found</code>）。条件3の B は、A が置いたのと同じ DB を探すので、見つかります（<code>found</code>）。</li>
-<li data-show="m-session m-cookie m-none m-answer m-screen-back d-session d-cookie d-answer d-screen-list" data-hl="answer" data-fig="m-browser m-answer d-browser d-answer"><strong>B が応答する</strong>：条件1の B は <code>302</code> で <code>/login</code> への転送を返し、ブラウザはそれに従ってログイン画面を開きます。条件3の B は <code>200</code> で申請一覧を返します。操作・振り分け・Cookie は同じで、違ったのはセッションの置き場所です。</li>
+<li data-show="m-session m-cookie m-none m-answer m-screen-back d-session d-cookie d-answer d-screen-list" data-hl="answer" data-fig="m-browser m-answer d-browser d-answer"><strong>B が応答する</strong>：条件1の B は <code>302</code> で <code>/login</code> への転送を返し、ブラウザはそれに従ってログイン画面を開きます。条件3の B は <code>200</code> で申請一覧を返します。操作と振り分け、Cookie でセッション ID を送ることは、どちらの条件でも同じです（セッション ID の値は、ログインのたびに変わります）。結果を分けたのは、セッションの置き場所です。</li>
 </ol>
 </div>
