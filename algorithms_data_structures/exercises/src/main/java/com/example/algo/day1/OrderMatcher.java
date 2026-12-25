@@ -12,7 +12,7 @@ public class OrderMatcher {
      * 有効な会員の一覧に入っていない会員の注文を、元の順番のまま返す（遅い版。このメソッドは変更しない）。
      *
      * <p>orders の1件ごとに activeMemberIds.contains(…) を呼ぶ。
-     * contains は先頭から1件ずつ比べるので、注文 m 件 × 会員 n 件 = m×n 回 比べることになる。
+     * contains は先頭から見つかるまで1件ずつ比べるので、最悪の場合、注文 m 件 × 会員 n 件 = m×n 回 比べることになる。
      */
     public List<Order> findSlow(List<Order> orders, List<String> activeMemberIds) {
         List<Order> result = new ArrayList<>();

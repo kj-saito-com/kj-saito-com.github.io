@@ -90,14 +90,15 @@ def loops():
 
 
 def hidden_loop():
-    """List.contains はループの中のループ。HashSet.contains は1回で済む"""
+    """List.contains はループの中のループ。HashSet.contains は平均 O(1)"""
     s = Svg(720, 400, 'ループの中の contains',
-            '上：List の contains は、探す値を先頭から1つずつ比べるので、最大でn回比べる。'
-            '注文がm件あれば m×n 回になる。'
-            '下：HashSet の contains は、値から入れる場所を計算して、その場所だけを見るので、平均1回で済む。')
+            '上：List の contains は、探す値を先頭から見つかるまで1つずつ比べるので、最大でn回比べる。'
+            '注文がm件あれば、最大 m×n 回になる。'
+            '下：HashSet の contains は、値から入れる場所を計算して、その場所だけを見る。'
+            '1回の手間は平均 O(1) で、件数が増えてもほぼ同じ。注文がm件なら、調べる手間は平均 O(m) になる。')
     ids = ['M-01', 'M-02', 'M-03', 'M-04', 'M-05', 'M-06', 'M-07']
     # 上段：List.contains
-    s.text(30, 30, 'List.contains：先頭から順に全部比べる', cls='t tb')
+    s.text(30, 30, 'List.contains：見つかるまで、先頭から順に比べる', cls='t tb')
     s.box(30, 70, 120, 44, 'M-07', cls='gray', sub='注文の会員ID', mono=True)
     lx, cw, gap = 210, 60, 6
     s.rect(lx - 10, 60, len(ids) * (cw + gap) + 14, 64, cls='purple', rx=8)
@@ -110,7 +111,7 @@ def hidden_loop():
     for i in range(len(ids)):
         x = lx + i * (cw + gap) + cw / 2
         s.path(f'M{x - 18} 132 Q{x} 146 {x + 18} 132', cls='ln ln-coral', arrow=(i < len(ids) - 1), sw=1.5)
-    s.rich(lx, 166, [('最大 n 回 比べる', 'tb coral'), ('  →  注文が m 件なら ', ''), ('m × n 回', 'tb coral')])
+    s.rich(lx, 166, [('最大 n 回 比べる', 'tb coral'), ('  →  注文が m 件なら ', ''), ('最大 m × n 回', 'tb coral')])
 
     # 下段：HashSet.contains
     top = 220
@@ -125,8 +126,8 @@ def hidden_loop():
         s.box(bx + i * 46, top + 42, 42, 40, 'M-07' if hit else '', cls='amber' if hit else 'gray',
               mono=True, bold=True, sw=2 if hit else 1)
     s.line(322, top + 62, bx - 14, top + 62, arrow=True)
-    s.rich(bx, top + 124, [('平均 1 回', 'tb teal'), ('  →  注文が m 件なら ', ''), ('m 回', 'tb teal')])
-    s.text(bx, top + 150, '（なぜ1回で済むのかは Day 4 で学びます）', cls='ts')
+    s.rich(bx, top + 124, [('平均 O(1)', 'tb teal'), ('  →  注文が m 件なら ', ''), ('平均 O(m)', 'tb teal')])
+    s.text(bx, top + 150, '件数が増えても手間はほぼ同じ（理由は Day 4）', cls='ts')
     return s
 
 
