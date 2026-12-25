@@ -720,6 +720,76 @@ import java.util.*;
 public class CollectionPerformanceComparison {
     
     private static final int NUM_ELEMENTS = 100000;
+    private static final int SEARCH_COUNT = 1000;  // 検索を繰り返す回数
+    private static final int REMOVE_COUNT = 1000;  // 削除する個数
+    private static final int ROUNDS = 3;           // 全部の計測を繰り返す回数
+
+    /**
+     * ナノ秒を、小数付きのミリ秒の文字列に変換します。
+     */
+    private static String formatMillis(long nanos) {
+        return String.format("%.3f", nanos / 1_000_000.0);
+    }
+
+    /**
+     * firstValueから1ずつ増やした値をSEARCH_COUNT回検索し、見つかった数を返します。
+     */
+    private static int countFound(Collection<Integer> collection, int firstValue) {
+        int found = 0;
+        for (int i = 0; i < SEARCH_COUNT; i++) {
+            if (collection.contains(firstValue + i)) {
+                found++;
+            }
+        }
+        return found;
+    }
+
+    /**
+     * 先頭の要素をREMOVE_COUNT個削除し、削除した値の合計を返します。
+     */
+    private static long removeFirst(List<Integer> list) {
+        long removedSum = 0;
+        for (int i = 0; i < REMOVE_COUNT; i++) {
+            removedSum += list.remove(0);
+        }
+        return removedSum;
+    }
+
+    /**
+     * その時点の中間の要素をREMOVE_COUNT個削除し、削除した値の合計を返します。
+     */
+    private static long removeMiddle(List<Integer> list) {
+        long removedSum = 0;
+        for (int i = 0; i < REMOVE_COUNT; i++) {
+            removedSum += list.remove(list.size() / 2);
+        }
+        return removedSum;
+    }
+
+    /**
+     * その時点の末尾の要素をREMOVE_COUNT個削除し、削除した値の合計を返します。
+     */
+    private static long removeLast(List<Integer> list) {
+        long removedSum = 0;
+        for (int i = 0; i < REMOVE_COUNT; i++) {
+            removedSum += list.remove(list.size() - 1);
+        }
+        return removedSum;
+    }
+
+    /**
+     * firstValueから1ずつ増やした値をREMOVE_COUNT個削除し、削除できた値の合計を返します。
+     */
+    private static long removeValues(Set<Integer> set, int firstValue) {
+        long removedSum = 0;
+        for (int i = 0; i < REMOVE_COUNT; i++) {
+            int value = firstValue + i;
+            if (set.remove(value)) {
+                removedSum += value;
+            }
+        }
+        return removedSum;
+    }
     
     /**
      * 要素の追加のパフォーマンスを計測します。
@@ -728,40 +798,40 @@ public class CollectionPerformanceComparison {
         System.out.println("===== 要素の追加のパフォーマンス比較 =====");
         
         // ArrayList
-        long startTime = System.currentTimeMillis();
+        long startTime = System.nanoTime();
         List<Integer> arrayList = new ArrayList<>();
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             arrayList.add(i);
         }
-        long endTime = System.currentTimeMillis();
-        System.out.println("ArrayList: " + (endTime - startTime) + "ms");
+        long endTime = System.nanoTime();
+        System.out.println("ArrayList: " + formatMillis(endTime - startTime) + "ms");
         
         // LinkedList
-        startTime = System.currentTimeMillis();
+        startTime = System.nanoTime();
         List<Integer> linkedList = new LinkedList<>();
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             linkedList.add(i);
         }
-        endTime = System.currentTimeMillis();
-        System.out.println("LinkedList: " + (endTime - startTime) + "ms");
+        endTime = System.nanoTime();
+        System.out.println("LinkedList: " + formatMillis(endTime - startTime) + "ms");
         
         // HashSet
-        startTime = System.currentTimeMillis();
+        startTime = System.nanoTime();
         Set<Integer> hashSet = new HashSet<>();
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             hashSet.add(i);
         }
-        endTime = System.currentTimeMillis();
-        System.out.println("HashSet: " + (endTime - startTime) + "ms");
+        endTime = System.nanoTime();
+        System.out.println("HashSet: " + formatMillis(endTime - startTime) + "ms");
         
         // TreeSet
-        startTime = System.currentTimeMillis();
+        startTime = System.nanoTime();
         Set<Integer> treeSet = new TreeSet<>();
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             treeSet.add(i);
         }
-        endTime = System.currentTimeMillis();
-        System.out.println("TreeSet: " + (endTime - startTime) + "ms");
+        endTime = System.nanoTime();
+        System.out.println("TreeSet: " + formatMillis(endTime - startTime) + "ms");
     }
     
     /**
@@ -787,55 +857,55 @@ public class CollectionPerformanceComparison {
         System.out.println("--- 存在する要素の検索 ---");
         
         // ArrayList
-        long startTime = System.currentTimeMillis();
-        boolean found = arrayList.contains(NUM_ELEMENTS / 2);
-        long endTime = System.currentTimeMillis();
-        System.out.println("ArrayList: " + (endTime - startTime) + "ms, 結果: " + found);
+        long startTime = System.nanoTime();
+        int found = countFound(arrayList, NUM_ELEMENTS / 2);
+        long endTime = System.nanoTime();
+        System.out.println("ArrayList: " + formatMillis(endTime - startTime) + "ms, 見つかった数: " + found);
         
         // LinkedList
-        startTime = System.currentTimeMillis();
-        found = linkedList.contains(NUM_ELEMENTS / 2);
-        endTime = System.currentTimeMillis();
-        System.out.println("LinkedList: " + (endTime - startTime) + "ms, 結果: " + found);
+        startTime = System.nanoTime();
+        found = countFound(linkedList, NUM_ELEMENTS / 2);
+        endTime = System.nanoTime();
+        System.out.println("LinkedList: " + formatMillis(endTime - startTime) + "ms, 見つかった数: " + found);
         
         // HashSet
-        startTime = System.currentTimeMillis();
-        found = hashSet.contains(NUM_ELEMENTS / 2);
-        endTime = System.currentTimeMillis();
-        System.out.println("HashSet: " + (endTime - startTime) + "ms, 結果: " + found);
+        startTime = System.nanoTime();
+        found = countFound(hashSet, NUM_ELEMENTS / 2);
+        endTime = System.nanoTime();
+        System.out.println("HashSet: " + formatMillis(endTime - startTime) + "ms, 見つかった数: " + found);
         
         // TreeSet
-        startTime = System.currentTimeMillis();
-        found = treeSet.contains(NUM_ELEMENTS / 2);
-        endTime = System.currentTimeMillis();
-        System.out.println("TreeSet: " + (endTime - startTime) + "ms, 結果: " + found);
+        startTime = System.nanoTime();
+        found = countFound(treeSet, NUM_ELEMENTS / 2);
+        endTime = System.nanoTime();
+        System.out.println("TreeSet: " + formatMillis(endTime - startTime) + "ms, 見つかった数: " + found);
         
         // 存在しない要素の検索
         System.out.println("--- 存在しない要素の検索 ---");
         
         // ArrayList
-        startTime = System.currentTimeMillis();
-        found = arrayList.contains(NUM_ELEMENTS + 1);
-        endTime = System.currentTimeMillis();
-        System.out.println("ArrayList: " + (endTime - startTime) + "ms, 結果: " + found);
+        startTime = System.nanoTime();
+        found = countFound(arrayList, NUM_ELEMENTS + 1);
+        endTime = System.nanoTime();
+        System.out.println("ArrayList: " + formatMillis(endTime - startTime) + "ms, 見つかった数: " + found);
         
         // LinkedList
-        startTime = System.currentTimeMillis();
-        found = linkedList.contains(NUM_ELEMENTS + 1);
-        endTime = System.currentTimeMillis();
-        System.out.println("LinkedList: " + (endTime - startTime) + "ms, 結果: " + found);
+        startTime = System.nanoTime();
+        found = countFound(linkedList, NUM_ELEMENTS + 1);
+        endTime = System.nanoTime();
+        System.out.println("LinkedList: " + formatMillis(endTime - startTime) + "ms, 見つかった数: " + found);
         
         // HashSet
-        startTime = System.currentTimeMillis();
-        found = hashSet.contains(NUM_ELEMENTS + 1);
-        endTime = System.currentTimeMillis();
-        System.out.println("HashSet: " + (endTime - startTime) + "ms, 結果: " + found);
+        startTime = System.nanoTime();
+        found = countFound(hashSet, NUM_ELEMENTS + 1);
+        endTime = System.nanoTime();
+        System.out.println("HashSet: " + formatMillis(endTime - startTime) + "ms, 見つかった数: " + found);
         
         // TreeSet
-        startTime = System.currentTimeMillis();
-        found = treeSet.contains(NUM_ELEMENTS + 1);
-        endTime = System.currentTimeMillis();
-        System.out.println("TreeSet: " + (endTime - startTime) + "ms, 結果: " + found);
+        startTime = System.nanoTime();
+        found = countFound(treeSet, NUM_ELEMENTS + 1);
+        endTime = System.nanoTime();
+        System.out.println("TreeSet: " + formatMillis(endTime - startTime) + "ms, 見つかった数: " + found);
     }
     
     /**
@@ -852,20 +922,20 @@ public class CollectionPerformanceComparison {
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             arrayList.add(i);
         }
-        long startTime = System.currentTimeMillis();
-        arrayList.remove(0);
-        long endTime = System.currentTimeMillis();
-        System.out.println("ArrayList: " + (endTime - startTime) + "ms");
+        long startTime = System.nanoTime();
+        long removedSum = removeFirst(arrayList);
+        long endTime = System.nanoTime();
+        System.out.println("ArrayList: " + formatMillis(endTime - startTime) + "ms, 削除した値の合計: " + removedSum + ", 残り: " + arrayList.size());
         
         // LinkedList
         List<Integer> linkedList = new LinkedList<>();
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             linkedList.add(i);
         }
-        startTime = System.currentTimeMillis();
-        linkedList.remove(0);
-        endTime = System.currentTimeMillis();
-        System.out.println("LinkedList: " + (endTime - startTime) + "ms");
+        startTime = System.nanoTime();
+        removedSum = removeFirst(linkedList);
+        endTime = System.nanoTime();
+        System.out.println("LinkedList: " + formatMillis(endTime - startTime) + "ms, 削除した値の合計: " + removedSum + ", 残り: " + linkedList.size());
         
         // 中間要素の削除
         System.out.println("--- 中間要素の削除 ---");
@@ -875,20 +945,20 @@ public class CollectionPerformanceComparison {
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             arrayList.add(i);
         }
-        startTime = System.currentTimeMillis();
-        arrayList.remove(NUM_ELEMENTS / 2);
-        endTime = System.currentTimeMillis();
-        System.out.println("ArrayList: " + (endTime - startTime) + "ms");
+        startTime = System.nanoTime();
+        removedSum = removeMiddle(arrayList);
+        endTime = System.nanoTime();
+        System.out.println("ArrayList: " + formatMillis(endTime - startTime) + "ms, 削除した値の合計: " + removedSum + ", 残り: " + arrayList.size());
         
         // LinkedList
         linkedList = new LinkedList<>();
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             linkedList.add(i);
         }
-        startTime = System.currentTimeMillis();
-        linkedList.remove(NUM_ELEMENTS / 2);
-        endTime = System.currentTimeMillis();
-        System.out.println("LinkedList: " + (endTime - startTime) + "ms");
+        startTime = System.nanoTime();
+        removedSum = removeMiddle(linkedList);
+        endTime = System.nanoTime();
+        System.out.println("LinkedList: " + formatMillis(endTime - startTime) + "ms, 削除した値の合計: " + removedSum + ", 残り: " + linkedList.size());
         
         // 末尾要素の削除
         System.out.println("--- 末尾要素の削除 ---");
@@ -898,43 +968,44 @@ public class CollectionPerformanceComparison {
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             arrayList.add(i);
         }
-        startTime = System.currentTimeMillis();
-        arrayList.remove(arrayList.size() - 1);
-        endTime = System.currentTimeMillis();
-        System.out.println("ArrayList: " + (endTime - startTime) + "ms");
+        startTime = System.nanoTime();
+        removedSum = removeLast(arrayList);
+        endTime = System.nanoTime();
+        System.out.println("ArrayList: " + formatMillis(endTime - startTime) + "ms, 削除した値の合計: " + removedSum + ", 残り: " + arrayList.size());
         
         // LinkedList
         linkedList = new LinkedList<>();
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             linkedList.add(i);
         }
-        startTime = System.currentTimeMillis();
-        linkedList.remove(linkedList.size() - 1);
-        endTime = System.currentTimeMillis();
-        System.out.println("LinkedList: " + (endTime - startTime) + "ms");
+        startTime = System.nanoTime();
+        removedSum = removeLast(linkedList);
+        endTime = System.nanoTime();
+        System.out.println("LinkedList: " + formatMillis(endTime - startTime) + "ms, 削除した値の合計: " + removedSum + ", 残り: " + linkedList.size());
         
         // 値による削除
-        System.out.println("--- 値による削除 ---");
+        System.out.println("--- 値による削除（Listの中間の削除と同じ値） ---");
+        int firstValue = NUM_ELEMENTS / 2 - REMOVE_COUNT / 2;
         
         // HashSet
         Set<Integer> hashSet = new HashSet<>();
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             hashSet.add(i);
         }
-        startTime = System.currentTimeMillis();
-        hashSet.remove(NUM_ELEMENTS / 2);
-        endTime = System.currentTimeMillis();
-        System.out.println("HashSet: " + (endTime - startTime) + "ms");
+        startTime = System.nanoTime();
+        removedSum = removeValues(hashSet, firstValue);
+        endTime = System.nanoTime();
+        System.out.println("HashSet: " + formatMillis(endTime - startTime) + "ms, 削除した値の合計: " + removedSum + ", 残り: " + hashSet.size());
         
         // TreeSet
         Set<Integer> treeSet = new TreeSet<>();
         for (int i = 0; i < NUM_ELEMENTS; i++) {
             treeSet.add(i);
         }
-        startTime = System.currentTimeMillis();
-        treeSet.remove(NUM_ELEMENTS / 2);
-        endTime = System.currentTimeMillis();
-        System.out.println("TreeSet: " + (endTime - startTime) + "ms");
+        startTime = System.nanoTime();
+        removedSum = removeValues(treeSet, firstValue);
+        endTime = System.nanoTime();
+        System.out.println("TreeSet: " + formatMillis(endTime - startTime) + "ms, 削除した値の合計: " + removedSum + ", 残り: " + treeSet.size());
     }
     
     /**
@@ -957,47 +1028,50 @@ public class CollectionPerformanceComparison {
         }
         
         // ArrayList
-        long startTime = System.currentTimeMillis();
-        int sum = 0;
+        long startTime = System.nanoTime();
+        long sum = 0;
         for (Integer value : arrayList) {
             sum += value;
         }
-        long endTime = System.currentTimeMillis();
-        System.out.println("ArrayList: " + (endTime - startTime) + "ms, 合計: " + sum);
+        long endTime = System.nanoTime();
+        System.out.println("ArrayList: " + formatMillis(endTime - startTime) + "ms, 合計: " + sum);
         
         // LinkedList
-        startTime = System.currentTimeMillis();
+        startTime = System.nanoTime();
         sum = 0;
         for (Integer value : linkedList) {
             sum += value;
         }
-        endTime = System.currentTimeMillis();
-        System.out.println("LinkedList: " + (endTime - startTime) + "ms, 合計: " + sum);
+        endTime = System.nanoTime();
+        System.out.println("LinkedList: " + formatMillis(endTime - startTime) + "ms, 合計: " + sum);
         
         // HashSet
-        startTime = System.currentTimeMillis();
+        startTime = System.nanoTime();
         sum = 0;
         for (Integer value : hashSet) {
             sum += value;
         }
-        endTime = System.currentTimeMillis();
-        System.out.println("HashSet: " + (endTime - startTime) + "ms, 合計: " + sum);
+        endTime = System.nanoTime();
+        System.out.println("HashSet: " + formatMillis(endTime - startTime) + "ms, 合計: " + sum);
         
         // TreeSet
-        startTime = System.currentTimeMillis();
+        startTime = System.nanoTime();
         sum = 0;
         for (Integer value : treeSet) {
             sum += value;
         }
-        endTime = System.currentTimeMillis();
-        System.out.println("TreeSet: " + (endTime - startTime) + "ms, 合計: " + sum);
+        endTime = System.nanoTime();
+        System.out.println("TreeSet: " + formatMillis(endTime - startTime) + "ms, 合計: " + sum);
     }
     
     public static void main(String[] args) {
-        testAddPerformance();
-        testSearchPerformance();
-        testRemovePerformance();
-        testIterationPerformance();
+        for (int round = 1; round <= ROUNDS; round++) {
+            System.out.println("\n########## " + round + "回目 ##########");
+            testAddPerformance();
+            testSearchPerformance();
+            testRemovePerformance();
+            testIterationPerformance();
+        }
         
         System.out.println("\n===== 考察 =====");
         System.out.println("1. 要素の追加:");
@@ -1012,8 +1086,9 @@ public class CollectionPerformanceComparison {
         System.out.println("   - TreeSetは検索が比較的高速（O(log n)）です。");
         System.out.println();
         System.out.println("3. 要素の削除:");
-        System.out.println("   - ArrayListは末尾からの削除が高速（O(1)）ですが、先頭や中間からの削除は遅い（O(n)）です。");
-        System.out.println("   - LinkedListは位置が分かっている場合の削除が高速（O(1)）ですが、位置を探すのに時間がかかります（O(n)）。");
+        System.out.println("   - ArrayListは末尾からの削除が高速（O(1)）ですが、先頭や中間からの削除は、後ろの要素をずらすため遅い（O(n)）です。");
+        System.out.println("   - LinkedListは先頭と末尾の削除が高速（O(1)）ですが、中間の削除は、位置を探すのに時間がかかります（O(n)）。");
+        System.out.println("   - 末尾の削除は、どちらのListもO(1)です。ごく短い時間の差や、回によって入れ替わる差は、選ぶ理由にしません。");
         System.out.println("   - HashSetは削除が高速（平均的にO(1)）です。");
         System.out.println("   - TreeSetは削除が比較的高速（O(log n)）です。");
         System.out.println();
@@ -1025,7 +1100,7 @@ public class CollectionPerformanceComparison {
         System.out.println();
         System.out.println("5. 総合的な選択基準:");
         System.out.println("   - ランダムアクセスが多い場合はArrayListが適しています。");
-        System.out.println("   - 挿入/削除が多い場合はLinkedListが適しています（特に位置が分かっている場合）。");
+        System.out.println("   - 先頭の挿入/削除が多い場合は、ArrayListよりLinkedListが適しています。中間は、位置を探す時間も含めて比べます。");
         System.out.println("   - 重複を許可せず、検索が多い場合はHashSetが適しています。");
         System.out.println("   - 要素をソートする必要がある場合はTreeSetが適しています。");
     }
@@ -1033,7 +1108,20 @@ public class CollectionPerformanceComparison {
 ```
 
 #### 解説
-この発展演習では、異なるコレクション（ArrayList, LinkedList, HashSet, TreeSet）のパフォーマンスを比較しています。以下の操作について、各コレクションの実行時間を計測し、結果を比較しています：
+この発展演習では、異なるコレクション（ArrayList, LinkedList, HashSet, TreeSet）のパフォーマンスを比較しています。以下の操作について、各コレクションの実行時間を計測し、結果を比較しています。
+
+**計測のしかた**
+
+- 検索と削除は、1回だけではほぼ0msになるので、どのコレクションでも1,000回分をまとめて測っています。表示される時間は、1回分ではなく1,000回分です。
+- 要素を入れる準備は、計測に含めていません。削除では、位置を変えるたびに10万件のコレクションを作り直しています。
+- 見つかった数は、存在する要素で1000、存在しない要素で0になります。削除後の残りは、どれも99000です。中間の削除と`Set`の削除は、同じ49500〜50499の値を消すので、削除した値の合計も同じ49999500になります。
+
+**結果の読み方**
+
+- 時間は、パソコンや実行のたびに変わります。1回目は、Javaが処理を速い形に変換する前なので、遅くなることがあります。1回の数値ではなく、3回に共通する傾向を見ます。
+- 差が見えないときは、「差がない」と決めつけず、「この件数と回数では、差があるとは言えない」と考えます。`HashSet`と`TreeSet`の検索のように、計算量が違っても、どちらも十分に短いことがあります。
+
+各操作の結果は、次の特性と結び付けて考えます。
 
 1. **要素の追加（10万件）**:
    - `ArrayList`は末尾への追加が高速（平均的にO(1)）ですが、先頭や中間への挿入は遅い（O(n)）です。
@@ -1047,8 +1135,9 @@ public class CollectionPerformanceComparison {
    - `TreeSet`は検索が比較的高速（O(log n)）です。
 
 3. **要素の削除（先頭、中間、末尾）**:
-   - `ArrayList`は末尾からの削除が高速（O(1)）ですが、先頭や中間からの削除は遅い（O(n)）です。
-   - `LinkedList`は位置が分かっている場合の削除が高速（O(1)）ですが、位置を探すのに時間がかかります（O(n)）。
+   - `ArrayList`は末尾からの削除が高速（O(1)）ですが、先頭や中間からの削除は、後ろの要素をずらすため遅い（O(n)）です。
+   - `LinkedList`は先頭と末尾の削除が高速（O(1)）ですが、`remove(位置)`で中間を削除するときは、その位置まで順にたどるため遅い（O(n)）です。「`LinkedList`なら削除はいつも速い」とは言えません。
+   - 末尾の削除は、どちらの`List`もO(1)で、1,000回でもごく短い時間です。速い方が回によって入れ替わるなら、選ぶ理由にはしません。
    - `HashSet`は削除が高速（平均的にO(1)）です。
    - `TreeSet`は削除が比較的高速（O(log n)）です。
 
