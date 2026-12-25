@@ -1,0 +1,47 @@
+{%- comment -%}
+  Day 1 の図1-1を、1手ずつ追う図。書き方は trace-controls.html の先頭にある。
+{%- endcomment -%}
+<div class="trace" data-trace markdown="0">
+<div class="trace-code">
+<p class="trace-label">main（呼び出し元）</p>
+<pre class="trace-src"><code><span data-hl="assign">List&lt;Order&gt; targets =</span> <span data-hl="call">selector.selectTargets(<span data-hl="arg">orders</span>)</span>;</code></pre>
+<p class="trace-label">DiscountSelector（呼び出し先）</p>
+<pre class="trace-src"><code>public List&lt;Order&gt; selectTargets(<span data-hl="param">List&lt;Order&gt; orders</span>) {
+    <span data-hl="remove">orders.removeIf(order -&gt; order.getAmount() &lt; DISCOUNT_MIN_AMOUNT);</span>
+    <span data-hl="return">return orders;</span>
+}</code></pre>
+</div>
+<div class="trace-stage">
+<svg class="trace-fig" viewBox="0 0 320 310" aria-hidden="true" focusable="false">
+<text class="trace-sub" x="4" y="16">main</text>
+<text class="trace-sub" x="168" y="16">selectTargets</text>
+<g class="trace-var" data-el="main-orders"><rect x="4" y="24" width="72" height="48" rx="6"/><text class="trace-name" x="40" y="43" text-anchor="middle">orders</text><circle class="trace-dot" cx="40" cy="60" r="4.5"/></g>
+<g class="trace-el trace-var" data-el="targets"><rect x="80" y="24" width="72" height="48" rx="6"/><text class="trace-name" x="116" y="43" text-anchor="middle">targets</text><circle class="trace-dot" cx="116" cy="60" r="4.5"/></g>
+<g class="trace-el trace-var" data-el="param"><rect x="168" y="24" width="72" height="48" rx="6"/><text class="trace-name" x="204" y="43" text-anchor="middle">orders</text><circle class="trace-dot" cx="204" cy="60" r="4.5"/></g>
+<g class="trace-el trace-var" data-el="ret"><rect x="244" y="24" width="72" height="48" rx="6"/><text x="280" y="43" text-anchor="middle">戻り値</text><circle class="trace-dot" cx="280" cy="60" r="4.5"/></g>
+<g class="trace-var" data-el="list"><rect x="40" y="118" width="240" height="74" rx="8"/><text x="52" y="139">リスト（実体は1つ）</text></g>
+<g class="trace-el trace-var" data-el="four"><text x="268" y="139" text-anchor="end">4件</text><rect x="52" y="148" width="48" height="34" rx="4"/><rect x="108" y="148" width="48" height="34" rx="4"/><rect x="164" y="148" width="48" height="34" rx="4"/><rect x="220" y="148" width="48" height="34" rx="4"/><circle class="trace-dot" cx="76" cy="165" r="4"/><circle class="trace-dot" cx="132" cy="165" r="4"/><circle class="trace-dot" cx="188" cy="165" r="4"/><circle class="trace-dot" cx="244" cy="165" r="4"/></g>
+<g class="trace-el trace-var" data-el="two"><text x="268" y="139" text-anchor="end">2件</text><rect x="52" y="148" width="48" height="34" rx="4"/><rect x="108" y="148" width="48" height="34" rx="4"/><circle class="trace-dot" cx="76" cy="165" r="4"/><circle class="trace-dot" cx="132" cy="165" r="4"/></g>
+<g class="trace-ent" data-el="a001"><rect x="4" y="238" width="74" height="48" rx="6"/><text class="trace-name" x="41" y="258" text-anchor="middle">A001</text><text class="trace-small" x="41" y="277" text-anchor="middle">3,000円</text></g>
+<g class="trace-ent" data-el="a002"><rect x="83" y="238" width="74" height="48" rx="6"/><text class="trace-name" x="120" y="258" text-anchor="middle">A002</text><text class="trace-small" x="120" y="277" text-anchor="middle">8,000円</text></g>
+<g class="trace-ent" data-el="a003"><rect x="163" y="238" width="74" height="48" rx="6"/><text class="trace-name" x="200" y="258" text-anchor="middle">A003</text><text class="trace-small" x="200" y="277" text-anchor="middle">12,000円</text></g>
+<g class="trace-ent" data-el="a004"><rect x="242" y="238" width="74" height="48" rx="6"/><text class="trace-name" x="279" y="258" text-anchor="middle">A004</text><text class="trace-small" x="279" y="277" text-anchor="middle">1,500円</text></g>
+<text class="trace-sub" x="4" y="304">注文の実体（4つ）</text>
+<g class="trace-ref" data-el="main-orders-ref"><path d="M40 60L90 115M81.3 112.1L90 115L87.9 106.1"/></g>
+<g class="trace-el trace-ref" data-el="targets-ref"><path d="M116 60L136 115M129.1 109L136 115L137.5 106"/></g>
+<g class="trace-el trace-ref" data-el="param-ref"><path d="M204 60L184 115M190.9 109L184 115L182.5 106"/></g>
+<g class="trace-el trace-ref" data-el="ret-ref"><path d="M280 60L230 115M238.7 112.1L230 115L232.1 106.1"/></g>
+<g class="trace-el trace-ref" data-el="four-refs"><path d="M76 165L41 235M40.6 225.8L41 235L48.6 229.8"/><path d="M132 165L120 235M117 226.3L120 235L125.8 227.9"/><path d="M188 165L200 235M203 226.3L200 235L194.2 227.9"/><path d="M244 165L279 235M279.4 225.8L279 235L271.4 229.8"/></g>
+<g class="trace-el trace-ref" data-el="two-refs"><path d="M76 165L120 235M111.9 230.6L120 235L119.5 225.8"/><path d="M132 165L200 235M191.2 232.4L200 235L197.6 226.2"/></g>
+</svg>
+</div>
+{% include trace-controls.html %}
+<ol class="trace-steps">
+<li data-show="four four-refs" data-hl="call" data-fig="main-orders main-orders-ref"><strong>呼び出す直前</strong>：<code>main</code> の <code>orders</code> が、4件のリストを指しています。</li>
+<li data-show="four four-refs param param-ref" data-hl="arg param" data-fig="param param-ref"><strong>引数に渡す</strong>：<code>main</code> の <code>orders</code> が持つ参照が、引数 <code>orders</code> にコピーされます。矢印は2本になりましたが、リストは1つのままです。</li>
+<li data-show="two two-refs param param-ref" data-hl="remove" data-fig="list"><strong><code>removeIf</code></strong>：引数 <code>orders</code> の矢印の先にあるリストから、5,000円未満の要素が除かれ、2件になります。<code>main</code> の <code>orders</code> も、この同じリストを指しています。</li>
+<li data-show="two two-refs param param-ref" data-hl="remove" data-fig="a001 a004"><strong>除かれた注文</strong>：<code>removeIf</code> が除いたのは、リストから A001・A004 への参照です。実体を消したのではありません。どこからも使えなくなった実体を片付ける「回収」は、Java があとで別に行います（Day 7 で扱います）。</li>
+<li data-show="two two-refs param param-ref ret ret-ref" data-hl="return" data-fig="ret ret-ref"><strong><code>return</code></strong>：引数 <code>orders</code> が持つ参照が、戻り値として返ります。新しいリストは作られません。</li>
+<li data-show="two two-refs targets targets-ref" data-hl="assign" data-fig="targets targets-ref"><strong><code>targets</code> に代入</strong>：戻り値の参照が <code>targets</code> に入ります。メソッドは終わったので、引数 <code>orders</code> はもうありません。<code>main</code> の <code>orders</code> と <code>targets</code> は同じ1つのリストを指すので、どちらから見ても2件です。</li>
+</ol>
+</div>
