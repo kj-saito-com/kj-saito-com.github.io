@@ -70,7 +70,7 @@ CREATE TABLE book_categories (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- インデックスの作成
+-- インデックスの作成（今日の課題では、作らなくてよい。Day9 で、効果を確かめるときに使う）
 CREATE INDEX idx_books_title ON books(title);
 -- isbn には UNIQUE 制約を付けたので、インデックスが自動で作られている（自分で作る必要はない）
 CREATE INDEX idx_books_publisher_id ON books(publisher_id);
@@ -178,16 +178,32 @@ WHERE b.title = 'Clean Code';
 
 ## 課題2: データベース操作の実践
 
+番号は、問題の要件1〜5と同じです。選んだ著者・カテゴリ・本が違えば、結果も変わります。
+
+### 1. 著者を1人選んで検索する
+
+`Robert Martin` を選んだ例です。
+
 ```sql
--- 1. 特定の著者が書いた全ての書籍を取得
 SELECT b.title, b.isbn, b.publication_year, b.price
 FROM books b
 JOIN book_authors ba ON b.id = ba.book_id
 JOIN authors a ON ba.author_id = a.id
 WHERE a.last_name = 'Martin' AND a.first_name = 'Robert'
 ORDER BY b.publication_year DESC;
+```
 
--- 2. 特定のカテゴリに属する書籍を価格順に取得
+| title | isbn | publication_year | price |
+|---|---|---|---|
+| Clean Code | 9780132350884 | 2008 | 44.99 |
+
+並べる順番は、問題では決めていません。ここでは、出版年の新しい順にしています。
+
+### 2. カテゴリを1つ選び、価格の高い順に検索する
+
+`Software Engineering` を選んだ例です。
+
+```sql
 SELECT b.title, b.isbn, b.price, p.name AS publisher
 FROM books b
 JOIN book_categories bc ON b.id = bc.book_id
@@ -196,35 +212,47 @@ JOIN publishers p ON b.publisher_id = p.id
 WHERE c.name = 'Software Engineering'
 ORDER BY b.price DESC;
 
--- 3. 特定の出版社から出版された書籍の数と平均価格を計算
-SELECT p.name AS publisher, 
-       COUNT(b.id) AS book_count, 
-       AVG(b.price) AS average_price,
-       MIN(b.price) AS min_price,
-       MAX(b.price) AS max_price
-FROM publishers p
-JOIN books b ON p.id = b.publisher_id
-GROUP BY p.name
-ORDER BY book_count DESC;
+```
 
--- 4. 複数の著者がいる書籍のリストを取得
-SELECT b.title, b.isbn, COUNT(ba.author_id) AS author_count,
-       STRING_AGG(a.first_name || ' ' || a.last_name, ', ') AS authors
-FROM books b
-JOIN book_authors ba ON b.id = ba.book_id
-JOIN authors a ON ba.author_id = a.id
-GROUP BY b.id, b.title, b.isbn
-HAVING COUNT(ba.author_id) > 1
-ORDER BY author_count DESC, b.title;
+| title | isbn | price | publisher |
+|---|---|---|---|
+| Design Patterns | 9780201633610 | 59.99 | Addison-Wesley |
+| Domain-Driven Design | 9780321125217 | 54.99 | Addison-Wesley |
+| Refactoring | 9780201485677 | 49.99 | Addison-Wesley |
+| Clean Code | 9780132350884 | 44.99 | Addison-Wesley |
 
--- 5. 特定の書籍の価格を更新（トランザクション使用）
+### 3. 本の価格を更新する
+
+ここからは、`psql` を `practice` につないで実行します。
+
+```sql
 BEGIN;
+
 UPDATE books
 SET price = 47.99, updated_at = CURRENT_TIMESTAMP
 WHERE isbn = '9780132350884'; -- Clean Code
-COMMIT;
 
--- 6. 新しい著者と書籍を追加し、関連付ける（トランザクション使用）
+-- 課題1の最後と同じ検索で確かめる
+SELECT b.title, a.first_name, a.last_name, p.name AS publisher, b.price
+FROM books b
+JOIN publishers p ON p.id = b.publisher_id
+JOIN book_authors ba ON ba.book_id = b.id
+JOIN authors a ON a.id = ba.author_id
+WHERE b.title = 'Clean Code';
+
+-- 思ったとおりなら確定する。違っていたら、COMMIT の代わりに ROLLBACK を実行する
+COMMIT;
+```
+
+| title | first_name | last_name | publisher | price |
+|---|---|---|---|---|
+| Clean Code | Robert | Martin | Addison-Wesley | 47.99 |
+
+### 4. 新しい著者と書籍を追加し、関連付ける
+
+関連付けには、追加した著者と書籍の `id` が要ります。この解答例では、`(SELECT id FROM … WHERE …)` と書いて、`id` を探しながら登録しています。SQLの中に別の `SELECT` を書く、サブクエリという書き方で、Day7 で学びます。先に `SELECT` で `id` を調べて、その番号を直接書いてもかまいません。
+
+```sql
 BEGIN;
 
 -- 新しい著者の追加
@@ -253,41 +281,48 @@ VALUES (
     (SELECT id FROM categories WHERE name = 'Software Engineering')
 );
 
-COMMIT;
+-- 追加した書籍と著者が、つながっていることを確かめる
+SELECT b.title, a.first_name, a.last_name
+FROM books b
+JOIN book_authors ba ON ba.book_id = b.id
+JOIN authors a ON a.id = ba.author_id
+WHERE b.isbn = '9780321146533';
 
--- 7. 特定のカテゴリ名を変更（トランザクション使用）
+COMMIT;
+```
+
+| title | first_name | last_name |
+|---|---|---|
+| Test-Driven Development | Kent | Beck |
+
+カテゴリとの関連付けは、問題の要件にはないので、なくてもかまいません。
+
+### 5. カテゴリの名前を変更する
+
+`Database` を選んだ例です。
+
+```sql
 BEGIN;
+
 UPDATE categories
-SET name = 'Database Systems', 
+SET name = 'Database Systems',
     description = 'Books about database design, management, and optimization',
     updated_at = CURRENT_TIMESTAMP
 WHERE name = 'Database';
+
+-- 選んだカテゴリだけが変わったことを確かめる
+SELECT id, name FROM categories ORDER BY id;
+
 COMMIT;
-
--- 8. インデックスの作成によるパフォーマンス向上
--- タイトルの部分一致検索（LIKE '%Code%'）のためのインデックス。
--- gin_trgm_ops は拡張機能 pg_trgm の機能なので、先に拡張機能を入れる
--- （CREATE EXTENSION は管理者ユーザーで実行する）
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE INDEX idx_books_title_gin ON books USING gin (title gin_trgm_ops);
-
--- 出版年と価格の複合インデックス
-CREATE INDEX idx_books_year_price ON books(publication_year, price);
-
--- 著者のフルネーム検索のためのインデックス
-CREATE INDEX idx_authors_fullname ON authors((first_name || ' ' || last_name));
-
--- 実行計画を確認する。データが数行しかないうちは、インデックスがあっても
--- 「全部読んだ方が速い」と判断されて Seq Scan（全件読み）になることが多い。
--- インデックスの効果は、Day9 でデータを増やしてから確かめる
-EXPLAIN ANALYZE
-SELECT b.title, b.isbn, b.price
-FROM books b
-JOIN book_categories bc ON b.id = bc.book_id
-JOIN categories c ON bc.category_id = c.id
-WHERE c.name = 'Software Engineering' AND b.publication_year > 2000
-ORDER BY b.price DESC;
 ```
+
+| id | name |
+|---|---|
+| 1 | Programming |
+| 2 | Software Engineering |
+| 3 | Database Systems |
+| 4 | Web Development |
+| 5 | DevOps |
 
 ## 解答の解説
 
@@ -315,42 +350,22 @@ ORDER BY b.price DESC;
    - 作成日時と更新日時の列を追加し、データの履歴管理をサポート
    - DEFAULT CURRENT_TIMESTAMPを使用して自動的に現在時刻を設定
 
-5. **インデックスの作成**
+5. **インデックスの作成**（今日の課題では、作らなくてよい。詳しくは Day9 で学ぶ）
    - 頻繁に検索される列（タイトル、ISBN、著者名など）にインデックスを作成
    - 外部キー列にもインデックスを作成し、結合操作のパフォーマンスを向上
 
 ### 課題2の解説
 
-この解答例では、作成したデータベースに対する様々な操作を実装しています。
+1. **検索（要件1・2）**
+   - 書籍と著者、書籍とカテゴリは多対多なので、中間テーブル（`book_authors`、`book_categories`）を間にはさんで `JOIN` でつなぐ
+   - `WHERE` で著者やカテゴリを1つに絞り、`ORDER BY` で並べ替える。価格の高い順なので `DESC` を付ける
 
-1. **検索クエリ**
-   - JOIN操作を使用して関連テーブルのデータを結合
-   - WHERE句による絞り込み
-   - ORDER BY句によるソート
-   - GROUP BY句とHAVING句による集計と絞り込み
-   - 集計関数（COUNT, AVG, MIN, MAX）の使用
-   - STRING_AGG関数を使用した文字列の集約
+2. **更新（要件3〜5）**
+   - `BEGIN` で始め、`SELECT` で結果を確かめてから `COMMIT` で確定する
+   - `UPDATE` には `WHERE` を書き、変える行だけに絞る
+   - 要件4は、著者・書籍・関連付けを1つのトランザクションで登録する。途中でエラーになっても、著者だけが残ることはない
 
-2. **更新操作**
-   - トランザクションを使用した一貫性の確保
-   - BEGIN/COMMITによるトランザクションの明示的な制御
-   - UPDATE文による既存データの更新
-   - INSERT文による新規データの追加
-   - サブクエリを使用した関連データの取得と参照
-
-3. **パフォーマンス最適化**
-   - 様々な種類のインデックスの作成
-   - 部分一致検索（LIKE '%…%'）のためのGINインデックスとpg_trgm拡張機能の使用（先頭が決まっていない部分一致には、普通のインデックスが使えない）
-   - 複合インデックスによる複数条件での検索の最適化
-   - EXPLAIN ANALYZEを使用したクエリプランの分析
-
-4. **高度なSQL機能**
-   - サブクエリの使用
-   - 集計関数と分析関数の活用
-   - 文字列操作と連結
-   - 拡張機能の活用
-
-### A5M2での実行のポイント
+### 実行のポイント
 
 1. **トランザクション管理**
    - A5M2は、トランザクションをメニューから操作する作りです。`BEGIN` や `ROLLBACK` をSQLとして実行すると、途中でエラーになったあとに取り消せないことがあります
@@ -360,11 +375,7 @@ ORDER BY b.price DESC;
    - クエリ実行後、結果タブで出力を確認できます
    - 結果セットはCSVやExcelにエクスポート可能です
 
-3. **実行計画の分析**
-   - EXPLAIN ANALYZEの結果は、テキスト形式で表示されます
-   - 実行計画を分析して、インデックスの効果やクエリのボトルネックを特定できます
-
-4. **エラーハンドリング**
+3. **エラーになったとき**
    - SQLエラーが発生した場合、エラーメッセージが表示されます
    - `BEGIN` のあとでエラーが起きると、そのトランザクションの中ではそれ以降のSQLが実行できなくなります（`current transaction is aborted` と表示されます）。`ROLLBACK` を実行して変更を取り消し、原因を直してから `BEGIN` からやり直します
-   - 例えば、課題2の6で同じISBNの書籍を2回追加しようとすると、UNIQUE制約違反のエラーになります。`ROLLBACK` すれば、同じトランザクションで先に追加した著者も取り消されます
+   - 例えば、課題2の要件4で同じISBNの書籍を2回追加しようとすると、UNIQUE制約違反のエラーになります。`ROLLBACK` すれば、同じトランザクションで先に追加した著者も取り消されます
