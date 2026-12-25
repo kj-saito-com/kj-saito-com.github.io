@@ -540,17 +540,17 @@ public class CollectionSelectionDemo {
         }
         
         // 現在の履歴を表示（最新の10件のみ）
-        System.out.println("\n現在の履歴（最新の10件）:");
+        System.out.println("\n現在の履歴（最新の10件。上から古い順）:");
         for (Map.Entry<String, String> entry : recentDocs.entrySet()) {
             System.out.println("  " + entry.getKey() + ": " + entry.getValue());
         }
         
-        // doc5に再度アクセスして順序を変更
-        System.out.println("\nドキュメント5に再度アクセス:");
-        recentDocs.get("doc5");
+        // 残っている中でいちばん古いdoc3に再度アクセスして順序を変更
+        System.out.println("\nいちばん古いドキュメント3に再度アクセス:");
+        recentDocs.get("doc3");
         
         // 更新された履歴を表示
-        System.out.println("\n更新後の履歴（doc5が最新になっているはず）:");
+        System.out.println("\n更新後の履歴（上から古い順。doc3が最新になり、いちばん下に出るはず）:");
         for (Map.Entry<String, String> entry : recentDocs.entrySet()) {
             System.out.println("  " + entry.getKey() + ": " + entry.getValue());
         }
@@ -690,6 +690,7 @@ public class CollectionSelectionDemo {
    - `LinkedHashMap`を拡張したカスタムクラスを実装しています。
    - アクセス順序モードを有効にし、`removeEldestEntry`メソッドをオーバーライドしてサイズを制限しています。
    - これにより、最近アクセスしたドキュメントを効率的に管理でき、最も古いエントリが自動的に削除されます。
+   - 12件開くと、doc1とdoc2が消えて、doc3〜doc12が残ります。表示は古い順なので、いちばん上がdoc3です。doc3をもう一度開くと最新の扱いになり、いちばん下に移ります。いちばん古いものは、doc4に変わります。
 
 3. **単語の出現回数をカウントする場合**:
    - `HashMap`を選択しています。
@@ -1076,7 +1077,7 @@ public class CollectionPerformanceComparison {
         System.out.println("\n===== 考察 =====");
         System.out.println("1. 要素の追加:");
         System.out.println("   - ArrayListは末尾への追加が高速（平均的にO(1)）ですが、先頭や中間への挿入は遅い（O(n)）です。");
-        System.out.println("   - LinkedListは先頭や中間への挿入が高速（位置が分かっている場合はO(1)）ですが、位置を探すのに時間がかかります（O(n)）。");
+        System.out.println("   - LinkedListは先頭と末尾への追加が高速（O(1)）ですが、中間への挿入は、位置を番号で指定しても、そこまで順にたどるため遅い（O(n)）です。");
         System.out.println("   - HashSetは追加が高速（平均的にO(1)）ですが、TreeSetは要素をソートするため遅い（O(log n)）です。");
         System.out.println();
         System.out.println("2. 要素の検索:");
@@ -1125,7 +1126,7 @@ public class CollectionPerformanceComparison {
 
 1. **要素の追加（10万件）**:
    - `ArrayList`は末尾への追加が高速（平均的にO(1)）ですが、先頭や中間への挿入は遅い（O(n)）です。
-   - `LinkedList`は先頭や中間への挿入が高速（位置が分かっている場合はO(1)）ですが、位置を探すのに時間がかかります（O(n)）。
+   - `LinkedList`は先頭と末尾への追加が高速（O(1)）ですが、`add(位置, 値)`で中間へ挿入するときは、その位置まで順にたどるため遅い（O(n)）です。O(1)になるのは、たどり着いたあとの、前後のつなぎ替えだけです。
    - `HashSet`は追加が高速（平均的にO(1)）ですが、`TreeSet`は要素をソートするため遅い（O(log n)）です。
 
 2. **要素の検索（存在する要素と存在しない要素）**:
@@ -1292,7 +1293,7 @@ public class LRUCache<K, V> {
 
 5. **`display`メソッド**:
    - キャッシュの内容（キーと値のペア）を表示します。
-   - `LinkedHashMap`はアクセス順序モードが有効な場合、イテレーションの順序は最近使用された順になります。
+   - `LinkedHashMap`はアクセス順序モードが有効な場合、最も長い間使われていないものから順に表示され、最近使用したものが最後になります。
 
 6. **`main`メソッド**:
    - LRUキャッシュのテストを行います。
