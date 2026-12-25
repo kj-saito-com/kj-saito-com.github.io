@@ -290,7 +290,7 @@ public class Person {
 #### 課題
 社員情報を管理するためのリストを作成し、以下の操作を行うプログラムを作成してください：
 1. 社員情報の追加
-2. 社員情報の検索（名前による）
+2. 社員情報の検索（名前の部分一致。指定した文字列を名前に含む社員を、全員見つける）
 3. 社員情報の更新
 4. 社員情報の削除
 5. 全社員情報の表示
@@ -357,15 +357,15 @@ public class EmployeeManager {
     }
     
     /**
-     * 名前で社員情報を検索します。
+     * 名前の部分一致で社員情報を検索します。
      * 
-     * @param name 検索する社員の名前
+     * @param name 名前に含まれる文字列（部分一致。例：「田」なら山田太郎と田中美咲が見つかる）
      * @return 見つかった社員情報のリスト（見つからない場合は空のリスト）
      */
     public List<Employee> findEmployeesByName(String name) {
         // TODO: ここに処理を実装
         // ヒント1: 新しいArrayListを作成して結果を格納
-        // ヒント2: employeesリストをループで回し、名前が一致する社員を結果リストに追加
+        // ヒント2: employeesリストをループで回し、名前に引数の文字列を含む社員を結果リストに追加（Stringのcontainsメソッドを使用）
         return null; // 仮の戻り値
     }
     
@@ -464,7 +464,7 @@ public class EmployeeManager {
 
 #### 実装ヒント
 1. `addEmployee`メソッドでは、`List`の`add`メソッドを使用して社員情報を追加します。
-2. `findEmployeesByName`メソッドでは、新しい`ArrayList`を作成し、名前に指定された文字列を含む社員を追加して返します。
+2. `findEmployeesByName`メソッドでは、新しい`ArrayList`を作成し、名前に指定された文字列を含む社員を追加して返します（部分一致）。文字列を含むかどうかは、`String`の`contains`メソッドで調べます。「田」で検索すると、山田太郎と田中美咲の2人が見つかります。該当する社員がいないときは、`null`ではなく空のリストを返します。
 3. `findEmployeeById`メソッドでは、`for`ループで社員リストを走査し、IDが一致する社員を返します。
 4. `updateEmployee`メソッドでは、`findEmployeeById`メソッドで社員を検索し、見つかった場合は情報を更新します。
 5. `removeEmployee`メソッドでは、`findEmployeeById`メソッドで社員を検索し、見つかった場合は`List`の`remove`メソッドで削除します。
