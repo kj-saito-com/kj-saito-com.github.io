@@ -4,10 +4,12 @@
 Day17 は認可、18 は更新と未完了への変更、19 は検索まで。
 account は登録、20 は期限日の発展課題。登録画面がない段階では2人目を SQL で作る。
 """
+import html
 import os
 import re
 import subprocess
 import sys
+from urllib.parse import urljoin
 
 import requests
 
@@ -44,6 +46,12 @@ def todo_ids(html):
     if DAY == 17:
         return list(dict.fromkeys(re.findall(r'name="todoId"[^>]*value="([0-9a-f-]{36})"', html)))
     return list(dict.fromkeys(re.findall(r'updateForm\?todoId=([0-9a-f-]{36})', html)))
+
+
+def follow_page2(response):
+    """画面に出ている2ページ目へのリンクを、ブラウザと同じように今の URL を基準にしてたどる。"""
+    m = re.search(r'href="([^"]*\?page=1&[^"]*)"', response.text)
+    return s.get(urljoin(response.url, html.unescape(m.group(1)))) if m else None
 
 
 def login(username, password):
@@ -176,7 +184,7 @@ if DAY >= 19:
     lst = post('/todo/create', {'todoTitle': 'r0'}, lst.text)
     lst = get('/todo/list')
     check('11件中 1〜10件' in lst.text and 'pagination' in lst.text, '1ページ目の件数表示とページ切り替えリンク')
-    check('href="?page=1&size=10' in lst.text, '2ページ目へのリンクがある')
+    check('href="/todo/todo/list?page=1&size=10' in lst.text, '2ページ目へのリンクがある（コンテキストパスを含む一覧の URL）')
     r = get('/todo/list?page=1&size=10')
     check('11件中 11〜11件' in r.text and len(todo_ids(r.text)) == 1, '2ページ目に進むと残りの1件を表示')
     r = get('/todo/list?page=1&size=10&finished=false')
@@ -189,6 +197,30 @@ if DAY >= 19:
     r = get('/todo/list?createdFrom=2020-01-01&createdTo=2099-12-31')
     check('11件中' in r.text and re.search(r'href="[^"]*page=1[^"]*createdFrom=2020-01-01', r.text)
           and re.search(r'href="[^"]*page=1[^"]*createdTo=2099-12-31', r.text), '作成日をページリンクに引き継ぐ')
+    r = follow_page2(r)
+    check(r is not None and r.status_code == 200 and '11件中 11〜11件' in r.text
+          and 'createdFrom=2020-01-01' in r.url and 'createdTo=2099-12-31' in r.url,
+          '作成日で検索し、リンクをたどっても条件が残る')
+    r = follow_page2(get('/todo/list?finished=true&size=5'))
+    check(r is not None and r.status_code == 200 and '6件中 6〜6件' in r.text and 'finished=true' in r.url,
+          '完了で絞り込み、リンクをたどっても条件が残る')
+
+    # エラーで一覧を表示し直したとき（URL は POST 用のまま）も、2ページ目のリンクで一覧を開ける
+    lst = get('/todo/list')
+    unfinished_id = todo_ids(get('/todo/list?finished=false').text)[0]
+    finished_id = todo_ids(get('/todo/list?finished=true').text)[0]
+    for path, data, message, label in [
+            ('/todo/create', {'todoTitle': '上限を超える'}, '未完了のToDoは5件までです', '作成の上限エラー'),
+            ('/todo/create', {'todoTitle': 'a' * 31}, 'タイトルは1〜30文字で入力してください', '作成の入力エラー'),
+            ('/todo/finish', {'todoId': finished_id}, 'すでに完了しています', '完了のエラー'),
+            ('/todo/unfinish', {'todoId': finished_id}, '未完了のToDoは5件までです', '未完了に戻す上限エラー'),
+            ('/todo/unfinish', {'todoId': unfinished_id}, 'まだ完了していません', '未完了に戻すエラー')]:
+        r = post(path, data, lst.text)
+        shown = message in r.text and '11件中 1〜10件' in r.text and r.url == BASE + path
+        r = follow_page2(r)
+        check(shown and r is not None and r.status_code == 200 and r.url.startswith(BASE + '/todo/list?')
+              and '11件中 11〜11件' in r.text and len(todo_ids(r.text)) == 1,
+              f'{label}のあと、2ページ目のリンクから自分のToDoの一覧を開ける')
 
 # 期限日（発展B。checkpoints/day20 で組み立てたアプリだけ）
 if DAY >= 20:
