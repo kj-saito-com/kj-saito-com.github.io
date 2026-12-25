@@ -80,20 +80,22 @@ public class OrderEntity {
 | やりたい処理（業務の例） | 向いているデータ構造 | 理由 | 学ぶ Day |
 |---|---|---|---|
 | DB の検索結果を、画面に順番どおりに一覧表示する | `List<OrderEntity>`（`ArrayList`） | 順番を保ち、i 件目をすぐ読める | Day 2 |
-| 会員 ID から会員を引く | `Map<String, MemberEntity>`（`HashMap`） | 会員 ID（`String`）を手がかりに、会員（`MemberEntity`）を、ほぼ1回で引ける | Day 4 |
+| 会員 ID から会員を引く | `Map<String, MemberEntity>`（`HashMap`） | 会員 ID（`String`）を手がかりに、会員（`MemberEntity`）を引ける。会員が増えても、1回引く手間は平均するとほぼ一定 | Day 4 |
 | 商品コードから単価を引く | `Map<String, Integer>`（`HashMap`） | 商品コード（`String`）を手がかりに、単価（`Integer`）だけを引く。商品の情報をまとめて使うなら `Map<String, ProductEntity>` | Day 4 |
 | 1件ずつ SQL を発行する代わりに、まとめて取って ID で引く（N+1 の解消） | `Map<String, MemberEntity>`（`HashMap`） | 取ってきた結果を、ID で引けるようにしておく | Day 4・10 |
 | 会員ごとに注文をまとめる | `Map<String, List<OrderEntity>>` | 会員 ID をキーに、注文のリストを持つ | Day 4 |
 | カテゴリ別の件数・売上を集計する | `Map<String, Integer>`（`HashMap`） | カテゴリをキーにして足していく | Day 4 |
-| 取り込んだデータの重複チェック、処理済み ID の記録 | `Set<String>`（`HashSet`） | 「もうあるか」が、ほぼ1回で分かる | Day 1・4 |
+| 取り込んだデータの重複チェック、処理済み ID の記録 | `Set<String>`（`HashSet`） | データが増えても、「もうあるか」を1回調べる手間は、平均するとほぼ一定 | Day 1・4 |
 | 2つの一覧の突き合わせ（退会した会員の注文など） | `Set<String>`（`HashSet`） | 片方を ID の Set にすると、O(m × n) が O(m + n) になる | Day 1 |
 | ORDER BY の順を保ったまま、ID でも引く | `LinkedHashMap<String, OrderEntity>` | 入れた順を覚えたまま、キーで引ける（次の節） | Day 4 |
 | 日付順に集計を並べる、「5,000円以上は送料無料」のような区分表を引く | `TreeMap<LocalDate, Integer>`、`TreeMap<Integer, Integer>` | キーの順に並び、「この値以下で一番大きいキー」も引ける | Day 8 |
-| 受け付けた順に処理する（メール送信・バッチの実行待ち） | `Queue<MailEntity>`（`ArrayDeque`） | 先頭から取り出しても O(1) | Day 3 |
+| 受け付けた順に処理する（メール送信・バッチ処理（※）の実行待ち） | メール送信なら `Queue<MailEntity>`（`ArrayDeque`） | 先頭から取り出しても O(1) | Day 3 |
 | 元に戻す（Undo）、画面の「戻る」 | `Deque<…>`（`ArrayDeque`。スタックとして使う） | 最後に入れたものから取り出す | Day 3 |
 | 期限の近い順・優先度の高い順に処理する、売上トップ10を出す | `PriorityQueue<TaskEntity>` | 一番小さい（大きい）ものを、すぐ取り出せる | Day 8 |
 | 月別（12か月）・曜日別のように、数が決まった集計 | 配列（`int[12]` など） | 添字で直接書き込める | Day 2 |
 | よく使う検索条件の列を速く引く（DB 側） | インデックス（B-tree） | 並んだ木をたどるので、全件を見ずに済む | Day 8 |
+
+※ **バッチ処理** は、たくさんのデータを、まとめて処理することです。たとえば、1日分の注文を、夜にまとめて集計します。画面の操作に1件ずつ応える処理と区別して、こう呼びます。
 
 `LinkedList` は、この一覧に入っていません。業務では、まず選ぶ場面がないからです（[Day 2](day2)・[Day 3](day3)）。
 
