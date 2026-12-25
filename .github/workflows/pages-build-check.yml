@@ -251,7 +251,7 @@ jobs:
           grep -q 'day4/entity-hash.svg' $d/day4.html
           grep -q 'day4/mutable-key.svg' $d/day4.html
           # Day4 の「並び順」の落とし穴が、★の節になっていること
-          grep '<h2' $d/day4.html | grep 'HashMap は並び順を覚えていない' | grep -q 'class="sec-core"'
+          grep '<h2' $d/day4.html | grep 'HashMap を順に見る' | grep -q 'class="sec-core"'
           # Day5：★の節（Day8 の前提）と、★の演習（進め方の表・Day の冒頭）、落とし穴のトピックのリンクと図があること
           grep '<h2' $d/day5.html | grep '再帰の基本（終了条件と、呼び出すたびに問題が小さくなること）' | grep -q 'class="sec-core"'
           grep '<h2' $d/day5.html | grep '入れ子のデータを再帰でたどる' | grep -q 'class="sec-core"'
