@@ -1,0 +1,29 @@
+{%- comment -%}
+  「処理を追う図」の共通の操作部分（最初に戻る・前へ・次へ・何手目か）。動きは assets/js/site.js、見た目は assets/css/style.scss の「処理を追う図」。
+  「オブジェクトとメモリ」の「実行を追う図」と、同じ書き方・同じ操作にしている。違うのは、図の色の意味だけ。
+
+  使い方：Day ごとに _includes/◯◯-trace.html を作り、次の形で書く（見本は condition-trace.html）。答えになるので、折りたたみの中に置く。
+    <div class="trace" data-trace markdown="0">
+      <div class="trace-code">  … <pre class="trace-src"><code> のソース。光らせる部分を <span data-hl="名前"> で囲む
+      <div class="trace-stage"> … <svg class="trace-fig" viewBox="0 0 320 高さ">。出し入れする部品は <g class="trace-el" data-el="名前">
+      このファイルの include
+      <ol class="trace-steps">  … 1手に1つの <li>（説明文）
+    </div>
+  <li> の属性（どれも、名前を空白で区切って並べる）
+  - data-show : その手で図に出す部品（data-el）。書かなかった部品は隠れる
+  - data-fig  : 図で強調する部品（data-el）
+  - data-hl   : 強調するソースの部分（data-hl）
+  data-el のない部品は、いつも出ている。変わる値は、値ごとに別の部品を同じ場所に重ね、data-show で切り替える。
+  図の部品の色：trace-gray＝灰（ブラウザ・利用者ごとの処理）、trace-ent＝緑（動いているもの）、trace-var＝紫（置いてあるデータ）、
+  trace-miss＝点線のオレンジ（見つからない・間違った結果。文字でも書く）、trace-ref＝やりとりの矢印。強調は琥珀。
+  図の文字は 14 以上にする（320px の画面で、約8割に縮むため）。
+  高さは、全部の手の説明を同じ場所に重ねて、いちばん長いものに合わせている。JavaScript が動かないときと印刷では、<ol> が番号付きの説明になる。
+  手の数を変えたら、.github/app-runtime-check/check_site.py の TRACES も直す。
+{%- endcomment -%}
+<div class="trace-controls" role="group" aria-label="1手ずつ動かす（左右の矢印キーと Home キーでも動かせます）" hidden>
+<button type="button" class="trace-btn" data-act="first">最初に戻る</button>
+<button type="button" class="trace-btn" data-act="prev">前へ</button>
+<button type="button" class="trace-btn trace-btn-next" data-act="next">次へ</button>
+<span class="trace-count" aria-hidden="true"></span>
+<span class="trace-live" aria-live="polite"></span>
+</div>
