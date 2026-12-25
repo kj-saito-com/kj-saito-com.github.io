@@ -242,7 +242,7 @@ static int firstAtLeast(int[] sorted, int target) {
 
 ### 真ん中の計算があふれる
 
-`mid` を `(left + right) / 2` と書くと、`left + right` が `int` の上限（約21億）を超えたときに、負の数になります。約10億件を超えるまで起きないので、まず困りませんが、`left + (right - left) / 2` と書けば、その心配がなくなります。Java の標準ライブラリの二分探索にも、長いあいだ、このまちがいがありました。
+`mid` を `(left + right) / 2` と書くと、`left + right` が `int` の上限（約21億）を超えたときに、負の数になります。約10億件を超えるまで起きないので、まず困りませんが、`left + (right - left) / 2` と書けば、その心配がなくなります。Java の標準ライブラリの二分探索にも、長いあいだ、このまちがいがありました。出典：[JDK の二分探索を実装した Joshua Bloch による解説（Google Research、英語）](https://research.google/blog/extra-extra-read-all-about-it-nearly-all-binary-searches-and-mergesorts-are-broken/)
 
 ### LinkedList で使う
 
