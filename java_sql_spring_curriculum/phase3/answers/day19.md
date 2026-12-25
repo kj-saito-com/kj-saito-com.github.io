@@ -1145,8 +1145,10 @@ typeMismatch.todoSearchForm.createdTo = 終了日を正しい日付で入力し�
                         </c:forEach>
                     </table>
 
-                    <%-- ページ切り替えのリンク（Day19）。criteriaQuery で検索条件もリンクに付ける --%>
+                    <%-- ページ切り替えのリンク（Day19）。作成などのエラーで表示し直したときも一覧を開くよう、
+                         pathTmpl でリンク先を決める。criteriaQuery で検索条件もリンクに付ける --%>
                     <t:pagination page="${page}" outerElementClass="pagination"
+                        pathTmpl="${pageContext.request.contextPath}/todo/list"
                         criteriaQuery="${f:query(todoSearchForm)}" />
                 </c:otherwise>
             </c:choose>
