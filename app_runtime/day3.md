@@ -175,8 +175,13 @@ document.querySelector('#env-label').textContent = "TEST2";
 
 </details>
 
+<div class="callout important" markdown="1">
+<span class="box-title">先に書く</span>
+表を埋めたら、アプリを起動し直しただけでは帯が変わらなかった理由を、`notes/day3.md` の「帯が変わらなかった理由（届いた内容を根拠に）」に書いてください。起動し直したあとと、ビルドし直したあとに **届いた `env-label.js`** を比べ、根拠にした行も書き添えます。
+</div>
+
 <details markdown="1">
-<summary>表を埋めたら開く：値は、いつ読まれたか</summary>
+<summary>理由を書いたら開く：値は、いつ読まれたか</summary>
 
 同じ `ENV_LABEL` を、2つのプログラムが、別々の時点で読んでいました。
 
@@ -275,6 +280,10 @@ Mac では、1行目を `export CATALOG_API_KEY=demo-catalog-key` にします�
 ```
 node web/build.mjs b
 ```
+
+案Bでは、画面に品名の候補が出ます。ただし、契約先のカタログにつながったわけではありません。演習のアプリでは、`bihin/catalog.py` が、カタログの代わりに **教材用のデータ** から候補を返します。このデータには、品名と契約単価の両方が入っています。
+
+候補が出るかどうかは、案を選ぶ理由にしません。API キーと契約単価が、**どこまで届くか** で比べます。
 
 1. <http://localhost:8000/assets/suggest-a.js> をもう一度開き、案Aのファイルが、もう配られていないこと（`404`）を確かめます。
 2. <http://localhost:8000/login> を開き、`sato` / `demo` でログインしてから、<http://localhost:8000/suggest> を開きます。
