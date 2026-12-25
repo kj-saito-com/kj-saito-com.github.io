@@ -340,6 +340,11 @@ jobs:
           # Day8 は重点 Day。商品は消え、Timer は残る図があること
           grep -q 'class="core-badge"' $d/day8.html
           grep -q 'day8/after.svg' $d/day8.html
+          # Day6 に、図6-1（静止画）と、4手で追う図の両方があること（追う図は _includes に直接書いてあり、図の確認の対象外）
+          grep -q 'day6/shared.svg' $d/day6.html
+          grep -q 'data-trace' $d/day6.html
+          n=$(grep -o '<li data-show=' $d/day6.html | wc -l)
+          [ "$n" -eq 4 ] || { echo "NG: day6.html の追う図が4手ではない（$n）"; exit 1; }
           python3 - $d object_memory/_data/curriculum.yml <<'PY'
           import os, re, sys
           from urllib.parse import unquote, urljoin, urlsplit

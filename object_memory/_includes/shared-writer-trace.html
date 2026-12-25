@@ -1,0 +1,54 @@
+{%- comment -%}
+  Day 6 の図6-1を、1手ずつ追う図。4手は、day6.md の順番の表の1〜4と同じ。書き方は trace-controls.html の先頭にある。
+  矢印は参照だけに使う。書き込み先は、文書の枠の強調と「←作成」「←追記」で示す。
+{%- endcomment -%}
+<div class="trace" data-trace markdown="0">
+<div class="trace-code">
+<p class="trace-label">2つの処理が進む順番（一例）</p>
+<pre class="trace-src"><code><span data-hl="tokyo-begin">tokyo.begin();</span>   // 1番の文書
+<span data-hl="osaka-begin">osaka.begin();</span>   // 2番の文書
+<span data-hl="tokyo-write">tokyo.writeSales();</span>
+<span data-hl="osaka-write">osaka.writeSales();</span></code></pre>
+<p class="trace-label">DocumentWriter（begin は create を1回、writeSales は append を2回呼ぶ）</p>
+<pre class="trace-src"><code>public void create(String title) {
+    <span data-hl="create">documentId = store.create(title);</span>
+}
+
+public void append(String line) {
+    <span data-hl="append">store.append(documentId, line);</span>
+}</code></pre>
+</div>
+<div class="trace-stage">
+<svg class="trace-fig" viewBox="0 0 320 404" aria-hidden="true" focusable="false">
+<g class="trace-ent" data-el="tokyo"><rect x="4" y="4" width="152" height="70" rx="6"/><text x="12" y="22">東京店の</text><text class="trace-name" x="12" y="40">ReportTask</text><text class="trace-name" x="12" y="64">writer</text></g>
+<g class="trace-var"><rect x="78" y="48" width="36" height="22" rx="4"/><circle class="trace-dot" cx="96" cy="59" r="4.5"/></g>
+<g class="trace-ent" data-el="osaka"><rect x="164" y="4" width="152" height="70" rx="6"/><text x="172" y="22">大阪店の</text><text class="trace-name" x="172" y="40">ReportTask</text><text class="trace-name" x="172" y="64">writer</text></g>
+<g class="trace-var"><rect x="238" y="48" width="36" height="22" rx="4"/><circle class="trace-dot" cx="256" cy="59" r="4.5"/></g>
+<g class="trace-ent"><rect x="40" y="100" width="240" height="88" rx="8"/><text class="trace-name" x="52" y="119">DocumentWriter</text><text x="268" y="119" text-anchor="end">1つだけ</text><text class="trace-name" x="52" y="145">documentId</text><text class="trace-name" x="52" y="173">store</text></g>
+<g class="trace-var" data-el="id"><rect x="156" y="128" width="40" height="24" rx="4"/></g>
+<g class="trace-el trace-var" data-el="id-1"><text class="trace-name" x="176" y="145" text-anchor="middle">1</text></g>
+<g class="trace-el trace-var" data-el="id-2"><text class="trace-name" x="176" y="145" text-anchor="middle">2</text></g>
+<g class="trace-el" data-el="overwrite"><text class="trace-small" x="204" y="145">←上書き</text></g>
+<g class="trace-var"><rect x="156" y="156" width="40" height="24" rx="4"/><circle class="trace-dot" cx="176" cy="168" r="4.5"/></g>
+<g class="trace-ent"><rect x="4" y="214" width="312" height="186" rx="8"/><text class="trace-name" x="14" y="234">DocumentStore</text><text x="306" y="234" text-anchor="end">1つだけ</text></g>
+<g class="trace-el trace-ent" data-el="doc-1"><rect x="12" y="244" width="296" height="30" rx="6"/><text class="trace-small" x="18" y="264">1番の文書</text><text class="trace-small" x="90" y="264">東京店の売上レポート</text></g>
+<g class="trace-el trace-ent" data-el="doc-2"><rect x="12" y="282" width="296" height="110" rx="6"/><text class="trace-small" x="18" y="302">2番の文書</text><text class="trace-small" x="90" y="302">大阪店の売上レポート</text></g>
+<g class="trace-el trace-ent" data-el="tokyo-sales"><text class="trace-small" x="90" y="322">東京店の今月：120万円</text><text class="trace-small" x="90" y="342">東京店の先月：100万円</text></g>
+<g class="trace-el trace-ent" data-el="osaka-sales"><text class="trace-small" x="90" y="362">大阪店の今月：80万円</text><text class="trace-small" x="90" y="382">大阪店の先月：90万円</text></g>
+<g class="trace-el" data-el="to-doc-1"><text class="trace-small" x="304" y="264" text-anchor="end">←作成</text></g>
+<g class="trace-el" data-el="to-doc-2"><text class="trace-small" x="304" y="302" text-anchor="end">←作成</text></g>
+<g class="trace-el" data-el="to-tokyo-sales"><text class="trace-small" x="304" y="332" text-anchor="end">←追記</text></g>
+<g class="trace-el" data-el="to-osaka-sales"><text class="trace-small" x="304" y="372" text-anchor="end">←追記</text></g>
+<g class="trace-ref" data-el="tokyo-ref"><path d="M96 59L120 97M118.9 88.1L120 97L112.4 92.1"/></g>
+<g class="trace-ref" data-el="osaka-ref"><path d="M256 59L216 97M224.5 94.1L216 97L219.3 88.6"/></g>
+<g class="trace-ref"><path d="M176 168L176 211M172.2 202.8L176 211L179.8 202.8"/></g>
+</svg>
+</div>
+{% include trace-controls.html %}
+<ol class="trace-steps">
+<li data-show="id-1 doc-1 to-doc-1" data-hl="tokyo-begin create" data-fig="tokyo tokyo-ref id doc-1"><strong>東京店の <code>begin</code></strong>：1番の文書ができ、共有する <code>DocumentWriter</code> の <code>documentId</code> に 1 が入ります。ここまでは、番号と東京店の文書が合っています。</li>
+<li data-show="id-2 overwrite doc-1 doc-2 to-doc-2" data-hl="osaka-begin create" data-fig="osaka osaka-ref id doc-2"><strong>大阪店の <code>begin</code></strong>：2番の文書ができ、同じ <code>documentId</code> が 2 で上書きされます。1番の文書は残っていますが、1 という番号は、もう <code>DocumentWriter</code> にありません。</li>
+<li data-show="id-2 doc-1 doc-2 tokyo-sales to-tokyo-sales" data-hl="tokyo-write append" data-fig="tokyo tokyo-ref id doc-2"><strong>東京店の <code>writeSales</code></strong>：<code>append</code> が読む <code>documentId</code> は 2 です。東京店の売上は、東京店の1番ではなく、大阪店の2番の文書に書き込まれます。</li>
+<li data-show="id-2 doc-1 doc-2 tokyo-sales osaka-sales to-osaka-sales" data-hl="osaka-write append" data-fig="osaka osaka-ref id doc-2"><strong>大阪店の <code>writeSales</code></strong>：<code>documentId</code> は 2 のままなので、大阪店の売上も2番の文書に書き込まれます。1番は題名だけで、2番に両方の店の売上が入りました。</li>
+</ol>
+</div>
