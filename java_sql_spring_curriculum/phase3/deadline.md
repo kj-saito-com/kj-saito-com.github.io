@@ -35,7 +35,7 @@ Day19 の完成形（44件成功）から独立して進めます。開始前に
 
 **① 設計（コードを書く前に）**
 
-次の表を埋めてから、コードを書き始めてください。設計を先に書くと、直し忘れの層に気づきやすくなります。
+次の表を埋めてから、コードを書き始めてください。設計を先に書くと、直し忘れの層に気づきやすくなります。②〜⑤の折りたたみには具体的な作り方が入っているので、表を埋めるまで開かないでください。
 
 | 層 | ファイル | 変えること |
 |---|---|---|
@@ -48,13 +48,35 @@ Day19 の完成形（44件成功）から独立して進めます。開始前に
 | メッセージ | | |
 | テスト | | |
 
-**② テーブル**
+表を埋めたら、②〜⑤の折りたたみを開いて、自分の表と比べます。表になかったものは、同じ表に書き足してから実装に進みます。名前や書き方が違っていても、要件を満たしていれば漏れではありません。
 
-`src/main/resources/database/migration-day20.sql` に、`todo` テーブルに `due_date`（`DATE`、空でもよい）を足す SQL を書いて実行します。`schema.sql` にも同じ列を足します。今までの ToDo は消さないでください。
+**完了の条件**
+
+- F10・B08 のとおりに動き、今までの ToDo が消えずに残っている
+- 期限日に日付でない値が送られたときも、入力チェックのエラーとして表示される
+- 層ごとにテストを足し、`mvn test` で失敗が0件になる（解答例では **52件**。テストの分け方や足した数で変わるので、件数は同じでなくてもかまいません）
+- ブラウザで、期限日を付けた作成・過去の日付のエラー・更新で期限日を昨日にしたときの「期限切れ」の表示を確かめた
+
+**② テーブルと Repository**
+
+期限日を保存し、取り出せるようにします。今までの ToDo は消さないでください。
+
+<details markdown="1">
+<summary>①の表を埋めたら開く：テーブルと Repository の実装ヒント</summary>
+
+- `src/main/resources/database/migration-day20.sql` に、`todo` テーブルに `due_date`（`DATE`、空でもよい）を足す SQL を書いて実行します。`schema.sql` にも同じ列を足します。
+- `TodoRepository.xml` では、列とフィールドの対応（`resultMap`）、取り出す列（`selectColumns`）、登録（`create`）、更新（`update`）の4か所に期限日を足します。
+
+</details>
 
 **③ 期限切れの判定**
 
-期限切れかどうかは、`Todo` に次のメソッドを作って判定します。
+未完了で、期限日が今日より前の ToDo を「期限切れ」と判定できるようにします。
+
+<details markdown="1">
+<summary>①の表を埋めたら開く：判定の実装ヒントと、テストの雛形</summary>
+
+`Todo` に、期限日のフィールド `dueDate`（`LocalDate`）と、そのゲッター・セッターを足します。期限切れかどうかは、`Todo` に次のメソッドを作って判定します。
 
 ```java
     /**
@@ -113,28 +135,42 @@ class TodoTest {
 }
 ```
 
+</details>
+
 **④ 画面の入力と表示**
 
-- 入力欄は `<form:input path="dueDate" type="date" />` にします。ブラウザがカレンダーを表示し、`2026-12-24` の形（ISO 形式）で送ってきます。
+作成フォームと更新画面で期限日を入力でき、一覧で期限日と「期限切れ」を見られるようにします。
+
+<details markdown="1">
+<summary>①の表を埋めたら開く：Service・Form・Controller・画面・メッセージの実装ヒント</summary>
+
+- 入力欄は、作成フォーム（`list.jsp`）と更新画面（`updateForm.jsp`）の両方に、`<form:input path="dueDate" type="date" />` で足します。エラーを表示する `<form:errors>` も並べます。ブラウザがカレンダーを表示し、`2026-12-24` の形（ISO 形式）で送ってきます。
 - Form の `dueDate` は `LocalDate` にし、`@DateTimeFormat(iso = DateTimeFormat.ISO.DATE)` を付けて、その形で受け取ります。
 - B08 は、Bean Validation の `@FutureOrPresent`（今日か、それより後）を、**作成のときだけ** チェックするグループに付けます。
 - 一覧では、期限日を `yyyy/MM/dd` の形で表示します（`Todo` の `dueDate` に `@DateTimeFormat(pattern = "yyyy/MM/dd")` を付けて `<spring:eval>` で表示する。Day18 の作成日時と同じ方法）。
 - 期限切れの判定には今日の日付が必要です。Controller の `showPage` で `model.addAttribute("today", LocalDate.now());` を入れておくと、JSP で `${todo.isOverdue(today)}` と書けます（EL では、引数のあるメソッドも呼べます）。
+- 更新で期限日も変えられるように、`TodoServiceImpl.update` で画面の期限日を `current` に写すのを忘れないでください。`updateForm` でも、今の期限日を Form に入れます。
+- 日付でない値（`<input type="date">` を使わずに直接送られた「あした」など）は、`LocalDate` に変換できず、**型変換のエラー**（`typeMismatch`）になります。メッセージは `typeMismatch.todoForm.dueDate = {0}は日付で入力してください。` のように書きます。B08 のエラー（`@FutureOrPresent`）のキーも、`アノテーション名.todoForm.dueDate` の形です（Day17 の `Size.todoForm.todoTitle` と同じ）。`{0}` に入る項目名（`dueDate = 期限日`）も足します。
 
-**⑤ テスト**
+</details>
+
+**⑤ テストと動作確認**
+
+層ごとのテストを足し、①の下の「完了の条件」を確かめます。
+
+<details markdown="1">
+<summary>①の表を埋めたら開く：足すテストのヒント</summary>
 
 ③の `TodoTest` のほかに、次を確かめるテストを足してください。
 
 - Repository：期限日なしで登録できる、期限日を更新して取り出せる
 - Controller：期限日を付けて作成できる、過去の期限日では作成できない（B08）、日付でない値はエラーになる
 
-#### 実装ヒント
+新しいテストクラスを作らず、今までのテストクラスにメソッドを足してもかまいません。解答例の52件は、Day19 の44件に、`TodoTest` 3・Repository 2・Controller 3 の8件を足したものです。
 
-1. 日付でない値（`<input type="date">` を使わずに直接送られた「あした」など）は、`LocalDate` に変換できず、**型変換のエラー**（`typeMismatch`）になります。メッセージは `typeMismatch.todoForm.dueDate = {0}は日付で入力してください。` のように書きます。B08 のエラー（`@FutureOrPresent`）のキーも、`アノテーション名.todoForm.dueDate` の形です（Day17 の `Size.todoForm.todoTitle` と同じ）。`{0}` に入る項目名（`dueDate = 期限日`）も足します。
-2. 更新で期限日も変えられるように、`TodoServiceImpl.update` で画面の期限日を `current` に写すのを忘れないでください。`updateForm` でも、今の期限日を Form に入れます。
-3. 新しいテストクラスを作らず、今までのテストクラスにメソッドを足してもかまいません。
-4. 完成したときのテストの件数は、解答例では **52件** です（Day19 の44件に、`TodoTest` 3・Repository 2・Controller 3 の8件を足したもの）。メソッドの分け方や、自分で足したテストの数で変わるので、同じでなくても、失敗が0件ならかまいません。
-5. 完成したら、`mvn test` が全部成功することと、ブラウザで、期限日を付けた作成・過去の日付のエラー・更新で期限日を昨日にしたときの「期限切れ」の表示を確かめてください。ブラウザで確かめる前に、変更を反映します。Eclipse の人は Tomcat を再起動します。war ファイルの人は Tomcat を止め、`todo` フォルダで `mvn package` を実行し、`webapps` の `todo.war` を `target/todo.war` で置き換えてから起動します。未完了の ToDo を **4件以下** にしておきます（Day20 の演習2で5件にしたままだと、期限日を付けて作成するときに B01 のエラーになります）。
+</details>
+
+ブラウザで確かめる前に、変更を反映します。Eclipse の人は Tomcat を再起動します。war ファイルの人は Tomcat を止め、`todo` フォルダで `mvn package` を実行し、`webapps` の `todo.war` を `target/todo.war` で置き換えてから起動します。未完了の ToDo を **4件以下** にしておきます（Day20 の演習2で5件にしたままだと、期限日を付けて作成するときに B01 のエラーになります）。
 
 
 [解答例で照合する](answers/deadline)
