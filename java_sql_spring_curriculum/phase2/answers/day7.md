@@ -120,6 +120,56 @@ ORDER BY
 ### 2. 著者フェアの候補と、目立たせる本
 
 ```sql
+SELECT
+    pa.author_name,
+    pa.book_count,
+    b.title AS latest_book,
+    b.publication_year
+FROM
+    (
+        -- 3冊以上の本を書いている著者と、その冊数
+        SELECT
+            a.id,
+            a.first_name || ' ' || a.last_name AS author_name,
+            COUNT(ba.book_id) AS book_count
+        FROM
+            authors a
+        JOIN
+            book_authors ba ON a.id = ba.author_id
+        GROUP BY
+            a.id, a.first_name, a.last_name
+        HAVING
+            COUNT(ba.book_id) >= 3
+    ) pa
+JOIN
+    books b ON b.id = (
+        -- その著者の本を新しい順に並べ、先頭の1冊の id を返す
+        SELECT b2.id
+        FROM book_authors ba2
+        JOIN books b2 ON ba2.book_id = b2.id
+        WHERE ba2.author_id = pa.id
+        ORDER BY b2.publication_year DESC NULLS LAST, b2.title
+        LIMIT 1
+    )
+ORDER BY
+    pa.book_count DESC, pa.author_name;
+```
+
+このクエリでは、サブクエリを2つ使っています。
+
+1. **FROM句のサブクエリ（`pa`）**：著者ごとに冊数を数え、`HAVING` で3冊以上の著者だけに絞ります。
+2. **JOINの条件の相関サブクエリ**：外側の著者（`pa.id`）の本だけを並べ、先頭の1冊の `id` を返します。その `id` の本をつなぐので、著者ごとに1行になり、タイトルと出版年の両方を出せます。
+
+`LIMIT 1` は、並べた結果の先頭の1行だけを返します。どの本が先頭になるかは、`ORDER BY` で決まります。`publication_year DESC` で新しい年の本を先にし、同じ年の本は `title` の順に並べるので、「いちばん新しい年の本が2冊以上あるときは、タイトル順で最初の1冊」という決まりのとおりになります。`title` がないと、同じ年の本のどれが出るかが決まりません。
+
+`NULLS LAST` は、NULL を最後に並べる指定です。PostgreSQL の `DESC` は NULL を先頭に並べるので、これがないと、出版年が登録されていない本が「いちばん新しい本」になってしまいます（サンプルデータには、そのような本はありません）。
+
+<details markdown="1">
+<summary>別解：Day 8 で学ぶ ROW_NUMBER を使う書き方（Day 8 のあとに読めば大丈夫です）</summary>
+
+[Day 8](../day8) の3節「分析関数（ウィンドウ関数）の基本」で学ぶ `ROW_NUMBER` を使っても、同じ結果になります。
+
+```sql
 WITH prolific_authors AS (
     SELECT 
         a.id,
@@ -139,7 +189,7 @@ latest_books AS (
         a.id AS author_id,
         b.title,
         b.publication_year,
-        ROW_NUMBER() OVER (PARTITION BY a.id ORDER BY b.publication_year DESC, b.title) AS rn
+        ROW_NUMBER() OVER (PARTITION BY a.id ORDER BY b.publication_year DESC NULLS LAST, b.title) AS rn
     FROM 
         authors a
     JOIN 
@@ -162,9 +212,9 @@ ORDER BY
     pa.book_count DESC, pa.author_name;
 ```
 
-このクエリでは、共通テーブル式（CTE）を2つ使用しています。1つ目のCTEでは、3冊以上の書籍を執筆している著者を特定し、2つ目のCTEでは、ウィンドウ関数（ROW_NUMBER）を使用して各著者の書籍を出版年の降順でランク付けしています。最後に、ランクが1の書籍（最新の書籍）のみを選択しています。
+このクエリでは、共通テーブル式（CTE）を2つ使用しています。1つ目のCTEでは、3冊以上の書籍を執筆している著者を特定し、2つ目のCTEでは、ウィンドウ関数（ROW_NUMBER）を使用して、各著者の書籍に、出版年の新しい順（同じ年ならタイトル順）で1から番号を付けています。最後に、番号が1の書籍（最新の書籍）のみを選択しています。
 
-`ORDER BY b.publication_year DESC, b.title` の `b.title` が、「いちばん新しい年の本が2冊以上あるときは、タイトル順で最初の1冊」という決まりに当たります。これがないと、どちらが出るかが決まりません。
+</details>
 
 ### 3. 棚の案内に書く価格の範囲
 
