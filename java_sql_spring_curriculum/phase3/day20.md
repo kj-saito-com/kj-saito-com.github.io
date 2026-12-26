@@ -255,16 +255,16 @@ Day13 から、各層でテストを書いてきました。テストの価値�
 
 2. `git status` を確認します。修正がある場合は自分で直したファイルの差分を確認し、コミットします。間違いを入れる前に、作業ツリーがきれいなことを確認してください。ほかの変更が残っていると、次の復元で一緒に失う恐れがあります。
 
-3. 次の4つの「わざと入れる間違い」を **1つずつ** 入れて、`mvn test` で失敗するテストを記録してください。1つ入れて確かめたら、`git checkout -- ファイル名` で、手順2でコミットした時点に戻してから次を試します。どちらのコマンドも `（リポジトリ）\todo` フォルダで実行します（`ファイル名` には、`src/main/java/…` のように、このフォルダからのパスを書きます）。
+3. 次の4つの「わざと入れる間違い」について、**間違いを入れる前に**、どのテストがなぜ失敗するかを4つとも予想し、下の表に書きます。書き終えたら、間違いを **1つずつ** 入れて `mvn test` を実行し、実際に失敗したテストを記録します。1つ入れて確かめたら、`git checkout -- ファイル名` で、手順2でコミットした時点に戻してから次を試します。どちらのコマンドも `（リポジトリ）\todo` フォルダで実行します（`ファイル名` には、`src/main/java/…` のように、このフォルダからのパスを書きます）。
 
-   | No | わざと入れる間違い | 失敗したテスト |
-   |---|---|---|
-   | ① | `TodoServiceImpl` の `checkUnfinishedCount` の `>=` を `>` に変える | |
-   | ② | `TodoRepository.xml` の `update` から `AND version = #{version}` の行を消す | |
-   | ③ | `TodoServiceImpl` の `findOne` から `.filter(todo -> todo.isOwnedBy(username))` を消す | |
-   | ④ | `TodoServiceImpl` の `update` の持ち主チェックを外す（`findOne(…)` の代わりに、`todoRepository.findById(todo.getTodoId()).orElseThrow()` で ToDo を取り出す） | |
+   | No | わざと入れる間違い | 失敗すると思うテストと理由（入れる前に書く） | 実際に失敗したテスト |
+   |---|---|---|---|
+   | ① | `TodoServiceImpl` の `checkUnfinishedCount` の `>=` を `>` に変える | | |
+   | ② | `TodoRepository.xml` の `update` から `AND version = #{version}` の行を消す | | |
+   | ③ | `TodoServiceImpl` の `findOne` から `.filter(todo -> todo.isOwnedBy(username))` を消す | | |
+   | ④ | `TodoServiceImpl` の `update` の持ち主チェックを外す（`findOne(…)` の代わりに、`todoRepository.findById(todo.getTodoId()).orElseThrow()` で ToDo を取り出す） | | |
 
-4. 最後に入れた間違いも元に戻し、`git diff` と `mvn clean test` で元の状態に戻ったことを確認します。予想と違ったケースは、テストが通った理由・失敗した理由を調べて記録します。
+4. 最後に入れた間違いも元に戻し、`git diff` と `mvn clean test` で元の状態に戻ったことを確認します。そのあと、予想と実際の結果を比べます。違っていたら、テストのコードを読んで理由を調べ、表の「実際に失敗したテスト」の列に書き足します。
 
 ### 演習4: コードレビュー（難易度：応用）
 
