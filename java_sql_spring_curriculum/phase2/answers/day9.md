@@ -13,6 +13,14 @@ title: "Day 9: SQLパフォーマンスチューニングの実践 - 解答例"
 
 > PostgreSQL 18 の `EXPLAIN ANALYZE` は、何もしなくても `Buffers:`（読んだデータの量）や `Index Searches:` の行を表示します。このページでは読みやすくするため、それらの行を省略して載せています。また、`rows=155511.00` のように実際の行数に小数が付くのも PostgreSQL 18 からの表示です。
 
+## 冒頭の相談：答える前に確かめること
+
+同僚への最初の返事の例です。
+
+> 足すかどうかを決める前に、教えてください。誰が、何をするための画面ですか。どんな書籍を、どの順番で、1ページに何件出しますか。検索と更新の回数、今の SQL の実行計画は、私が調べます。
+
+画面の仕様は、画面を知っている同僚に聞きます。回数は記録で、時間のかかっているところは実行計画で、自分で確かめられます。
+
 ## 課題1: 実行計画の分析
 
 ### 1. クエリの実行計画の取得と分析
@@ -75,7 +83,7 @@ ORDER BY b.title;
 
 ### 2. price のインデックスの作成
 
-まず、すでにあるインデックスを確認します。Day6の解答例で、`books(title)` と `books(publisher_id)` にインデックスを作ってあります。主キー（`books.id` など）と `UNIQUE` 制約（`books.isbn`）には、PostgreSQLが自動でインデックスを作ります。中間テーブル `book_authors` の主キーは `(book_id, author_id)` なので、`book_id` で探すときはこの主キーのインデックスが使えます。
+まず、すでにあるインデックスを確認します。演習の準備で実行した `books-sample.sql` で、`books(title)` と `books(publisher_id)` にインデックスを作ってあります。主キー（`books.id` など）と `UNIQUE` 制約（`books.isbn`）には、PostgreSQLが自動でインデックスを作ります。中間テーブル `book_authors` の主キーは `(book_id, author_id)` なので、`book_id` で探すときはこの主キーのインデックスが使えます。
 
 ```sql
 -- 今あるインデックスの一覧
@@ -165,66 +173,7 @@ SELECT id, title, price FROM books WHERE price > 99;
 
 **同僚への返事の例**
 
-> 足さない方がよいと思います。`price > 30` に合う本は約20万冊のうち約15万5千冊（8割近く）あり、インデックスを作っても実行計画は `Seq Scan on books` のままで、使われませんでした。`price > 99` のように少しの本だけを探す画面があるなら、そのときに役に立ちます。
-
-**余裕があれば：20冊ずつ表示するなら**
-
-15万行を全部画面に出すことは、実際のアプリではまずありません。一覧画面なら「20件ずつ表示する（ページング）」のが普通です。先に「表示する20冊」をタイトル順に決めてから、著者などを結合するように書き換えます。
-
-```sql
-EXPLAIN ANALYZE
-WITH page AS (
-    -- タイトル順の最初の20冊だけを先に決める
-    SELECT id, title, publisher_id
-    FROM books
-    WHERE price > 30
-    ORDER BY title
-    LIMIT 20
-)
-SELECT pg.title, p.name AS publisher, STRING_AGG(a.first_name || ' ' || a.last_name, ', ') AS authors
-FROM page pg
-JOIN publishers p ON pg.publisher_id = p.id
-LEFT JOIN book_authors ba ON pg.id = ba.book_id
-LEFT JOIN authors a ON ba.author_id = a.id
-GROUP BY pg.id, pg.title, p.name
-ORDER BY pg.title;
-```
-
-```
- GroupAggregate  (cost=181.46..182.36 rows=30 width=60) (actual time=0.150..0.165 rows=20.00 loops=1)
-   Group Key: pg.title, pg.id, p.name
-   ->  Sort  (cost=181.46..181.53 rows=30 width=44) (actual time=0.145..0.148 rows=26.00 loops=1)
-         Sort Key: pg.title, pg.id, p.name
-         Sort Method: quicksort  Memory: 26kB
-         ->  Nested Loop Left Join  (cost=3.83..180.72 rows=30 width=44) (actual time=0.051..0.132 rows=26.00 loops=1)
-               ->  Hash Join  (cost=3.13..5.70 rows=20 width=28) (actual time=0.041..0.056 rows=20.00 loops=1)
-                     Hash Cond: (p.id = pg.publisher_id)
-                     ->  Seq Scan on publishers p  (cost=0.00..2.00 rows=100 width=17) (actual time=0.006..0.010 rows=100.00 loops=1)
-                     ->  Hash  (cost=2.88..2.88 rows=20 width=19) (actual time=0.032..0.033 rows=20.00 loops=1)
-                           Buckets: 1024  Batches: 1  Memory Usage: 10kB
-                           ->  Subquery Scan on pg  (cost=0.42..2.88 rows=20 width=19) (actual time=0.011..0.028 rows=20.00 loops=1)
-                                 ->  Limit  (cost=0.42..2.68 rows=20 width=19) (actual time=0.011..0.026 rows=20.00 loops=1)
-                                       ->  Index Scan using idx_books_title on books  (cost=0.42..17561.06 rows=155668 width=19) (actual time=0.010..0.024 rows=20.00 loops=1)
-                                             Filter: (price > '30'::numeric)
-                                             Rows Removed by Filter: 36
-               ->  Nested Loop Left Join  (cost=0.70..8.74 rows=1 width=20) (actual time=0.003..0.003 rows=1.30 loops=20)
-                     ->  Index Only Scan using book_authors_pkey on book_authors ba  (cost=0.42..8.44 rows=1 width=8) (actual time=0.001..0.002 rows=1.30 loops=20)
-                           Index Cond: (book_id = pg.id)
-                           Heap Fetches: 26
-                     ->  Index Scan using authors_pkey on authors a  (cost=0.28..0.30 rows=1 width=20) (actual time=0.001..0.001 rows=1.00 loops=26)
-                           Index Cond: (id = ba.author_id)
- Planning Time: 0.357 ms
- Execution Time: 0.197 ms
-```
-
-`Limit` の下の `Index Scan using idx_books_title`：タイトルのインデックスは **タイトル順に並んでいる** ので、それを先頭から読めば並べ替えなしで「タイトル順の最初の20冊」が取れます（`Rows Removed by Filter: 36` は、途中で見つけた30ドル以下の本を飛ばした数）。20冊集まった時点で読むのをやめられるため、全体で1ミリ秒もかかりません。結合も20冊分だけなので、`book_authors_pkey` や `authors_pkey` のインデックスで1冊ずつ引いています（`Nested Loop Left Join`）。
-
-**まとめ**
-
-| 作ったもの | 使われたか | 理由 |
-|---|---|---|
-| `idx_books_price` | 課題1のクエリでは使われない（`price > 99` なら使われる） | 条件に合う行が多すぎると、全部読む方が速い |
-| `idx_books_title`（Day6で作成済み） | ページングすると使われる | 「タイトル順の先頭から20件」をインデックスの並び順のまま取れる |
+> `price` のインデックスは、この一覧のためには足さない方がよいと思います。練習用のデータベースで作ってみましたが、条件に合う本が約20万冊のうち約15万5千冊（8割近く）もあり、実行計画は `Seq Scan on books` のままで、使われませんでした。
 
 インデックスを作ったら、**必ず実行計画で使われているかを確かめる** ことが大切です。使われないインデックスは、追加・更新のたびに更新の手間がかかるだけなので、消すことも検討します（この教材では、`idx_books_price` を課題2の「3. 価格の高い書籍と、出版社の平均・最高価格」で使うので、残しておきます）。
 
@@ -699,11 +648,82 @@ DELETE FROM books WHERE isbn = '9799999999999';
 
 試しに `LEFT JOIN` を `JOIN` に変えて実行すると、`only_in_original` として `Publisher Unknown Book` の行が1行返ってきます（元のクエリにはあるのに、書き換えたクエリにはない）。
 
-## 課題3: データベース設計の最適化
+## 課題3: 一覧の改善を同僚に提案する
 
-ここからは「提案」なので、唯一の正解はありません。**理由と、そのために失うもの（トレードオフ）を一緒に説明できること** が大切です。
+提案なので、書き方も、最初に試す改善も、1つではありません。**実行計画の事実と、画面の使われ方を結び付けて、理由と負担を説明できること** が大切です。
 
-### 1. テーブル設計の最適化提案
+### 提案の例
+
+> まず、1ページ分の20冊を決めてから、出版社と著者を結合する SQL に直してみませんか。
+>
+> 画面に出すのは20件ですが、今の SQL は約15万5千冊分を結合して並べ替え、練習用のデータベースで約0.6秒かかっていました。先に絞れば速くなる見込みですが、まだ測っていません。
+>
+> SQL と画面のプログラムを直す手間はかかりますが、検索は1日1万回あるので、試す価値があると思います。`price` のインデックスは、この一覧では使われなかったので見送ります。
+>
+> 直したら、1ページ目の20件が今と同じ内容・順番かを確かめ、同じデータで `EXPLAIN ANALYZE` の行数と時間を比べます。
+
+- **実測と見込みを分ける**：約0.6秒は、約15万5千冊を全部返す SQL を測った値で、画面全体の待ち時間ではありません。20冊だけを返す時間は、必須の範囲では測っていないので、「速くなる見込み」と書いています。
+- **並び順をそろえてから比べる**：同じタイトルの書籍の順番が入れ替わらないように、直す前と後の両方で、タイトルの次は `id` の順と決めます。2ページ目以降も、抜けや重複がないかを確かめます。
+- **結果の正しさは、絞る条件でも変わる**：今の SQL は `publishers` と `JOIN` しているので、出版社が登録されていない書籍は一覧に出ません。そのような書籍があるなら、20冊を決める段階でも除かないと、1ページの件数が足りなくなります（今の練習用のデータにはありません）。
+- **見送るのは、この一覧のために使うこと**：`idx_books_price` は、課題2の「3. 価格の高い書籍と、出版社の平均・最高価格」のクエリでは使われていました。ほかの検索で使っているインデックスを消してよい、という意味ではありません。
+
+### 任意. 提案した書き換えを試す
+
+課題3の「余裕があれば」で、上の提案を試した例です。先に「表示する20冊」をタイトル順に決めてから、著者などを結合します。1ページ目だけを取り出しています。
+
+```sql
+EXPLAIN ANALYZE
+WITH page AS (
+    -- タイトル順の最初の20冊だけを先に決める
+    SELECT id, title, publisher_id
+    FROM books
+    WHERE price > 30
+    ORDER BY title
+    LIMIT 20
+)
+SELECT pg.title, p.name AS publisher, STRING_AGG(a.first_name || ' ' || a.last_name, ', ') AS authors
+FROM page pg
+JOIN publishers p ON pg.publisher_id = p.id
+LEFT JOIN book_authors ba ON pg.id = ba.book_id
+LEFT JOIN authors a ON ba.author_id = a.id
+GROUP BY pg.id, pg.title, p.name
+ORDER BY pg.title;
+```
+
+```
+ GroupAggregate  (cost=181.46..182.36 rows=30 width=60) (actual time=0.150..0.165 rows=20.00 loops=1)
+   Group Key: pg.title, pg.id, p.name
+   ->  Sort  (cost=181.46..181.53 rows=30 width=44) (actual time=0.145..0.148 rows=26.00 loops=1)
+         Sort Key: pg.title, pg.id, p.name
+         Sort Method: quicksort  Memory: 26kB
+         ->  Nested Loop Left Join  (cost=3.83..180.72 rows=30 width=44) (actual time=0.051..0.132 rows=26.00 loops=1)
+               ->  Hash Join  (cost=3.13..5.70 rows=20 width=28) (actual time=0.041..0.056 rows=20.00 loops=1)
+                     Hash Cond: (p.id = pg.publisher_id)
+                     ->  Seq Scan on publishers p  (cost=0.00..2.00 rows=100 width=17) (actual time=0.006..0.010 rows=100.00 loops=1)
+                     ->  Hash  (cost=2.88..2.88 rows=20 width=19) (actual time=0.032..0.033 rows=20.00 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                           ->  Subquery Scan on pg  (cost=0.42..2.88 rows=20 width=19) (actual time=0.011..0.028 rows=20.00 loops=1)
+                                 ->  Limit  (cost=0.42..2.68 rows=20 width=19) (actual time=0.011..0.026 rows=20.00 loops=1)
+                                       ->  Index Scan using idx_books_title on books  (cost=0.42..17561.06 rows=155668 width=19) (actual time=0.010..0.024 rows=20.00 loops=1)
+                                             Filter: (price > '30'::numeric)
+                                             Rows Removed by Filter: 36
+               ->  Nested Loop Left Join  (cost=0.70..8.74 rows=1 width=20) (actual time=0.003..0.003 rows=1.30 loops=20)
+                     ->  Index Only Scan using book_authors_pkey on book_authors ba  (cost=0.42..8.44 rows=1 width=8) (actual time=0.001..0.002 rows=1.30 loops=20)
+                           Index Cond: (book_id = pg.id)
+                           Heap Fetches: 26
+                     ->  Index Scan using authors_pkey on authors a  (cost=0.28..0.30 rows=1 width=20) (actual time=0.001..0.001 rows=1.00 loops=26)
+                           Index Cond: (id = ba.author_id)
+ Planning Time: 0.357 ms
+ Execution Time: 0.197 ms
+```
+
+`Limit` の下の `Index Scan using idx_books_title`：タイトルのインデックス（`books-sample.sql` で作成済み）は **タイトル順に並んでいる** ので、それを先頭から読めば並べ替えなしで「タイトル順の最初の20冊」が取れます（`Rows Removed by Filter: 36` は、途中で見つけた30ドル以下の本を飛ばした数）。20冊集まった時点で読むのをやめられるため、全体で1ミリ秒もかかりません。結合も20冊分だけなので、`book_authors_pkey` や `authors_pkey` のインデックスで1冊ずつ引いています（`Nested Loop Left Join`）。
+
+これは1ページ目の実測です。後ろのページは、読み飛ばす行が増えるので、別に測って確かめます。また、この SQL の並び順はタイトルだけなので、同じタイトルの書籍があるなら、「提案の例」の補足に書いたように `id` も並び順に足します。
+
+ここから下の「任意1」〜「任意4」は、テーブル設計なども考えてみたい人向けの資料です。課題3の完了には要りません。載せているインデックスや設定も、上の一覧のために全部入れるという意味ではありません。
+
+### 任意1. テーブル設計の最適化提案
 
 1. **データ型**
    - ISBN は13桁の数字の文字列なので `CHAR(13)` にし、`CHECK (isbn ~ '^[0-9]{13}$')` で形式も確かめる。数値型にすると先頭の0が消えるので、文字列のままにする。
@@ -714,9 +734,9 @@ DELETE FROM books WHERE isbn = '9799999999999';
 3. **よく使う列と、ほとんど使わない列を分ける**
    - 一覧で使わない長い文章（`description` など）が多い場合、別テーブルに分けると、一覧で読むデータ量が減る。ただし、詳細画面では結合が1つ増える。
 
-### 2. インデックス戦略の提案
+### 任意2. インデックス戦略の提案
 
-この解答例で効果を確かめたものを中心に提案します。
+課題3の一覧だけでなく、結合や、出版社・出版年での検索も多い場合の例です。
 
 ```sql
 -- 外部キーの列（結合や、親を消すときのチェックで使う）。
@@ -744,7 +764,7 @@ FROM pg_stat_user_indexes
 ORDER BY relname, indexrelname;
 ```
 
-### 3. パーティショニング戦略の提案
+### 任意3. パーティショニング戦略の提案
 
 パーティショニングは、1つの大きなテーブルを、値の範囲などで複数のテーブル（パーティション）に分けて持つ仕組みです。検索条件にパーティションの列が入っていれば、関係ないパーティションを読まずに済みます。
 
@@ -787,7 +807,7 @@ SELECT COUNT(*) FROM books_by_year WHERE publication_year >= 2020;
 - 利点：検索条件に `publication_year` があれば、関係ないパーティションを読まない。古いパーティションは `DROP TABLE` で一瞬で消せる（`DELETE` で大量の行を消すより速い）。
 - 注意点：`publication_year` を条件に含まない検索（ISBN で1冊探すなど）は、全パーティションを見に行く。主キー・UNIQUE制約に `publication_year` を含める必要があるので、「ISBN だけで一意」という制約は作れない。仕組みが複雑になり、管理の手間が増える。
 
-### 4. その他のパフォーマンス最適化提案
+### 任意4. その他のパフォーマンス最適化提案
 
 1. **統計情報を新しく保つ**
    - 大量のデータを入れた直後は `ANALYZE テーブル名;` を実行する。統計情報が古いと、プランナーが行数を見誤り、遅い実行計画を選ぶことがある。普段は自動バキューム（autovacuum）が自動で行う。
