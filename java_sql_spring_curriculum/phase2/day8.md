@@ -506,6 +506,8 @@ A5M2では、集計関数と分析関数を使用したクエリの結果を視�
 
 **確かめ方**：21行。Prentice Hall の The Clean Coder は、前が空、次が Clean Architecture。The DevOps Handbook 2nd Edition は、前も次も空。同じ2020年の本が4冊ある O'Reilly Media では、Fundamentals of Software Architecture の前が Head First Design Patterns 2nd Edition、次が Learning SQL 3rd Edition。
 
+> **課題2が終わったら**：Day 7 の課題2の「2. 著者フェアの候補と、目立たせる本」は、相関サブクエリの代わりに、今日学んだ `ROW_NUMBER` でも書けます。[Day 7 の解答例](answers/day7#2-著者フェアの候補と目立たせる本)の折りたたみ「別解」で、2つの書き方を見比べてみてください。読むだけでよく、提出は要りません。
+
 ### 課題3: 構文の確認（余裕があれば）
 
 業務の依頼ではなく、書き方を確かめるための問題です。
