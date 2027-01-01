@@ -41,7 +41,22 @@ def transfer(locked):
     return s
 
 
+def book_tables():
+    s = Svg(740, 304, '書籍管理のテーブル構成', '矢印は外部キーから参照先の表に向かいます。')
+    s.box(15, 16, 194, 60, 'publishers', sub='id / name')
+    s.box(15, 132, 194, 72, 'books', 'teal', sub='id / publisher_id')
+    s.line(112, 132, 112, 76, arrow=True)
+    for y, link, key, table in [(70, 'book_categories', 'category_id', 'categories'),
+                                (212, 'book_authors', 'author_id', 'authors')]:
+        s.box(266, y, 214, 66, link, sub='book_id / ' + key)
+        s.box(540, y, 186, 66, table, 'teal', sub='id')
+        s.line(266, y + 33, 209, 150 if y == 70 else 186, arrow=True)
+        s.line(480, y + 33, 540, y + 33, arrow=True)
+    return s
+
+
 FIGURES = {
+    'book-tables': book_tables,
     'transfer-lock': lambda: transfer(locked=True),
     'transfer-nolock': lambda: transfer(locked=False),
 }
