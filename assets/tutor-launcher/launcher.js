@@ -235,8 +235,8 @@
     var NOTES = {
       none: '開いている教材の場所を渡しました。',
       blocked: '選択した文章は渡していません（折りたたみ・入力欄・操作画面などにかかる選択や、本文の外の選択は渡せません）。',
-      ok: '選択した文章を渡しました。',
-      cut: '選択した文章が長いので、先頭の' + MAX_TEXT + '字までを渡しました。'
+      ok: '選択の確認結果は下の質問欄に表示されます。',
+      cut: '選択した文章が長いので、先頭の' + MAX_TEXT + '字までを照合します。'
     };
     function send(context) {
       if (bridge.send(context)) status.textContent = NOTES[context.state];
